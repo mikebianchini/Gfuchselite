@@ -1,0 +1,20 @@
+# GF Elite media Worker (Cloudflare R2)
+
+Public reads, origin-restricted uploads, 95 MB per-file cap.
+
+## Deploy (run on your computer, from this folder)
+```
+npm install
+export CLOUDFLARE_API_TOKEN=<token>
+npx wrangler r2 bucket create gf-elite-media
+npx wrangler secret put ADMIN_KEY      # type any long random string; used only by migrate.mjs
+npx wrangler deploy
+```
+Wrangler prints the Worker URL (https://gf-elite-media.<account>.workers.dev).
+
+## Migrate existing media
+```
+WORKER_URL=<worker url> ADMIN_KEY=<same string> node scripts/migrate.mjs            # copy only
+WORKER_URL=<worker url> ADMIN_KEY=<same string> node scripts/migrate.mjs --rewrite  # copy + update URLs in app data
+```
+Nothing is deleted from Supabase. Delete old files there only after checking the app.

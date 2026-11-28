@@ -1,0 +1,83 @@
+// GF Elite media Worker: public reads, origin-restricted uploads/deletes, backed by R2.
+const KEY_RE = /^[A-Za-z0-9._\-\/]{1,300}$/;
+const TYPE_OK = /^(video\/|image\/|text\/calendar)/;
+
+function cors(env, req) {
+  const origin = req.headers.get('Origin') || '';
+  const allowed = (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+  const h = {
+    'Access-Control-Allow-Methods': 'GET,HEAD,PUT,DELETE,OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type,x-admin-key,Range',
+    'Access-Control-Expose-Headers': 'Content-Length,Content-Range,Accept-Ranges,ETag',
+    'Access-Control-Max-Age': '86400',
+    'Vary': 'Origin'
+  };
+  h['Access-Control-Allow-Origin'] = allowed.includes(origin) ? origin : '*';
+  return { h, originOk: allowed.includes(origin) };
+}
+
+const json = (obj, status, h) =>
+  new Response(JSON.stringify(obj), { status, headers: { ...h, 'Content-Type': 'application/json' } });
+
+export default {
+  async fetch(req, env) {
+    const { h, originOk } = cors(env, req);
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
+
+    const url = new URL(req.url);
+    const isAdmin = !!env.ADMIN_KEY && req.headers.get('x-admin-key') === env.ADMIN_KEY;
+    const canWrite = originOk || isAdmin;
+
+    if (url.pathname === '/list' && req.method === 'GET') {
+      const prefix = url.searchParams.get('prefix') || '';
+      const out = [];
+      let cursor;
+      do {
+        const r = await env.MEDIA.list({ prefix, cursor, limit: 1000 });
+        out.push(...r.objects.map(o => ({ name: o.key, size: o.size })));
+        cursor = r.truncated ? r.cursor : undefined;
+      } while (cursor && out.length < 10000);
+      return json(out, 200, h);
+    }
+
+    const key = decodeURIComponent(url.pathname.slice(1));
+    if (!key || key.includes('..') || !KEY_RE.test(key)) return json({ error: 'bad key' }, 400, h);
+
+    if (req.method === 'PUT') {
+      if (!canWrite) return json({ error: 'forbidden' }, 403, h);
+      const type = req.headers.get('Content-Type') || 'application/octet-stream';
+      if (!TYPE_OK.test(type)) return json({ error: 'unsupported type' }, 415, h);
+      const max = Number(env.MAX_UPLOAD_MB || 95) * 1024 * 1024;
+      const len = Number(req.headers.get('Content-Length') || 0);
+      if (len > max) return json({ error: 'file too large' }, 413, h);
+      await env.MEDIA.put(key, req.body, { httpMetadata: { contentType: type } });
+      return json({ ok: true, key, url: `${url.origin}/${key}` }, 200, h);
+    }
+
+    if (req.method === 'DELETE') {
+      if (!canWrite) return json({ error: 'forbidden' }, 403, h);
+      await env.MEDIA.delete(key);
+      return json({ ok: true }, 200, h);
+    }
+
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      const obj = await env.MEDIA.get(key, { range: req.headers, onlyIf: req.headers });
+      if (!obj) return json({ error: 'not found' }, 404, h);
+      const headers = new Headers(h);
+      obj.writeHttpMetadata(headers);
+      headers.set('ETag', obj.httpEtag);
+      headers.set('Accept-Ranges', 'bytes');
+      headers.set('Cache-Control', 'public, max-age=3600');
+      if (!obj.body) return new Response(null, { status: 304, headers });
+      let status = 200;
+      if (obj.range) {
+        status = 206;
+        const { offset = 0, length = obj.size - offset } = obj.range;
+        headers.set('Content-Range', `bytes ${offset}-${offset + length - 1}/${obj.size}`);
+        headers.set('Content-Length', String(length));
+      } else headers.set('Content-Length', String(obj.size));
+      return new Response(req.method === 'HEAD' ? null : obj.body, { status, headers });
+    }
+    return json({ error: 'method not allowed' }, 405, h);
+  }
+};
