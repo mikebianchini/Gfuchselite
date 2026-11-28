@@ -6624,7 +6624,17 @@
       return String(folderSlug || 'clips').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'clips';
     }
 
+    const MEDIA_WORKER_URL = 'https://gf-elite-media.gfelite.workers.dev';
+
     async function listExistingStorageFiles(folderSlug) {
+      try {
+        const rr = await fetch(`${MEDIA_WORKER_URL}/list?prefix=${encodeURIComponent(toStorageSlug(folderSlug) + '/')}`);
+        if (rr.ok) {
+          const arr = await rr.json();
+          const prefix = toStorageSlug(folderSlug) + '/';
+          if (Array.isArray(arr)) return arr.map(f => String(f.name || '').slice(prefix.length)).filter(Boolean);
+        }
+      } catch (_) {}
       try {
         const sb = _sbClient || window._sb;
         if (!sb || !sb.storage) return [];
@@ -6656,6 +6666,26 @@
 
     async function uploadMediaToSupabase(file, folderSlug = 'clips', existingNames = null, customFileName = null) {
       if (!file) return { url: null, cloud: false, reused: false };
+      // Primary storage: Cloudflare R2 via the GF Elite media Worker
+      try {
+        const rSlug = toStorageSlug(folderSlug);
+        const rName = String(customFileName || file.name || 'clip.mp4').replace(/[^a-zA-Z0-9._-]+/g, '_');
+        const encPath = (k) => k.split('/').map(encodeURIComponent).join('/');
+        if (Array.isArray(existingNames) && existingNames.length) {
+          const match = existingNames.find(n => n === rName || n.endsWith('-' + rName));
+          if (match) return { url: `${MEDIA_WORKER_URL}/${encPath(rSlug + '/' + match)}`, cloud: true, reused: true };
+        }
+        const ru = Math.random().toString(36).slice(2, 6);
+        const rPath = customFileName
+          ? `${rSlug}/${rName.replace(/(\.[^.]+)$/, `_${ru}$1`)}`
+          : `${rSlug}/${Date.now()}-${ru}-${rName}`;
+        const rType = file.type || (/\.(mov)$/i.test(rName) ? 'video/quicktime' : /\.(png)$/i.test(rName) ? 'image/png' : /\.(jpe?g|heic|webp)$/i.test(rName) ? 'image/jpeg' : 'video/mp4');
+        const rres = await fetch(`${MEDIA_WORKER_URL}/${encPath(rPath)}`, { method: 'PUT', headers: { 'Content-Type': rType }, body: file });
+        if (rres.ok) return { url: `${MEDIA_WORKER_URL}/${encPath(rPath)}`, cloud: true, reused: false };
+        console.warn('R2 upload failed, falling back to Supabase:', rres.status);
+      } catch (err) {
+        console.warn('R2 upload error, falling back to Supabase:', err);
+      }
       try {
         const sb = _sbClient || window._sb;
         if (sb && sb.storage) {
@@ -10222,7 +10252,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.21.5';
+    const APP_VERSION = 'v3.22.0';
     const APP_BUILD_DATE = 'Nov 28, 2026';
     const APP_RELEASE_NOTES = 'Displayed full start–end time slots (e.g. 4:00–4:30 PM) on Coach session cards';
 
