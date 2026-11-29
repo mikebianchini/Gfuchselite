@@ -9487,6 +9487,15 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         </button>`;
     }
 
+    function scrollAppToTop() {
+      const go = () => {
+        try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (_) { window.scrollTo(0, 0); }
+        const sc = document.getElementById('app-main-scroll');
+        if (sc) sc.scrollTop = 0;
+        document.documentElement.scrollTop = 0; document.body.scrollTop = 0;
+      };
+      go(); requestAnimationFrame(go); setTimeout(go, 60);
+    }
     function openSessionNotePage(recapId) {
       const r = state.sessionRecaps.find(x => x.id === recapId);
       if (!r) return;
@@ -9497,7 +9506,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       state.selectedRecapId = recapId;
       state.rosterView = 'note';
       render(false);
-      window.scrollTo({ top: 0, behavior: 'auto' });
+      scrollAppToTop();
     }
 
     function stepSessionNote(recapId, dir = '') {
@@ -9507,7 +9516,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       state.selectedRecapId = recapId;
       state._noteSlide = dir === 'newer' ? 'sn-in-right' : dir === 'older' ? 'sn-in-left' : '';
       render(false);
-      window.scrollTo({ top: 0, behavior: 'auto' });
+      scrollAppToTop();
       setTimeout(() => { state._noteSlide = ''; }, 0);
       try { localStorage.setItem('gfe.noteSwipeHintSeen', '1'); } catch (_) {}
     }
@@ -12924,17 +12933,18 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.48.0';
+    const APP_VERSION = 'v3.48.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T09:30:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T09:48:00-05:00';
     const APP_CHANGELOG = [
       {
-        "version": "v3.48.0",
+        "version": "v3.48.0 – v3.48.1",
         "date": "2026-11-29",
         "title": "Manage Session redesign",
         "items": [
           "Change lesson type, location, price, payment status and method",
-          "Attendance (Scheduled / No-Show / Late Cancel) and length as quick toggles"
+          "Attendance (Scheduled / No-Show / Late Cancel) and length as quick toggles",
+          "Session notes now always open scrolled to the top"
         ]
       },
       {
@@ -13130,7 +13140,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Redesigned Manage Session: lesson type, price, payment and attendance';
+    const APP_RELEASE_NOTES = 'Session notes always open at the top';
 
     function reloadLatestAppVersion() {
       try {
@@ -14995,6 +15005,10 @@ create policy "Allow media delete" on storage.objects
         const wideView = isWideLayout() && state.role === 'coach' && (state.coachTab === 'today' || (state.coachTab === 'athletes' && (state.rosterView === 'detail' || state.rosterView === 'note')));
         root.classList.toggle('root-wide', wideView);
       }
+      // Opening (or switching) a session note always starts at the top
+      const noteKey = state.role === 'coach' && state.coachTab === 'athletes' && state.rosterView === 'note' ? `note:${state.selectedRecapId}` : '';
+      if (noteKey && noteKey !== window._lastNoteKey) scrollAppToTop();
+      window._lastNoteKey = noteKey;
       if (viewKey !== _lastRenderedViewKey && root) {
         _lastRenderedViewKey = viewKey;
         root.classList.remove('view-enter');
