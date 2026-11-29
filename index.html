@@ -1408,6 +1408,14 @@
     html.dark .sc-pay-pend { color: #FCD34D; }
     .sc-edit { display: inline-flex; align-items: center; gap: 5px; padding: 6px 4px; font-size: 13px; font-weight: 800; color: var(--text-muted); cursor: pointer; }
     .sc-edit:hover { color: var(--text-main); }
+
+    .sc-type { margin-left: auto; padding: 4px 10px; border-radius: 9999px; font-size: 12.5px; font-weight: 800; color: var(--text-muted); background: var(--bg-elevated, rgba(1,1,1,0.04)); border: 1px solid var(--border-subtle); white-space: nowrap; }
+    .sc-time { display: inline-flex; align-items: baseline; gap: 8px; flex-wrap: wrap; min-width: 0; }
+    .sc-time-day { align-self: center; padding: 3px 8px; border-radius: 8px; font-size: 12px; font-weight: 800; color: #D5FF5F; background: linear-gradient(155deg, #1B3148 0%, #0F1D2D 100%); }
+    .sc-time-start { font-size: 26px; line-height: 1; font-weight: 800; letter-spacing: -0.03em; color: var(--text-main); font-variant-numeric: tabular-nums; }
+    .sc-time-start small { margin-left: 3px; font-size: 13px; font-weight: 800; letter-spacing: 0.02em; color: var(--text-muted); }
+    .sc-time-end { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
+    .sc-time-end b { padding: 3px 8px; border-radius: 9999px; font-size: 12px; font-weight: 800; color: #D5FF5F; background: linear-gradient(155deg, #1B3148 0%, #14263A 55%, #0F1D2D 100%); }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -5635,12 +5643,19 @@
           <div ${cardClick} class="swipe-card card-interactive relative card-white rounded-[26px] p-4 sm:p-5 space-y-3.5 ${isCanceled ? 'opacity-65' : (s.athleteId ? 'cursor-pointer' : '')}" style="touch-action: pan-y;">
             <!-- Top Row: Time Pill + Meta + Payment Status + Edit -->
             <div class="flex items-center justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-                <span class="obsidian-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[#D5FF5F] text-[13px] font-extrabold tabular-nums shrink-0">
-                  ${uiIcon('clock', 'w-3.5 h-3.5 shrink-0')}
-                  <span>${showDate && s.day ? `${s.day} · ` : ''}${esc(timeRangeLabel)}</span>
-                </span>
-                ${metaBits ? `<span class="text-[13px] font-bold text-[var(--text-muted)] truncate">${esc(metaBits)}</span>` : ''}
+              <div class="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
+                ${(() => {
+                  const m = String(s.time || '').trim().match(/^(\d{1,2}:\d{2})\s*(AM|PM)?/i);
+                  const endPart = String(timeRangeLabel || '').split(/[–-]/)[1] || '';
+                  const durMin = (String(s.duration || '').match(/\d+/) || [])[0];
+                  return m ? `
+                    <span class="sc-time">
+                      ${showDate && s.day ? `<span class="sc-time-day">${esc(s.day)}</span>` : ''}
+                      <span class="sc-time-start">${esc(m[1])}<small>${esc((m[2] || '').toUpperCase())}</small></span>
+                      ${endPart || durMin ? `<span class="sc-time-end">${endPart ? `to ${esc(endPart.trim())}` : ''}${durMin ? `<b>${esc(durMin)} min</b>` : ''}</span>` : ''}
+                    </span>` : `<span class="obsidian-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[#D5FF5F] text-[13px] font-extrabold">${esc(timeRangeLabel || 'Time TBD')}</span>`;
+                })()}
+                ${metaBits ? `<span class="sc-type">${esc(metaBits)}</span>` : ''}
                 ${s.recurrenceGroupId ? `<span title="Recurring standing slot" class="inline-flex items-center justify-center w-6 h-6 rounded-full surface-soft text-[var(--text-muted)]">${uiIcon('repeat', 'w-3 h-3')}</span>` : ''}
               </div>
               ${isAttendanceFlag ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-400/20 text-amber-800 dark:text-amber-300 text-xs font-extrabold shrink-0">${uiIcon('alertTriangle', 'w-3 h-3')} ${esc(s.status)}</span>` : ''}
@@ -12175,9 +12190,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.40.1';
+    const APP_VERSION = 'v3.40.2';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Cleaner session cards: actions, payment and edit at the bottom';
+    const APP_RELEASE_NOTES = 'Bigger, scannable start times on session cards';
 
     function reloadLatestAppVersion() {
       try {
