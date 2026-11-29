@@ -4458,6 +4458,24 @@
       return '16:00';
     }
 
+    function sessionDurationMinutes(durationVal) {
+      if (typeof durationVal === 'number' && Number.isFinite(durationVal)) return Math.round(durationVal);
+      const dStr = String(durationVal || '').trim().toLowerCase();
+      const hm = dStr.match(/(\d+(?:\.\d+)?)\s*h(?:r|our)?s?(?:\s*(\d+)\s*m)?/);
+      const mm = dStr.match(/(\d+)\s*m/);
+      const numOnly = dStr.match(/^(\d+)$/);
+      if (hm) return Math.round(Number(hm[1]) * 60 + (hm[2] ? Number(hm[2]) : 0));
+      if (mm) return Number(mm[1]);
+      if (numOnly) return Number(numOnly[1]);
+      return 0;
+    }
+    function formatDurationShort(durationVal) {
+      const m = sessionDurationMinutes(durationVal);
+      if (!m) return '';
+      if (m < 60) return `${m}m`;
+      const h = Math.floor(m / 60), r = m % 60;
+      return r ? `${h}h ${r}m` : `${h}h`;
+    }
     function formatSessionTimeRange(startTimeStr, durationVal) {
       const raw = String(startTimeStr || '').trim();
       if (!raw) return '';
@@ -5668,7 +5686,7 @@
           <div ${cardClick} class="swipe-card card-interactive relative card-white sc-card ${isCanceled ? 'opacity-65' : (s.athleteId ? 'cursor-pointer' : '')}" style="touch-action: pan-y;">
             ${(() => {
               const m = String(s.time || '').trim().match(/^(\d{1,2}:\d{2})\s*(AM|PM)?/i);
-              const durMin = (String(s.duration || '').match(/\d+/) || [])[0];
+              const durShort = formatDurationShort(Number(s.durationMin) || s.duration);
               const endPart = (String(timeRangeLabel || '').split(/[–-]/)[1] || '').trim();
               const who = isGroupSes ? `${groupLabelHtml(groupInfo, esc)}` : esc(athDisplay);
               const sub = [esc(lessonLabel) + (customFocus ? ` — ${esc(customFocus)}` : ''), metaBits ? esc(metaBits) : ''].filter(Boolean).join(' · ');
@@ -5678,7 +5696,7 @@
                   ${showDate && s.day ? `<span class="sc-when-day">${esc(s.day)}</span>` : ''}
                   <span class="sc-when-time">${m ? esc(m[1]) : '—'}</span>
                   <span class="sc-when-ampm">${m ? esc((m[2] || '').toUpperCase()) : ''}</span>
-                  ${durMin ? `<span class="sc-when-dur">${esc(durMin)}m</span>` : ''}
+                  ${durShort ? `<span class="sc-when-dur">${esc(durShort)}</span>` : ''}
                 </div>
                 <div class="sc-main">
                   <div class="sc-who ${isCanceled ? 'line-through' : ''}">${who}${isGroupSes ? ` <button type="button" onclick="event.stopPropagation(); openRenameGroupModal('${s.id}')" aria-label="Rename group" class="grp-edit">${uiIcon('edit', 'w-3.5 h-3.5')}</button>` : ''}</div>
@@ -9458,7 +9476,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const st = [['tee', 'Tee', r.tee], ['ft', 'Front Toss', r.ft], ['machine', 'Machine', r.machine]].filter(([k, , t]) => t || clips.some(c => c.station === k));
       const drills = st.reduce((n, [, , t]) => n + lines(t).length, 0);
       const ses = rawRecap.sessionId ? (state.sessions || []).find(x => x.id === rawRecap.sessionId) : null;
-      const mins = (String((ses && ses.duration) || '').match(/\d+/) || [])[0];
+      const mins = ses ? (Number(ses.durationMin) || sessionDurationMinutes(ses.duration) || '') : '';
       const stats = [
         mins ? [mins, 'Minutes'] : null,
         st.length ? [st.length, st.length === 1 ? 'Station' : 'Stations'] : null,
@@ -12180,9 +12198,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.41.1';
+    const APP_VERSION = 'v3.41.2';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Lighter blue time block on session cards';
+    const APP_RELEASE_NOTES = 'Session lengths in hours show correctly (1h, 1h 30m)';
 
     function reloadLatestAppVersion() {
       try {
