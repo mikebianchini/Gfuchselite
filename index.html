@@ -1352,6 +1352,8 @@
     .ps-link-note { margin-top: 10px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); line-height: 1.4; }
 
     .sn-header { padding: 0 !important; background: transparent !important; border: 0 !important; box-shadow: none !important; }
+    .sn-nav-top { margin-top: 14px !important; margin-bottom: 0 !important; }
+    .sn-nav-top .sn-nav { padding-top: 12px; padding-bottom: 12px; }
     .sn-hero { position: relative; overflow: hidden; padding: 16px 18px; border-radius: 24px; color: #fff;
       background: radial-gradient(115% 95% at 100% 0%, rgba(213,255,95,0.22) 0%, rgba(213,255,95,0) 50%), radial-gradient(125% 100% at 0% 100%, rgba(122,182,224,0.44) 0%, rgba(122,182,224,0) 62%), linear-gradient(155deg, rgba(16,36,58,0.97) 0%, rgba(11,25,42,0.96) 55%, rgba(20,44,70,0.97) 100%);
       border: 1px solid rgba(170,212,240,0.24); box-shadow: inset 0 1.5px 0 rgba(210,234,252,0.30), 0 18px 40px rgba(10,24,42,0.26); margin-bottom: 14px; }
@@ -8712,7 +8714,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const r = state.sessionRecaps.find(x => x.id === recapId);
       if (!r) return;
       state.selectedRecapId = recapId;
-      state._noteSlide = dir === 'older' ? 'sn-in-right' : dir === 'newer' ? 'sn-in-left' : '';
+      state._noteSlide = dir === 'newer' ? 'sn-in-right' : dir === 'older' ? 'sn-in-left' : '';
       render(false);
       window.scrollTo({ top: 0, behavior: 'auto' });
       setTimeout(() => { state._noteSlide = ''; }, 0);
@@ -9224,10 +9226,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const placedCount = clipsAll.length - clips.length;
       const title = String(r.sessionTitle || 'Session');
       const navCard = (n, dir) => n ? `
-        <button type="button" onclick="stepSessionNote('${n.id}', '${dir}')" class="sn-nav ${dir === 'older' ? 'sn-nav-right' : ''}">
-          <span class="sn-nav-dir">${dir === 'older' ? 'Older ›' : '‹ Newer'}</span>
+        <button type="button" onclick="stepSessionNote('${n.id}', '${dir}')" class="sn-nav ${dir === 'newer' ? 'sn-nav-right' : ''}">
+          <span class="sn-nav-dir">${dir === 'newer' ? 'Next ›' : '‹ Previous'}</span>
           <span class="sn-nav-title">${esc((sessionNoteDateParts(n)?.long) || (n.isDraft ? 'Draft' : n.date || ''))}</span>
-          <span class="sn-nav-sub">${esc(sessionNotePreview(n))}</span>
         </button>` : '<span></span>';
 
       return `
@@ -9240,13 +9241,14 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             <div class="flex items-center gap-2">
               ${list.length > 1 ? `
                 <div class="sn-pager" role="group" aria-label="Move between notes">
-                  <button type="button" ${newer ? `onclick="stepSessionNote('${newer.id}', 'newer')"` : 'disabled'} aria-label="Newer note" class="sn-pager-btn"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 18l-6-6 6-6"/></svg></button>
-                  <span class="sn-counter">${idx + 1} of ${list.length}</span>
-                  <button type="button" ${older ? `onclick="stepSessionNote('${older.id}', 'older')"` : 'disabled'} aria-label="Older note" class="sn-pager-btn"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 18l6-6-6-6"/></svg></button>
+                  <button type="button" ${older ? `onclick="stepSessionNote('${older.id}', 'older')"` : 'disabled'} aria-label="Previous note" class="sn-pager-btn"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 18l-6-6 6-6"/></svg></button>
+                  <span class="sn-counter">${list.length - idx} of ${list.length}</span>
+                  <button type="button" ${newer ? `onclick="stepSessionNote('${newer.id}', 'newer')"` : 'disabled'} aria-label="Next note" class="sn-pager-btn"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 18l6-6-6-6"/></svg></button>
                 </div>` : ''}
             </div>
           </div>
 
+          ${(newer || older) ? `<nav class="sn-nav-wrap sn-nav-top" aria-label="Other session notes">${navCard(older, 'older')}${navCard(newer, 'newer')}</nav>` : ''}
           <header class="sn-header">
             ${(() => {
               const ses = r.sessionId ? state.sessions.find(x => x.id === r.sessionId) : null;
@@ -9316,7 +9318,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           </section>
 
 
-          ${(newer || older) ? `<nav class="sn-nav-wrap" aria-label="Other session notes">${navCard(newer, 'newer')}${navCard(older, 'older')}</nav>
+          ${(newer || older) ? `<nav class="sn-nav-wrap" aria-label="Other session notes">${navCard(older, 'older')}${navCard(newer, 'newer')}</nav>
           ${(() => { try { return localStorage.getItem('gfe.noteSwipeHintSeen') ? '' : `<p class="sn-swipe-hint">Swipe left or right to flip between ${esc(firstName)}’s notes</p>`; } catch (_) { return ''; } })()}` : ''}
         </div>
       `;
@@ -12131,9 +12133,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.39.3';
+    const APP_VERSION = 'v3.39.4';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Athletes menu and note-page name both return to the athletes list';
+    const APP_RELEASE_NOTES = 'Previous / Next note cards at the top of session notes';
 
     function reloadLatestAppVersion() {
       try {
@@ -14243,7 +14245,7 @@ create policy "Allow media delete" on storage.objects
           if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.35) noteCtx.locked = true; else return;
         }
         noteCtx.dx = dx;
-        const has = dx < 0 ? noteCtx.nb.older : noteCtx.nb.newer;
+        const has = dx < 0 ? noteCtx.nb.newer : noteCtx.nb.older;
         const pull = has || dx > 0 ? dx * 0.45 : dx * 0.15; // rubber-band when there's nothing older
         const el = notePage();
         if (el) { el.style.transition = 'none'; el.style.transform = `translate3d(${pull}px,0,0)`; el.style.opacity = String(1 - Math.min(0.35, Math.abs(pull) / 600)); }
@@ -14255,9 +14257,9 @@ create policy "Allow media delete" on storage.objects
         const el = notePage();
         const snapBack = () => { if (el) { el.style.transition = 'transform 0.22s cubic-bezier(0.22,1,0.36,1), opacity 0.22s ease'; el.style.transform = ''; el.style.opacity = ''; } };
         if (!locked || Math.abs(dx) < 70) { snapBack(); return; }
-        if (dx < 0 && nb.older) { vibrateTap(); stepSessionNote(nb.older.id, 'older'); return; }
-        if (dx > 0 && nb.newer) { vibrateTap(); stepSessionNote(nb.newer.id, 'newer'); return; }
-        if (dx > 0 && !nb.newer) { vibrateTap(); snapBack(); navigateBack(); return; }
+        if (dx < 0 && nb.newer) { vibrateTap(); stepSessionNote(nb.newer.id, 'newer'); return; }
+        if (dx > 0 && nb.older) { vibrateTap(); stepSessionNote(nb.older.id, 'older'); return; }
+        if (dx > 0 && !nb.older) { vibrateTap(); snapBack(); navigateBack(); return; }
         snapBack();
       }, { passive: true });
       document.addEventListener('touchcancel', () => { if (noteCtx) { const el = notePage(); if (el) { el.style.transform = ''; el.style.opacity = ''; } noteCtx = null; } }, { passive: true });
