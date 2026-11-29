@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.56.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.56.3' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2076,6 +2076,15 @@
     .od-slim-text { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .od-slim-text b { color: var(--text-main); font-weight: 800; }
     .od-slim-go { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; font-weight: 800; color: var(--text-main); flex-shrink: 0; }
+
+    .hero-od { position: relative; z-index: 1; margin-top: 10px; width: 100%; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 12px 6px 8px; border-radius: 16px; background: rgba(251,191,36,0.14); border: 1px solid rgba(251,191,36,0.35); color: #fff; text-align: left; cursor: pointer; }
+    .hero-od:hover { background: rgba(251,191,36,0.2); }
+    .hero-od-ic { width: 32px; height: 32px; border-radius: 10px; background: #F59E0B; color: #fff; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .hero-od-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+    .hero-od-text b { font-size: 15px; font-weight: 800; color: #FDE68A; }
+    .hero-od-text span { font-size: 12.5px; font-weight: 600; color: rgba(226,236,246,0.8); }
+    .hero-od-go { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; font-weight: 800; color: #fff; flex-shrink: 0; }
+    .hh-left .hero-od { max-width: 460px; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -6691,6 +6700,15 @@
         .sort((a, b) => b.total - a.total || a.oldest.localeCompare(b.oldest));
       return { rows, groups, total: groups.reduce((n, g) => n + g.total, 0) };
     }
+    function renderHeroOverdue() {
+      const { rows, groups, total } = homeOverdueGroups();
+      if (!rows.length) return '';
+      return `<button type="button" onclick="openHomeOverdueSheet()" class="hero-od" aria-label="Review overdue payments">
+        <span class="hero-od-ic">${uiIcon('dollar', 'w-4 h-4')}</span>
+        <span class="hero-od-text"><b>$${total.toLocaleString()} overdue</b><span>${groups.length} ${groups.length === 1 ? 'athlete' : 'athletes'} · ${rows.length} ${rows.length === 1 ? 'session' : 'sessions'}</span></span>
+        <span class="hero-od-go">Review ${uiIcon('chevronRight', 'w-3.5 h-3.5')}</span>
+      </button>`;
+    }
     function renderHomeOverdueCard() {
       const { rows, groups, total } = homeOverdueGroups();
       if (!rows.length) return '';
@@ -6987,8 +7005,8 @@
             const mainIds = sectionOrder.filter(id => id === 'today' || id === 'next7');
             const railIds = sectionOrder.filter(id => id === 'metrics' || id === 'recent');
             const join = (ids) => ids.map(id => sectionHtmlMap[id] || '').filter(Boolean).join('<hr class="section-divider" aria-hidden="true" />');
-            return `<div class="home-2col"><aside class="home-rail space-y-8">${renderHomeOverdueCard()}${join(railIds)}</aside><div class="home-main space-y-8">${join(mainIds)}</div></div>`;
-          })() : `${isReordering ? '' : renderHomeOverdueCard()}${renderedSections}`}
+            return `<div class="home-2col"><aside class="home-rail space-y-8">${join(railIds)}</aside><div class="home-main space-y-8">${join(mainIds)}</div></div>`;
+          })() : renderedSections}
 
           <div class="flex justify-center pt-2 pb-4">
             <button type="button" onclick="toggleHomeReorderMode()" class="inline-flex items-center gap-2 px-4 h-[44px] rounded-full text-[14px] font-extrabold cursor-pointer ${isReordering ? 'bg-[#010101] text-[#D5FF5F] shadow-sm' : 'card-white text-[var(--text-muted)] hover:text-[var(--text-main)]'}">
@@ -7172,6 +7190,7 @@
             <button type="button" onclick="state.schedule.view='week'; setTab('schedule');" class="hm-stat"><b>${next7Count}</b><span>Next 7 days</span></button>
             <button type="button" onclick="(document.getElementById('home-recent-sessions'))?.scrollIntoView({ behavior: 'smooth', block: 'start' })" class="hm-stat"><b>${recentCount}</b><span>Past 7 days</span></button>
           </div>
+          ${renderHeroOverdue()}
         </section>
         <div class="hm-search-wrap">
           <div class="relative">
@@ -7209,6 +7228,7 @@
               ${stat(next7Count, 'Next 7 days', `state.schedule.view='week'; setTab('schedule');`)}
               ${stat(recentCount, 'Past 7 days', `document.getElementById('home-recent-sessions')?.scrollIntoView({ behavior: 'smooth', block: 'start' })`)}
             </div>
+            ${renderHeroOverdue()}
           </div>
           <div class="hh-right">
             <div class="hh-tools">
@@ -13810,10 +13830,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.56.2';
+    const APP_VERSION = 'v3.56.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T14:25:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T14:35:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.56.3", "date": "2026-11-29", "title": "Overdue in the header", "items": ["Overdue payments now live in the Home header under your stats; tap Review for who owes"] },
       { "version": "v3.56.2", "date": "2026-11-29", "title": "Quieter overdue notice", "items": ["Home shows a single slim line ($ overdue · athletes); tap Review for the list"] },
       { "version": "v3.56.1", "date": "2026-11-29", "title": "Book a session = Manage Session", "items": ["Same summary card, grouped sections and segmented controls as Manage Session", "Set price, location, paid status and method while booking", "Fixed: sessions booked as unpaid were counted as paid"] },
       { "version": "v3.56.0", "date": "2026-11-29", "title": "Book a session", "items": ["Reordered to Who → Lesson → When", "Tap a day (Today, Tomorrow, next 5 days) and an open time from your availability; booked times are skipped", "Live summary above the Book button", "Repeat, focus, payment and notify moved under More options"] },
@@ -14053,7 +14074,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Quieter overdue payments notice on Home';
+    const APP_RELEASE_NOTES = 'Overdue payments moved into the Home header';
 
     function reloadLatestAppVersion() {
       try {
