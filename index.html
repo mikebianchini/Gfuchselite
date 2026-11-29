@@ -1723,6 +1723,18 @@
     .dv-badge { flex-shrink: 0; padding: 4px 9px; border-radius: 9999px; font-size: 12px; font-weight: 800; background: #010101; color: #D5FF5F; font-variant-numeric: tabular-nums; }
     .dv-title { display: block; font-size: 13.5px; font-weight: 800; }
     .dv-sub { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    #update-banner { position: fixed; z-index: 90; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 12px); width: min(460px, calc(100% - 24px));
+      display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 20px; color: #fff; animation: ubIn .35s cubic-bezier(.22,1,.36,1);
+      background: linear-gradient(155deg, rgba(27,49,72,0.96) 0%, rgba(15,29,45,0.96) 100%); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border: 1px solid rgba(170,212,240,0.25); box-shadow: inset 0 1px 0 rgba(210,234,252,0.25), 0 16px 40px rgba(10,24,42,0.35); }
+    @keyframes ubIn { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+    .ub-dot { width: 10px; height: 10px; flex-shrink: 0; border-radius: 9999px; background: #D5FF5F; box-shadow: 0 0 0 4px rgba(213,255,95,0.25); }
+    .ub-text { flex: 1; min-width: 0; }
+    .ub-text b { display: block; font-size: 14.5px; font-weight: 800; }
+    .ub-text em { display: block; font-style: normal; font-size: 12.5px; font-weight: 600; color: rgba(214,228,240,0.85); }
+    .ub-btn { height: 38px; padding: 0 16px; border-radius: 12px; background: #D5FF5F; color: #010101; font-size: 14px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
+    .ub-x { width: 32px; height: 32px; flex-shrink: 0; border-radius: 10px; color: rgba(214,228,240,0.8); cursor: pointer; font-size: 13px; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -9499,6 +9511,52 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         </button>`;
     }
 
+
+    // ===== New-version check: tells anyone on an old version to update =====
+    let _latestVersionSeen = null;
+    function compareVersions(a, b) {
+      const pa = String(a || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
+      const pb = String(b || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
+      for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d; }
+      return 0;
+    }
+    async function checkForAppUpdate() {
+      if (location.protocol === 'file:') return;
+      try {
+        const res = await fetch(location.pathname.replace(/[^/]*$/, '') + 'index.html?vcheck=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) return;
+        const txt = await res.text();
+        const m = txt.match(/const APP_VERSION = '([^']+)'/);
+        if (!m) return;
+        const latest = m[1];
+        if (compareVersions(latest, APP_VERSION) > 0) showUpdateBanner(latest);
+      } catch (_) {}
+    }
+    function showUpdateBanner(latest) {
+      _latestVersionSeen = latest;
+      if (document.getElementById('update-banner')) { const v = document.getElementById('update-banner-ver'); if (v) v.textContent = latest; return; }
+      const el = document.createElement('div');
+      el.id = 'update-banner';
+      el.setAttribute('role', 'status');
+      el.innerHTML = `
+        <span class="ub-dot" aria-hidden="true"></span>
+        <span class="ub-text"><b>Update available</b><em>Version <span id="update-banner-ver">${latest}</span> is ready</em></span>
+        <button type="button" class="ub-btn" onclick="applyAppUpdate()">Update</button>
+        <button type="button" class="ub-x" aria-label="Later" onclick="this.closest('#update-banner').remove()">✕</button>`;
+      document.body.appendChild(el);
+      const dv = document.getElementById('drawer-version-sub'); if (dv) dv.textContent = `Update to ${latest} available`;
+    }
+    function applyAppUpdate() {
+      try { if (typeof saveLocalState === 'function') saveLocalState(); } catch (_) {}
+      const v = encodeURIComponent(_latestVersionSeen || Date.now());
+      const base = location.pathname + '?v=' + v + location.hash;
+      location.replace(base);
+    }
+    setTimeout(checkForAppUpdate, 4000);
+    setInterval(checkForAppUpdate, 3 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForAppUpdate(); });
+    window.addEventListener('focus', () => checkForAppUpdate());
+
     function scrollAppToTop() {
       const go = () => {
         try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (_) { window.scrollTo(0, 0); }
@@ -12945,10 +13003,19 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.48.3';
+    const APP_VERSION = 'v3.49.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T10:00:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T10:08:00-05:00';
     const APP_CHANGELOG = [
+      {
+        "version": "v3.49.0",
+        "date": "2026-11-29",
+        "title": "Update alerts",
+        "items": [
+          "A banner appears when a newer version is available — tap Update to load it",
+          "Checks when you open the app, return to it, and every few minutes"
+        ]
+      },
       {
         "version": "v3.48.0 – v3.48.3",
         "date": "2026-11-29",
@@ -13153,7 +13220,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Draft notes editor opens at the top';
+    const APP_RELEASE_NOTES = 'Update-available banner when a newer version is out';
 
     function reloadLatestAppVersion() {
       try {
