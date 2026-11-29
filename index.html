@@ -101,7 +101,7 @@
     .modal-sheet-shell {
       display: flex;
       flex-direction: column;
-      max-height: 90dvh;
+      max-height: min(90dvh, calc(var(--vvh, 100dvh) - 12px));
       overflow: hidden;
     }
     .modal-sticky-header {
@@ -815,6 +815,14 @@
       from { opacity: 0; transform: translateY(10px) scale(0.97); }
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
+    /* iOS keyboard open: popup sits directly above the keyboard */
+    #modal-root.modal-kb-open > .modal-surface {
+      max-height: calc(var(--vvh, 100dvh) - 12px) !important;
+    }
+    #modal-root.modal-kb-open .modal-sticky-footer {
+      padding-bottom: 12px;
+    }
+
     #modal-root.flex {
       animation: backdropFade 180ms ease-out both;
     }
@@ -10342,9 +10350,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.25.0';
+    const APP_VERSION = 'v3.25.1';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Cleaner At a Glance tiles on iPhone: aligned numbers, one-line labels, unit hints';
+    const APP_RELEASE_NOTES = 'Popups (like Add Drill) now stay above the iPhone keyboard; cleaner At a Glance tiles';
 
     function reloadLatestAppVersion() {
       try {
@@ -12612,7 +12620,33 @@ create policy "Allow media delete" on storage.objects
         } catch (_) {}
       };
 
+      // Keep popups (#modal-root) inside the visible area so the iOS keyboard never covers them
+      const modalRoot = document.getElementById('modal-root');
+      const syncModalForViewport = () => {
+        if (!modalRoot) return;
+        const vv = window.visualViewport;
+        if (window.innerWidth >= 1024 || !vv || vv.height < 200) {
+          modalRoot.style.top = '';
+          modalRoot.style.height = '';
+          modalRoot.style.bottom = '';
+          modalRoot.style.removeProperty('--vvh');
+          modalRoot.classList.remove('modal-kb-open');
+          return;
+        }
+        const h = Math.round(vv.height);
+        modalRoot.style.top = `${Math.round(vv.offsetTop || 0)}px`;
+        modalRoot.style.height = `${h}px`;
+        modalRoot.style.bottom = 'auto';
+        modalRoot.style.setProperty('--vvh', `${h}px`);
+        modalRoot.classList.toggle('modal-kb-open', h < window.innerHeight * 0.82);
+      };
+      const keepModalFieldVisible = (el) => {
+        if (!el || !modalRoot || !modalRoot.contains(el)) return;
+        try { el.scrollIntoView({ block: 'nearest' }); } catch (_) {}
+      };
+
       const syncDockForViewport = () => {
+        syncModalForViewport();
         if (typeof window === 'undefined' || window.innerWidth >= 1024) {
           setKeyboardHidden(false);
           if (shell) {
@@ -12648,6 +12682,7 @@ create policy "Allow media delete" on storage.objects
           setTimeout(() => {
             syncDockForViewport();
             scrollFocusedFieldIntoView(e.target);
+            keepModalFieldVisible(e.target);
           }, 300);
         }
       }, { passive: true });
