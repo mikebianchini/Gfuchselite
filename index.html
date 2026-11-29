@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.55.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.56.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2027,6 +2027,44 @@
       .st-foot .sc-pay svg, .st-chip svg { display: none; }
       .st-edit { width: 26px; height: 26px; }
     }
+
+    /* ---- Book a session sheet ---- */
+    .as-group { display: flex; flex-direction: column; gap: 8px; }
+    .as-cap { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+    .as-cap > span { display: inline-flex; align-items: center; gap: 6px; }
+    .as-link { font-size: 13px; font-weight: 800; letter-spacing: 0; text-transform: none; color: var(--text-main); cursor: pointer; padding: 6px 4px; }
+    .as-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--glass-bg, rgba(255,255,255,0.6)); border: 1px solid var(--border-subtle); }
+    .as-seg-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; border-radius: 11px; font-size: 14px; font-weight: 700; color: var(--text-muted); cursor: pointer; }
+    .as-seg-btn.is-on { background: #010101; color: #fff; font-weight: 800; }
+    html.dark .as-seg-btn.is-on { background: #fff; color: #010101; }
+    .as-picker > div { border-radius: 16px !important; box-shadow: none !important; }
+    .as-input { width: 100%; height: 48px; padding: 0 14px; border-radius: 14px; font-size: 15px; font-weight: 700; background: var(--ad-card, rgba(255,255,255,0.9)); border: 1px solid var(--border-subtle); }
+    .as-days { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+    .as-days::-webkit-scrollbar { display: none; }
+    .as-day { flex: 0 0 auto; min-width: 58px; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border-radius: 14px; background: var(--ad-card, rgba(255,255,255,0.9)); border: 1px solid var(--border-subtle); cursor: pointer; }
+    .as-day span { font-size: 11.5px; font-weight: 700; color: var(--text-muted); }
+    .as-day b { font-size: 17px; font-weight: 800; line-height: 1.1; }
+    .as-day.is-on { background: #010101; border-color: #010101; color: #fff; }
+    .as-day.is-on span { color: #D5FF5F; }
+    .as-when { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 8px; }
+    .as-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .as-field > span { font-size: 12.5px; font-weight: 700; color: var(--text-muted); }
+    .as-field input, .as-field select { width: 100%; min-width: 0; height: 46px; padding: 0 10px; border-radius: 12px; font-size: 15px; font-weight: 700; background: var(--ad-card, rgba(255,255,255,0.9)); border: 1px solid var(--border-subtle); }
+    .as-slots-cap { font-size: 12.5px; font-weight: 700; color: var(--text-muted); margin-top: 2px; }
+    .as-slots-cap:empty { display: none; }
+    .as-slots { display: flex; flex-wrap: wrap; gap: 6px; }
+    .as-slots:empty { display: none; }
+    .as-slot { height: 36px; padding: 0 12px; border-radius: 9999px; font-size: 13.5px; font-weight: 800; background: var(--ad-card, rgba(255,255,255,0.9)); border: 1px solid var(--border-subtle); cursor: pointer; }
+    .as-slot:hover { border-color: #010101; }
+    .as-slot.is-on { background: #D5FF5F; border-color: #D5FF5F; color: #010101; }
+    .as-opts { border-radius: 16px; border: 1px solid var(--border-subtle); background: var(--glass-bg, rgba(255,255,255,0.6)); overflow: hidden; }
+    .as-opts > summary { padding: 12px 14px !important; }
+    .as-opts-chev { display: inline-flex; color: var(--text-muted); transition: transform .2s ease; }
+    .as-opts[open] .as-opts-chev { transform: rotate(180deg); }
+    .as-summary { display: flex; flex-direction: column; padding: 10px 14px; border-radius: 14px; background: rgba(1,1,1,0.04); border: 1px solid var(--border-subtle); }
+    html.dark .as-summary { background: rgba(255,255,255,0.05); }
+    .as-summary b { font-size: 15px; font-weight: 800; }
+    .as-summary span { font-size: 13px; font-weight: 600; color: var(--text-muted); }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -13243,72 +13281,67 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const activeAthletes = state.athletes.filter(a => !a.archived);
       const hasAthletes = activeAthletes.length > 0;
       const isGroupLesson = isGroupLessonType(defaultLesson);
+      const firstSlot = addSessionSlots(defaultDate, defaultDur)[0] || '16:00';
+      const today = getTodayIsoEst();
+      const dayChips = Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(today + 'T12:00:00'); d.setDate(d.getDate() + i);
+        const iso = d.toISOString().slice(0, 10);
+        return [iso, i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-US', { weekday: 'short' }), d.getDate()];
+      });
 
       const bodyHtml = `
         <input type="hidden" name="athleteSelectionMode" value="${isGroupLesson ? 'group' : 'single'}" />
 
-        <div>
-          <div class="flex items-center justify-between mb-1.5">
-            <label class="text-[13px] font-bold">Lesson *</label>
-            <button type="button" onclick="closeModal(); openClassTypeModal(null);" class="text-[13px] font-extrabold text-slate-700 dark:text-[#9AC0D6] hover:underline cursor-pointer">+ New Lesson</button>
+        <section class="as-group">
+          <div class="as-cap"><span>${uiIcon('users', 'w-3.5 h-3.5')} Who</span>
+            ${hasAthletes ? `<button type="button" onclick="closeModal(); openAddAthleteModal(null);" class="as-link">+ New athlete</button>` : ''}
           </div>
-          <select name="eventTypeId" onchange="syncSessionDurationFromLesson(this)" class="w-full px-3.5">
-            ${state.cal.eventTypes.map(t => `<option value="${t.id}" ${defaultLesson?.id === t.id ? 'selected' : ''}>${t.title} (${t.durationLabel} • ${formatDualPrice(t)})</option>`).join('')}
+          ${hasAthletes ? `
+            <div class="as-seg" role="tablist">
+              <button id="sched-mode-btn-single" type="button" onclick="toggleScheduleAthleteMode('single'); updateAddSessionSummary()" class="as-seg-btn ${!isGroupLesson ? 'is-on' : ''}">${uiIcon('user', 'w-4 h-4')} One athlete</button>
+              <button id="sched-mode-btn-group" type="button" onclick="toggleScheduleAthleteMode('group'); updateAddSessionSummary()" class="as-seg-btn ${isGroupLesson ? 'is-on' : ''}">${uiIcon('users', 'w-4 h-4')} Group</button>
+            </div>
+            <div id="sched-single-ath-wrap" class="as-picker ${isGroupLesson ? 'hidden' : ''}">
+              ${renderSearchableAthletePicker({ id: 'sched-ath', inputName: 'athleteId', allowOpenSession: true, placeholder: 'Search athletes…', onSelectFn: 'updateAddSessionSummary' })}
+            </div>
+            <div id="sched-group-ath-wrap" class="as-picker ${isGroupLesson ? '' : 'hidden'}">
+              ${renderMultiAthletePicker({ id: 'sched-group-ath', inputName: 'groupAthleteIds', placeholder: 'Search athletes to add…' })}
+            </div>
+          ` : `
+            <input name="newAthleteName" class="as-input" placeholder="Athlete name (optional), e.g. Kylie Morgan" oninput="updateAddSessionSummary()" />
+          `}
+        </section>
+
+        <section class="as-group">
+          <div class="as-cap"><span>${uiIcon('target', 'w-3.5 h-3.5')} Lesson</span>
+            <button type="button" onclick="closeModal(); openClassTypeModal(null);" class="as-link">+ New lesson</button>
+          </div>
+          <select name="eventTypeId" onchange="syncSessionDurationFromLesson(this); refreshAddSessionSlots(); updateAddSessionSummary()" class="as-input as-select">
+            ${state.cal.eventTypes.map(t => `<option value="${t.id}" ${defaultLesson?.id === t.id ? 'selected' : ''}>${t.title} · ${t.durationLabel} · ${formatDualPrice(t)}</option>`).join('')}
           </select>
-        </div>
+        </section>
 
-        <div class="grid grid-cols-3 gap-2.5 items-end">
-          <div>
-            <label class="block text-[13px] font-bold mb-1.5">Date *</label>
-            <input name="date" type="date" value="${defaultDate}" class="w-full px-2.5" required />
+        <section class="as-group">
+          <div class="as-cap"><span>${uiIcon('calendar', 'w-3.5 h-3.5')} When</span></div>
+          <div class="as-days" id="as-days">
+            ${dayChips.map(([iso, label, num]) => `<button type="button" data-iso="${iso}" onclick="pickAddSessionDate('${iso}')" class="as-day ${iso === defaultDate ? 'is-on' : ''}"><span>${label}</span><b>${num}</b></button>`).join('')}
           </div>
-          <div>
-            <label class="block text-[13px] font-bold mb-1.5">Start (EST) *</label>
-            <input name="time" type="time" value="16:00" class="w-full px-2.5" required />
+          <div class="as-when">
+            <label class="as-field"><span>Date</span><input name="date" type="date" value="${defaultDate}" required onchange="pickAddSessionDate(this.value, true)" /></label>
+            <label class="as-field"><span>Start</span><input name="time" type="time" value="${firstSlot}" required oninput="markAddSessionSlot(); updateAddSessionSummary()" /></label>
+            <label class="as-field"><span>Length</span><select name="durationMin" onchange="refreshAddSessionSlots(); updateAddSessionSummary()">${durations.map(m => `<option value="${m}" ${defaultDur === m ? 'selected' : ''}>${m} min</option>`).join('')}</select></label>
           </div>
-          <div>
-            <label class="block text-[13px] font-bold mb-1.5">Length *</label>
-            <select name="durationMin" class="w-full px-2.5">
-              ${durations.map(m => `<option value="${m}" ${defaultDur === m ? 'selected' : ''}>${m} min</option>`).join('')}
-            </select>
-          </div>
-        </div>
+          <div class="as-slots-cap" id="as-slots-cap"></div>
+          <div class="as-slots" id="as-slots"></div>
+        </section>
 
-        ${hasAthletes ? `
-          <div class="space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <label class="text-[13px] font-bold">Athletes</label>
-                <div class="inline-flex p-0.5 rounded-lg bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10">
-                  <button id="sched-mode-btn-single" type="button" onclick="toggleScheduleAthleteMode('single')" class="px-2.5 py-1 rounded-md text-[13px] font-extrabold cursor-pointer transition ${!isGroupLesson ? 'bg-white dark:bg-[#D5FF5F] text-slate-900 dark:text-[#010101] shadow-xs' : 'text-slate-600 dark:text-slate-300'}">Single</button>
-                  <button id="sched-mode-btn-group" type="button" onclick="toggleScheduleAthleteMode('group')" class="px-2.5 py-1 rounded-md text-[13px] font-extrabold cursor-pointer transition ${isGroupLesson ? 'bg-white dark:bg-[#D5FF5F] text-slate-900 dark:text-[#010101] shadow-xs' : 'text-slate-600 dark:text-slate-300'}">Group</button>
-                </div>
-              </div>
-              <button type="button" onclick="closeModal(); openAddAthleteModal(null);" class="text-[13px] font-extrabold text-slate-700 dark:text-[#9AC0D6] hover:underline cursor-pointer">+ New Athlete</button>
-            </div>
-
-            <div id="sched-single-ath-wrap" class="${isGroupLesson ? 'hidden' : ''}">
-              ${renderSearchableAthletePicker({ id: 'sched-ath', inputName: 'athleteId', allowOpenSession: true, placeholder: 'Search by last or first name…' })}
-            </div>
-
-            <div id="sched-group-ath-wrap" class="${isGroupLesson ? '' : 'hidden'}">
-              ${renderMultiAthletePicker({ id: 'sched-group-ath', inputName: 'groupAthleteIds', placeholder: 'Search by last or first name to add…' })}
-            </div>
-          </div>
-        ` : `
-          <div>
-            <label class="block text-[13px] font-bold mb-1.5">Athlete Name <span class="font-normal text-slate-500">(optional)</span></label>
-            <input name="newAthleteName" class="w-full px-3.5" placeholder="e.g., Kylie Morgan" />
-          </div>
-        `}
-
-        <details class="rounded-2xl border border-slate-200 dark:border-white/15 bg-slate-50/70 dark:bg-white/[0.03] overflow-hidden">
+        <details class="as-opts">
           <summary class="px-3.5 py-3 flex items-center justify-between gap-2 cursor-pointer select-none list-none">
             <div class="min-w-0">
-              <div class="text-[13px] font-extrabold text-slate-900 dark:text-white">Session Options</div>
+              <div class="text-[14px] font-extrabold">More options</div>
               <div id="sched-options-summary" class="text-[13px] text-slate-500 dark:text-slate-400 truncate mt-0.5">One-time • Pending • Notify ✓</div>
             </div>
-            <span class="text-[13px] font-bold text-slate-500 dark:text-slate-400 shrink-0">Edit ▾</span>
+            <span class="as-opts-chev">${uiIcon('chevronDown', 'w-4 h-4')}</span>
           </summary>
           <div class="px-3.5 pb-3.5 pt-2 border-t border-slate-200 dark:border-white/10 space-y-3">
             <div>
@@ -13357,18 +13390,101 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       `;
 
       const footerHtml = `
-        <button type="submit" class="w-full h-12 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer shadow-md hover:brightness-95 transition">
-          Save Session to Schedule
-        </button>
+        <div class="w-full space-y-2.5">
+          <div class="as-summary" id="as-summary"></div>
+          <button type="submit" class="w-full h-12 rounded-2xl bg-[#D5FF5F] text-[#010101] text-[15px] font-extrabold cursor-pointer shadow-md hover:brightness-95 transition">Book session</button>
+        </div>
       `;
 
       openSheetModal({
-        title: 'Schedule Session',
-        subtitle: 'Single, recurring standing slot, or small group',
+        title: 'Book a session',
+        subtitle: '',
         formOnsubmit: 'submitQuickAddSession(event)',
         bodyHtml,
         footerHtml
       });
+      setTimeout(() => {
+        refreshAddSessionSlots();
+        updateAddSessionSummary();
+        const form = document.querySelector('#modal-root form');
+        if (form && !form._asBound) { form._asBound = true; form.addEventListener('change', () => updateAddSessionSummary()); form.addEventListener('click', () => setTimeout(updateAddSessionSummary, 0)); }
+      }, 0);
+    }
+    function addSessionSlots(iso, durMin) {
+      const eff = getEffectiveDayAvailability(iso);
+      if (!eff || eff.off || !eff.blocks.length) return [];
+      const toMin = (hm) => { const [h, m] = String(hm || '0:0').split(':').map(Number); return h * 60 + (m || 0); };
+      const busy = (getSessionsForIso(iso) || []).filter(x => x.status !== 'Canceled').map(x => {
+        const st = toMin(parseTime12To24(x.time) || '00:00');
+        return [st, st + (Number(x.durationMin) || sessionDurationMinutes(x.duration) || 60)];
+      });
+      const now = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'America/New_York' });
+      const nowMin = iso === getTodayIsoEst() ? toMin(now) : -1;
+      const out = [];
+      eff.blocks.forEach(b => {
+        for (let t = toMin(b.start); t + durMin <= toMin(b.end); t += 30) {
+          if (t <= nowMin) continue;
+          if (busy.some(([a, z]) => t < z && t + durMin > a)) continue;
+          out.push(`${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`);
+        }
+      });
+      return out;
+    }
+    function refreshAddSessionSlots() {
+      const f = document.querySelector('#modal-root form');
+      const box = document.getElementById('as-slots');
+      const cap = document.getElementById('as-slots-cap');
+      if (!f || !box) return;
+      const iso = f.date.value;
+      const slots = addSessionSlots(iso, Number(f.durationMin.value) || 60);
+      const eff = getEffectiveDayAvailability(iso);
+      cap.textContent = slots.length ? `Open times · ${fmtAvailSummary(eff)}` : (eff.off ? 'Day off — any time still works' : 'No open times left — pick any time');
+      box.innerHTML = slots.slice(0, 12).map(t => `<button type="button" data-t="${t}" onclick="pickAddSessionTime('${t}')" class="as-slot">${fmt24To12Short(t).replace(/([ap])$/, ' $1m').toUpperCase()}</button>`).join('');
+      markAddSessionSlot();
+    }
+    function pickAddSessionDate(iso, fromInput) {
+      const f = document.querySelector('#modal-root form');
+      if (!f || !iso) return;
+      if (!fromInput) f.date.value = iso;
+      document.querySelectorAll('#as-days .as-day').forEach(b => b.classList.toggle('is-on', b.dataset.iso === iso));
+      const slots = addSessionSlots(iso, Number(f.durationMin.value) || 60);
+      if (slots.length && !slots.includes(f.time.value)) f.time.value = slots[0];
+      refreshAddSessionSlots();
+      updateAddSessionSummary();
+    }
+    function pickAddSessionTime(t) {
+      const f = document.querySelector('#modal-root form');
+      if (!f) return;
+      f.time.value = t;
+      markAddSessionSlot();
+      updateAddSessionSummary();
+    }
+    function markAddSessionSlot() {
+      const f = document.querySelector('#modal-root form');
+      if (!f) return;
+      document.querySelectorAll('#as-slots .as-slot').forEach(b => b.classList.toggle('is-on', b.dataset.t === f.time.value));
+    }
+    function updateAddSessionSummary() {
+      const f = document.querySelector('#modal-root form');
+      const el = document.getElementById('as-summary');
+      if (!f || !el) return;
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const mode = f.athleteSelectionMode?.value || 'single';
+      let who = '';
+      if (mode === 'group') {
+        const ids = Array.from(f.querySelectorAll('input[name="groupAthleteIds"]')).map(x => x.value).filter(Boolean);
+        const names = ids.map(id => state.athletes.find(a => a.id === id)?.name?.split(' ')[0]).filter(Boolean);
+        who = names.length ? `Group · ${names.join(', ')}` : 'Group · add athletes';
+      } else {
+        const id = f.athleteId?.value;
+        who = id ? (state.athletes.find(a => a.id === id)?.name || 'Athlete') : (f.newAthleteName?.value.trim() || 'Open session');
+      }
+      const evt = state.cal.eventTypes.find(t => t.id === f.eventTypeId?.value);
+      const iso = f.date?.value;
+      const dLabel = iso ? new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : '';
+      const tLabel = f.time?.value ? fmt24To12Short(f.time.value).replace(/([ap])$/, ' $1m').toUpperCase() : '';
+      const repeat = f.repeatMode?.value && f.repeatMode.value !== 'none' ? f.repeatMode.options[f.repeatMode.selectedIndex].text : '';
+      el.innerHTML = `<b>${esc(who)}</b><span>${esc([evt?.title, `${dLabel}${tLabel ? ' at ' + tLabel : ''}`, `${f.durationMin?.value || ''} min`, evt ? formatDualPrice(evt) : ''].filter(Boolean).join(' · '))}${repeat ? ` · ${esc(repeat)}` : ''}</span>`;
     }
 
     function toggleScheduleAthleteMode(mode) {
@@ -13384,6 +13500,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const activeCls = ['bg-white', 'dark:bg-[#D5FF5F]', 'text-slate-900', 'dark:text-[#010101]', 'shadow-xs'];
       const idleCls = ['text-slate-600', 'dark:text-slate-300'];
       if (btnSingle && btnGroup) {
+        btnSingle.classList.toggle('is-on', !isGroup); btnGroup.classList.toggle('is-on', isGroup);
+        if (btnSingle.classList.contains('as-seg-btn')) return;
         activeCls.forEach(c => { btnSingle.classList.toggle(c, !isGroup); btnGroup.classList.toggle(c, isGroup); });
         idleCls.forEach(c => { btnSingle.classList.toggle(c, isGroup); btnGroup.classList.toggle(c, !isGroup); });
       }
@@ -13663,10 +13781,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.55.1';
+    const APP_VERSION = 'v3.56.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T13:30:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T13:55:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.56.0", "date": "2026-11-29", "title": "Book a session", "items": ["Reordered to Who → Lesson → When", "Tap a day (Today, Tomorrow, next 5 days) and an open time from your availability; booked times are skipped", "Live summary above the Book button", "Repeat, focus, payment and notify moved under More options"] },
       { "version": "v3.55.1", "date": "2026-11-29", "title": "Payment sheet fix", "items": ["Fixed overlapping session text in payment sheets and cards on desktop"] },
       { "version": "v3.55.0", "date": "2026-11-29", "title": "Home overdue + Schedule tiles", "items": ["Home shows Overdue payments by athlete with total owed and days overdue; tap to settle", "Schedule session tiles: bigger time and length, athlete, lesson and place, payment status, recap status, edit button", "Compact + Session / Hours buttons on each day"] },
       { "version": "v3.54.0", "date": "2026-11-29", "title": "Overdue notice on private links", "items": ["An athlete’s private recap link shows a Payment overdue card listing unpaid past sessions", "Pay online button uses your Clover Pay Link from Settings", "Links update when you mark payments, and refresh once a day"] },
@@ -13903,7 +14022,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Fix overlapping text in payment sheets on desktop';
+    const APP_RELEASE_NOTES = 'New Book a session sheet with day picker and open times';
 
     function reloadLatestAppVersion() {
       try {
