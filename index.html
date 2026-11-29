@@ -1264,6 +1264,10 @@
     .theme-icon-btn { width: 38px; height: 38px; flex-shrink: 0; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--text-main); background: var(--glass-soft); border: 1px solid var(--glass-border); box-shadow: inset 0 1px 0 rgba(255,255,255,0.55); transition: transform 120ms ease; }
     .theme-icon-btn:active { transform: scale(0.92); }
     html.dark .theme-icon-btn { color: #D5FF5F; box-shadow: inset 0 1px 0 rgba(255,255,255,0.14); }
+
+    .grp-edit { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; margin-left: 4px; vertical-align: middle; border-radius: 9999px; background: var(--glass-soft); border: 1px solid var(--glass-border); color: var(--text-muted); cursor: pointer; }
+    .grp-edit:hover { color: var(--text-main); }
+    .grp-edit-sm { width: 22px; height: 22px; margin-left: 2px; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -5122,15 +5126,113 @@
 
 
     // Group sessions are labeled "Group" — never by the first player's name
+    function getSavedGroupNames() {
+      if (!Array.isArray(state.cal.groupNames)) state.cal.groupNames = [];
+      return state.cal.groupNames;
+    }
+    function groupRosterKey(ids) {
+      return (ids || []).filter(Boolean).slice().sort().join('|');
+    }
     function getSessionGroupInfo(sessionOrId) {
       const ses = typeof sessionOrId === 'string' ? state.sessions.find(x => x.id === sessionOrId) : sessionOrId;
-      if (!ses) return { isGroup: false, count: 0, names: [] };
+      if (!ses) return { isGroup: false, count: 0, names: [], name: 'Group', ids: [] };
       const ids = Array.isArray(ses.athleteIds) ? ses.athleteIds.filter(Boolean) : [];
       const names = ids.length
         ? ids.map(id => (state.athletes.find(a => a.id === id) || {}).name).filter(Boolean)
         : (Array.isArray(ses.athletes) ? ses.athletes.filter(Boolean) : []);
       const count = Math.max(ids.length, names.length);
-      return { isGroup: count > 1 || /group|clinic|team/i.test(String(ses.type || '')) && count > 1, count, names };
+      let name = (ses.groupName || '').trim();
+      if (!name && ids.length > 1) {
+        const key = groupRosterKey(ids);
+        const match = getSavedGroupNames().find(g => g.rosterKey && g.rosterKey === key);
+        if (match) name = match.name;
+      }
+      return { isGroup: count > 1, count, names, ids, name: name || 'Group', custom: Boolean(name) };
+    }
+    function groupLabelHtml(info, esc) {
+      const e = esc || ((v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'));
+      return `${e(info.name)} <span class="text-[15px] font-bold text-[var(--text-muted)]">· ${info.count} athletes</span>`;
+    }
+    function openRenameGroupModal(sessionId) {
+      const ses = state.sessions.find(x => x.id === sessionId);
+      if (!ses) return;
+      const info = getSessionGroupInfo(ses);
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const saved = getSavedGroupNames().slice().sort((a, b) => (b.lastUsedAt || 0) - (a.lastUsedAt || 0));
+      const seriesCount = ses.recurrenceGroupId ? state.sessions.filter(x => x.recurrenceGroupId === ses.recurrenceGroupId && x.status !== 'Canceled').length : 0;
+      openSheetModal({
+        eyebrow: 'Group Name',
+        title: info.custom ? `Rename “${esc(info.name)}”` : 'Name this group',
+        subtitle: esc(info.names.join(', ')),
+        formOnsubmit: `saveGroupName(event, '${ses.id}')`,
+        bodyHtml: `
+          <div>
+            <label class="block text-[13px] font-bold mb-1.5">Group name</label>
+            <input name="gName" maxlength="32" value="${esc(info.custom ? info.name : '')}" placeholder="e.g., Tuesday Hitters, 12U Catchers" class="w-full px-3.5 text-[16px]" autocomplete="off" autofocus />
+          </div>
+          ${saved.length ? `
+            <div>
+              <div class="text-[13px] font-bold mb-2">Your group names <span class="font-semibold text-[var(--text-muted)]">tap to reuse</span></div>
+              <div class="ap-chips">${saved.map(g => `<button type="button" onclick="this.form.gName.value=this.dataset.name; this.form.gName.focus();" data-name="${esc(g.name)}" class="ap-chip ap-chip-btn"><span>${esc(g.name)}${g.rosterKey && g.rosterKey === groupRosterKey(info.ids) ? ' ✓' : ''}</span></button>`).join('')}</div>
+            </div>` : ''}
+          <div class="rc-group">
+            <label class="rc-row">
+              <span class="min-w-0"><span class="block text-[15px] font-bold">Remember for these athletes</span><span class="block text-[12.5px] text-[var(--text-muted)]">Future sessions with this exact group get the name automatically</span></span>
+              <input type="checkbox" name="gRemember" class="sr-only rc-input" checked />
+              <span class="rc-switch" aria-hidden="true"><span></span></span>
+            </label>
+            ${seriesCount > 1 ? `
+            <label class="rc-row">
+              <span class="min-w-0"><span class="block text-[15px] font-bold">Apply to the whole series</span><span class="block text-[12.5px] text-[var(--text-muted)]">${seriesCount} recurring sessions</span></span>
+              <input type="checkbox" name="gSeries" class="sr-only rc-input" checked />
+              <span class="rc-switch" aria-hidden="true"><span></span></span>
+            </label>` : ''}
+          </div>
+        `,
+        footerHtml: `<div class="grid ${info.custom ? 'grid-cols-[auto_1fr]' : 'grid-cols-1'} gap-2">
+          ${info.custom ? `<button type="button" onclick="clearGroupName('${ses.id}')" class="px-5 h-[52px] rounded-2xl surface-soft text-[15px] font-extrabold cursor-pointer">Use “Group”</button>` : ''}
+          <button type="submit" class="ap-save">Save Name</button>
+        </div>`
+      });
+    }
+    function saveGroupName(e, sessionId) {
+      e.preventDefault();
+      const ses = state.sessions.find(x => x.id === sessionId);
+      if (!ses) return;
+      const f = e.target;
+      const name = (f.gName?.value || '').trim().slice(0, 32);
+      if (!name) { clearGroupName(sessionId); return; }
+      const targets = f.gSeries?.checked && ses.recurrenceGroupId
+        ? state.sessions.filter(x => x.recurrenceGroupId === ses.recurrenceGroupId)
+        : [ses];
+      targets.forEach(x => { x.groupName = name; x._modifiedAt = Date.now(); });
+      const list = getSavedGroupNames();
+      const ids = Array.isArray(ses.athleteIds) ? ses.athleteIds.filter(Boolean) : [];
+      const key = f.gRemember?.checked && ids.length > 1 ? groupRosterKey(ids) : '';
+      if (key) list.forEach(g => { if (g.rosterKey === key && g.name.toLowerCase() !== name.toLowerCase()) g.rosterKey = ''; });
+      let entry = list.find(g => g.name.toLowerCase() === name.toLowerCase());
+      if (!entry) { entry = { id: 'grp-' + Date.now(), name, createdAt: Date.now() }; list.push(entry); }
+      entry.name = name;
+      entry.lastUsedAt = Date.now();
+      if (key) { entry.rosterKey = key; entry.athleteIds = ids.slice(); }
+      if (typeof saveLocalState === 'function') saveLocalState();
+      if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
+      closeModal();
+      render(false);
+      showToast(targets.length > 1 ? `Named ${targets.length} sessions “${name}”` : `Group named “${name}”`);
+    }
+    function clearGroupName(sessionId) {
+      const ses = state.sessions.find(x => x.id === sessionId);
+      if (!ses) return;
+      ses.groupName = '';
+      ses._modifiedAt = Date.now();
+      const key = groupRosterKey(ses.athleteIds || []);
+      getSavedGroupNames().forEach(g => { if (g.rosterKey === key) g.rosterKey = ''; });
+      if (typeof saveLocalState === 'function') saveLocalState();
+      if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
+      closeModal();
+      render(false);
+      showToast('Using “Group”');
     }
 
     function renderCoachSessionRow(s, showDate = false) {
@@ -5203,7 +5305,7 @@
                 ${isGroupSes ? uiIcon('users', 'w-5 h-5') : (initials ? esc(initials) : uiIcon('softball', 'w-5 h-5'))}
               </div>
               <div class="min-w-0 flex-1">
-                <div class="text-[18px] font-extrabold tracking-tight leading-snug text-[var(--text-main)] truncate ${isCanceled ? 'line-through' : ''}">${isGroupSes ? `Group <span class="text-[15px] font-bold text-[var(--text-muted)]">· ${groupInfo.count} athletes</span>` : esc(athDisplay)}</div>
+                <div class="text-[18px] font-extrabold tracking-tight leading-snug text-[var(--text-main)] truncate ${isCanceled ? 'line-through' : ''}">${isGroupSes ? `${groupLabelHtml(groupInfo, esc)} <button type="button" onclick="event.stopPropagation(); openRenameGroupModal('${s.id}')" aria-label="Rename group" class="grp-edit">${uiIcon('edit', 'w-3.5 h-3.5')}</button>` : esc(athDisplay)}</div>
                 ${isGroupSes ? `<div class="text-[13.5px] font-semibold text-[var(--text-muted)] truncate">${esc(groupInfo.names.join(', '))}</div>` : ''}
                 <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[14px] font-medium text-[var(--text-muted)]">
                   <span class="truncate">${esc(lessonLabel)}${customFocus ? ` — ${esc(customFocus)}` : ''}</span>
@@ -8329,7 +8431,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       thread.messages.push({
         from: 'coach',
         time: 'Just now',
-        text: `${r.sessionId && getSessionGroupInfo(r.sessionId).isGroup ? 'Group Session Notes' : `Session Notes for ${ath.name.split(' ')[0]}`}:\n${formatRecapPlainText(r)}${clipCount ? `\n${clipCount} video clip${clipCount === 1 ? '' : 's'} on ${ath.name.split(' ')[0]}’s page` : ''}`
+        text: `${r.sessionId && getSessionGroupInfo(r.sessionId).isGroup ? `${getSessionGroupInfo(r.sessionId).custom ? getSessionGroupInfo(r.sessionId).name + ' — ' : 'Group '}Session Notes` : `Session Notes for ${ath.name.split(' ')[0]}`}:\n${formatRecapPlainText(r)}${clipCount ? `\n${clipCount} video clip${clipCount === 1 ? '' : 's'} on ${ath.name.split(' ')[0]}’s page` : ''}`
       });
       thread._modifiedAt = Date.now();
       r.sentTo = `${parentKey} (App message)`;
@@ -8369,16 +8471,16 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     function getSessionNoteShareInfo(r) {
       const ath = state.athletes.find(a => a.id === r.athleteId) || {};
       const grp = r.sessionId ? getSessionGroupInfo(r.sessionId) : { isGroup: false };
-      const first = grp.isGroup ? 'Group' : String(ath.name || 'Athlete').split(' ')[0];
+      const first = grp.isGroup ? grp.name : String(ath.name || 'Athlete').split(' ')[0];
       const parentName = ath.parentName || '';
       const parentFirst = parentName ? parentName.split(' ')[0] : '';
       const when = (sessionNoteDateParts(r)?.long) || r.date || 'today';
-      const text = `${grp.isGroup ? 'Group Session Notes' : `Session Notes for ${first}`} — ${when}\n\n${formatRecapPlainText(r)}`;
+      const text = `${grp.isGroup ? (grp.custom ? `${grp.name} — Session Notes` : 'Group Session Notes') : `Session Notes for ${first}`} — ${when}\n\n${formatRecapPlainText(r)}`;
       return {
         ath, first, parentName, parentFirst,
         phone: String(ath.parentPhone || ath.playerPhone || '').replace(/[^\d+]/g, ''),
         email: ath.parentEmail || ath.playerEmail || '',
-        subject: grp.isGroup ? `Group Session Notes — ${when}` : `Session Notes — ${first} — ${when}`,
+        subject: grp.isGroup ? `${grp.custom ? `${grp.name} — ` : 'Group '}Session Notes — ${when}` : `Session Notes — ${first} — ${when}`,
         text
       };
     }
@@ -8601,7 +8703,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           </div>
 
           <header class="sn-header">
-            <div class="sn-eyebrow">${r.sessionId && getSessionGroupInfo(r.sessionId).isGroup ? `Group · ${getSessionGroupInfo(r.sessionId).count} athletes` : esc(sel.name)} · ${r.isDraft ? 'Draft' : 'Published Note'}</div>
+            <div class="sn-eyebrow">${r.sessionId && getSessionGroupInfo(r.sessionId).isGroup ? `${esc(getSessionGroupInfo(r.sessionId).name)} · ${getSessionGroupInfo(r.sessionId).count} athletes <button type="button" onclick="openRenameGroupModal('${r.sessionId}')" aria-label="Rename group" class="grp-edit grp-edit-sm">${uiIcon('edit', 'w-3 h-3')}</button>` : esc(sel.name)} · ${r.isDraft ? 'Draft' : 'Published Note'}</div>
             <h1 class="sn-title">${dp ? esc(dp.long) : esc(r.date || (r.isDraft ? 'Draft note' : 'Session note'))}</h1>
             <div class="sn-subtitle">${esc(title)}</div>
             <div class="ad-pills justify-start mt-3">
@@ -9683,7 +9785,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               <div class="w-12 h-12 rounded-2xl bg-[#010101] text-[#D5FF5F] font-extrabold text-[15px] flex items-center justify-center shrink-0">${groupAthletes.length > 1 ? uiIcon('users', 'w-5 h-5') : escHtml(ath.initials || String(ath.name || 'A').split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase())}</div>
               <div class="min-w-0 flex-1">
                 <div class="text-[13px] font-bold text-[#4E6075] dark:text-[#9AC0D6]">Session Notes Studio</div>
-                <h1 class="text-[22px] sm:text-2xl font-extrabold tracking-tight truncate">${groupAthletes.length > 1 ? `Group <span class="text-[15px] font-bold text-[var(--text-muted)]">(${groupAthletes.length} athletes)</span>` : `${ath.name} ${ath.ageGroup ? `<span class="text-[15px] font-bold text-[var(--text-muted)]">(${ath.ageGroup})</span>` : ''}`}</h1>
+                <h1 class="text-[22px] sm:text-2xl font-extrabold tracking-tight truncate">${groupAthletes.length > 1 ? `${groupLabelHtml(getSessionGroupInfo(ses))} <button type="button" onclick="openRenameGroupModal('${ses.id}')" aria-label="Rename group" class="grp-edit">${uiIcon('edit', 'w-3.5 h-3.5')}</button>` : `${ath.name} ${ath.ageGroup ? `<span class="text-[15px] font-bold text-[var(--text-muted)]">(${ath.ageGroup})</span>` : ''}`}</h1>
               </div>
             </div>
 
@@ -11379,9 +11481,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.32.4';
+    const APP_VERSION = 'v3.33.0';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Menu: coach card at the top, sun/moon icon for light & dark mode';
+    const APP_RELEASE_NOTES = 'Name your groups — rename from the session card, notes editor or note page; saved names are reused automatically';
 
     function reloadLatestAppVersion() {
       try {
@@ -11832,7 +11934,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           calendarSync: state.cal.calendarSync,
           homeSectionOrder: getHomeSectionOrder(),
           eventTypes: state.cal.eventTypes,
-          rosterFilters: Array.isArray(state.cal.rosterFilters) ? state.cal.rosterFilters : []
+          rosterFilters: Array.isArray(state.cal.rosterFilters) ? state.cal.rosterFilters : [],
+          groupNames: Array.isArray(state.cal.groupNames) ? state.cal.groupNames : []
         }
       };
     }
@@ -11893,6 +11996,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         if (data.cal.calendarSync) state.cal.calendarSync = { ...state.cal.calendarSync, ...data.cal.calendarSync };
         if (Array.isArray(data.cal.homeSectionOrder) && data.cal.homeSectionOrder.length) state.cal.homeSectionOrder = data.cal.homeSectionOrder;
         if (Array.isArray(data.cal.rosterFilters)) state.cal.rosterFilters = data.cal.rosterFilters;
+        if (Array.isArray(data.cal.groupNames)) state.cal.groupNames = data.cal.groupNames;
         if (Array.isArray(data.cal.eventTypes) && data.cal.eventTypes.length) state.cal.eventTypes = data.cal.eventTypes;
       }
       if (data._updatedAt) _lastCloudUpdatedAt = data._updatedAt;
@@ -12004,6 +12108,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         }
         if (Array.isArray(cloudData.cal.rosterFilters) && (preferCloud || !Array.isArray(state.cal.rosterFilters) || !state.cal.rosterFilters.length)) {
           state.cal.rosterFilters = cloudData.cal.rosterFilters;
+        }
+        if (Array.isArray(cloudData.cal.groupNames) && (preferCloud || !Array.isArray(state.cal.groupNames) || !state.cal.groupNames.length)) {
+          state.cal.groupNames = cloudData.cal.groupNames;
         }
         if (cloudData.cal.availability) {
           if (preferCloud) {
