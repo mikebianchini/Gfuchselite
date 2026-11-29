@@ -1463,6 +1463,56 @@
     .cl-all { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: 16px; font-size: 14.5px; font-weight: 800; cursor: pointer; background: var(--bg-elevated, rgba(1,1,1,0.035)); border: 1px solid var(--border-subtle); color: var(--text-main); }
     .cl-count { margin-left: 6px; padding: 1px 8px; border-radius: 9999px; font-size: 12px; font-weight: 800; background: rgba(1,1,1,0.07); color: var(--text-muted); }
     html.dark .cl-count { background: rgba(255,255,255,0.1); }
+
+    /* ===== Desktop: bottom liquid-glass dock + slide-over menu (sidebar retired) ===== */
+    @media (min-width: 1024px) {
+      #desktop-sidebar { display: none !important; }
+      #app-main-scroll { padding-bottom: 128px !important; }
+      #mobile-bottom-dock-wrap {
+        position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+        width: min(600px, calc(100% - 48px)); z-index: 40;
+        display: flex; align-items: center; gap: 12px; pointer-events: none;
+      }
+      #mobile-bottom-nav, #mobile-menu-pill {
+        position: relative; pointer-events: auto; border-radius: 9999px !important;
+        background: linear-gradient(180deg, rgba(255,255,255,0.62) 0%, rgba(255,255,255,0.38) 52%, rgba(242,248,252,0.48) 100%) !important;
+        backdrop-filter: blur(28px) saturate(210%) brightness(1.04) !important;
+        -webkit-backdrop-filter: blur(28px) saturate(210%) brightness(1.04) !important;
+        border: 1px solid rgba(255,255,255,0.82) !important;
+        box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.94), inset 0 -1px 1px rgba(15,23,42,0.08), 0 16px 40px rgba(15,23,42,0.16), 0 2px 8px rgba(15,23,42,0.07) !important;
+      }
+      #mobile-bottom-nav { flex: 1 1 auto; min-width: 0; padding: 6px 8px !important; }
+      #mobile-bottom-nav button { min-height: 52px !important; }
+      #mobile-menu-pill {
+        width: 64px; height: 64px; flex: 0 0 64px; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 2px; color: var(--text-main); cursor: pointer;
+        transition: transform .15s ease;
+      }
+      #mobile-menu-pill:hover { transform: translateY(-1px); }
+      #mobile-menu-pill:active { transform: scale(0.95); }
+      html.dark #mobile-bottom-nav, html.dark #mobile-menu-pill {
+        background: linear-gradient(180deg, rgba(44,54,70,0.60) 0%, rgba(22,28,38,0.44) 55%, rgba(16,20,28,0.54) 100%) !important;
+        border: 1px solid rgba(255,255,255,0.22) !important;
+        box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.28), inset 0 -1px 1px rgba(0,0,0,0.45), 0 16px 40px rgba(0,0,0,0.55), 0 2px 8px rgba(0,0,0,0.32) !important;
+      }
+      #mobile-bottom-nav .dock-tab-active { background: rgba(1,1,1,0.08); box-shadow: inset 0 1px 0 rgba(255,255,255,0.78); }
+      html.dark #mobile-bottom-nav .dock-tab-active { background: rgba(255,255,255,0.14); box-shadow: inset 0 1px 0 rgba(255,255,255,0.24); }
+      #mobile-drawer-panel { width: 380px !important; max-width: 92vw !important; height: calc(100% - 32px) !important; margin: 16px; border-radius: 30px !important; padding-top: 1.5rem !important; padding-bottom: 1.5rem !important; }
+    }
+    /* Menu panel uses the Settings-header mist glass */
+    #mobile-drawer-panel {
+      background:
+        linear-gradient(180deg, rgba(255,255,255,0.46) 0%, rgba(255,255,255,0) 34%),
+        var(--glass-mist) !important;
+      backdrop-filter: blur(36px) saturate(210%) brightness(1.03) !important;
+      -webkit-backdrop-filter: blur(36px) saturate(210%) brightness(1.03) !important;
+      border: 1px solid var(--glass-border) !important;
+      box-shadow: var(--glass-specular), -18px 0 48px rgba(15,23,42,0.18) !important;
+    }
+    html.dark #mobile-drawer-panel {
+      background: linear-gradient(180deg, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0) 34%), var(--glass-mist) !important;
+      box-shadow: var(--glass-specular), -20px 0 52px rgba(0,0,0,0.55) !important;
+    }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -1546,7 +1596,7 @@
     </aside>
 
     <!-- Mobile Full-Menu Slide-Over Drawer (Slides Smoothly from Right) -->
-    <div id="mobile-drawer" onclick="if (event.target === this) closeMobileDrawer();" class="lg:hidden fixed inset-0 z-50 hidden flex justify-end modal-backdrop">
+    <div id="mobile-drawer" onclick="if (event.target === this) closeMobileDrawer();" class="fixed inset-0 z-50 hidden flex justify-end modal-backdrop">
       <div id="mobile-drawer-panel" class="glass-dock w-80 max-w-[86vw] h-full rounded-l-[28px] p-5 flex flex-col justify-between overflow-y-auto shadow-2xl" style="padding-top: calc(env(safe-area-inset-top, 0px) + 1.25rem); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1.25rem);">
         <div class="space-y-5">
           <div class="flex items-center justify-between gap-2">
@@ -1585,12 +1635,12 @@
     </div>
 
     <!-- Main Workspace (Internal Scroll Container on Mobile App Shell) -->
-    <main id="app-main-scroll" class="flex-1 lg:pl-80 mobile-main-safe lg:pb-10 overflow-x-clip">
+    <main id="app-main-scroll" class="flex-1 mobile-main-safe overflow-x-clip">
       <div id="app-root" class="max-w-5xl mx-auto px-6 sm:px-7 lg:px-8 pt-3 pb-12 sm:py-7 space-y-4 sm:space-y-5"></div>
     </main>
 
     <!-- Mobile Bottom Toolbar (Split Apple Liquid Glass Pills — Tabs + Separate Menu Orb) -->
-    <div id="mobile-bottom-dock-wrap" class="lg:hidden">
+    <div id="mobile-bottom-dock-wrap">
       <nav id="mobile-bottom-nav" aria-label="Primary navigation" class="glass-dock rounded-[28px] px-2 py-1.5 flex items-center justify-around gap-1"></nav>
       <button id="mobile-menu-pill" type="button" onclick="openMobileDrawer()" aria-label="Open full menu"></button>
     </div>
@@ -6039,7 +6089,7 @@
           <div class="coach-section-frame rounded-[32px] p-4 sm:p-5 space-y-4">
             <div class="flex items-center justify-between gap-3 px-0.5">
               <div class="flex items-center gap-3 min-w-0">
-                <span class="lg:hidden w-11 h-11 rounded-2xl bg-[#010101] text-[#D5FF5F] ring-1 ring-black/10 dark:ring-[#D5FF5F]/25 shadow-sm flex items-center justify-center shrink-0 p-2">
+                <span class="w-11 h-11 rounded-2xl bg-[#010101] text-[#D5FF5F] ring-1 ring-black/10 dark:ring-[#D5FF5F]/25 shadow-sm flex items-center justify-center shrink-0 p-2">
                   <svg class="w-full h-full" viewBox="14 42 168 168" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                     <polygon fill="currentColor" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/>
                     <polygon fill="currentColor" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/>
@@ -12222,10 +12272,19 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.42.1';
+    const APP_VERSION = 'v3.43.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T01:18:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T01:30:00-05:00';
     const APP_CHANGELOG = [
+      {
+        "version": "v3.43.0",
+        "date": "2026-11-29",
+        "title": "Desktop bottom menu",
+        "items": [
+          "Desktop uses the same liquid-glass bottom dock as iPhone",
+          "Full menu slides in from the menu button, styled like the Settings header"
+        ]
+      },
       {
         "version": "v3.42.1",
         "date": "2026-11-29",
@@ -12353,7 +12412,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Compact change log: latest update + See all';
+    const APP_RELEASE_NOTES = 'Desktop bottom dock with slide-over menu';
 
     function reloadLatestAppVersion() {
       try {
