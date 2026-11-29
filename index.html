@@ -1384,6 +1384,14 @@
     .cn-card { background: linear-gradient(135deg, rgba(213,255,95,0.22), rgba(213,255,95,0.06)), var(--glass-bg, rgba(255,255,255,0.7)); border: 1px solid rgba(160,210,40,0.40); }
 
     .obsidian-chip { background: linear-gradient(155deg, #1B3148 0%, #14263A 55%, #0F1D2D 100%); box-shadow: inset 0 1px 0 rgba(170,212,240,0.22), 0 1px 3px rgba(10,24,42,0.25); border: 1px solid rgba(120,165,205,0.22); }
+
+    .prev-ses .sn-hero { margin-bottom: 12px; }
+    .prev-ses .sn-body { font-size: 14px; }
+    .prev-open { margin-top: 12px; width: 100%; height: 48px; border-radius: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 800; cursor: pointer; background: var(--glass-bg, rgba(255,255,255,0.7)); border: 1px solid var(--border-subtle, rgba(15,23,42,0.1)); }
+    .prev-older { margin-top: 14px; }
+    .prev-older-cap { font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); margin: 0 4px 6px; }
+    .prev-older-row { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: 14px; font-size: 14px; cursor: pointer; background: var(--glass-bg, rgba(255,255,255,0.7)); border: 1px solid var(--border-subtle, rgba(15,23,42,0.1)); }
+    .prev-older-row + .prev-older-row { margin-top: 6px; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -5038,7 +5046,7 @@
       openModal(`
         <div class="flex items-start justify-between gap-2">
           <div>
-            <div class="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#4E6075] dark:text-[#9AC0D6]">${uiIcon('history', 'w-3.5 h-3.5')} Previous Sessions</div>
+            <div class="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#4E6075] dark:text-[#9AC0D6]">${uiIcon('history', 'w-3.5 h-3.5')} Last Session</div>
             <h3 class="font-extrabold text-base mt-0.5">${esc(ath.name)} ${ath.ageGroup ? `<span class="text-[13px] font-bold text-[var(--text-muted)]">(${esc(ath.ageGroup)})</span>` : ''}</h3>
           </div>
           <button type="button" onclick="closeModal()" aria-label="Close" class="w-9 h-9 rounded-full surface-soft text-xs font-bold cursor-pointer">✕</button>
@@ -5051,17 +5059,21 @@
           </div>
         ` : ''}
 
-        <div class="space-y-3 text-[13px]">
-          ${recaps.length ? recaps.map(r => `
-            <div class="surface-soft rounded-2xl p-3.5 space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-extrabold">${esc(r.date)} • ${esc(r.sessionTitle || 'Session')}</span>
-                ${r.clips?.length || r.videoUrl ? `<button type="button" onclick="openRecapViewerModal('${r.id}', 0)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full card-white text-xs font-extrabold cursor-pointer">${uiIcon('video', 'w-3 h-3')} Watch Clip</button>` : ''}
-              </div>
-              ${renderRecapTemplateBody(r, true)}
-            </div>
-          `).join('') : `<div class="surface-soft rounded-2xl p-5 text-center text-[var(--text-muted)]">No previous session notes yet for ${esc(ath.name.split(' ')[0])}.</div>`}
-        </div>
+        ${recaps.length ? `
+          <div class="prev-ses">
+            ${renderNoteHeroHtml(recaps[0], ath, String(ath.name || '').split(' ')[0], String(recaps[0].sessionTitle || 'Session'))}
+            <div class="sn-body sn-sectioned">${renderSessionSummaryHtml(recaps[0])}${renderRecapTemplateBody(recaps[0], true, { stationClips: true })}</div>
+            <button type="button" onclick="closeModal(); jumpToAthlete('${ath.id}'); openSessionNotePage('${recaps[0].id}');" class="prev-open">Open full session notes ${uiIcon('chevronRight', 'w-4 h-4')}</button>
+            ${recaps.length > 1 ? `
+              <div class="prev-older">
+                <div class="prev-older-cap">Earlier sessions</div>
+                ${recaps.slice(1).map(o => `
+                  <button type="button" onclick="closeModal(); jumpToAthlete('${ath.id}'); openSessionNotePage('${o.id}');" class="prev-older-row">
+                    <span class="font-extrabold">${esc(sessionNoteDmy(o) || o.date || '')}</span>
+                    <span class="text-[var(--text-muted)]">${uiIcon('chevronRight', 'w-4 h-4')}</span>
+                  </button>`).join('')}
+              </div>` : ''}
+          </div>` : `<div class="surface-soft rounded-2xl p-5 text-center text-[13px] text-[var(--text-muted)]">No previous session notes yet for ${esc(ath.name.split(' ')[0])}.</div>`}
 
         <div class="grid grid-cols-2 gap-2 pt-1">
           <button type="button" onclick="closeModal(); jumpToAthlete('${ath.id}');" class="py-3 rounded-2xl surface-soft text-[13px] font-extrabold cursor-pointer">Full Profile</button>
@@ -5666,7 +5678,7 @@
               <div class="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
                 ${isGroupSes ? `<span class="text-[13px] font-bold text-[var(--text-muted)] inline-flex items-center gap-1.5">${uiIcon('users', 'w-3.5 h-3.5')} Group session</span>` : `<button type="button" onclick="event.stopPropagation(); openPreviousSessionsModal('${s.athleteId}', '${s.id}')" class="min-h-[38px] px-3.5 py-1.5 rounded-xl surface-soft text-[13px] font-bold cursor-pointer hover:border-[#010101] inline-flex items-center gap-1.5">${uiIcon('history', 'w-3.5 h-3.5')} Last Session</button>`}
                 <span class="inline-flex items-center gap-1.5 text-[14px] font-extrabold text-[#0B121B] dark:text-[#D5FF5F]">
-                  ${noteStarted ? '<span class="w-2 h-2 rounded-full bg-[#9ED11E] shrink-0"></span><span>Notes Started</span>' : '<span>Session Notes</span>'}
+                  <span>Session Notes</span>
                   ${uiIcon('chevronRight', 'w-4 h-4')}
                 </span>
               </div>
@@ -9223,6 +9235,34 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       showToast(r.isDraft ? 'Draft discarded' : 'Session note deleted');
     }
 
+
+    function renderNoteHeroHtml(r, sel, firstName, title) {
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const dp = sessionNoteDateParts(r);
+              const ses = r.sessionId ? state.sessions.find(x => x.id === r.sessionId) : null;
+              const grp = r.sessionId ? getSessionGroupInfo(r.sessionId) : { isGroup: false };
+              const timeRange = ses && ses.time ? formatSessionTimeRange(ses.time, ses.duration) : '';
+              const dur = ses && ses.duration && !String(timeRange).includes(String(ses.duration)) ? String(ses.duration) : '';
+              const whoLine = grp.isGroup ? `${esc(grp.name)} · ${grp.count} athletes <button type="button" onclick="openRenameGroupModal('${r.sessionId}')" aria-label="Rename group" class="grp-edit grp-edit-sm">${uiIcon('edit', 'w-3 h-3')}</button>` : esc(sel.name);
+              const infoRows = [ses && ses.location ? ['pin', ses.location] : null, ses && ses.type ? ['users', ses.type] : null].filter(Boolean);
+              return `
+              <div class="sn-hero">
+                <svg class="sn-hero-mark" viewBox="14 42 168 168" fill="none" aria-hidden="true"><polygon fill="currentColor" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="currentColor" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/></svg>
+                <div class="sn-hero-top">
+                  <span class="sn-hero-eyebrow">Session Notes</span>
+                  ${r.isDraft
+                    ? `<span class="sn-hero-status is-draft">${uiIcon('lock', 'w-3 h-3')} ${r.editingFromPublished ? `Editing · ${esc(firstName)} sees “Coach is updating”` : `Draft · hidden from ${esc(firstName)}`}</span>`
+                    : `<span class="sn-hero-status is-live">${uiIcon('eye', 'w-3 h-3')} Published${isRecentlyUpdatedNote(r) ? ' · Updated' : ''}</span>`}
+                </div>
+                <h1 class="sn-hero-title">${dp ? esc(dp.long) : esc(r.date || (r.isDraft ? 'Draft note' : 'Session note'))}</h1>
+                ${timeRange ? `<div class="sn-hero-when">${uiIcon('clock', 'w-4 h-4')}<span>${esc(timeRange)}</span>${dur ? `<em>· ${esc(dur)}</em>` : ''}</div>` : ''}
+                <div class="sn-hero-who">${whoLine}</div>
+                ${!ses ? `<div class="sn-hero-sub">${esc(title)}</div>` : ''}
+                ${infoRows.length ? `<div class="sn-hero-infos">${infoRows.map(([ic, t]) => `<div>${uiIcon(ic, 'w-4 h-4')}<span>${esc(t)}</span></div>`).join('')}</div>` : ''}
+                ${(r.tags || []).length ? `<div class="sn-hero-pills">${r.tags.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
+              </div>`;
+    }
+
     function renderSessionNotePage(sel) {
       const r = state.sessionRecaps.find(x => x.id === state.selectedRecapId);
       if (!r || !sel) return '';
@@ -9258,30 +9298,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
 
           ${(newer || older) ? `<nav class="sn-nav-wrap sn-nav-top" aria-label="Other session notes">${navCard(older, 'older')}${navCard(newer, 'newer')}</nav>` : ''}
           <header class="sn-header">
-            ${(() => {
-              const ses = r.sessionId ? state.sessions.find(x => x.id === r.sessionId) : null;
-              const grp = r.sessionId ? getSessionGroupInfo(r.sessionId) : { isGroup: false };
-              const timeRange = ses && ses.time ? formatSessionTimeRange(ses.time, ses.duration) : '';
-              const dur = ses && ses.duration && !String(timeRange).includes(String(ses.duration)) ? String(ses.duration) : '';
-              const whoLine = grp.isGroup ? `${esc(grp.name)} · ${grp.count} athletes <button type="button" onclick="openRenameGroupModal('${r.sessionId}')" aria-label="Rename group" class="grp-edit grp-edit-sm">${uiIcon('edit', 'w-3 h-3')}</button>` : esc(sel.name);
-              const infoRows = [ses && ses.location ? ['pin', ses.location] : null, ses && ses.type ? ['users', ses.type] : null].filter(Boolean);
-              return `
-              <div class="sn-hero">
-                <svg class="sn-hero-mark" viewBox="14 42 168 168" fill="none" aria-hidden="true"><polygon fill="currentColor" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="currentColor" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/></svg>
-                <div class="sn-hero-top">
-                  <span class="sn-hero-eyebrow">Session Notes</span>
-                  ${r.isDraft
-                    ? `<span class="sn-hero-status is-draft">${uiIcon('lock', 'w-3 h-3')} ${r.editingFromPublished ? `Editing · ${esc(firstName)} sees “Coach is updating”` : `Draft · hidden from ${esc(firstName)}`}</span>`
-                    : `<span class="sn-hero-status is-live">${uiIcon('eye', 'w-3 h-3')} Published${isRecentlyUpdatedNote(r) ? ' · Updated' : ''}</span>`}
-                </div>
-                <h1 class="sn-hero-title">${dp ? esc(dp.long) : esc(r.date || (r.isDraft ? 'Draft note' : 'Session note'))}</h1>
-                ${timeRange ? `<div class="sn-hero-when">${uiIcon('clock', 'w-4 h-4')}<span>${esc(timeRange)}</span>${dur ? `<em>· ${esc(dur)}</em>` : ''}</div>` : ''}
-                <div class="sn-hero-who">${whoLine}</div>
-                ${!ses ? `<div class="sn-hero-sub">${esc(title)}</div>` : ''}
-                ${infoRows.length ? `<div class="sn-hero-infos">${infoRows.map(([ic, t]) => `<div>${uiIcon(ic, 'w-4 h-4')}<span>${esc(t)}</span></div>`).join('')}</div>` : ''}
-                ${(r.tags || []).length ? `<div class="sn-hero-pills">${r.tags.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
-              </div>`;
-            })()}
+            ${renderNoteHeroHtml(r, sel, firstName, title)}
             ${r.isDraft ? `
               <button type="button" onclick="openPublishShareSheet('${r.id}', 'publish')" class="sn-continue">${uiIcon('send', 'w-4 h-4')} ${wasNotePublished(r) ? 'Re-publish' : 'Publish'} to ${esc(firstName)}</button>
               <p class="sn-hint">You’ll choose how to share it next — nothing is sent unless you pick an option.</p>` : `
@@ -12141,9 +12158,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.39.9';
+    const APP_VERSION = 'v3.40.0';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Obsidian blue for session time pills and All 7 filter';
+    const APP_RELEASE_NOTES = 'Last Session sheet matches the session notes page; Notes Started label removed';
 
     function reloadLatestAppVersion() {
       try {
