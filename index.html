@@ -10623,7 +10623,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       state.coachTab = 'recap';
       closeModal();
       render();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      scrollAppToTop();
     }
 
     function readRecapComposerDraft() {
@@ -12945,18 +12945,18 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.48.2';
+    const APP_VERSION = 'v3.48.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T09:55:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T10:00:00-05:00';
     const APP_CHANGELOG = [
       {
-        "version": "v3.48.0 – v3.48.2",
+        "version": "v3.48.0 – v3.48.3",
         "date": "2026-11-29",
         "title": "Manage Session redesign",
         "items": [
           "Change lesson type, location, price, payment status and method",
           "Attendance (Scheduled / No-Show / Late Cancel) and length as quick toggles",
-          "Session notes now always open scrolled to the top",
+          "Session notes and the draft editor always open scrolled to the top",
           "Version number and What’s New at the bottom of the menu"
         ]
       },
@@ -13153,7 +13153,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Version number in the menu';
+    const APP_RELEASE_NOTES = 'Draft notes editor opens at the top';
 
     function reloadLatestAppVersion() {
       try {
@@ -15021,7 +15021,9 @@ create policy "Allow media delete" on storage.objects
         root.classList.toggle('root-wide', wideView);
       }
       // Opening (or switching) a session note always starts at the top
-      const noteKey = state.role === 'coach' && state.coachTab === 'athletes' && state.rosterView === 'note' ? `note:${state.selectedRecapId}` : '';
+      const noteKey = state.role !== 'coach' ? ''
+        : state.coachTab === 'athletes' && state.rosterView === 'note' ? `note:${state.selectedRecapId}`
+        : state.coachTab === 'recap' ? `draft:${(typeof _recapEditRecapId !== 'undefined' && _recapEditRecapId) || ''}:${state.selectedAthleteId || ''}` : '';
       if (noteKey && noteKey !== window._lastNoteKey) scrollAppToTop();
       window._lastNoteKey = noteKey;
       if (viewKey !== _lastRenderedViewKey && root) {
