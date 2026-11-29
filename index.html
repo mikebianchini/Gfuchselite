@@ -1154,6 +1154,12 @@
     html.dark .sn-nav-dir { color: #D5FF5F; }
     .sn-nav-title { font-size: 14px; font-weight: 700; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sn-nav-sub { font-size: 12.5px; color: var(--ad-muted); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .sn-toolbar { margin-top: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
+    .sn-tool { height: 44px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 700; color: var(--ad-label); background: var(--ad-card); box-shadow: 0 0 0 1px var(--ad-line); cursor: pointer; }
+    .sn-tool:active { transform: scale(0.97); }
+    .sn-tool-danger { color: #DC2626; }
+    html.dark .sn-tool-danger { color: #F87171; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -7838,8 +7844,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     // SESSION NOTE PAGES — each recap gets its own page (v3.28.0)
     // =========================================================================
     function sessionNoteDateParts(r) {
-      const ts = getRecapSortTimestamp(r);
-      if (!r || r.isDraft || !ts || ts >= Number.MAX_SAFE_INTEGER) return null;
+      if (!r) return null;
+      const ts = getRecapSortTimestamp(r.isDraft ? { ...r, isDraft: false, createdAt: undefined } : r);
+      if (!ts || ts >= Number.MAX_SAFE_INTEGER) return null;
       const d = new Date(ts);
       if (Number.isNaN(d.getTime())) return null;
       return {
@@ -7869,7 +7876,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       return `
         <button type="button" onclick="openSessionNotePage('${r.id}')" class="ad-row ad-row-btn sn-row">
           <span class="sn-date ${r.isDraft ? 'is-draft' : ''}">
-            ${dp ? `<span class="sn-date-mon">${dp.mon}</span><span class="sn-date-day">${dp.day}</span>` : `<span class="sn-date-draft">${uiIcon(r.isDraft ? 'edit' : 'note', 'w-4 h-4')}</span>`}
+            ${dp && !r.isDraft ? `<span class="sn-date-mon">${dp.mon}</span><span class="sn-date-day">${dp.day}</span>` : `<span class="sn-date-draft">${uiIcon(r.isDraft ? 'edit' : 'note', 'w-4 h-4')}</span>`}
           </span>
           <span class="ad-row-value min-w-0">
             <span class="flex items-center gap-1.5 min-w-0">
@@ -7909,6 +7916,105 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
 
+
+    function openEditSessionNoteModal(recapId) {
+      const r = state.sessionRecaps.find(x => x.id === recapId);
+      if (!r) return;
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const field = (name, label, value, rows, hint = '') => `
+        <div>
+          <label class="block text-[13px] font-bold mb-1.5">${label}${hint ? ` <span class="font-semibold text-[var(--text-muted)]">${hint}</span>` : ''}</label>
+          <textarea name="${name}" rows="${rows}" class="w-full px-3.5 py-3 text-[16px] leading-relaxed resize-y">${esc(value || '')}</textarea>
+        </div>`;
+      openSheetModal({
+        eyebrow: 'Edit Session Note',
+        title: (sessionNoteDateParts(r)?.long) || r.date || 'Session note',
+        subtitle: 'Changes save to this note. Nothing is re-sent to the family.',
+        formOnsubmit: `saveEditedSessionNote(event, '${r.id}')`,
+        bodyHtml: `
+          ${field('focus', 'What’s New / Focus', r.focus || r.note, 3)}
+          ${field('warmup', 'Warm Up Routine', r.warmup, 3, 'one per line')}
+          ${field('tee', 'Tee', r.tee, 3, 'one per line')}
+          ${field('ft', 'Front Toss', r.ft, 3, 'one per line')}
+          ${field('machine', 'Machine', r.machine, 3, 'one per line')}
+          ${field('homework', 'Homework', r.homework, 3)}
+          ${field('sessionNotes', 'Session Notes', r.sessionNotes, 3)}
+          <div class="p-3 rounded-2xl bg-amber-400/10 border border-amber-400/30">
+            ${field('privateCoachNote', '🔒 Private Coach Note', r.privateCoachNote, 2, 'never shared')}
+          </div>
+        `,
+        footerHtml: `<button type="submit" class="ap-save">Save Changes</button>`
+      });
+    }
+
+    function saveEditedSessionNote(e, recapId) {
+      e.preventDefault();
+      const r = state.sessionRecaps.find(x => x.id === recapId);
+      if (!r) return;
+      const f = e.target;
+      const v = (n) => (f.elements[n]?.value || '').trim();
+      r.focus = v('focus');
+      r.warmup = v('warmup');
+      r.tee = v('tee');
+      r.ft = v('ft');
+      r.machine = v('machine');
+      r.homework = v('homework');
+      r.sessionNotes = v('sessionNotes');
+      r.privateCoachNote = v('privateCoachNote');
+      r.note = r.focus || r.sessionNotes || r.note || 'Session note';
+      r._modifiedAt = Date.now();
+      if (typeof saveLocalState === 'function') saveLocalState();
+      if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
+      closeModal();
+      render(false);
+      showToast('Note updated');
+    }
+
+    function confirmDeleteSessionNote(recapId) {
+      const r = state.sessionRecaps.find(x => x.id === recapId);
+      if (!r) return;
+      const when = (sessionNoteDateParts(r)?.long) || r.date || 'this session';
+      openDoubleConfirmModal({
+        tag: r.isDraft ? 'Discard Draft' : 'Delete Session Note',
+        title: r.isDraft ? 'Discard this draft?' : `Delete the ${when} note?`,
+        detail: r.isDraft
+          ? 'The unsent draft and its attached clips will be removed.'
+          : 'This removes the note and its clips from the athlete’s history. Messages already sent to the family stay in Messages.',
+        step1Label: r.isDraft ? 'Discard Draft' : 'Continue to Delete',
+        step2Title: 'This can’t be undone',
+        step2Detail: 'Confirm once more to permanently remove this note.',
+        step2Label: r.isDraft ? 'Yes, Discard' : 'Yes, Delete Note',
+        onConfirm: () => deleteSessionNote(recapId)
+      });
+    }
+
+    function deleteSessionNote(recapId) {
+      const r = state.sessionRecaps.find(x => x.id === recapId);
+      if (!r) return;
+      const list = getSortedRecapsForAthlete(r.athleteId, true);
+      const i = list.findIndex(x => x.id === recapId);
+      const next = list[i + 1] || list[i - 1] || null;
+      state.sessionRecaps = state.sessionRecaps.filter(x => x.id !== recapId);
+      if (typeof recordDeletedId === 'function') recordDeletedId('sessionRecaps', recapId);
+      if (r.isDraft) {
+        try {
+          localStorage.removeItem(getRecapDraftStorageKey(r.athleteId, r.sessionId || null));
+          if (!r.sessionId) localStorage.removeItem(getRecapDraftStorageKey(r.athleteId));
+        } catch (_) {}
+      }
+      if (typeof saveLocalState === 'function') saveLocalState();
+      if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
+      closeModal();
+      if (next && state.rosterView === 'note') {
+        state.selectedRecapId = next.id;
+      } else {
+        state.rosterView = 'detail';
+        state.selectedRecapId = null;
+      }
+      render(false);
+      showToast(r.isDraft ? 'Draft discarded' : 'Session note deleted');
+    }
+
     function renderSessionNotePage(sel) {
       const r = state.sessionRecaps.find(x => x.id === state.selectedRecapId);
       if (!r || !sel) return '';
@@ -7937,13 +8043,12 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             </button>
             <div class="flex items-center gap-2">
               ${list.length > 1 ? `<span class="sn-counter">${idx + 1} of ${list.length}</span>` : ''}
-              <button type="button" onclick="copyRecapNote('${r.id}')" class="ad-edit inline-flex items-center gap-1.5" aria-label="Copy note text">${uiIcon('copy', 'w-4 h-4')} Copy</button>
             </div>
           </div>
 
           <header class="sn-header">
-            <div class="sn-eyebrow">${esc(sel.name)} · Session Note</div>
-            <h1 class="sn-title">${dp ? esc(dp.long) : esc(r.isDraft ? 'Draft note' : (r.date || 'Session note'))}</h1>
+            <div class="sn-eyebrow">${esc(sel.name)} · ${r.isDraft ? 'Draft Note' : 'Session Note'}</div>
+            <h1 class="sn-title">${dp ? esc(dp.long) : esc(r.date || (r.isDraft ? 'Draft note' : 'Session note'))}</h1>
             <div class="sn-subtitle">${esc(title)}</div>
             <div class="ad-pills justify-start mt-3">
               ${r.isDraft
@@ -7952,7 +8057,12 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               ${(r.tags || []).map(t => `<span class="ad-pill">${esc(t)}</span>`).join('')}
             </div>
             ${r.isDraft ? `
-              <button type="button" onclick="openSessionRecapModal('${sel.id}', null)" class="sn-continue">${uiIcon('edit', 'w-4 h-4')} Continue editing & send</button>` : ''}
+              <button type="button" onclick="openSessionRecapModal('${sel.id}', ${r.sessionId ? `'${r.sessionId}'` : 'null'})" class="sn-continue">${uiIcon('edit', 'w-4 h-4')} Continue editing & send</button>` : ''}
+            <div class="sn-toolbar">
+              ${r.isDraft ? '' : `<button type="button" onclick="openEditSessionNoteModal('${r.id}')" class="sn-tool">${uiIcon('edit', 'w-4 h-4')}<span>Edit</span></button>`}
+              <button type="button" onclick="copyRecapNote('${r.id}')" class="sn-tool">${uiIcon('copy', 'w-4 h-4')}<span>Copy</span></button>
+              <button type="button" onclick="confirmDeleteSessionNote('${r.id}')" class="sn-tool sn-tool-danger">${uiIcon('trash', 'w-4 h-4')}<span>${r.isDraft ? 'Discard' : 'Delete'}</span></button>
+            </div>
           </header>
 
           <section class="mt-6">
@@ -10684,9 +10794,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.28.0';
+    const APP_VERSION = 'v3.28.1';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Each session note now has its own page; athlete profile lists notes with date, preview & clip count';
+    const APP_RELEASE_NOTES = 'Session notes: edit & delete, dated drafts, Continue editing opens the right draft';
 
     function reloadLatestAppVersion() {
       try {
