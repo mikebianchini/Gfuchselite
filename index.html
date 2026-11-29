@@ -1045,8 +1045,8 @@
     .ap-chip { position: relative; cursor: pointer; -webkit-tap-highlight-color: transparent; }
     .ap-chip span {
       display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 9999px;
-      font-size: 14px; font-weight: 700; color: var(--ap-label); background: var(--ap-bg);
-      box-shadow: inset 0 0 0 1px var(--ap-line); transition: background 140ms ease, color 140ms ease, transform 120ms ease;
+      font-size: 14px; font-weight: 700; color: var(--ap-label, var(--text-main)); background: var(--ap-bg, rgba(120,120,128,0.10));
+      box-shadow: inset 0 0 0 1px var(--ap-line, rgba(60,60,67,0.14)); transition: background 140ms ease, color 140ms ease, transform 120ms ease;
     }
     .ap-chip:active span { transform: scale(0.95); }
     .ap-chip input:checked + span, .ap-chip-btn.is-on span {
@@ -1251,6 +1251,8 @@
     html.dark .sn-sectioned > div > div.bg-\[\#D5FF5F\]\/25 { background: linear-gradient(135deg, rgba(213,255,95,0.16), rgba(213,255,95,0.06)), var(--ad-card) !important; }
     /* private coach note keeps its amber tint */
     .sn-sectioned > div > div.bg-amber-400\/15 { background: rgba(251,191,36,0.14) !important; box-shadow: 0 0 0 1px rgba(251,191,36,0.4) !important; }
+
+    .rc-group { border-radius: 18px; padding: 0 12px; box-shadow: 0 0 0 1px var(--border-subtle); }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -6662,6 +6664,152 @@
       if (box) box.innerHTML = renderRosterRowsHtml();
     }
 
+
+    // ---- Saved roster filters (synced) ----
+    function getRosterSavedFilters() {
+      if (!Array.isArray(state.cal.rosterFilters)) state.cal.rosterFilters = [];
+      return state.cal.rosterFilters;
+    }
+    function escRosterFilterName(v) {
+      return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function athleteMatchesRosterRules(a, rules, ctx = {}) {
+      const r = rules || {};
+      if (Array.isArray(r.ageGroups) && r.ageGroups.length && !r.ageGroups.includes(a.ageGroup)) return false;
+      if (Array.isArray(r.gradYears) && r.gradYears.length && !r.gradYears.map(String).includes(String(a.gradYear || ''))) return false;
+      if (r.lastSeen && r.lastSeen !== 'any') {
+        const d = getAthleteLastSeenInfo(a.id).daysAgo;
+        const has = d !== null && d !== undefined;
+        if (r.lastSeen === 'week' && !(has && d <= 7)) return false;
+        if (r.lastSeen === 'month' && !(has && d <= 30)) return false;
+        if (r.lastSeen === 'stale' && !(has && d > 30)) return false;
+        if (r.lastSeen === 'never' && has) return false;
+      }
+      if (r.hasDraft) {
+        const ids = ctx.draftIds || new Set(state.sessionRecaps.filter(x => x.isDraft).map(x => x.athleteId));
+        if (!ids.has(a.id)) return false;
+      }
+      if (r.unpaid && !(getAthleteUnpaidInfo(a.id).total > 0)) return false;
+      if (r.noWaiver && a.waiverSigned) return false;
+      if (r.text) {
+        const q = String(r.text).trim().toLowerCase();
+        const hay = `${a.name} ${a.firstName || ''} ${a.lastName || ''} ${a.parentName || ''} ${a.position || ''} ${a.ageGroup || ''} ${a.gradYear || ''} ${a.team || ''}`.toLowerCase();
+        if (q && !hay.includes(q)) return false;
+      }
+      return true;
+    }
+    function countRosterFilter(filterId) {
+      const prevF = state.rosterFilter, prevQ = state.rosterSearch;
+      state.rosterFilter = filterId; state.rosterSearch = '';
+      let n = 0;
+      try { n = getFilteredRosterAthletes().length; } finally { state.rosterFilter = prevF; state.rosterSearch = prevQ; }
+      return n;
+    }
+    function readRosterFilterForm(form) {
+      const checked = (name) => [...form.querySelectorAll(`input[name="${name}"]:checked`)].map(i => i.value);
+      return {
+        ageGroups: checked('rfAge'),
+        lastSeen: (form.querySelector('input[name="rfSeen"]:checked') || {}).value || 'any',
+        hasDraft: Boolean(form.elements.rfDraft?.checked),
+        unpaid: Boolean(form.elements.rfUnpaid?.checked),
+        noWaiver: Boolean(form.elements.rfWaiver?.checked),
+        text: (form.elements.rfText?.value || '').trim()
+      };
+    }
+    function updateRosterFilterPreview(form) {
+      const rules = readRosterFilterForm(form);
+      const n = state.athletes.filter(a => !a.archived && athleteMatchesRosterRules(a, rules)).length;
+      const el = document.getElementById('rf-preview-count');
+      if (el) el.textContent = `${n} athlete${n === 1 ? '' : 's'} match`;
+    }
+    function openRosterFilterBuilder(filterId = null) {
+      const existing = filterId ? getRosterSavedFilters().find(x => x.id === filterId) : null;
+      const r = existing ? (existing.rules || {}) : { lastSeen: 'any', text: (state.rosterSearch || '').trim() };
+      const esc = escRosterFilterName;
+      const ages = ['8U', '10U', '12U', '14U', '16U', '18U', 'College'];
+      const seen = [['any', 'Any time'], ['week', 'This week'], ['month', 'Last 30 days'], ['stale', '30+ days ago'], ['never', 'Never']];
+      const chip = (type, name, value, label, on) => `<label class="ap-chip"><input type="${type}" name="${name}" value="${value}" ${on ? 'checked' : ''} class="sr-only" /><span>${label}</span></label>`;
+      const sw = (name, label, hint, on) => `
+        <label class="rc-row">
+          <span class="min-w-0"><span class="block text-[15px] font-bold">${label}</span><span class="block text-[12.5px] text-[var(--text-muted)]">${hint}</span></span>
+          <input type="checkbox" name="${name}" class="sr-only rc-input" ${on ? 'checked' : ''} />
+          <span class="rc-switch" aria-hidden="true"><span></span></span>
+        </label>`;
+      openSheetModal({
+        eyebrow: existing ? 'Edit Saved Filter' : 'New Saved Filter',
+        title: existing ? esc(existing.name) : 'Save a roster filter',
+        subtitle: 'Shows next to Active and Archived with a live athlete count.',
+        formOnsubmit: `saveRosterFilter(event, ${existing ? `'${existing.id}'` : 'null'})`,
+        bodyHtml: `
+          <div>
+            <label class="block text-[13px] font-bold mb-1.5">Filter name *</label>
+            <input name="rfName" required maxlength="28" value="${esc(existing ? existing.name : '')}" placeholder="e.g., Tuesday Hitters, 14U Travel" class="w-full px-3.5 text-[16px]" autocomplete="off" />
+          </div>
+          <div>
+            <div class="text-[13px] font-bold mb-2">Age groups <span class="font-semibold text-[var(--text-muted)]">any if none picked</span></div>
+            <div class="ap-chips">${ages.map(ag => chip('checkbox', 'rfAge', ag, ag, (r.ageGroups || []).includes(ag))).join('')}</div>
+          </div>
+          <div>
+            <div class="text-[13px] font-bold mb-2">Last seen</div>
+            <div class="ap-chips">${seen.map(([v, l]) => chip('radio', 'rfSeen', v, l, (r.lastSeen || 'any') === v)).join('')}</div>
+          </div>
+          <div class="rc-group">
+            ${sw('rfDraft', 'Has draft notes', 'Unpublished notes waiting', r.hasDraft)}
+            ${sw('rfUnpaid', 'Balance due', 'Unpaid sessions', r.unpaid)}
+            ${sw('rfWaiver', 'Missing waiver', 'Waiver not signed yet', r.noWaiver)}
+          </div>
+          <div>
+            <label class="block text-[13px] font-bold mb-1.5">Contains text <span class="font-semibold text-[var(--text-muted)]">name, team, position…</span></label>
+            <input name="rfText" value="${esc(r.text || '')}" placeholder="Optional" class="w-full px-3.5 text-[16px]" autocomplete="off" />
+          </div>
+          <div id="rf-preview-count" class="text-center text-[14px] font-extrabold py-2 rounded-2xl bg-[#D5FF5F]/30 dark:bg-[#D5FF5F]/10"></div>
+        `,
+        footerHtml: existing
+          ? `<div class="grid grid-cols-[auto_1fr] gap-2"><button type="button" onclick="deleteRosterFilter('${existing.id}')" class="px-5 h-[52px] rounded-2xl text-[15px] font-extrabold cursor-pointer text-red-600 dark:text-red-400 surface-soft">Delete</button><button type="submit" class="ap-save">Save Filter</button></div>`
+          : `<button type="submit" class="ap-save">Save Filter</button>`
+      });
+      const form = document.querySelector('#modal-root form');
+      if (form) {
+        form.addEventListener('input', () => updateRosterFilterPreview(form));
+        form.addEventListener('change', () => updateRosterFilterPreview(form));
+        updateRosterFilterPreview(form);
+      }
+    }
+    function saveRosterFilter(e, filterId) {
+      e.preventDefault();
+      const form = e.target;
+      const name = (form.elements.rfName?.value || '').trim();
+      if (!name) return;
+      const rules = readRosterFilterForm(form);
+      const list = getRosterSavedFilters();
+      let id = filterId;
+      if (filterId) {
+        const f = list.find(x => x.id === filterId);
+        if (f) { f.name = name; f.rules = rules; f.updatedAt = Date.now(); }
+      } else {
+        id = 'sf-' + Date.now();
+        list.push({ id, name, rules, createdAt: Date.now() });
+      }
+      state.rosterFilter = id;
+      state.rosterSearch = '';
+      closeModal();
+      if (typeof saveLocalState === 'function') saveLocalState();
+      if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
+      render(false);
+      scrollActiveRosterChipIntoView();
+      showToast(filterId ? `Updated “${name}”` : `Saved “${name}” filter`);
+    }
+    function deleteRosterFilter(filterId) {
+      const f = getRosterSavedFilters().find(x => x.id === filterId);
+      state.cal.rosterFilters = getRosterSavedFilters().filter(x => x.id !== filterId);
+      if (state.rosterFilter === filterId) state.rosterFilter = 'all';
+      closeModal();
+      if (typeof saveLocalState === 'function') saveLocalState();
+      if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
+      render(false);
+      showToast(f ? `Deleted “${f.name}”` : 'Filter deleted');
+    }
+
     function getFilteredRosterAthletes() {
       const q = (state.rosterSearch || '').trim().toLowerCase();
       const f = state.rosterFilter || 'all';
@@ -6676,10 +6824,14 @@
       const col = state.rosterSortCol || 'lastSeen';
       const dir = state.rosterSortDir === 'desc' ? -1 : 1;
 
+      const savedFilter = String(f).startsWith('sf-') ? getRosterSavedFilters().find(x => x.id === f) : null;
       return state.athletes
         .filter(a => {
           const isArchived = Boolean(a.archived);
-          if (f === 'archived') {
+          if (savedFilter) {
+            if (isArchived) return false;
+            if (!athleteMatchesRosterRules(a, savedFilter.rules || {}, { draftIds })) return false;
+          } else if (f === 'archived') {
             if (!isArchived) return false;
           } else {
             if (isArchived) return false;
@@ -6741,8 +6893,8 @@
         }
         return `
           <div class="card-white rounded-[28px] p-8 text-center space-y-2">
-            <div class="text-sm font-extrabold">${state.rosterFilter === 'archived' && !state.rosterSearch ? 'No archived athletes' : `No athletes match "${state.rosterSearch || state.rosterFilter}"`}</div>
-            <p class="text-sm text-[var(--text-muted)]">${state.rosterFilter === 'archived' ? 'Archived athletes appear here with all their session notes and videos preserved.' : 'Try clearing your search or switching age group filters.'}</p>
+            <div class="text-sm font-extrabold">${state.rosterFilter === 'archived' && !state.rosterSearch ? 'No archived athletes' : `No athletes match "${escRosterFilterName(state.rosterSearch || (getRosterSavedFilters().find(x => x.id === state.rosterFilter) || {}).name || state.rosterFilter)}"`}</div>
+            <p class="text-sm text-[var(--text-muted)]">${state.rosterFilter === 'archived' ? 'Archived athletes appear here with all their session notes and videos preserved.' : 'Try clearing your search, picking another filter, or editing this saved filter.'}</p>
             <button onclick="state.rosterSearch=''; state.rosterFilter='all'; render(false);" class="mt-1 px-4 py-2 rounded-full bg-[#010101] text-[#D5FF5F] text-[13px] font-extrabold cursor-pointer">Show All ${activeTotal} Active Athletes</button>
           </div>
         `;
@@ -6907,6 +7059,14 @@
     function setRosterFilter(f) {
       state.rosterFilter = f;
       render(false);
+      scrollActiveRosterChipIntoView();
+    }
+
+    function scrollActiveRosterChipIntoView() {
+      requestAnimationFrame(() => {
+        const chip = [...document.querySelectorAll('.no-scrollbar button')].find(b => b.classList.contains('bg-[#010101]'));
+        if (chip) chip.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+      });
     }
 
     function openCoachAthleteDetail(id) {
@@ -7671,15 +7831,12 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         const activeCount = state.athletes.filter(a => !a.archived).length;
         const archivedCount = state.athletes.filter(a => a.archived).length;
         const draftCount = new Set(state.sessionRecaps.filter(r => r.isDraft).map(r => r.athleteId)).size;
+        const todayCount = countRosterFilter('today');
         const filters = [
           { id: 'all', label: `Active (${activeCount})` },
-          { id: 'today', label: 'Today' },
-          { id: '10U', label: '10U' },
-          { id: '12U', label: '12U' },
-          { id: '14U', label: '14U' },
-          { id: '16U', label: '16U' },
-          { id: '18U', label: '18U' },
+          { id: 'today', label: `Today (${todayCount})` },
           ...(draftCount ? [{ id: 'drafts', label: `Drafts (${draftCount})` }] : []),
+          ...getRosterSavedFilters().map(sf => ({ id: sf.id, label: `${escRosterFilterName(sf.name)} (${countRosterFilter(sf.id)})`, saved: true })),
           { id: 'archived', label: `Archived (${archivedCount})` }
         ];
         const filteredCount = getFilteredRosterAthletes().length;
@@ -7737,8 +7894,10 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                 ${filters.map(f => {
                   const on = state.rosterFilter === f.id;
-                  return `<button onclick="setRosterFilter('${f.id}')" class="px-3 py-1.5 rounded-full text-[13px] font-extrabold whitespace-nowrap shrink-0 cursor-pointer transition ${on ? 'bg-[#010101] text-[#D5FF5F] shadow-sm' : 'card-white text-[var(--text-muted)]'}">${f.label}</button>`;
+                  const click = f.saved && on ? `openRosterFilterBuilder('${f.id}')` : `setRosterFilter('${f.id}')`;
+                  return `<button onclick="${click}" class="px-3 py-1.5 rounded-full text-[13px] font-extrabold whitespace-nowrap shrink-0 cursor-pointer transition inline-flex items-center gap-1 ${on ? 'bg-[#010101] text-[#D5FF5F] shadow-sm' : 'card-white text-[var(--text-muted)]'}">${f.saved ? uiIcon('sliders', 'w-3 h-3') : ''}${f.label}${f.saved && on ? `<span class="ml-0.5 opacity-80">${uiIcon('edit', 'w-3 h-3')}</span>` : ''}</button>`;
                 }).join('')}
+                <button onclick="openRosterFilterBuilder()" class="px-3 py-1.5 rounded-full text-[13px] font-extrabold whitespace-nowrap shrink-0 cursor-pointer border border-dashed border-[var(--border-subtle)] text-[#2E4A66] dark:text-[#D5FF5F]">+ Save Filter</button>
               </div>
             </div>
 
@@ -11190,9 +11349,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.31.2';
+    const APP_VERSION = 'v3.32.0';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Session note page: each section in its own card for easier scanning';
+    const APP_RELEASE_NOTES = 'Athlete roster: saved, named filters with live counts (replaces age group chips)';
 
     function reloadLatestAppVersion() {
       try {
@@ -11642,7 +11801,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           clover: state.cal.clover,
           calendarSync: state.cal.calendarSync,
           homeSectionOrder: getHomeSectionOrder(),
-          eventTypes: state.cal.eventTypes
+          eventTypes: state.cal.eventTypes,
+          rosterFilters: Array.isArray(state.cal.rosterFilters) ? state.cal.rosterFilters : []
         }
       };
     }
@@ -11702,6 +11862,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         if (data.cal.clover) state.cal.clover = { ...state.cal.clover, ...data.cal.clover };
         if (data.cal.calendarSync) state.cal.calendarSync = { ...state.cal.calendarSync, ...data.cal.calendarSync };
         if (Array.isArray(data.cal.homeSectionOrder) && data.cal.homeSectionOrder.length) state.cal.homeSectionOrder = data.cal.homeSectionOrder;
+        if (Array.isArray(data.cal.rosterFilters)) state.cal.rosterFilters = data.cal.rosterFilters;
         if (Array.isArray(data.cal.eventTypes) && data.cal.eventTypes.length) state.cal.eventTypes = data.cal.eventTypes;
       }
       if (data._updatedAt) _lastCloudUpdatedAt = data._updatedAt;
@@ -11810,6 +11971,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         }
         if (Array.isArray(cloudData.cal.homeSectionOrder) && cloudData.cal.homeSectionOrder.length && preferCloud) {
           state.cal.homeSectionOrder = cloudData.cal.homeSectionOrder;
+        }
+        if (Array.isArray(cloudData.cal.rosterFilters) && (preferCloud || !Array.isArray(state.cal.rosterFilters) || !state.cal.rosterFilters.length)) {
+          state.cal.rosterFilters = cloudData.cal.rosterFilters;
         }
         if (cloudData.cal.availability) {
           if (preferCloud) {
