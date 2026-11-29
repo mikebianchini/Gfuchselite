@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.56.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.56.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2068,6 +2068,14 @@
 
     .as-hint { margin-top: 8px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
     .ms-cap .as-link { margin-left: auto; }
+
+    .od-slim { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; margin-bottom: 20px; border-radius: 14px; background: var(--glass-bg, rgba(255,255,255,0.6)); border: 1px solid var(--border-subtle); text-align: left; cursor: pointer; }
+    .od-slim:hover { border-color: rgba(245,158,11,0.5); }
+    .home-rail .od-slim { margin-bottom: 0; }
+    .od-slim-dot { width: 8px; height: 8px; border-radius: 9999px; background: #F59E0B; box-shadow: 0 0 0 3px rgba(245,158,11,0.18); flex-shrink: 0; }
+    .od-slim-text { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .od-slim-text b { color: var(--text-main); font-weight: 800; }
+    .od-slim-go { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; font-weight: 800; color: var(--text-main); flex-shrink: 0; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -6674,29 +6682,35 @@
       return `You have ${strong(`${activeToday.length} sessions today`)}${breakdown}${timeSpan}, kicking off with ${strong(esc(sessionWho(first)))}.${notesTail}`;
     }
 
-    function renderHomeOverdueCard() {
+    function homeOverdueGroups() {
       const today = getTodayIsoEst();
       const rows = getPaymentLedgerCached().filter(r => !r.paid && r.iso && r.iso < today);
-      if (!rows.length) return '';
-      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const by = {};
       rows.forEach(r => { const k = r.athleteId || r.name; (by[k] = by[k] || { r, items: [] }).items.push(r); });
       const groups = Object.values(by).map(g => ({ ...g, total: g.items.reduce((n, x) => n + Number(x.amount || 0), 0), oldest: g.items.map(x => x.iso).sort()[0] }))
         .sort((a, b) => b.total - a.total || a.oldest.localeCompare(b.oldest));
-      const total = groups.reduce((n, g) => n + g.total, 0);
+      return { rows, groups, total: groups.reduce((n, g) => n + g.total, 0) };
+    }
+    function renderHomeOverdueCard() {
+      const { rows, groups, total } = homeOverdueGroups();
+      if (!rows.length) return '';
+      return `<button type="button" onclick="openHomeOverdueSheet()" class="od-slim" aria-label="Overdue payments">
+        <span class="od-slim-dot"></span>
+        <span class="od-slim-text"><b>$${total.toLocaleString()} overdue</b> · ${groups.length} ${groups.length === 1 ? 'athlete' : 'athletes'}</span>
+        <span class="od-slim-go">Review ${uiIcon('chevronRight', 'w-3.5 h-3.5')}</span>
+      </button>`;
+    }
+    function openHomeOverdueSheet() {
+      const { rows, groups, total } = homeOverdueGroups();
+      if (!rows.length) return;
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const today = getTodayIsoEst();
       const days = (iso) => Math.max(1, Math.round((new Date(today + 'T12:00:00') - new Date(iso + 'T12:00:00')) / 86400000));
-      const show = groups.slice(0, 4);
-      return `<section class="od-home" aria-label="Overdue payments">
-        <div class="od-home-head">
-          <span class="od-home-ic">${uiIcon('alertTriangle', 'w-[18px] h-[18px]')}</span>
-          <div class="min-w-0 flex-1">
-            <h2 class="text-lg font-extrabold tracking-tight leading-tight">Overdue payments</h2>
-            <p class="section-sub">$${total.toLocaleString()} from ${groups.length} ${groups.length === 1 ? 'athlete' : 'athletes'} · ${rows.length} ${rows.length === 1 ? 'session' : 'sessions'}</p>
-          </div>
-          <button type="button" onclick="state.payView='due'; setTab('payments')" class="od-home-all">See all ${uiIcon('chevronRight', 'w-4 h-4')}</button>
-        </div>
-        <div class="od-home-list">
-          ${show.map(g => `<button type="button" onclick="openAthletePaySheet('${g.r.athleteId}')" class="od-home-row">
+      openSheetModal({
+        eyebrow: 'Overdue payments',
+        title: `$${total.toLocaleString()} from ${groups.length} ${groups.length === 1 ? 'athlete' : 'athletes'}`,
+        subtitle: `${rows.length} past ${rows.length === 1 ? 'session' : 'sessions'} unpaid`,
+        bodyHtml: `<div class="pay-month">${groups.map(g => `<button type="button" onclick="openAthletePaySheet('${g.r.athleteId}')" class="od-home-row">
             <span class="pay-av">${esc(g.r.initials)}</span>
             <span class="min-w-0 flex-1 text-left">
               <span class="pay-who">${esc(g.r.name)}</span>
@@ -6704,10 +6718,9 @@
             </span>
             <span class="od-home-amt">$${g.total.toLocaleString()}</span>
             ${uiIcon('chevronRight', 'w-4 h-4 text-[var(--text-muted)]')}
-          </button>`).join('')}
-          ${groups.length > show.length ? `<button type="button" onclick="state.payView='due'; setTab('payments')" class="od-home-more">+${groups.length - show.length} more</button>` : ''}
-        </div>
-      </section>`;
+          </button>`).join('')}</div>`,
+        footerHtml: `<button type="button" onclick="closeModal(); state.payView='due'; setTab('payments')" class="pay-btn is-ghost w-full" style="height:46px">Open Payments</button>`
+      });
     }
     function renderCoachToday() {
       const today = getRolling7Days(0)[0];
@@ -13797,10 +13810,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.56.1';
+    const APP_VERSION = 'v3.56.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T14:15:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T14:25:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.56.2", "date": "2026-11-29", "title": "Quieter overdue notice", "items": ["Home shows a single slim line ($ overdue · athletes); tap Review for the list"] },
       { "version": "v3.56.1", "date": "2026-11-29", "title": "Book a session = Manage Session", "items": ["Same summary card, grouped sections and segmented controls as Manage Session", "Set price, location, paid status and method while booking", "Fixed: sessions booked as unpaid were counted as paid"] },
       { "version": "v3.56.0", "date": "2026-11-29", "title": "Book a session", "items": ["Reordered to Who → Lesson → When", "Tap a day (Today, Tomorrow, next 5 days) and an open time from your availability; booked times are skipped", "Live summary above the Book button", "Repeat, focus, payment and notify moved under More options"] },
       { "version": "v3.55.1", "date": "2026-11-29", "title": "Payment sheet fix", "items": ["Fixed overlapping session text in payment sheets and cards on desktop"] },
@@ -14039,7 +14053,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Book a session now matches Manage Session';
+    const APP_RELEASE_NOTES = 'Quieter overdue payments notice on Home';
 
     function reloadLatestAppVersion() {
       try {
