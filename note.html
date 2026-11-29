@@ -100,6 +100,7 @@
     .clips::-webkit-scrollbar { display: none; }
     .clip { flex: 0 0 auto; width: 78%; max-width: 320px; border-radius: 16px; overflow: hidden; background: #000; scroll-snap-align: start; box-shadow: 0 8px 22px rgba(15,23,42,0.16); }
     .clip video, .clip img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #000; }
+    .clip-note { margin: 0; padding: 0 11px 10px; font-size: 13px; line-height: 1.4; font-weight: 600; color: #E5E9EF; background: #0B121B; white-space: pre-wrap; }
     .clip span { display: block; padding: 7px 11px; font-size: 12px; font-weight: 700; color: var(--volt); background: #0B121B; }
     .updating { margin: 6px 0 10px; display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-radius: 20px; background: linear-gradient(135deg, rgba(213,255,95,0.32), rgba(213,255,95,0.10)), var(--glass-bg); border-color: rgba(160,210,40,0.45); }
     .updating b { display: block; font-size: 15px; font-weight: 800; }
@@ -189,10 +190,11 @@
     const safeUrl = (u) => /^https:\/\//i.test(String(u || '')) ? esc(u) : '';
     const clipHtml = (list) => list.length ? `<div class="clips">${list.map((c, i) => {
       const url = safeUrl(c.url); if (!url) return '';
+      const note = String(c.note || '').trim() ? `<p class="clip-note">${esc(c.note.trim())}</p>` : '';
       const label = esc(c.stationLabel ? `${c.stationLabel} · Clip ${c.stationClipNum || i + 1}` : `Clip ${i + 1}`);
       return c.isVideo === false
-        ? `<div class="clip"><img src="${url}" alt="" loading="lazy"><span>${label}</span></div>`
-        : `<div class="clip"><video src="${url}" controls playsinline preload="metadata"${safeUrl(c.img) ? ` poster="${safeUrl(c.img)}"` : ''}></video><span>${label}</span></div>`;
+        ? `<div class="clip"><img src="${url}" alt="" loading="lazy"><span>${label}</span>${note}</div>`
+        : `<div class="clip"><video src="${url}" controls playsinline preload="metadata"${safeUrl(c.img) ? ` poster="${safeUrl(c.img)}"` : ''}></video><span>${label}</span>${note}</div>`;
     }).join('')}</div>` : '';
 
     function render(n) {

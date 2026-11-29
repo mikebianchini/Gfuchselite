@@ -1882,7 +1882,7 @@
       const norm = (v) => String(v || '').replace(/\s+/g, ' ').trim();
       const keys = ['warmup', 'focus', 'tee', 'ft', 'machine', 'homework', 'sessionNotes'];
       const out = keys.filter(k => norm(before[k]) !== norm(after[k]));
-      const afterClips = sessionNoteClips(after).map(c => c.url || c.title || '').join('|');
+      const afterClips = sessionNoteClips(after).map(c => (c.url || c.title || '') + '~' + (c.note || '')).join('|');
       if ((before.clips || '') !== afterClips) out.push('clips');
       return out;
     }
@@ -8817,7 +8817,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         updatedAt: r.updatedAt ? new Date(r.updatedAt).toISOString() : '',
         clips: sessionNoteClips(r)
           .filter(c => c && /^https:\/\//i.test(String(c.url || '')))
-          .map(c => ({ url: c.url, img: /^https:\/\//i.test(String(c.img || '')) ? c.img : '', isVideo: c.isVideo !== false, station: c.station || '', stationLabel: c.stationLabel || '', stationClipNum: c.stationClipNum || 0 })),
+          .map(c => ({ url: c.url, img: /^https:\/\//i.test(String(c.img || '')) ? c.img : '', isVideo: c.isVideo !== false, station: c.station || '', stationLabel: c.stationLabel || '', stationClipNum: c.stationClipNum || 0, note: String(c.note || '').slice(0, 2000) })),
         sharedAt: new Date().toISOString()
       };
     }
@@ -8882,7 +8882,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         r._publishedSentTo = r.sentTo;
         r._publishedSentAt = r.sentAt;
         r.editingFromPublished = true;
-        r._publishedFields = { warmup: r.warmup || '', focus: r.focus || '', tee: r.tee || '', ft: r.ft || '', machine: r.machine || '', homework: r.homework || '', sessionNotes: r.sessionNotes || '', clips: sessionNoteClips(r).map(c => c.url || c.title || '').join('|') };
+        r._publishedFields = { warmup: r.warmup || '', focus: r.focus || '', tee: r.tee || '', ft: r.ft || '', machine: r.machine || '', homework: r.homework || '', sessionNotes: r.sessionNotes || '', clips: sessionNoteClips(r).map(c => (c.url || c.title || '') + '~' + (c.note || '')).join('|') };
         if (r.shareToken) uploadNoteShareSnapshot(r).catch(() => {}); // link keeps the published text + "updating" banner
         r.isDraft = true;
         r._modifiedAt = Date.now();
@@ -10620,6 +10620,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       clearTimeout(window._clipNoteSyncTimer);
       window._clipNoteSyncTimer = setTimeout(() => {
         if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
+        if (r.shareToken && !r.isDraft) refreshNoteShareSnapshot(r);
       }, 500);
     }
 
@@ -11869,9 +11870,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.35.0';
+    const APP_VERSION = 'v3.35.1';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Athletes see “Coach Gina is updating” while a note is edited; Updated badge + share prompt when republished';
+    const APP_RELEASE_NOTES = 'Clip comments now show on private links and stay in sync when edited';
 
     function reloadLatestAppVersion() {
       try {
