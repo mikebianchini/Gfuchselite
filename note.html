@@ -158,6 +158,8 @@
     .od-list { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid rgba(1,1,1,0.08); }
     .od-list li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; font-size: 14px; font-weight: 600; border-bottom: 1px solid rgba(1,1,1,0.08); }
     .od-pay { margin-top: 12px; display: flex; align-items: center; justify-content: center; height: 48px; border-radius: 14px; background: #010101; color: #D5FF5F; font-size: 15px; font-weight: 800; text-decoration: none; }
+    .od-r { display: inline-flex; align-items: center; gap: 10px; }
+    .od-item-pay { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 10px; background: #010101; color: #D5FF5F; font-size: 13px; font-weight: 800; text-decoration: none; }
     .od-alt { margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
   </style>
 </head>
@@ -272,9 +274,9 @@
       const safeUrl = /^https:\/\//i.test(String(b.payUrl || '')) ? b.payUrl : '';
       return `<section class="card glass overdue" role="status">
         <div class="od-head"><span class="od-ic">$</span><div><b>Payment overdue · $${esc(b.total)}</b><span>${b.overdue.length === 1 ? '1 past session is' : `${b.overdue.length} past sessions are`} still open</span></div></div>
-        <ul class="od-list">${b.overdue.map(x => `<li><span>${esc(x.title)} · ${esc(x.date)}</span><b>$${esc(x.amount)}</b></li>`).join('')}</ul>
+        <ul class="od-list">${b.overdue.map(x => { const u = !safeUrl && /^https:\/\//i.test(String(x.payUrl || '')) ? x.payUrl : ''; return `<li><span>${esc(x.title)} · ${esc(x.date)}</span><span class="od-r"><b>$${esc(x.amount)}</b>${u ? `<a class="od-item-pay" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Pay</a>` : ''}</span></li>`; }).join('')}</ul>
         ${safeUrl ? `<a class="od-pay" href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer">Pay online</a>` : ''}
-        <p class="od-alt">${safeUrl ? 'Card and Apple Pay accepted. ' : ''}You can also pay Coach Gina by Venmo, Zelle or cash at your next lesson.</p>
+        <p class="od-alt">${safeUrl || b.overdue.some(x => x.payUrl) ? 'Card and Apple Pay accepted online. ' : ''}You can also pay Coach Gina by Venmo, Zelle or cash at your next lesson.</p>
       </section>`;
     }
     function render(n) {

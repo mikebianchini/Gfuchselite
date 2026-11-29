@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.58.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.59.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2168,6 +2168,11 @@
     .np-link { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 8px 0 10px; border-radius: 9999px; font-size: 13px; font-weight: 800; color: #fff; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18); cursor: pointer; }
     .np-link:hover { background: rgba(255,255,255,0.2); }
     .np-link svg:first-child { color: #D5FF5F; }
+
+    .prs-link { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 14px; border: 1px solid var(--border-subtle); background: var(--glass-bg, rgba(255,255,255,0.6)); }
+    .prs-link b { display: block; font-size: 13px; font-weight: 800; }
+    .prs-link span span { display: block; font-size: 12.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ms-hint { font-style: normal; font-size: 12px; font-weight: 600; color: var(--text-muted); }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -4814,6 +4819,11 @@
             <label class="block text-[var(--text-muted)] font-bold mb-1">Description</label>
             <textarea name="desc" rows="2" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft" placeholder="What players work on in this lesson...">${existing ? existing.desc : ''}</textarea>
           </div>
+          <div>
+            <label class="block text-[var(--text-muted)] font-bold mb-1">Online payment link <span class="font-normal">(optional)</span></label>
+            <input name="payUrl" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="${existing && existing.payUrl ? existing.payUrl.replace(/"/g, '&quot;') : ''}" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold text-sm" placeholder="https://www.clover.com/pay/…" />
+            <div class="text-xs text-[var(--text-muted)] mt-1">Families see a Pay online button for this lesson. Leave blank to use your main Clover link.</div>
+          </div>
 
           <!-- Per-Lesson Session Availability Selector -->
           <div class="pt-2 border-t border-[var(--border-subtle)] space-y-2.5">
@@ -4880,6 +4890,7 @@
         cardPrice,
         location: f.location.value.trim(),
         desc: f.desc.value.trim() || 'Fastpitch training lesson with Coach Gina.',
+        payUrl: cleanPayUrl(f.payUrl?.value),
         allowCredit: false,
         availabilityMode,
         availableDays: availabilityMode === 'custom' ? checkedDays : [1, 2, 3, 4, 5, 6],
@@ -4902,6 +4913,7 @@
         state.cal.eventTypes.push({ id: 'evt-' + Date.now(), slug, ...payload, _modifiedAt: Date.now() });
       }
       closeModal();
+      try { (state.sessionRecaps || []).forEach(r => { if (r.shareToken && !r.isDraft) refreshNoteShareSnapshot(r); }); } catch (err) {}
       render();
       showToast(editId ? `Updated lesson "${payload.title}" (${durationLabel}) — synced!` : `Added lesson "${payload.title}" (${durationLabel})!`);
     }
@@ -6186,6 +6198,10 @@
                 ${seg('payStatus', isPaidNow ? 'Paid' : 'Unpaid', [['Unpaid', 'Unpaid'], ['Paid', 'Paid']])}
               </div>`}
             </div>
+            <label class="ms-field"><span>Payment link <em>(this session only)</em></span>
+              <input name="payUrl" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(s.payUrl || '')}" placeholder="${esc(getSessionLesson(s)?.payUrl ? 'Using lesson link' : getDefaultPayUrl() ? 'Using your main Clover link' : 'https://…')}" />
+              <em class="ms-hint">${s.payUrl ? 'This link is used for this session’s athletes only.' : getSessionLesson(s)?.payUrl ? 'Blank = the lesson’s link. Paste one to override for this session.' : 'Paste a link for a one-off session with its own payment.'}</em>
+            </label>
             ${existingAthIds.length > 1 ? `<div class="ms-field"><span>Each athlete</span>
               <div class="pay-month">${sessionLedgerRows(s.id).map(r => `<div class="cm-pay-row" style="padding:0 12px"><span class="cm-pay-who" style="color:var(--text-main)">${esc(r.name)}</span><span class="pay-pill ${r.paid ? 'is-paid' : ''}" style="${r.paid ? '' : 'background:rgba(251,191,36,0.2);color:#92400E'}">${r.paid ? `Paid${r.method ? ' · ' + esc(r.method) : ''}` : 'Unpaid'}</span></div>`).join('')}</div>
               <em class="text-[12.5px] text-[var(--text-muted)] not-italic">Mark each athlete paid from the session card or Payments.</em>
@@ -6323,6 +6339,7 @@
         if (!f.focus.value.trim()) s.focus = pickedEvt.title;
       }
       if (f.location) s.location = f.location.value.trim();
+      if (f.payUrl) { const u = cleanPayUrl(f.payUrl.value); if (u) s.payUrl = u; else delete s.payUrl; }
       // Payment
       const priceVal = f.price && f.price.value !== '' ? Math.max(0, Number(f.price.value) || 0) : (Number(s.price) || 0);
       const paidNow = f.payStatus ? f.payStatus.value === 'Paid' : /paid/i.test(String(s.payment || ''));
@@ -8469,6 +8486,7 @@
           status: 'Confirmed',
           payment: payLabel,
           price: appliedPrice,
+          ...(f.payUrl && cleanPayUrl(f.payUrl.value) ? { payUrl: cleanPayUrl(f.payUrl.value) } : {}),
           img: evt.img || (primaryAth ? getAthleteCoverImg(primaryAth) : 'assets/images/fastpitch-hitter.jpg'),
           _modifiedAt: Date.now()
         };
@@ -10688,17 +10706,44 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       if (_recapLinksLive) return `${RECAP_LINK_BASE}/${r.shareToken}`;
       return new URL('note.html#' + r.shareToken, location.href.split('#')[0]).href;
     }
+    function cleanPayUrl(v) {
+      const t = String(v || '').trim();
+      if (!t) return '';
+      const u = /^https?:\/\//i.test(t) ? t : 'https://' + t;
+      return /^https:\/\/[^\s]+\.[^\s]+/i.test(u) ? u.replace(/^http:/i, 'https:') : '';
+    }
+    function getDefaultPayUrl() {
+      const c = (state.cal && state.cal.clover) || {};
+      return c.enabled !== false && /^https:\/\//i.test(String(c.hostedCheckoutUrl || '')) ? c.hostedCheckoutUrl : '';
+    }
+    function getSessionLesson(s) {
+      if (!s) return null;
+      return (state.cal.eventTypes || []).find(t => t.id === s.lessonId) || (state.cal.eventTypes || []).find(t => t.title && t.title === s.lessonTitle) || null;
+    }
+    function getSessionPayUrl(s) {
+      if (!s) return getDefaultPayUrl();
+      return s.payUrl || getSessionLesson(s)?.payUrl || getDefaultPayUrl();
+    }
+    function getSessionPayUrlSource(s) {
+      if (s && s.payUrl) return 'session';
+      if (getSessionLesson(s)?.payUrl) return 'lesson';
+      return getDefaultPayUrl() ? 'default' : '';
+    }
+    function copyPayLink(url) {
+      if (!url) return;
+      const done = () => showToast('Payment link copied');
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(done, done); else done();
+    }
     function buildShareBilling(athId) {
       if (!athId) return null;
       const today = getTodayIsoEst();
       const rows = buildPaymentLedger().filter(x => x.athleteId === athId && !x.paid && x.iso && x.iso < today)
         .sort((a, b) => (a.iso || '').localeCompare(b.iso || ''));
-      const clover = (state.cal && state.cal.clover) || {};
-      const payUrl = clover.enabled !== false && /^https:\/\//i.test(String(clover.hostedCheckoutUrl || '')) ? clover.hostedCheckoutUrl : '';
+      const urls = [...new Set(rows.map(x => x.payUrl).filter(Boolean))];
       return {
         total: rows.reduce((n, x) => n + Number(x.amount || 0), 0),
-        overdue: rows.map(x => ({ title: x.title, date: payDateLabel(x.iso, true), amount: Number(x.amount || 0) })),
-        payUrl
+        overdue: rows.map(x => ({ title: x.title, date: payDateLabel(x.iso, true), amount: Number(x.amount || 0), payUrl: x.payUrl || '' })),
+        payUrl: urls.length === 1 ? urls[0] : ''
       };
     }
     function refreshShareSnapshotsForAthletes(athIds) {
@@ -12731,7 +12776,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             iso, time: s.time || '', location: s.location || '', flag: (s.status === 'No-Show' || s.status === 'Late Cancel') ? s.status : '',
             group: aths.length > 1, amount, paid, method: payMethodShort(method), paidAt: e?.paidAt || null,
             note: e ? (e.externalNote || e.internalNote || '') : '',
-            state: paid ? 'paid' : (started(iso, s.time) ? 'due' : 'upcoming')
+            state: paid ? 'paid' : (started(iso, s.time) ? 'due' : 'upcoming'),
+            payUrl: getSessionPayUrl(s)
           });
         });
       });
@@ -12745,7 +12791,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           name: a ? a.name : (e.family || 'Payment'), initials: a ? (a.initials || a.name.split(' ').map(w => w[0]).join('').slice(0, 2)) : '$',
           family: e.family || '', title: e.item || 'Payment', iso, time: '', location: '', flag: '', group: false,
           amount: Number(e.amount || 0), paid, method: paid ? payMethodShort(e.method) : '', paidAt: e.paidAt || null,
-          note: e.externalNote || e.internalNote || '', state: paid ? 'paid' : (iso && iso > today ? 'upcoming' : 'due')
+          note: e.externalNote || e.internalNote || '', state: paid ? 'paid' : (iso && iso > today ? 'upcoming' : 'due'),
+          payUrl: e.sessionId ? getSessionPayUrl(state.sessions.find(x => x.id === e.sessionId)) : getDefaultPayUrl()
         });
       });
       return rows;
@@ -12763,7 +12810,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const when = [payDateLabel(r.iso), r.time].filter(Boolean).join(' · ');
       const status = opts.readonly
-        ? (r.paid ? `<span class="pay-pill is-paid">${uiIcon('check', 'w-3.5 h-3.5')} Paid${r.method ? ` · ${esc(r.method)}` : ''}</span>` : r.state === 'due' ? `<span class="pay-pill is-due">Due</span>` : `<span class="pay-pill is-up">Pay at session</span>`)
+        ? (r.paid ? `<span class="pay-pill is-paid">${uiIcon('check', 'w-3.5 h-3.5')} Paid${r.method ? ` · ${esc(r.method)}` : ''}</span>` : r.payUrl ? `<a href="${esc(r.payUrl)}" target="_blank" rel="noopener noreferrer" class="pay-btn" style="height:32px;padding:0 12px;font-size:12.5px">Pay online</a>` : r.state === 'due' ? `<span class="pay-pill is-due">Due</span>` : `<span class="pay-pill is-up">Pay at session</span>`)
         : r.paid
         ? `<button type="button" onclick="event.stopPropagation(); openPayRowSheet('${r.key}')" class="pay-pill is-paid">${uiIcon('check', 'w-3.5 h-3.5')} Paid${r.method ? ` · ${esc(r.method)}` : ''}</button>`
         : r.state === 'upcoming'
@@ -12946,6 +12993,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             </div>
           </div>
           <input id="prs-note" type="text" value="${esc(one ? one.note : '')}" class="prs-note" placeholder="Note (optional) — e.g. paid for 2 sessions" />
+          ${one && one.payUrl ? `<div class="prs-link"><span class="min-w-0 flex-1"><b>Payment link</b><span>${esc(one.payUrl.replace(/^https?:\/\//, ''))}</span></span><button type="button" onclick="copyPayLink('${esc(one.payUrl).replace(/'/g, '%27')}')" class="pay-btn is-ghost">Copy</button></div>` : ''}
         </div>`,
         footerHtml: `<div class="prs-foot">
           ${one && one.paid ? `<button type="button" onclick="applyPayRows('${k}', false)" class="pay-btn is-ghost">Mark as unpaid</button>` : `<button type="button" onclick="copyPayReminder('${k}')" class="pay-btn is-ghost">${uiIcon('message', 'w-4 h-4')} Copy reminder</button>`}
@@ -12982,8 +13030,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       if (!rows.length) return;
       const total = rows.reduce((n, r) => n + Number(r.amount || 0), 0);
       const first = String(rows[0].name).split(' ')[0];
-      const lines = rows.map(r => `• ${r.title} on ${payDateLabel(r.iso, true)} — $${r.amount}`).join('\n');
-      const msg = `Hi ${rows[0].family || 'there'}! Friendly reminder that ${rows.length === 1 ? 'this session is' : 'these sessions are'} still open for ${first}:\n${lines}\nTotal: $${total}. Venmo, Zelle, cash at the next lesson, or card all work. Thanks! – Coach Gina`;
+      const urls = [...new Set(rows.map(r => r.payUrl).filter(Boolean))];
+      const lines = rows.map(r => `• ${r.title} on ${payDateLabel(r.iso, true)} — $${r.amount}${urls.length > 1 && r.payUrl ? `\n  Pay: ${r.payUrl}` : ''}`).join('\n');
+      const msg = `Hi ${rows[0].family || 'there'}! Friendly reminder that ${rows.length === 1 ? 'this session is' : 'these sessions are'} still open for ${first}:\n${lines}\nTotal: $${total}.${urls.length === 1 ? ` Pay online: ${urls[0]}\n` : ' '}Venmo, Zelle, cash at the next lesson, or card all work. Thanks! – Coach Gina`;
       const done = () => showToast(`Reminder copied — $${total} for ${first}`);
       if (navigator.clipboard?.writeText) navigator.clipboard.writeText(msg).then(done, done); else done();
     }
@@ -13625,6 +13674,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             <div class="ms-field ms-method hidden" onchange="updateAddSessionSummary()"><span>Paid with</span>
               ${seg('paymentMethod', 'Cash', methods.map(x => [x, x.replace(' / Card', '').replace(' / Other', '')]))}
             </div>
+            <label class="ms-field"><span>Payment link <em>(optional, this session only)</em></span>
+              <input name="payUrl" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Blank = lesson or main Clover link" />
+            </label>
           </div>
         </div>
 
@@ -14051,10 +14103,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.58.1';
+    const APP_VERSION = 'v3.59.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T15:20:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T15:40:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.59.0", "date": "2026-11-29", "title": "Payment links", "items": ["Each lesson type can have its own online payment link", "Manage Session and Book a session accept a link for just that session (its athlete or group)", "Order used: session link → lesson link → main Clover link", "Private links, reminders, the athlete Billing page and the Mark paid sheet use the right link"] },
       { "version": "v3.58.1", "date": "2026-11-29", "title": "Profile links on notes", "items": ["Draft and published session notes have a View profile link (one per athlete for groups); drafts save first"] },
       { "version": "v3.58.0", "date": "2026-11-29", "title": "Athlete profile redesign", "items": ["Navy profile header with position, bats/throws, school and travel team, next session, $ due, stats and quick actions", "New Player info section", "Primary position is free text (tap suggestions to add)", "New School field; Travel team kept", "Bats and Throws picked separately: Right, Left, Switch or Slapper; any combo like R bats / L throws"] },
       { "version": "v3.57.1", "date": "2026-11-29", "title": "Easier-to-read menu", "items": ["Menu items use darker, larger text and icons", "Menu background is more solid so text stands out"] },
@@ -14299,7 +14352,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Profile links on session notes';
+    const APP_RELEASE_NOTES = 'Payment links per lesson and per session';
 
     function reloadLatestAppVersion() {
       try {
