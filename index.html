@@ -1453,6 +1453,16 @@
     .cl-entry ul { margin: 0; padding: 0 16px 14px 32px; display: grid; gap: 6px; list-style: disc; }
     .cl-entry li { font-size: 14px; line-height: 1.45; color: var(--text-muted); }
     .cl-entry li::marker { color: #7FA21A; }
+
+    .cl-latest { padding: 14px; border-radius: 18px; background: linear-gradient(135deg, rgba(213,255,95,0.22), rgba(213,255,95,0.05)); border: 1px solid rgba(160,210,40,0.40); }
+    .cl-latest-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .cl-new { padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; background: #010101; color: #D5FF5F; }
+    .cl-latest ul { margin: 6px 0 0; padding-left: 18px; list-style: disc; display: grid; gap: 4px; }
+    .cl-latest li { font-size: 14px; line-height: 1.4; color: var(--text-muted); }
+    .cl-latest li::marker { color: #7FA21A; }
+    .cl-all { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: 16px; font-size: 14.5px; font-weight: 800; cursor: pointer; background: var(--bg-elevated, rgba(1,1,1,0.035)); border: 1px solid var(--border-subtle); color: var(--text-main); }
+    .cl-count { margin-left: 6px; padding: 1px 8px; border-radius: 9999px; font-size: 12px; font-weight: 800; background: rgba(1,1,1,0.07); color: var(--text-muted); }
+    html.dark .cl-count { background: rgba(255,255,255,0.1); }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -12212,10 +12222,19 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.42.0';
+    const APP_VERSION = 'v3.42.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T01:14:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T01:18:00-05:00';
     const APP_CHANGELOG = [
+      {
+        "version": "v3.42.1",
+        "date": "2026-11-29",
+        "title": "Shorter change log",
+        "items": [
+          "Settings shows only the latest update",
+          "Tap See all updates to browse the full change log"
+        ]
+      },
       {
         "version": "v3.42.0",
         "date": "2026-11-29",
@@ -12314,10 +12333,19 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       if (Number.isNaN(d.getTime())) return APP_BUILD_DATE;
       return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} at ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
     }
+    function openChangelogSheet() {
+      openSheetModal({
+        eyebrow: 'What’s New',
+        title: 'Change Log',
+        subtitle: `${APP_VERSION} · Last updated ${formatAppUpdatedAt()}`,
+        bodyHtml: `<div class="cl-list">${renderChangelogHtml()}</div>`,
+        footerHtml: `<button type="button" onclick="closeModal()" class="ap-save">Done</button>`
+      });
+    }
     function renderChangelogHtml() {
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       return APP_CHANGELOG.map((e, i) => `
-        <details class="cl-entry" ${i === 0 ? 'open' : ''}>
+        <details class="cl-entry">
           <summary>
             <span class="min-w-0"><span class="cl-title">${esc(e.title)}</span><span class="cl-meta">${esc(e.version)} · ${new Date(e.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span></span>
             <span class="cl-chev">${uiIcon('chevronRight', 'w-4 h-4')}</span>
@@ -12325,7 +12353,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Change log in Settings; last-updated time on this card';
+    const APP_RELEASE_NOTES = 'Compact change log: latest update + See all';
 
     function reloadLatestAppVersion() {
       try {
@@ -12577,7 +12605,19 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                   <p class="text-[13px] text-[var(--text-muted)]">Change log of recent updates</p>
                 </div>
               </div>
-              <div class="cl-list">${renderChangelogHtml()}</div>
+              ${(() => {
+                const latest = APP_CHANGELOG[0];
+                const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                return `
+                  <div class="cl-latest">
+                    <div class="cl-latest-top"><span class="cl-new">Latest</span><span class="cl-meta">${esc(latest.version)} · ${new Date(latest.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span></div>
+                    <div class="cl-title">${esc(latest.title)}</div>
+                    <ul>${latest.items.slice(0, 2).map(it => `<li>${esc(it)}</li>`).join('')}</ul>
+                  </div>
+                  <button type="button" onclick="openChangelogSheet()" class="cl-all">
+                    <span>See all updates <span class="cl-count">${APP_CHANGELOG.length}</span></span>${uiIcon('chevronRight', 'w-4 h-4')}
+                  </button>`;
+              })()}
             </div>
 
             <!-- App Version & Build Info -->
