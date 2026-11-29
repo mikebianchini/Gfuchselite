@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.56.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.56.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2065,6 +2065,9 @@
     html.dark .as-summary { background: rgba(255,255,255,0.05); }
     .as-summary b { font-size: 15px; font-weight: 800; }
     .as-summary span { font-size: 13px; font-weight: 600; color: var(--text-muted); }
+
+    .as-hint { margin-top: 8px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+    .ms-cap .as-link { margin-left: auto; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -8185,7 +8188,8 @@
       const payMethod = f.paymentMethod?.value || 'Cash';
       const isPaidSelected = payStatus === 'Paid';
       const isCard = isPaidSelected && /clover|card/i.test(payMethod);
-      const appliedPrice = isCard ? getCardPrice(evt) : getCashPrice(evt);
+      const priceOverride = f.price && f.price.value !== '' ? Math.max(0, Number(f.price.value) || 0) : null;
+      const appliedPrice = priceOverride !== null ? priceOverride : (isCard ? getCardPrice(evt) : getCashPrice(evt));
 
       // Collect all selected athletes (primary + any group multi-select)
       const allIds = [...new Set([athId, ...mergedExtraIds].filter(Boolean))];
@@ -8237,7 +8241,7 @@
           durationMin: durMin,
           duration: durLabel,
           type: selectedAthletes.length > 1 ? 'Small Group' : evt.type,
-          location: evt.location || '',
+          location: (f.location && f.location.value.trim()) || evt.location || '',
           focus,
           athletes: athNames,
           athleteId: primaryAth ? primaryAth.id : null,
@@ -12428,7 +12432,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       `;
     }
 
-    function payIsPaidEntry(p) { return p && p.status !== 'Pending Cash' && p.status !== 'Unpaid'; }
+    function payIsPaidEntry(p) { return Boolean(p) && !['Pending Cash', 'Unpaid', 'Pending', 'Due', 'Scheduled'].includes(p.status); }
     function payMethodShort(m) {
       const t = String(m || '').replace(/\(Collected ✓\)/i, '').replace(/Clover\s*•\s*/i, '').trim();
       if (!t || /cash at session/i.test(t)) return '';
@@ -13205,7 +13209,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     function setPaymentPaidStatus(payId, isPaid, selectedMethod = null) {
       const p = state.payments.find(x => x.id === payId);
       if (!p) return;
-      const wasPaid = p.status !== 'Pending Cash' && p.status !== 'Unpaid';
+      const wasPaid = payIsPaidEntry(p);
       if (wasPaid === Boolean(isPaid) && !selectedMethod) return;
 
       // When marking Paid without a chosen method, prompt Coach Gina to pick Cash / Venmo / Zelle / Clover
@@ -13274,131 +13278,120 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     }
 
     function openAddSessionModal(presetDate = null, presetLessonId = null) {
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const defaultDate = presetDate || getTodayIsoEst();
-      const defaultLesson = state.cal.eventTypes.find(t => t.id === presetLessonId) || state.cal.eventTypes[0];
+      const evts = state.cal.eventTypes || [];
+      const defaultLesson = evts.find(t => t.id === presetLessonId) || evts[0];
       const defaultDur = Number(defaultLesson?.duration) || 60;
       const durations = [15, 30, 45, 60, 75, 90, 120, 180];
-      const activeAthletes = state.athletes.filter(a => !a.archived);
-      const hasAthletes = activeAthletes.length > 0;
-      const isGroupLesson = isGroupLessonType(defaultLesson);
+      if (!durations.includes(defaultDur)) { durations.push(defaultDur); durations.sort((a, b) => a - b); }
+      const hasAthletes = state.athletes.some(a => !a.archived);
       const firstSlot = addSessionSlots(defaultDate, defaultDur)[0] || '16:00';
       const today = getTodayIsoEst();
       const dayChips = Array.from({ length: 7 }, (_, i) => {
         const d = new Date(today + 'T12:00:00'); d.setDate(d.getDate() + i);
         const iso = d.toISOString().slice(0, 10);
-        return [iso, i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-US', { weekday: 'short' }), d.getDate()];
+        return [iso, i === 0 ? 'Today' : i === 1 ? 'Tmrw' : d.toLocaleDateString('en-US', { weekday: 'short' }), d.getDate()];
       });
+      const methods = ['Cash', 'Venmo', 'Zelle', 'Clover / Card', 'Check / Other'];
+      const seg = (name, value, options) => `
+        <div class="ms-seg" role="radiogroup">
+          ${options.map(([v, label]) => `<label class="ms-seg-opt"><input type="radio" name="${name}" value="${esc(v)}" ${v === value ? 'checked' : ''} /><span>${label}</span></label>`).join('')}
+        </div>`;
+      const price0 = Number(defaultLesson?.cashPrice || defaultLesson?.price || 0) || '';
 
       const bodyHtml = `
-        <input type="hidden" name="athleteSelectionMode" value="${isGroupLesson ? 'group' : 'single'}" />
+        <input type="hidden" name="athleteSelectionMode" value="group" />
+        <div class="ms-summary">
+          <span class="ms-sum-time" id="as-sum-time"></span>
+          <span class="min-w-0 flex-1">
+            <span class="ms-sum-day" id="as-sum-day"></span>
+            <span class="ms-sum-who" id="as-sum-who"></span>
+            <span class="ms-sum-chips" id="as-sum-chips"></span>
+          </span>
+        </div>
 
-        <section class="as-group">
-          <div class="as-cap"><span>${uiIcon('users', 'w-3.5 h-3.5')} Who</span>
-            ${hasAthletes ? `<button type="button" onclick="closeModal(); openAddAthleteModal(null);" class="as-link">+ New athlete</button>` : ''}
+        <div class="ms-group">
+          <div class="ms-cap">${uiIcon('calendar', 'w-3.5 h-3.5')} When</div>
+          <div class="ms-card space-y-2.5">
+            <div class="as-days" id="as-days">
+              ${dayChips.map(([iso, label, num]) => `<button type="button" data-iso="${iso}" onclick="pickAddSessionDate('${iso}')" class="as-day ${iso === defaultDate ? 'is-on' : ''}"><span>${label}</span><b>${num}</b></button>`).join('')}
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <label class="ms-field"><span>Date</span><input name="date" type="date" value="${defaultDate}" required onchange="pickAddSessionDate(this.value, true)" /></label>
+              <label class="ms-field"><span>Start (EST)</span><input name="time" type="time" value="${firstSlot}" required oninput="markAddSessionSlot(); updateAddSessionSummary()" /></label>
+            </div>
+            <div class="as-slots-cap" id="as-slots-cap"></div>
+            <div class="as-slots" id="as-slots"></div>
+            <div class="ms-field"><span>Length</span>
+              <div class="ms-seg-wrap" onchange="refreshAddSessionSlots(); updateAddSessionSummary()">${seg('durationMin', String(defaultDur), durations.map(x => [String(x), `${x}`]))}</div>
+            </div>
           </div>
-          ${hasAthletes ? `
-            <div class="as-seg" role="tablist">
-              <button id="sched-mode-btn-single" type="button" onclick="toggleScheduleAthleteMode('single'); updateAddSessionSummary()" class="as-seg-btn ${!isGroupLesson ? 'is-on' : ''}">${uiIcon('user', 'w-4 h-4')} One athlete</button>
-              <button id="sched-mode-btn-group" type="button" onclick="toggleScheduleAthleteMode('group'); updateAddSessionSummary()" class="as-seg-btn ${isGroupLesson ? 'is-on' : ''}">${uiIcon('users', 'w-4 h-4')} Group</button>
-            </div>
-            <div id="sched-single-ath-wrap" class="as-picker ${isGroupLesson ? 'hidden' : ''}">
-              ${renderSearchableAthletePicker({ id: 'sched-ath', inputName: 'athleteId', allowOpenSession: true, placeholder: 'Search athletes…', onSelectFn: 'updateAddSessionSummary' })}
-            </div>
-            <div id="sched-group-ath-wrap" class="as-picker ${isGroupLesson ? '' : 'hidden'}">
-              ${renderMultiAthletePicker({ id: 'sched-group-ath', inputName: 'groupAthleteIds', placeholder: 'Search athletes to add…' })}
-            </div>
-          ` : `
-            <input name="newAthleteName" class="as-input" placeholder="Athlete name (optional), e.g. Kylie Morgan" oninput="updateAddSessionSummary()" />
-          `}
-        </section>
+        </div>
 
-        <section class="as-group">
-          <div class="as-cap"><span>${uiIcon('target', 'w-3.5 h-3.5')} Lesson</span>
-            <button type="button" onclick="closeModal(); openClassTypeModal(null);" class="as-link">+ New lesson</button>
-          </div>
-          <select name="eventTypeId" onchange="syncSessionDurationFromLesson(this); refreshAddSessionSlots(); updateAddSessionSummary()" class="as-input as-select">
-            ${state.cal.eventTypes.map(t => `<option value="${t.id}" ${defaultLesson?.id === t.id ? 'selected' : ''}>${t.title} · ${t.durationLabel} · ${formatDualPrice(t)}</option>`).join('')}
-          </select>
-        </section>
-
-        <section class="as-group">
-          <div class="as-cap"><span>${uiIcon('calendar', 'w-3.5 h-3.5')} When</span></div>
-          <div class="as-days" id="as-days">
-            ${dayChips.map(([iso, label, num]) => `<button type="button" data-iso="${iso}" onclick="pickAddSessionDate('${iso}')" class="as-day ${iso === defaultDate ? 'is-on' : ''}"><span>${label}</span><b>${num}</b></button>`).join('')}
-          </div>
-          <div class="as-when">
-            <label class="as-field"><span>Date</span><input name="date" type="date" value="${defaultDate}" required onchange="pickAddSessionDate(this.value, true)" /></label>
-            <label class="as-field"><span>Start</span><input name="time" type="time" value="${firstSlot}" required oninput="markAddSessionSlot(); updateAddSessionSummary()" /></label>
-            <label class="as-field"><span>Length</span><select name="durationMin" onchange="refreshAddSessionSlots(); updateAddSessionSummary()">${durations.map(m => `<option value="${m}" ${defaultDur === m ? 'selected' : ''}>${m} min</option>`).join('')}</select></label>
-          </div>
-          <div class="as-slots-cap" id="as-slots-cap"></div>
-          <div class="as-slots" id="as-slots"></div>
-        </section>
-
-        <details class="as-opts">
-          <summary class="px-3.5 py-3 flex items-center justify-between gap-2 cursor-pointer select-none list-none">
-            <div class="min-w-0">
-              <div class="text-[14px] font-extrabold">More options</div>
-              <div id="sched-options-summary" class="text-[13px] text-slate-500 dark:text-slate-400 truncate mt-0.5">One-time • Pending • Notify ✓</div>
-            </div>
-            <span class="as-opts-chev">${uiIcon('chevronDown', 'w-4 h-4')}</span>
-          </summary>
-          <div class="px-3.5 pb-3.5 pt-2 border-t border-slate-200 dark:border-white/10 space-y-3">
-            <div>
-              <label class="block text-[13px] font-bold mb-1.5">Repeat (Standing Slot)</label>
-              <select name="repeatMode" onchange="updateScheduleOptionsSummary(this.form)" class="w-full px-3.5">
-                <option value="none">Does not repeat (single session)</option>
-                <option value="weekly-4">Weekly for 4 weeks</option>
-                <option value="weekly-8">Weekly for 8 weeks</option>
-                <option value="biweekly-4">Every 2 weeks (4 sessions)</option>
+        <div class="ms-group">
+          <div class="ms-cap">${uiIcon('softball', 'w-3.5 h-3.5')} Lesson <button type="button" onclick="closeModal(); openClassTypeModal(null);" class="as-link ml-auto">+ New lesson</button></div>
+          <div class="ms-card space-y-2.5">
+            <label class="ms-field"><span>Lesson type</span>
+              <select name="eventTypeId" onchange="asOnLessonChange(this)">
+                ${evts.map(t => `<option value="${esc(t.id)}" data-price="${esc(t.cashPrice || t.price || '')}" data-loc="${esc(t.location || '')}" data-dur="${esc(t.duration || '')}" ${defaultLesson?.id === t.id ? 'selected' : ''}>${esc(t.title)}</option>`).join('')}
               </select>
-            </div>
-
-            <div>
-              <label class="block text-[13px] font-bold mb-1.5">Session Notes / Focus</label>
-              <input name="focus" oninput="updateScheduleOptionsSummary(this.form)" class="w-full px-3.5" placeholder="e.g., Slapping Footwork & Live Pitch Timing" />
-            </div>
-
-            <div>
-              <label class="block text-[13px] font-bold mb-1.5">Payment Status</label>
-              <select name="paymentStatus" onchange="togglePaidMethodVisibility(this, 'sched-pay-method-wrap')" class="w-full px-3.5">
-                <option value="Pending">Pending</option>
-                <option value="Paid">Paid</option>
-              </select>
-            </div>
-
-            <div id="sched-pay-method-wrap" class="hidden">
-              <label class="block text-[13px] font-bold mb-1.5">Payment Method</label>
-              <select name="paymentMethod" onchange="updateScheduleOptionsSummary(this.form)" class="w-full px-3.5">
-                <option value="Cash">Cash</option>
-                <option value="Venmo">Venmo</option>
-                <option value="Zelle">Zelle</option>
-                <option value="Clover / Card">Clover / Card</option>
-                <option value="Check / Other">Check / Other</option>
-              </select>
-            </div>
-
-            <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-white dark:bg-white/[0.06] border border-slate-200 dark:border-white/10 cursor-pointer">
-              <div>
-                <div class="text-[13px] font-extrabold text-slate-900 dark:text-white">Send Parent Confirmation</div>
-                <div class="text-[13px] text-slate-500 dark:text-slate-400">Logs session date &amp; time in Coach Messages</div>
-              </div>
-              <input type="checkbox" name="notify" onchange="updateScheduleOptionsSummary(this.form)" class="w-5 h-5 accent-[#010101]" />
+            </label>
+            <label class="ms-field"><span>Location</span>
+              <input name="location" list="as-loc-list" value="${esc(defaultLesson?.location || '')}" placeholder="Cage, field or facility" />
+              <datalist id="as-loc-list">${(state.cal.locations || []).map(l => `<option value="${esc(l.name)}">`).join('')}</datalist>
+            </label>
+            <label class="ms-field"><span>Focus <em>(optional)</em></span>
+              <input name="focus" placeholder="e.g., Slapping footwork & timing" />
             </label>
           </div>
-        </details>
+        </div>
+
+        <div class="ms-group">
+          <div class="ms-cap">${uiIcon('users', 'w-3.5 h-3.5')} Athletes ${hasAthletes ? `<button type="button" onclick="closeModal(); openAddAthleteModal(null);" class="as-link ml-auto">+ New athlete</button>` : ''}</div>
+          <div class="ms-card">
+            ${hasAthletes
+              ? renderMultiAthletePicker({ id: 'sched-group-ath', inputName: 'groupAthleteIds', placeholder: 'Search by last or first name to add…' })
+              : `<label class="ms-field"><span>Athlete name <em>(optional)</em></span><input name="newAthleteName" placeholder="e.g., Kylie Morgan" oninput="updateAddSessionSummary()" /></label>`}
+            <div class="as-hint">Add one athlete for a private lesson, or several for a group. Leave empty for an open session.</div>
+          </div>
+        </div>
+
+        <div class="ms-group">
+          <div class="ms-cap">${uiIcon('dollar', 'w-3.5 h-3.5')} Payment</div>
+          <div class="ms-card space-y-2.5">
+            <div class="grid grid-cols-[1fr_1.4fr] gap-2.5 items-end">
+              <label class="ms-field"><span>Price <em>(each)</em></span>
+                <span class="ms-money"><b>$</b><input name="price" type="number" inputmode="decimal" min="0" step="1" value="${esc(price0)}" placeholder="0" oninput="updateAddSessionSummary()" /></span>
+              </label>
+              <div class="ms-field" onchange="asTogglePayMethod(); updateAddSessionSummary()"><span>Status</span>
+                ${seg('paymentStatus', 'Pending', [['Pending', 'Unpaid'], ['Paid', 'Paid']])}
+              </div>
+            </div>
+            <div class="ms-field ms-method hidden" onchange="updateAddSessionSummary()"><span>Paid with</span>
+              ${seg('paymentMethod', 'Cash', methods.map(x => [x, x.replace(' / Card', '').replace(' / Other', '')]))}
+            </div>
+          </div>
+        </div>
+
+        <div class="ms-group">
+          <div class="ms-cap">${uiIcon('repeat', 'w-3.5 h-3.5')} Repeat</div>
+          <div class="ms-card" onchange="updateAddSessionSummary()">
+            ${seg('repeatMode', 'none', [['none', 'Once'], ['weekly-4', 'Weekly ×4'], ['weekly-8', 'Weekly ×8'], ['biweekly-4', 'Every 2 wks']])}
+          </div>
+        </div>
+
+        <label class="ms-toggle">
+          <span><b>Send confirmation in Messages</b><em>Adds the date and time to each family’s thread</em></span>
+          <input type="checkbox" name="notify" />
+        </label>
       `;
 
-      const footerHtml = `
-        <div class="w-full space-y-2.5">
-          <div class="as-summary" id="as-summary"></div>
-          <button type="submit" class="w-full h-12 rounded-2xl bg-[#D5FF5F] text-[#010101] text-[15px] font-extrabold cursor-pointer shadow-md hover:brightness-95 transition">Book session</button>
-        </div>
-      `;
+      const footerHtml = `<button type="submit" class="ap-save">Book session</button>`;
 
       openSheetModal({
+        eyebrow: 'New session',
         title: 'Book a session',
-        subtitle: '',
         formOnsubmit: 'submitQuickAddSession(event)',
         bodyHtml,
         footerHtml
@@ -13409,6 +13402,25 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         const form = document.querySelector('#modal-root form');
         if (form && !form._asBound) { form._asBound = true; form.addEventListener('change', () => updateAddSessionSummary()); form.addEventListener('click', () => setTimeout(updateAddSessionSummary, 0)); }
       }, 0);
+    }
+    function asOnLessonChange(sel) {
+      const o = sel.selectedOptions[0];
+      const f = sel.form;
+      if (!o || !f) return;
+      if (o.dataset.price && f.price) f.price.value = o.dataset.price;
+      if (f.location) f.location.value = o.dataset.loc || f.location.value;
+      if (o.dataset.dur && f.durationMin) {
+        const radio = f.querySelector(`input[name="durationMin"][value="${o.dataset.dur}"]`);
+        if (radio) radio.checked = true;
+      }
+      refreshAddSessionSlots();
+      updateAddSessionSummary();
+    }
+    function asTogglePayMethod() {
+      const f = document.querySelector('#modal-root form');
+      if (!f) return;
+      const paid = f.querySelector('input[name="paymentStatus"]:checked')?.value === 'Paid';
+      f.querySelector('.ms-method')?.classList.toggle('hidden', !paid);
     }
     function addSessionSlots(iso, durMin) {
       const eff = getEffectiveDayAvailability(iso);
@@ -13466,25 +13478,29 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     }
     function updateAddSessionSummary() {
       const f = document.querySelector('#modal-root form');
-      const el = document.getElementById('as-summary');
-      if (!f || !el) return;
+      const tEl = document.getElementById('as-sum-time');
+      if (!f || !tEl) return;
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      const mode = f.athleteSelectionMode?.value || 'single';
-      let who = '';
-      if (mode === 'group') {
-        const ids = Array.from(f.querySelectorAll('input[name="groupAthleteIds"]')).map(x => x.value).filter(Boolean);
-        const names = ids.map(id => state.athletes.find(a => a.id === id)?.name?.split(' ')[0]).filter(Boolean);
-        who = names.length ? `Group · ${names.join(', ')}` : 'Group · add athletes';
-      } else {
-        const id = f.athleteId?.value;
-        who = id ? (state.athletes.find(a => a.id === id)?.name || 'Athlete') : (f.newAthleteName?.value.trim() || 'Open session');
-      }
+      const ids = Array.from(f.querySelectorAll('input[name="groupAthleteIds"]')).map(x => x.value).filter(Boolean);
+      const names = ids.map(id => state.athletes.find(a => a.id === id)?.name).filter(Boolean);
+      const who = names.length > 1 ? `Group · ${names.map(n => n.split(' ')[0]).join(', ')}` : names[0] || (f.newAthleteName?.value.trim()) || 'Open session';
       const evt = state.cal.eventTypes.find(t => t.id === f.eventTypeId?.value);
       const iso = f.date?.value;
-      const dLabel = iso ? new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : '';
-      const tLabel = f.time?.value ? fmt24To12Short(f.time.value).replace(/([ap])$/, ' $1m').toUpperCase() : '';
-      const repeat = f.repeatMode?.value && f.repeatMode.value !== 'none' ? f.repeatMode.options[f.repeatMode.selectedIndex].text : '';
-      el.innerHTML = `<b>${esc(who)}</b><span>${esc([evt?.title, `${dLabel}${tLabel ? ' at ' + tLabel : ''}`, `${f.durationMin?.value || ''} min`, evt ? formatDualPrice(evt) : ''].filter(Boolean).join(' · '))}${repeat ? ` · ${esc(repeat)}` : ''}</span>`;
+      const hm = f.time?.value || '';
+      const [h, mi] = hm.split(':').map(Number);
+      const t12 = hm ? `${(h % 12) || 12}:${String(mi || 0).padStart(2, '0')}` : '—';
+      const ap = hm ? (h >= 12 ? 'PM' : 'AM') : '';
+      const dur = f.querySelector('input[name="durationMin"]:checked')?.value || '';
+      const paid = f.querySelector('input[name="paymentStatus"]:checked')?.value === 'Paid';
+      const price = f.price?.value;
+      const rep = f.querySelector('input[name="repeatMode"]:checked');
+      tEl.innerHTML = `${esc(t12)}<small>${ap}</small><em>${dur ? dur + ' min' : ''}</em>`;
+      document.getElementById('as-sum-day').textContent = iso ? new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) : '';
+      document.getElementById('as-sum-who').textContent = who;
+      document.getElementById('as-sum-chips').innerHTML = `
+        ${evt ? `<span class="ms-chip">${esc(evt.title)}</span>` : ''}
+        ${price !== '' && price != null ? `<span class="ms-chip ${paid ? 'is-green' : 'is-amber'}">${paid ? 'Paid' : 'Unpaid'} · $${esc(price)}${names.length > 1 ? ' each' : ''}</span>` : ''}
+        ${rep && rep.value !== 'none' ? `<span class="ms-chip">${esc(rep.nextElementSibling?.textContent || '')}</span>` : ''}`;
     }
 
     function toggleScheduleAthleteMode(mode) {
@@ -13781,10 +13797,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.56.0';
+    const APP_VERSION = 'v3.56.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T13:55:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T14:15:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.56.1", "date": "2026-11-29", "title": "Book a session = Manage Session", "items": ["Same summary card, grouped sections and segmented controls as Manage Session", "Set price, location, paid status and method while booking", "Fixed: sessions booked as unpaid were counted as paid"] },
       { "version": "v3.56.0", "date": "2026-11-29", "title": "Book a session", "items": ["Reordered to Who → Lesson → When", "Tap a day (Today, Tomorrow, next 5 days) and an open time from your availability; booked times are skipped", "Live summary above the Book button", "Repeat, focus, payment and notify moved under More options"] },
       { "version": "v3.55.1", "date": "2026-11-29", "title": "Payment sheet fix", "items": ["Fixed overlapping session text in payment sheets and cards on desktop"] },
       { "version": "v3.55.0", "date": "2026-11-29", "title": "Home overdue + Schedule tiles", "items": ["Home shows Overdue payments by athlete with total owed and days overdue; tap to settle", "Schedule session tiles: bigger time and length, athlete, lesson and place, payment status, recap status, edit button", "Compact + Session / Hours buttons on each day"] },
@@ -14022,7 +14039,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'New Book a session sheet with day picker and open times';
+    const APP_RELEASE_NOTES = 'Book a session now matches Manage Session';
 
     function reloadLatestAppVersion() {
       try {
