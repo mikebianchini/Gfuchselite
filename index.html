@@ -1253,6 +1253,13 @@
     .sn-sectioned > div > div.bg-amber-400\/15 { background: rgba(251,191,36,0.14) !important; box-shadow: 0 0 0 1px rgba(251,191,36,0.4) !important; }
 
     .rc-group { border-radius: 18px; padding: 0 12px; box-shadow: 0 0 0 1px var(--border-subtle); }
+
+    /* Clips shown inside the drill station they were added to */
+    .sn-station-clips { display: flex; gap: 8px; overflow-x: auto; padding-top: 8px; scroll-snap-type: x mandatory; }
+    .sn-mini-clip { position: relative; flex: 0 0 auto; width: 118px; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: #010101; scroll-snap-align: start; cursor: pointer; }
+    .sn-mini-clip img { width: 100%; height: 100%; object-fit: cover; opacity: 0.85; }
+    .sn-mini-play { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 30px; height: 30px; border-radius: 9999px; display: flex; align-items: center; justify-content: center; padding-left: 2px; font-size: 11px; background: rgba(213,255,95,0.95); color: #010101; }
+    .sn-mini-label { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 8px 5px; font-size: 11.5px; font-weight: 700; color: #FFFFFF; text-align: left; background: linear-gradient(0deg, rgba(0,0,0,0.7), rgba(0,0,0,0)); }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -8571,7 +8578,10 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const newer = idx > 0 ? list[idx - 1] : null;
       const older = idx >= 0 && idx < list.length - 1 ? list[idx + 1] : null;
       const dp = sessionNoteDateParts(r);
-      const clips = sessionNoteClips(r);
+      const clipsAll = sessionNoteClips(r).map((c, i) => ({ ...c, _idx: i }));
+      const stationKeys = ['tee', 'ft', 'machine'];
+      const clips = clipsAll.filter(c => !stationKeys.includes(c.station));
+      const placedCount = clipsAll.length - clips.length;
       const title = String(r.sessionTitle || 'Session');
       const navCard = (n, dir) => n ? `
         <button type="button" onclick="stepSessionNote('${n.id}')" class="sn-nav ${dir === 'older' ? '' : 'sn-nav-right'}">
@@ -8618,7 +8628,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           </header>
 
           <section class="mt-6">
-            <div class="ad-caption"><span>Clips${clips.length ? ` · ${clips.length}` : ''}</span>
+            <div class="ad-caption"><span>${placedCount ? 'Session Clips' : 'Clips'}${clips.length ? ` · ${clips.length}` : ''}</span>
               <label class="ad-caption-link cursor-pointer">+ Add
                 <input type="file" accept="video/*,image/*" multiple onchange="attachVideosToRecap('${r.id}', this)" class="hidden" />
               </label>
@@ -8626,22 +8636,22 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             ${clips.length ? `
               <div class="sn-clips no-scrollbar">
                 ${clips.map((c, i) => `
-                  <button type="button" onclick="openRecapViewerModal('${r.id}', ${i})" class="sn-clip" aria-label="Play clip ${i + 1}">
+                  <button type="button" onclick="openRecapViewerModal('${r.id}', ${c._idx})" class="sn-clip" aria-label="Play clip ${i + 1}">
                     <img src="${esc(c.img || r.videoImg || 'assets/images/fastpitch-fielding.jpg')}" alt="" loading="lazy" decoding="async" />
                     <span class="sn-clip-play">▶</span>
-                    <span class="sn-clip-label">${esc(formatClipLabel(c.title, i))}</span>
+                    <span class="sn-clip-label">${esc(formatClipLabel(c.title, c._idx))}</span>
                   </button>`).join('')}
               </div>` : `
               <label class="ad-group ad-empty-row cursor-pointer">
                 <span class="ad-empty-icon">${uiIcon('video', 'w-4 h-4')}</span>
-                <span><span class="block font-extrabold text-[15px]">No clips yet</span><span class="block text-[13px] text-[var(--text-muted)]">Add swing videos or photos from this session</span></span>
+                <span><span class="block font-extrabold text-[15px]">${placedCount ? `${placedCount} clip${placedCount === 1 ? '' : 's'} shown in their drills below` : 'No clips yet'}</span><span class="block text-[13px] text-[var(--text-muted)]">${placedCount ? 'Add more swing videos or photos from this session' : 'Add swing videos or photos from this session'}</span></span>
                 <input type="file" accept="video/*,image/*" multiple onchange="attachVideosToRecap('${r.id}', this)" class="hidden" />
               </label>`}
           </section>
 
           <section class="mt-6">
             <div class="ad-caption"><span>Session Notes</span></div>
-            <div class="sn-body sn-sectioned">${renderRecapTemplateBody(r, true)}</div>
+            <div class="sn-body sn-sectioned">${renderRecapTemplateBody(r, true, { stationClips: true })}</div>
           </section>
 
           ${(newer || older) ? `<nav class="sn-nav-wrap" aria-label="Other session notes">${navCard(older, 'older')}${navCard(newer, 'newer')}</nav>` : ''}
@@ -8726,9 +8736,22 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       return r;
     }
 
-    function renderRecapTemplateBody(rawRecap, compact = false) {
+    function renderRecapTemplateBody(rawRecap, compact = false, opts = {}) {
       const r = normalizeRecapForDisplay(rawRecap);
-      if (!r.focus && !r.tee && !r.ft && !r.machine && !r.warmup && !r.homework) {
+      const allClips = opts.stationClips ? sessionNoteClips(rawRecap).map((c, i) => ({ ...c, _idx: i })) : [];
+      const clipsFor = (st) => allClips.filter(c => c.station === st);
+      const clipStrip = (st) => {
+        const list = clipsFor(st);
+        if (!list.length) return '';
+        return `<div class="sn-station-clips no-scrollbar">${list.map(c => `
+          <button type="button" onclick="openRecapViewerModal('${rawRecap.id}', ${c._idx})" class="sn-mini-clip" aria-label="Play ${String(c.stationLabel || '')} clip">
+            <img src="${c.img || rawRecap.videoImg || 'assets/images/fastpitch-fielding.jpg'}" alt="" loading="lazy" decoding="async" />
+            <span class="sn-mini-play">▶</span>
+            <span class="sn-mini-label">Clip ${c.stationClipNum || (list.indexOf(c) + 1)}</span>
+          </button>`).join('')}</div>`;
+      };
+      const hasTee = r.tee || clipsFor('tee').length, hasFt = r.ft || clipsFor('ft').length, hasMachine = r.machine || clipsFor('machine').length;
+      if (!r.focus && !hasTee && !hasFt && !hasMachine && !r.warmup && !r.homework) {
         return `<p class="text-sm leading-relaxed">${r.note || 'Session notes recorded.'}</p>`;
       }
       const boxCls = compact ? 'card-white' : 'surface-soft';
@@ -8736,7 +8759,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const hwLines = (r.homework || '').split('\n').map(l => l.trim()).filter(Boolean);
       const hwHead = hwLines[0] || '';
       const hwBullets = hwLines.slice(1);
-      const drillCols = [r.tee, r.ft, r.machine].filter(Boolean).length;
+      const drillCols = [hasTee, hasFt, hasMachine].filter(Boolean).length;
       const gridColsCls = drillCols === 1 ? 'grid-cols-1' : drillCols === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-3';
       return `
         <div class="space-y-3.5 text-sm">
@@ -8754,26 +8777,29 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             </div>
           ` : ''}
 
-          ${(r.tee || r.ft || r.machine) ? `
+          ${(hasTee || hasFt || hasMachine) ? `
             <div class="space-y-2">
               ${rnHead('softball', 'What We Did Today')}
               <div class="grid ${gridColsCls} gap-2.5">
-                ${r.tee ? `
-                  <div class="${boxCls} rounded-2xl p-3 space-y-1">
+                ${hasTee ? `
+                  <div class="${boxCls} rounded-2xl p-3 space-y-1 min-w-0">
                     <div class="text-[13px] font-extrabold tracking-tight text-[var(--text-main)]">Tee</div>
-                    <ul class="space-y-1 text-sm leading-snug">${formatBulletLines(r.tee)}</ul>
+                    ${r.tee ? `<ul class="space-y-1 text-sm leading-snug">${formatBulletLines(r.tee)}</ul>` : ''}
+                    ${clipStrip('tee')}
                   </div>
                 ` : ''}
-                ${r.ft ? `
-                  <div class="${boxCls} rounded-2xl p-3 space-y-1">
+                ${hasFt ? `
+                  <div class="${boxCls} rounded-2xl p-3 space-y-1 min-w-0">
                     <div class="text-[13px] font-extrabold tracking-tight text-[var(--text-main)]">FT (Front Toss)</div>
-                    <ul class="space-y-1 text-sm leading-snug">${formatBulletLines(r.ft)}</ul>
+                    ${r.ft ? `<ul class="space-y-1 text-sm leading-snug">${formatBulletLines(r.ft)}</ul>` : ''}
+                    ${clipStrip('ft')}
                   </div>
                 ` : ''}
-                ${r.machine ? `
-                  <div class="${boxCls} rounded-2xl p-3 space-y-1">
+                ${hasMachine ? `
+                  <div class="${boxCls} rounded-2xl p-3 space-y-1 min-w-0">
                     <div class="text-[13px] font-extrabold tracking-tight text-[var(--text-main)]">Machine</div>
-                    <ul class="space-y-1 text-sm leading-snug">${formatBulletLines(r.machine)}</ul>
+                    ${r.machine ? `<ul class="space-y-1 text-sm leading-snug">${formatBulletLines(r.machine)}</ul>` : ''}
+                    ${clipStrip('machine')}
                   </div>
                 ` : ''}
               </div>
@@ -11366,9 +11392,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.32.1';
+    const APP_VERSION = 'v3.32.2';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Group sessions & notes are labeled Group instead of the first player';
+    const APP_RELEASE_NOTES = 'Published notes show each clip inside the drill it was added to';
 
     function reloadLatestAppVersion() {
       try {
