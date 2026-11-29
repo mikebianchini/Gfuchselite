@@ -9034,6 +9034,19 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
 
     let _recapReturnTab = 'athletes';
 
+    function confirmClearRecapDraft(athId, sessionId) {
+      openSheetModal({
+        eyebrow: 'Clear All',
+        title: 'Clear this draft?',
+        subtitle: 'Removes everything typed in this note, its tags and attached clips. This can’t be undone.',
+        bodyHtml: '',
+        footerHtml: `<div class="grid grid-cols-[auto_1fr] gap-2">
+          <button type="button" onclick="closeModal()" class="px-5 h-[52px] rounded-2xl surface-soft text-[15px] font-extrabold cursor-pointer">Keep</button>
+          <button type="button" onclick="closeModal(); clearRecapDraft('${athId}', '${sessionId || ''}')" class="h-[52px] rounded-2xl bg-red-600 text-white text-[15px] font-extrabold cursor-pointer">Clear All</button>
+        </div>`
+      });
+    }
+
     function clearRecapDraft(athId, sessionId) {
       try { localStorage.removeItem(getRecapDraftStorageKey(athId, sessionId || null)); } catch (_) {}
       const draftId = getSessionNoteDraftId(athId, sessionId || null);
@@ -9043,7 +9056,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       _recapDraftVideoName = null;
       _recapDraftClips = [];
       render();
-      showToast('Draft reset to blank template.');
+      showToast('Draft cleared');
     }
 
     function saveRecapAsDraftAndClose() {
@@ -9652,53 +9665,24 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       return `
         <form oninput="autoSaveRecapDraft(); updateStationDots(); autoGrowAllRecapTextareas();" onchange="autoSaveRecapDraft(true); updateStationDots(); autoGrowAllRecapTextareas();" onsubmit="submitSessionRecap(event, '${ath.id}', '${ses ? ses.id : ''}')" class="max-w-2xl mx-auto space-y-6 sm:space-y-7">
           <!-- Sticky Top Navigation + Quick-Jump Section Strip -->
-          <div class="recap-sticky-bar space-y-2">
-            <div class="glass-dock rounded-full px-2 py-1.5 flex items-center justify-between gap-1.5 shadow-sm">
-              <button type="button" onclick="closeRecapComposer()" class="inline-flex items-center gap-1 px-3.5 py-2 min-h-[42px] rounded-full card-white text-[14px] font-extrabold cursor-pointer shrink-0">
-                ← Back
+          <div class="recap-sticky-bar">
+            <div class="glass-dock rounded-full px-2 py-1.5 flex items-center justify-between gap-2 shadow-sm">
+              <button type="button" onclick="closeRecapComposer()" aria-label="Back" title="Back" class="w-[44px] h-[44px] rounded-full card-white inline-flex items-center justify-center cursor-pointer shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 18l-6-6 6-6"/></svg>
               </button>
-              <span id="recap-autosave-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[13px] font-semibold text-[#4E6075] dark:text-[#D5FF5F] truncate min-w-0">
-                <span class="w-2 h-2 rounded-full bg-[#9ED11E] shrink-0"></span><span class="truncate">${autoSaveBadgeText}</span>
-              </span>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <button type="button" onclick="clearRecapDraft('${ath.id}','${ses ? ses.id : ''}')" class="px-3 py-2 min-h-[42px] rounded-full surface-soft text-[14px] font-semibold text-[var(--text-muted)] cursor-pointer">Reset</button>
-                <button type="submit" class="px-4 py-2 min-h-[42px] rounded-full bg-[#010101] text-[#D5FF5F] text-[14px] font-extrabold cursor-pointer shadow-sm hover:opacity-90 transition">Publish</button>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="confirmClearRecapDraft('${ath.id}','${ses ? ses.id : ''}')" aria-label="Clear all" title="Clear all" class="w-[44px] h-[44px] rounded-full surface-soft inline-flex items-center justify-center text-[var(--text-muted)] hover:text-red-600 cursor-pointer">
+                  ${uiIcon('trash', 'w-[18px] h-[18px]')}
+                </button>
+                <button type="submit" class="px-5 h-[44px] rounded-full bg-[#010101] text-[#D5FF5F] text-[15px] font-extrabold cursor-pointer shadow-sm hover:opacity-90 transition">Publish</button>
               </div>
-            </div>
-
-            <!-- 1-Tap Quick-Jump Section Strip -->
-            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 px-0.5">
-              <button type="button" onclick="jumpToRecapSection('recap-sec-warmup', 'warmup')" class="recap-jump-pill">
-                <span id="recap-jump-dot-warmup" class="w-1.5 h-1.5 rounded-full bg-[#9ED11E] ${(d.warmup || '').trim() ? '' : 'hidden'}"></span>
-                <span>Warm Up</span>
-              </button>
-              <button type="button" onclick="jumpToRecapSection('recap-sec-focus')" class="recap-jump-pill">
-                <span id="recap-jump-dot-focus" class="w-1.5 h-1.5 rounded-full bg-[#9ED11E] ${(d.focus || '').trim() ? '' : 'hidden'}"></span>
-                <span>Focus</span>
-              </button>
-              <button type="button" onclick="jumpToRecapSection('recap-sec-drills')" class="recap-jump-pill">
-                <span id="recap-jump-dot-drills" class="w-1.5 h-1.5 rounded-full bg-[#9ED11E] ${((d.tee || '').trim() || (d.ft || '').trim() || (d.machine || '').trim() || _recapDraftClips.length) ? '' : 'hidden'}"></span>
-                <span>Drills</span>
-              </button>
-              <button type="button" onclick="jumpToRecapSection('recap-sec-homework', 'homework')" class="recap-jump-pill">
-                <span id="recap-jump-dot-homework" class="w-1.5 h-1.5 rounded-full bg-[#9ED11E] ${(d.homework || '').trim() ? '' : 'hidden'}"></span>
-                <span>Homework</span>
-              </button>
-              <button type="button" onclick="jumpToRecapSection('recap-sec-notes', 'notes')" class="recap-jump-pill">
-                <span id="recap-jump-dot-notes" class="w-1.5 h-1.5 rounded-full bg-[#9ED11E] ${(d.sessionNotes || '').trim() ? '' : 'hidden'}"></span>
-                <span>Notes</span>
-              </button>
-              <button type="button" onclick="jumpToRecapSection('recap-sec-private', 'private')" class="recap-jump-pill">
-                <span id="recap-jump-dot-private" class="w-1.5 h-1.5 rounded-full bg-amber-500 ${(d.privateCoachNote || '').trim() ? '' : 'hidden'}"></span>
-                <span>Private</span>
-              </button>
             </div>
           </div>
 
           <!-- Athlete & Session Studio Header -->
           <div class="card-mist rounded-[28px] p-5 sm:p-6 space-y-4">
             <div class="flex items-center gap-3.5 min-w-0">
-              <div class="w-12 h-12 rounded-2xl bg-[#010101] text-[#D5FF5F] font-extrabold text-[15px] flex items-center justify-center shrink-0">${groupAthletes.length > 1 ? uiIcon('users', 'w-5 h-5') : ath.initials}</div>
+              <div class="w-12 h-12 rounded-2xl bg-[#010101] text-[#D5FF5F] font-extrabold text-[15px] flex items-center justify-center shrink-0">${groupAthletes.length > 1 ? uiIcon('users', 'w-5 h-5') : escHtml(ath.initials || String(ath.name || 'A').split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase())}</div>
               <div class="min-w-0 flex-1">
                 <div class="text-[13px] font-bold text-[#4E6075] dark:text-[#9AC0D6]">Session Notes Studio</div>
                 <h1 class="text-[22px] sm:text-2xl font-extrabold tracking-tight truncate">${groupAthletes.length > 1 ? `Group <span class="text-[15px] font-bold text-[var(--text-muted)]">(${groupAthletes.length} athletes)</span>` : `${ath.name} ${ath.ageGroup ? `<span class="text-[15px] font-bold text-[var(--text-muted)]">(${ath.ageGroup})</span>` : ''}`}</h1>
@@ -9957,6 +9941,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
 
           <!-- 7. Send & Save Action Card -->
           <div class="card-mist rounded-[28px] p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-center">
+              <span id="recap-autosave-badge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full surface-soft text-[13px] font-semibold text-[#4E6075] dark:text-[#D5FF5F] max-w-full">
+                <span class="w-2 h-2 rounded-full bg-[#9ED11E] shrink-0"></span><span class="truncate">${autoSaveBadgeText}</span>
+              </span>
+            </div>
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="text-[14px] font-bold text-[var(--text-muted)]">
                 ${_recapDraftClips.length ? `${_recapDraftClips.length} video clip${_recapDraftClips.length === 1 ? '' : 's'} attached across stations` : 'Add videos inside Tee, Front Toss, or Machine above'}
@@ -11392,9 +11381,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.32.2';
+    const APP_VERSION = 'v3.32.3';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Published notes show each clip inside the drill it was added to';
+    const APP_RELEASE_NOTES = 'Notes editor: simpler top bar (Back, Clear all, Publish); auto-save status moved to the bottom';
 
     function reloadLatestAppVersion() {
       try {
