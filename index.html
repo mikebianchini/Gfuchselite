@@ -7648,6 +7648,11 @@
             const gb = Number(b.gradYear) || 9999;
             return (ga - gb) * dir || (a.name || '').localeCompare(b.name || '');
           }
+          if (col === 'nextSession') {
+            const na = getAthleteNextSession(a.id)?.sortKey || '9999';
+            const nb = getAthleteNextSession(b.id)?.sortKey || '9999';
+            return na.localeCompare(nb) * dir || (a.name || '').localeCompare(b.name || '');
+          }
           if (col === 'lastSeen') {
             const da = getAthleteLastSeenInfo(a.id).daysAgo ?? 9999;
             const db = getAthleteLastSeenInfo(b.id).daysAgo ?? 9999;
@@ -7702,6 +7707,7 @@
                     <button type="button" onclick="setRosterSort('firstName')" class="cursor-pointer hover:text-[var(--text-main)]">Athlete${arrow('firstName')}</button>
                   </th>
                   ${on('lastSeen') ? th('Last seen', 'lastSeen') : ''}
+                  ${on('nextSession') ? th('Next session', 'nextSession') : ''}
                   ${on('age') ? th('Age', 'age') : ''}
                   ${on('gradYear') ? th('Grad', 'gradYear') : ''}
                   ${on('position') ? th('Position') : ''}
@@ -7735,6 +7741,7 @@
                         </div>
                       </td>
                       ${on('lastSeen') ? `<td class="py-3 px-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-xs font-bold ${seen.isAtRisk ? 'bg-amber-400/20 text-amber-800 dark:text-amber-300' : 'surface-soft text-[var(--text-muted)]'}">${seen.label}</span></td>` : ''}
+                      ${on('nextSession') ? (() => { const nx = getAthleteNextSession(a.id); return `<td class="py-3 px-2 whitespace-nowrap">${nx ? `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-bold ${nx.soon ? 'bg-[#D5FF5F] text-[#010101]' : 'surface-soft text-[var(--text-main)]'}">${uiIcon('calendar', 'w-3 h-3')}${esc(nx.day)} · ${esc(nx.time)}</span>` : `<span class="text-xs font-semibold text-[var(--text-muted)]">Not booked</span>`}</td>`; })() : ''}
                       ${on('age') ? `<td class="py-3 px-2 whitespace-nowrap">${a.ageGroup ? `<span class="px-2 py-0.5 rounded-full surface-soft text-xs font-extrabold">${esc(a.ageGroup)}</span>` : dash}</td>` : ''}
                       ${on('gradYear') ? `<td class="py-3 px-2 whitespace-nowrap font-semibold tabular-nums">${a.gradYear ? esc(a.gradYear) : dash}</td>` : ''}
                       ${on('position') ? `<td class="py-3 px-2 whitespace-nowrap font-semibold">${a.position ? esc(a.position) : dash}</td>` : ''}
@@ -7766,6 +7773,7 @@
     // ---- Roster column picker (saved per device) ----
     const ROSTER_COLUMN_OPTIONS = [
       { key: 'lastSeen', label: 'Last Seen', hint: 'Days since their last session' },
+      { key: 'nextSession', label: 'Next Session', hint: 'Their next booked session' },
       { key: 'age', label: 'Age Group', hint: '10U, 12U, 14U…' },
       { key: 'gradYear', label: 'Grad Year', hint: 'Class of…' },
       { key: 'position', label: 'Position', hint: 'SS / 3B, OF / Slapper…' },
@@ -7774,7 +7782,22 @@
       { key: 'phone', label: 'Parent Phone', hint: 'Tap to call' },
       { key: 'actions', label: 'Quick Actions', hint: 'Edit, Notes, + Session buttons' }
     ];
-    const ROSTER_COLUMNS_DEFAULT = ['lastSeen'];
+    const ROSTER_COLUMNS_DEFAULT = ['lastSeen', 'nextSession'];
+    function getAthleteNextSession(athId) {
+      const todayIso = getTodayIsoEst();
+      const nowHm = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'America/New_York' });
+      const mine = (state.sessions || []).filter(x => x && x.dateIso && x.status !== 'Canceled'
+        && (x.athleteId === athId || (Array.isArray(x.athleteIds) && x.athleteIds.includes(athId)))
+        && (x.dateIso > todayIso || (x.dateIso === todayIso && parseTime12To24(x.time) >= nowHm)));
+      if (!mine.length) return null;
+      mine.sort((a, b) => (a.dateIso + parseTime12To24(a.time)).localeCompare(b.dateIso + parseTime12To24(b.time)));
+      const s = mine[0];
+      const d = new Date(s.dateIso + 'T12:00:00');
+      const t = new Date(todayIso + 'T12:00:00');
+      const diff = Math.round((d - t) / 86400000);
+      const day = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff < 7 ? d.toLocaleDateString('en-US', { weekday: 'short' }) : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      return { session: s, sortKey: s.dateIso + parseTime12To24(s.time), day, time: s.time || '', soon: diff <= 1 };
+    }
     const ROSTER_COLUMNS_KEY = 'gfe.rosterColumns.v1';
 
     function getRosterColumns() {
@@ -7783,6 +7806,14 @@
       try { cols = JSON.parse(localStorage.getItem(ROSTER_COLUMNS_KEY) || 'null'); } catch (_) {}
       const valid = ROSTER_COLUMN_OPTIONS.map(o => o.key);
       state.rosterColumns = Array.isArray(cols) ? cols.filter(k => valid.includes(k)) : [...ROSTER_COLUMNS_DEFAULT];
+      try {
+        if (Array.isArray(cols) && !cols.includes('nextSession') && !localStorage.getItem('gfe.rosterColNext.added')) {
+          const i = state.rosterColumns.indexOf('lastSeen');
+          state.rosterColumns.splice(i >= 0 ? i + 1 : 0, 0, 'nextSession');
+          localStorage.setItem(ROSTER_COLUMNS_KEY, JSON.stringify(state.rosterColumns));
+        }
+        localStorage.setItem('gfe.rosterColNext.added', '1');
+      } catch (_) {}
       return state.rosterColumns;
     }
 
@@ -8709,6 +8740,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                     ${[
                       { val: 'lastSeen:asc', label: 'Last Seen (Recent)' },
                       { val: 'lastSeen:desc', label: 'Last Seen (Oldest)' },
+                      { val: 'nextSession:asc', label: 'Next Session (Soonest)' },
                       { val: 'firstName:asc', label: 'First Name (A → Z)' },
                       { val: 'firstName:desc', label: 'First Name (Z → A)' },
                       { val: 'lastName:asc', label: 'Last Name (A → Z)' },
@@ -12501,10 +12533,19 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.45.0';
+    const APP_VERSION = 'v3.45.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T01:50:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T01:58:00-05:00';
     const APP_CHANGELOG = [
+      {
+        "version": "v3.45.1",
+        "date": "2026-11-29",
+        "title": "Next Session on the roster",
+        "items": [
+          "New Next Session column (sortable) — today/tomorrow highlighted",
+          "Shows Not booked when nothing is scheduled"
+        ]
+      },
       {
         "version": "v3.45.0",
         "date": "2026-11-29",
@@ -12659,7 +12700,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'New desktop Home header: Today hero that collapses into a slim bar';
+    const APP_RELEASE_NOTES = 'Next Session column on the athlete roster';
 
     function reloadLatestAppVersion() {
       try {
