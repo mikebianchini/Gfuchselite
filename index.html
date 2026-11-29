@@ -1516,7 +1516,7 @@
 
     #app-root.root-wide { max-width: 1360px !important; }
     .home-2col { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(0, 1.6fr); gap: 32px; align-items: start; }
-    .home-rail { position: sticky; top: 24px; }
+    .home-rail { position: static; }
     .home-rail .glance-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .md-wrap { display: grid; gap: 18px; align-items: start; }
     .md-wrap.md-2 { grid-template-columns: 290px minmax(0, 1fr); }
@@ -1610,6 +1610,18 @@
       .ph-right .hh-stats { margin-top: 0; justify-content: flex-end; }
       .ph-right .hh-stat { cursor: default; }
       .ph-right .hh-tools { width: 380px; max-width: 100%; }
+    }
+
+    #hcb-scrim { display: none; }
+    @media (min-width: 1024px) {
+      #hcb-scrim { display: block; position: fixed; top: 0; left: 0; right: 0; height: 96px; z-index: 34; pointer-events: none; opacity: 0; transition: opacity .25s;
+        background: linear-gradient(180deg, rgba(221,230,234,0.72) 0%, rgba(221,230,234,0.45) 60%, rgba(221,230,234,0) 100%);
+        backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%);
+        -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 55%, transparent 100%); mask-image: linear-gradient(180deg, #000 0%, #000 55%, transparent 100%); }
+      html.dark #hcb-scrim { background: linear-gradient(180deg, rgba(11,15,20,0.78) 0%, rgba(11,15,20,0.45) 60%, rgba(11,15,20,0) 100%); }
+      #hcb-scrim.is-shown { opacity: 1; }
+      .home-compact-bar { background: linear-gradient(180deg, rgba(255,255,255,0.82) 0%, rgba(255,255,255,0.62) 100%) !important; }
+      html.dark .home-compact-bar { background: linear-gradient(180deg, rgba(44,54,70,0.86) 0%, rgba(16,20,28,0.78) 100%) !important; }
     }
   </style>
 </head>
@@ -6416,10 +6428,14 @@
     }
     function syncHomeCompactBar() {
       const bar = document.getElementById('hcb-live');
+      if (!bar) document.getElementById('hcb-scrim')?.classList.remove('is-shown');
       const hero = document.getElementById('home-hero-desk') || document.getElementById('page-hero-desk');
       if (!bar || !hero) return;
       const show = isDesktopLayout() && hero.getBoundingClientRect().bottom < 12;
       bar.classList.toggle('is-shown', show);
+      let scrim = document.getElementById('hcb-scrim');
+      if (!scrim) { scrim = document.createElement('div'); scrim.id = 'hcb-scrim'; scrim.setAttribute('aria-hidden', 'true'); document.body.appendChild(scrim); }
+      scrim.classList.toggle('is-shown', show);
       bar.setAttribute('aria-hidden', show ? 'false' : 'true');
     }
     window.addEventListener('scroll', () => { if (typeof syncHomeCompactBar === 'function') syncHomeCompactBar(); }, { passive: true });
@@ -12661,9 +12677,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.46.0';
+    const APP_VERSION = 'v3.46.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T02:15:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T02:22:00-05:00';
     const APP_CHANGELOG = [
       {
         "version": "v3.46.0",
@@ -12838,7 +12854,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Desktop page headers on every coach page; Home rail moved left';
+    const APP_RELEASE_NOTES = 'Frosted blur behind the pinned top bar';
 
     function reloadLatestAppVersion() {
       try {
