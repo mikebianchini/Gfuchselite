@@ -101,6 +101,14 @@
     .clip { flex: 0 0 auto; width: 78%; max-width: 320px; border-radius: 16px; overflow: hidden; background: #000; scroll-snap-align: start; box-shadow: 0 8px 22px rgba(15,23,42,0.16); }
     .clip video, .clip img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #000; }
     .clip span { display: block; padding: 7px 11px; font-size: 12px; font-weight: 700; color: var(--volt); background: #0B121B; }
+    .updating { margin: 6px 0 10px; display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-radius: 20px; background: linear-gradient(135deg, rgba(213,255,95,0.32), rgba(213,255,95,0.10)), var(--glass-bg); border-color: rgba(160,210,40,0.45); }
+    .updating b { display: block; font-size: 15px; font-weight: 800; }
+    .updating span { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-top: 2px; }
+    .upd-dot { width: 12px; height: 12px; margin-top: 4px; flex-shrink: 0; border-radius: 9999px; background: #7FB800; animation: pulse 1.6s ease-in-out infinite; }
+    @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(127,184,0,0.6); } 50% { box-shadow: 0 0 0 7px rgba(127,184,0,0); } }
+    .upd-chip { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 9999px; font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; background: var(--volt); color: var(--ink); box-shadow: 0 0 0 3px rgba(213,255,95,0.25); }
+    .upd-chip::before { content: ""; width: 6px; height: 6px; border-radius: 9999px; background: var(--ink); }
+    .st-head .upd-chip { margin-left: 6px; margin-right: auto; }
     .state { margin-top: 30px; padding: 26px 20px; border-radius: 24px; text-align: center; color: var(--muted); font-weight: 600; }
     .state b { display: block; color: var(--text); font-size: 18px; margin-bottom: 6px; }
     footer { position: relative; z-index: 1; max-width: 680px; margin: 0 auto; padding: 4px 16px calc(env(safe-area-inset-bottom, 0px) + 28px); text-align: center; color: var(--soft); font-size: 12px; font-weight: 600; }
@@ -188,6 +196,8 @@
     }).join('')}</div>` : '';
 
     function render(n) {
+      const changed = Array.isArray(n.updatedSections) ? n.updatedSections : [];
+      const U = (...k) => k.some(x => changed.includes(x)) ? '<span class="upd-chip">Updated</span>' : '';
       const clips = Array.isArray(n.clips) ? n.clips : [];
       const at = (st) => clips.filter(c => c.station === st);
       const general = clips.filter(c => !['tee', 'ft', 'machine'].includes(c.station));
@@ -195,8 +205,9 @@
       const hw = lines(n.homework);
       document.title = `${n.who || 'Session'} — Session Recap · Gina Fuchs Elite`;
       document.getElementById('note').innerHTML = `
+        ${n.updating ? `<div class="updating glass"><span class="upd-dot"></span><div><b>Coach Gina is updating this recap</b><span>You’re seeing the last published version. Check back soon for the update.</span></div></div>` : ''}
         <header class="hero">
-          <div class="eyebrow">Session Recap</div>
+          <div class="eyebrow">Session Recap${n.updatedAt && !n.updating ? ' · Updated' : ''}</div>
           <h1>${esc(n.dateLong || n.date || 'Session')}</h1>
           ${n.session && n.session.time ? `<div class="when"><svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">${ICONS.clock}</svg><span>${esc(n.session.time)}</span>${n.session.duration && !String(n.session.time).includes(n.session.duration) ? `<em>${esc(n.session.duration)}</em>` : ''}</div>` : ''}
           <div class="who">${esc(n.who || 'Athlete')}</div>
@@ -208,21 +219,21 @@
           </div>` : ''}
           <div class="pills"><span class="pill volt">Coach Gina Fuchs</span>${(n.tags || []).map(t => `<span class="pill">${esc(t)}</span>`).join('')}</div>
         </header>
-        ${general.length ? `<section class="card glass"><div class="head">${icon('video')}Session Clips</div>${clipHtml(general)}</section>` : ''}
-        ${n.warmup ? `<section class="card glass"><div class="head">${icon('flame')}${esc(n.warmupTitle || 'Warm Up Routine')}</div><p>${esc(n.warmup)}</p></section>` : ''}
-        ${n.focus ? `<section class="card glass"><div class="head">${icon('target')}What’s New / Focus for Lesson</div><p>${esc(n.focus)}</p></section>` : ''}
-        ${st.length ? `<section class="card glass"><div class="head">${icon('ball')}What We Did Today</div><div class="stations">${st.map(([k, label, t]) => {
+        ${general.length ? `<section class="card glass"><div class="head">${icon('video')}Session Clips${U('clips')}</div>${clipHtml(general)}</section>` : ''}
+        ${n.warmup ? `<section class="card glass"><div class="head">${icon('flame')}${esc(n.warmupTitle || 'Warm Up Routine')}${U('warmup')}</div><p>${esc(n.warmup)}</p></section>` : ''}
+        ${n.focus ? `<section class="card glass"><div class="head">${icon('target')}What’s New / Focus for Lesson${U('focus')}</div><p>${esc(n.focus)}</p></section>` : ''}
+        ${st.length ? `<section class="card glass"><div class="head">${icon('ball')}What We Did Today${U('tee', 'ft', 'machine', 'clips')}</div><div class="stations">${st.map(([k, label, t]) => {
           const drills = lines(t);
           const clipsHere = at(k);
           const meta = [drills.length ? `${drills.length} drill${drills.length === 1 ? '' : 's'}` : '', clipsHere.length ? `${clipsHere.length} clip${clipsHere.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
           return `<div class="station">
-            <div class="st-head"><span class="st-chip">${label}</span>${meta ? `<span class="st-meta">${meta}</span>` : ''}</div>
+            <div class="st-head"><span class="st-chip">${label}</span>${U(k)}${meta ? `<span class="st-meta">${meta}</span>` : ''}</div>
             ${drills.length ? `<ol class="drills">${drills.map((d, i) => `<li><span class="num">${i + 1}</span><span>${esc(d)}</span></li>`).join('')}</ol>` : ''}
             ${clipHtml(clipsHere)}
           </div>`;
         }).join('')}</div></section>` : ''}
-        ${hw.length ? `<section class="card glass hw"><div class="head">${icon('clip')}Homework</div><p><b>${esc(hw[0])}</b></p>${hw.length > 1 ? bullets(hw.slice(1).join('\n')) : ''}</section>` : ''}
-        ${n.sessionNotes ? `<section class="card glass"><div class="head">${icon('note')}Session Notes</div><p>${esc(n.sessionNotes)}</p></section>` : ''}
+        ${hw.length ? `<section class="card glass hw"><div class="head">${icon('clip')}Homework${U('homework')}</div><p><b>${esc(hw[0])}</b></p>${hw.length > 1 ? bullets(hw.slice(1).join('\n')) : ''}</section>` : ''}
+        ${n.sessionNotes ? `<section class="card glass"><div class="head">${icon('note')}Session Notes${U('sessionNotes')}</div><p>${esc(n.sessionNotes)}</p></section>` : ''}
       `;
     }
 
