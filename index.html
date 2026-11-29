@@ -7987,7 +7987,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     // =========================================================================
     function sessionNoteDateParts(r) {
       if (!r) return null;
-      const ts = getRecapSortTimestamp(r.isDraft ? { ...r, isDraft: false, createdAt: undefined } : r);
+      const linked = r.sessionId ? state.sessions.find(s => s.id === r.sessionId) : null;
+      let ts = linked && linked.dateIso ? new Date(linked.dateIso + 'T12:00:00').getTime() : 0;
+      if (!ts) ts = getRecapSortTimestamp(r.isDraft ? { ...r, isDraft: false, createdAt: undefined } : r);
       if (!ts || ts >= Number.MAX_SAFE_INTEGER) return null;
       const d = new Date(ts);
       if (Number.isNaN(d.getTime())) return null;
@@ -8017,8 +8019,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const title = String(r.sessionTitle || 'Session').replace(/\s*\(\d+\s*m(in)?\)\s*$/i, '');
       return `
         <button type="button" onclick="openSessionNotePage('${r.id}')" class="ad-row ad-row-btn sn-row">
-          <span class="sn-date ${r.isDraft ? 'is-draft' : ''}">
-            ${dp && !r.isDraft ? `<span class="sn-date-mon">${dp.mon}</span><span class="sn-date-day">${dp.day}</span>` : `<span class="sn-date-draft">${uiIcon(r.isDraft ? 'edit' : 'note', 'w-4 h-4')}</span>`}
+          <span class="sn-date ${!dp && r.isDraft ? 'is-draft' : ''}">
+            ${dp ? `<span class="sn-date-mon">${dp.mon}</span><span class="sn-date-day">${dp.day}</span>` : `<span class="sn-date-draft">${uiIcon(r.isDraft ? 'edit' : 'note', 'w-4 h-4')}</span>`}
           </span>
           <span class="ad-row-value min-w-0">
             <span class="flex items-center gap-1.5 min-w-0">
@@ -11165,9 +11167,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.31.0';
+    const APP_VERSION = 'v3.31.1';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Publishing a note now shows sharing options: app Messages, text, email, copy, share sheet — nothing sends unless you tap';
+    const APP_RELEASE_NOTES = 'Draft notes on the athlete page now show their session date';
 
     function reloadLatestAppVersion() {
       try {
