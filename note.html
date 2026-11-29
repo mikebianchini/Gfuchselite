@@ -188,6 +188,18 @@
     .summary-v2 .sum-row > div > span { color: rgba(214,228,240,0.8); }
     .summary-v2 .sum-row p { color: #fff; }
     body { font-weight: 500; }
+    .od-money2 { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 0 5px; font-size: 13px; font-weight: 600; color: var(--muted); line-height: 1.35; text-align: right; }
+    .od-money2 b { font-size: 15px; font-weight: 800; color: var(--text); }
+    .od-or { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .od-ways { margin-top: 12px; display: grid; gap: 8px; }
+    .od-way { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,0.55); border: 1px solid rgba(1,1,1,0.06); }
+    .od-way b { display: block; font-size: 14.5px; font-weight: 800; }
+    .od-way span { display: block; font-size: 12.5px; color: var(--muted); }
+    .od-way.is-card { flex-direction: column; align-items: stretch; }
+    .od-way-row { display: flex; align-items: center; gap: 10px; }
+    .od-way .od-pay { margin-top: 10px; }
+    .od-way-ic { font-size: 20px; line-height: 1; flex-shrink: 0; }
+    @media (prefers-color-scheme: dark) { .od-way { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.08); } }
   </style>
 </head>
 <body>
@@ -302,16 +314,19 @@
       const safeUrl = ok(b.payUrl) ? b.payUrl : '';
       const ext = '<svg class="ext" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/></svg>';
       const money = (cash, card) => Number(card) && Number(card) !== Number(cash)
-        ? `<span class="od-money"><b>$${esc(cash)}</b><em>cash</em><b>$${esc(card)}</b><em>card</em></span>`
-        : `<span class="od-money"><b>$${esc(cash)}</b></span>`;
+        ? `<span class="od-money2"><span><b>$${esc(cash)}</b> cash</span><span class="od-or">or</span><span><b>$${esc(card)}</b> card</span></span>`
+        : `<span class="od-money2"><span><b>$${esc(cash)}</b></span></span>`;
       const anyOnline = safeUrl || b.overdue.some(x => ok(x.payUrl));
       return `<section class="card glass overdue" role="status">
         <div class="od-head"><span class="od-ic">$</span><div><b>Payment overdue</b><span>${b.overdue.length === 1 ? '1 past session is' : `${b.overdue.length} past sessions are`} still open</span></div></div>
         <ul class="od-list">${b.overdue.map(x => { const u = !safeUrl && ok(x.payUrl) ? x.payUrl : ''; return `<li><span class="od-what">${esc(x.title)}<small>${esc(x.date)}</small></span><span class="od-r">${money(x.amount, x.cardAmount)}${u ? `<a class="od-item-pay" href="${esc(u)}" target="_blank" rel="noopener noreferrer" aria-label="Pay online (opens a new page)">Pay ${ext}</a>` : ''}</span></li>`; }).join('')}
           ${b.overdue.length > 1 ? `<li class="od-total"><span class="od-what">Total</span><span class="od-r">${money(b.total, b.cardTotal)}</span></li>` : ''}
         </ul>
-        ${safeUrl ? `<a class="od-pay" href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer">Pay online ${ext}</a>` : ''}
-        <p class="od-alt">${anyOnline ? 'Pay online with card or Apple Pay (opens Clover in a new page), or pay in cash at your next session.' : 'Pay in cash at your next session.'}</p>
+        ${(() => { const diff = Number(b.cardTotal) && Number(b.cardTotal) !== Number(b.total); return `<div class="od-ways">
+          <div class="od-way"><span class="od-way-ic">💵</span><div><b>Cash · $${esc(b.total)}</b><span>Pay at your next session</span></div></div>
+          <div class="od-way is-card"><div class="od-way-row"><span class="od-way-ic">💳</span><div><b>Card · $${esc(diff ? b.cardTotal : b.total)}</b><span>${anyOnline ? 'Card or Apple Pay online' : 'Pay by card at your next session'}</span></div></div>
+            ${safeUrl ? `<a class="od-pay" href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer">Pay online ${ext}</a>` : ''}</div>
+        </div>`; })()}
       </section>`;
     }
     function render(n) {
