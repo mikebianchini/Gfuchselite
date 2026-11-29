@@ -1735,6 +1735,9 @@
     .ub-text em { display: block; font-style: normal; font-size: 12.5px; font-weight: 600; color: rgba(214,228,240,0.85); }
     .ub-btn { height: 38px; padding: 0 16px; border-radius: 12px; background: #D5FF5F; color: #010101; font-size: 14px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
     .ub-x { width: 32px; height: 32px; flex-shrink: 0; border-radius: 10px; color: rgba(214,228,240,0.8); cursor: pointer; font-size: 13px; }
+
+    .drawer-check { margin-top: 14px; align-self: center; font-size: 13px; font-weight: 800; color: var(--text-muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .drawer-check + .drawer-version { margin-top: 8px; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -1853,11 +1856,14 @@
           <nav id="mobile-drawer-nav" class="space-y-1.5"></nav>
         </div>
 
+        <div class="flex flex-col">
+        <button type="button" onclick="checkForAppUpdate(true)" class="drawer-check">Check for updates</button>
         <button type="button" id="drawer-version" onclick="closeMobileDrawer(); openChangelogSheet();" class="drawer-version" aria-label="App version and what's new">
           <span class="dv-badge" id="drawer-version-num">v—</span>
           <span class="min-w-0 text-left"><span class="dv-title">What’s new</span><span class="dv-sub" id="drawer-version-sub">Updated —</span></span>
           <svg class="w-4 h-4 shrink-0 opacity-60" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg>
         </button>
+        </div>
 
       </div>
     </div>
@@ -9520,8 +9526,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d; }
       return 0;
     }
-    async function checkForAppUpdate() {
-      if (location.protocol === 'file:') return;
+    async function checkForAppUpdate(manual = false) {
+      if (location.protocol === 'file:') { if (manual) showToast('Update check only works on the live app'); return; }
       try {
         const res = await fetch(location.pathname.replace(/[^/]*$/, '') + 'index.html?vcheck=' + Date.now(), { cache: 'no-store' });
         if (!res.ok) return;
@@ -9530,7 +9536,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         if (!m) return;
         const latest = m[1];
         if (compareVersions(latest, APP_VERSION) > 0) showUpdateBanner(latest);
-      } catch (_) {}
+        else if (manual) showToast(`You’re up to date (${APP_VERSION})`);
+      } catch (_) { if (manual) showToast('Couldn’t check for updates — try again'); }
     }
     function showUpdateBanner(latest) {
       _latestVersionSeen = latest;
@@ -9553,7 +9560,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       location.replace(base);
     }
     setTimeout(checkForAppUpdate, 4000);
-    setInterval(checkForAppUpdate, 3 * 60 * 1000);
+    setInterval(checkForAppUpdate, 60 * 1000);
+    window.addEventListener('pageshow', () => checkForAppUpdate());
+    window.addEventListener('online', () => checkForAppUpdate());
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForAppUpdate(); });
     window.addEventListener('focus', () => checkForAppUpdate());
 
@@ -13003,18 +13012,18 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.49.1';
+    const APP_VERSION = 'v3.49.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T10:04:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T10:12:00-05:00';
     const APP_CHANGELOG = [
       {
-        "version": "v3.49.0 – v3.49.1",
+        "version": "v3.49.0 – v3.49.2",
         "date": "2026-11-29",
         "title": "Update alerts",
         "items": [
           "A banner appears when a newer version is available — tap Update to load it",
           "Checks when you open the app, return to it, and every few minutes",
-          "v3.49.1: small test release to try the update banner"
+          "Check for updates button in the menu; checks every minute"
         ]
       },
       {
@@ -13221,7 +13230,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Test release for the update banner';
+    const APP_RELEASE_NOTES = 'Check for updates button in the menu';
 
     function reloadLatestAppVersion() {
       try {
