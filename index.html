@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.53.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.53.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -10526,7 +10526,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     }
 
 
-    function renderNoteHeroHtml(r, sel, firstName, title) {
+    function renderNoteHeroHtml(r, sel, firstName, title, opts = {}) {
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const dp = sessionNoteDateParts(r);
               const ses = r.sessionId ? state.sessions.find(x => x.id === r.sessionId) : null;
@@ -10550,6 +10550,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                 ${!ses ? `<div class="sn-hero-sub">${esc(title)}</div>` : ''}
                 ${infoRows.length ? `<div class="sn-hero-infos">${infoRows.map(([ic, t]) => `<div>${uiIcon(ic, 'w-4 h-4')}<span>${esc(t)}</span></div>`).join('')}</div>` : ''}
                 ${(r.tags || []).length ? `<div class="sn-hero-pills">${r.tags.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
+                ${opts.pay && ses ? renderComposerPayRows(ses) : ''}
               </div>`;
     }
 
@@ -10588,7 +10589,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
 
           ${(newer || older) ? `<nav class="sn-nav-wrap sn-nav-top" aria-label="Other session notes">${navCard(older, 'older')}${navCard(newer, 'newer')}</nav>` : ''}
           <header class="sn-header">
-            ${renderNoteHeroHtml(r, sel, firstName, title)}
+            ${renderNoteHeroHtml(r, sel, firstName, title, { pay: true })}
             ${r.isDraft ? `
               <button type="button" onclick="openPublishShareSheet('${r.id}', 'publish')" class="sn-continue">${uiIcon('send', 'w-4 h-4')} ${wasNotePublished(r) ? 'Re-publish' : 'Publish'} to ${esc(firstName)}</button>
               <p class="sn-hint">You’ll choose how to share it next — nothing is sent unless you pick an option.</p>` : `
@@ -13541,10 +13542,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.53.0';
+    const APP_VERSION = 'v3.53.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T14:10:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T13:10:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.53.1", "date": "2026-11-29", "title": "Payment on Session Recap", "items": ["Session Recap header shows payment status (each athlete for groups); tap to mark paid"] },
       { "version": "v3.53.0", "date": "2026-11-29", "title": "Payments everywhere", "items": ["Session cards show that session’s status (Paid · Venmo, $60 due, 2/3 paid); tap to mark paid", "Athlete profiles have a Payments section; tap “$ due” to see and settle everything they owe", "Log payment starts with who paid, then the session", "Note editor payment rows open the same Mark paid sheet", "Manage Session no longer overwrites each group athlete’s status", "Athlete Billing page now shows their real sessions and what’s due"] },
       { "version": "v3.52.0", "date": "2026-11-29", "title": "Payments redesign", "items": ["Every session shows each athlete as Paid or Due, with the lesson, date and time", "“Who owes” groups unpaid sessions by athlete with Mark all paid and Copy reminder", "Mark paid by tapping how they paid (Cash, Venmo, Zelle, Card, Check); change method or mark unpaid any time", "Upcoming, Paid and All views grouped by month; desktop table layout"] },
       { "version": "v3.51.1", "date": "2026-11-29", "title": "Note editor tidy-up", "items": ["Group payments collapse into one summary row", "Smaller previous-note cards", "Notes icon next to “Session Notes”"] },
@@ -13777,7 +13779,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'One payment experience across the app';
+    const APP_RELEASE_NOTES = 'Payment status on Session Recap';
 
     function reloadLatestAppVersion() {
       try {
