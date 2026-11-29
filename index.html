@@ -6623,7 +6623,7 @@
         state.sessions.filter(s => s.dateIso === todayIso || s.dayKey === 'Thu 26' || (s.day || '').includes('Today')).map(s => s.athleteId).filter(Boolean)
       );
       const draftIds = new Set(state.sessionRecaps.filter(r => r.isDraft).map(r => r.athleteId));
-      const col = state.rosterSortCol || 'firstName';
+      const col = state.rosterSortCol || 'lastSeen';
       const dir = state.rosterSortDir === 'desc' ? -1 : 1;
 
       return state.athletes
@@ -6699,7 +6699,7 @@
       }
 
       const draftIds = new Set(state.sessionRecaps.filter(r => r.isDraft).map(r => r.athleteId));
-      const col = state.rosterSortCol || 'name';
+      const col = state.rosterSortCol || 'lastSeen';
       const arrow = (c) => col === c ? (state.rosterSortDir === 'desc' ? ' ↓' : ' ↑') : '';
 
       return `
@@ -7598,16 +7598,16 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                   <label for="roster-sort-select" class="text-[13px] font-bold text-[var(--text-muted)] whitespace-nowrap pl-1">Sort:</label>
                   <select id="roster-sort-select" aria-label="Sort athletes" onchange="setRosterSortPreset(this.value)" class="flex-1 sm:flex-none px-3 py-2.5 rounded-2xl card-white text-sm font-extrabold cursor-pointer">
                     ${[
+                      { val: 'lastSeen:asc', label: 'Last Seen (Recent)' },
+                      { val: 'lastSeen:desc', label: 'Last Seen (Oldest)' },
                       { val: 'firstName:asc', label: 'First Name (A → Z)' },
                       { val: 'firstName:desc', label: 'First Name (Z → A)' },
                       { val: 'lastName:asc', label: 'Last Name (A → Z)' },
                       { val: 'lastName:desc', label: 'Last Name (Z → A)' },
-                      { val: 'lastSeen:asc', label: 'Last Seen (Recent)' },
-                      { val: 'lastSeen:desc', label: 'Last Seen (Oldest)' },
                       { val: 'gradYear:asc', label: 'Grad Year (Soonest)' },
                       { val: 'age:asc', label: 'Age Group (10U → 18U)' }
                     ].map(opt => {
-                      const cur = `${state.rosterSortCol || 'firstName'}:${state.rosterSortDir || 'asc'}`;
+                      const cur = `${state.rosterSortCol || 'lastSeen'}:${state.rosterSortDir || 'asc'}`;
                       return `<option value="${opt.val}" ${cur === opt.val ? 'selected' : ''}>${opt.label}</option>`;
                     }).join('')}
                   </select>
@@ -10948,9 +10948,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.29.0';
+    const APP_VERSION = 'v3.29.1';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Session notes: Draft vs Published (nothing auto-sends — explicit Send button), black & volt headers';
+    const APP_RELEASE_NOTES = 'Athlete roster now sorts by Last Seen (most recent first) by default';
 
     function reloadLatestAppVersion() {
       try {
