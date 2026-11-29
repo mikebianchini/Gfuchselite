@@ -1513,6 +1513,39 @@
       background: linear-gradient(180deg, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0) 34%), var(--glass-mist) !important;
       box-shadow: var(--glass-specular), -20px 0 52px rgba(0,0,0,0.55) !important;
     }
+
+    #app-root.root-wide { max-width: 1360px !important; }
+    .home-2col { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); gap: 32px; align-items: start; }
+    .home-rail { position: sticky; top: 24px; }
+    .home-rail .glance-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .md-wrap { display: grid; gap: 18px; align-items: start; }
+    .md-wrap.md-2 { grid-template-columns: 290px minmax(0, 1fr); }
+    .md-wrap.md-3 { grid-template-columns: 260px 240px minmax(0, 1fr); }
+    .md-pane { position: sticky; top: 20px; max-height: calc(100vh - 150px); display: flex; flex-direction: column; padding: 12px; border-radius: 24px; background: var(--glass-mist); border: 1px solid var(--glass-border); box-shadow: var(--glass-specular), var(--glass-shadow); backdrop-filter: blur(28px) saturate(190%); -webkit-backdrop-filter: blur(28px) saturate(190%); }
+    .md-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 10px; font-size: 13px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-muted); }
+    .md-count { padding: 1px 8px; border-radius: 9999px; background: rgba(1,1,1,0.07); font-size: 12px; letter-spacing: 0; }
+    html.dark .md-count { background: rgba(255,255,255,0.1); }
+    .md-search { width: 100%; margin-bottom: 8px; padding: 9px 12px; border-radius: 14px; font-size: 14px; background: rgba(255,255,255,0.6); border: 1px solid var(--border-subtle); }
+    html.dark .md-search { background: rgba(255,255,255,0.06); }
+    .md-scroll { overflow-y: auto; display: grid; gap: 2px; padding-right: 2px; }
+    .md-row { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; text-align: left; cursor: pointer; transition: background .15s; }
+    .md-row:hover { background: rgba(1,1,1,0.05); }
+    html.dark .md-row:hover { background: rgba(255,255,255,0.06); }
+    .md-row.is-active { background: #010101; color: #fff; }
+    html.dark .md-row.is-active { background: #D5FF5F; color: #010101; }
+    .md-row.is-active .md-sub { color: rgba(255,255,255,0.7); }
+    html.dark .md-row.is-active .md-sub { color: rgba(1,1,1,0.65); }
+    .md-av { width: 34px; height: 34px; flex-shrink: 0; border-radius: 11px; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: #010101; color: #D5FF5F; }
+    .md-row.is-active .md-av { background: #D5FF5F; color: #010101; }
+    html.dark .md-row.is-active .md-av { background: #010101; color: #D5FF5F; }
+    .md-name { display: block; font-size: 14.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .md-sub { display: block; font-size: 12.5px; font-weight: 600; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .md-dot { width: 9px; height: 9px; flex-shrink: 0; border-radius: 9999px; background: #7FB800; margin: 0 4px; }
+    .md-dot.is-draft { background: transparent; border: 2px solid #94A3B8; }
+    .md-empty { padding: 14px; font-size: 13px; color: var(--text-muted); }
+    .md-content { min-width: 0; }
+    .md-3 .md-content .sn-nav-wrap { display: none !important; }
+    .md-content > .max-w-3xl, .md-content .sn-page { max-width: none !important; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -6131,7 +6164,12 @@
 
           ${!isReordering ? '<hr class="section-divider" aria-hidden="true" />' : ''}
 
-          ${renderedSections}
+          ${(isWideLayout() && !isReordering) ? (() => {
+            const mainIds = sectionOrder.filter(id => id === 'today' || id === 'next7');
+            const railIds = sectionOrder.filter(id => id === 'metrics' || id === 'recent');
+            const join = (ids) => ids.map(id => sectionHtmlMap[id] || '').filter(Boolean).join('<hr class="section-divider" aria-hidden="true" />');
+            return `<div class="home-2col"><div class="home-main space-y-8">${join(mainIds)}</div><aside class="home-rail space-y-8">${join(railIds)}</aside></div>`;
+          })() : renderedSections}
 
           <div class="flex justify-center pt-2 pb-4">
             <button type="button" onclick="toggleHomeReorderMode()" class="inline-flex items-center gap-2 px-4 h-[44px] rounded-full text-[14px] font-extrabold cursor-pointer ${isReordering ? 'bg-[#010101] text-[#D5FF5F] shadow-sm' : 'card-white text-[var(--text-muted)] hover:text-[var(--text-main)]'}">
@@ -8422,15 +8460,67 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       `);
     }
 
+
+    function renderAthleteMasterDetail(sel, contentHtml, showNotes) {
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const roster = state.athletes.filter(a => !a.archived).map(a => ({ a, info: getAthleteLastSeenInfo(a.id) }))
+        .sort((x, y) => (x.info.daysAgo ?? 9999) - (y.info.daysAgo ?? 9999) || String(x.a.name).localeCompare(String(y.a.name)));
+      const initials = (a) => a.initials || String(a.name || '').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+      const athRows = roster.map(({ a, info }) => `
+        <button type="button" data-name="${esc(String(a.name).toLowerCase())}" onclick="selectAthleteMD('${a.id}')" class="md-row ${sel && a.id === sel.id ? 'is-active' : ''}">
+          <span class="md-av">${esc(initials(a))}</span>
+          <span class="min-w-0"><span class="md-name">${esc(a.name)}</span><span class="md-sub">${esc(info.label || '')}</span></span>
+        </button>`).join('');
+      const notes = showNotes && sel ? getSortedRecapsForAthlete(sel.id, true) : [];
+      const noteRows = notes.map((r, i) => `
+        <button type="button" onclick="stepSessionNote('${r.id}', '')" class="md-row md-note ${r.id === state.selectedRecapId ? 'is-active' : ''}">
+          <span class="md-dot ${r.isDraft ? 'is-draft' : ''}"></span>
+          <span class="min-w-0"><span class="md-name">${esc(sessionNoteDmy(r) || r.date || 'Session')}</span><span class="md-sub">${r.isDraft ? 'Draft' : 'Published'} · Lesson ${notes.length - i}</span></span>
+        </button>`).join('');
+      return `
+        <div class="md-wrap ${showNotes ? 'md-3' : 'md-2'}">
+          <aside class="md-pane">
+            <div class="md-head">
+              <span>Athletes</span><span class="md-count">${roster.length}</span>
+            </div>
+            <input type="search" placeholder="Search athletes" oninput="filterMdAthletes(this.value)" class="md-search" />
+            <div class="md-scroll" id="md-ath-list">${athRows}</div>
+          </aside>
+          ${showNotes ? `
+          <aside class="md-pane">
+            <div class="md-head"><span>${esc(String(sel.name || '').split(' ')[0])}’s notes</span><span class="md-count">${notes.length}</span></div>
+            <div class="md-scroll">${noteRows || '<div class="md-empty">No notes yet</div>'}</div>
+          </aside>` : ''}
+          <div class="md-content">${contentHtml}</div>
+        </div>`;
+    }
+    function selectAthleteMD(id) {
+      state.selectedAthleteId = id;
+      state.rosterView = 'detail';
+      state.selectedRecapId = null;
+      render(false);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+    function filterMdAthletes(q) {
+      const term = String(q || '').trim().toLowerCase();
+      document.querySelectorAll('#md-ath-list .md-row').forEach(b => { b.style.display = !term || b.dataset.name.includes(term) ? '' : 'none'; });
+    }
+
     function renderCoachAthletes() {
       const sel = state.athletes.find(a => a.id === state.selectedAthleteId) || state.athletes[0];
 
       // DIRECTORY MODE (Built for 50+ Athletes!)
       if (state.rosterView === 'note') {
         const notePage = renderSessionNotePage(sel);
-        if (notePage) return notePage;
+        if (notePage) return isWideLayout() ? renderAthleteMasterDetail(sel, notePage, true) : notePage;
         state.rosterView = 'detail';
         state.selectedRecapId = null;
+      }
+      if (state.rosterView === 'detail' && isWideLayout() && !state._mdInner) {
+        state._mdInner = true;
+        let inner = '';
+        try { inner = renderCoachAthletes(); } finally { state._mdInner = false; }
+        return renderAthleteMasterDetail(sel, inner, false);
       }
       if (state.rosterView !== 'detail') {
         const activeCount = state.athletes.filter(a => !a.archived).length;
@@ -12272,10 +12362,19 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.43.0';
+    const APP_VERSION = 'v3.44.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T01:30:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T01:45:00-05:00';
     const APP_CHANGELOG = [
+      {
+        "version": "v3.44.0",
+        "date": "2026-11-29",
+        "title": "Big-screen layouts",
+        "items": [
+          "Home: schedule on the left, At a Glance and Recent in a sticky right rail",
+          "Athletes: list, notes and the open note side by side (like Apple Mail)"
+        ]
+      },
       {
         "version": "v3.43.0",
         "date": "2026-11-29",
@@ -12412,7 +12511,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Desktop bottom dock with slide-over menu';
+    const APP_RELEASE_NOTES = 'Wide-screen layouts: two-column Home and three-pane Athletes';
 
     function reloadLatestAppVersion() {
       try {
@@ -14230,6 +14329,16 @@ create policy "Allow media delete" on storage.objects
     }
 
     let _lastRenderedViewKey = '';
+    function isWideLayout() { return typeof window !== 'undefined' && window.innerWidth >= 1280; }
+    let _wasWideLayout = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(window._wideResizeT);
+      window._wideResizeT = setTimeout(() => {
+        const w = isWideLayout();
+        if (_wasWideLayout !== null && w !== _wasWideLayout && !document.querySelector('#modal-root:not(.hidden)')) render(false);
+        _wasWideLayout = w;
+      }, 150);
+    });
     function render(shouldSync = true) {
       renderChrome();
       const root = document.getElementById('app-root');
@@ -14253,6 +14362,11 @@ create policy "Allow media delete" on storage.objects
         else if (state.parentTab === 'video') root.innerHTML = renderParentVideo();
         else if (state.parentTab === 'waiver') root.innerHTML = renderParentWaiver();
         else if (state.parentTab === 'profile') root.innerHTML = renderAthleteProfile();
+      }
+      _wasWideLayout = isWideLayout();
+      if (root) {
+        const wideView = isWideLayout() && state.role === 'coach' && (state.coachTab === 'today' || (state.coachTab === 'athletes' && (state.rosterView === 'detail' || state.rosterView === 'note')));
+        root.classList.toggle('root-wide', wideView);
       }
       if (viewKey !== _lastRenderedViewKey && root) {
         _lastRenderedViewKey = viewKey;
