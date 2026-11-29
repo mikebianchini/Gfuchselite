@@ -4578,11 +4578,11 @@
       openSheetModal({
         eyebrow: 'Drill Bank',
         title: station ? `${(SAVED_DRILL_STATIONS.find(([k]) => k === station) || [, 'Custom'])[1]} Drills` : 'Custom Drills',
-        subtitle: 'Remove quick-drill buttons you no longer use. Past notes keep their text.',
+        subtitle: 'Rename or remove your quick-drill buttons. Past notes keep their text.',
         bodyHtml: sections.map(([k, label]) => `
           <section>
             ${station ? '' : `<div class="ps-caption">${label}</div>`}
-            <div class="ps-group">${getCustomCues(k).length ? getCustomCues(k).map((d, i) => savedRowHtml(d, `<button type="button" onclick="removeCustomCue('${k}', ${i}, '${station}')" class="sm-remove" aria-label="Remove">${uiIcon('trash', 'w-4 h-4')}</button>`)).join('') : `<div class="sm-empty">No custom drills here.</div>`}</div>
+            <div class="ps-group">${getCustomCues(k).length ? getCustomCues(k).map((d, i) => savedRowHtml(d, `<button type="button" onclick="openRenameCustomCue('${k}', ${i}, '${station}')" class="sm-edit" aria-label="Rename">${uiIcon('edit', 'w-4 h-4')}</button><button type="button" onclick="removeCustomCue('${k}', ${i}, '${station}')" class="sm-remove" aria-label="Remove">${uiIcon('trash', 'w-4 h-4')}</button>`)).join('') : `<div class="sm-empty">No custom drills here.</div>`}</div>
           </section>`).join(''),
         footerHtml: `<button type="button" onclick="closeModal(); if (state.coachTab === 'recap') render(false);" class="ap-save">Done</button>`
       });
@@ -4598,6 +4598,34 @@
       openSavedNamesManager();
       showToast(g ? `Removed “${g.name}”` : 'Removed');
     }
+
+    function openRenameCustomCue(station, idx, focus = '') {
+      const name = getCustomCues(station)[idx];
+      if (name === undefined) return;
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const label = (SAVED_DRILL_STATIONS.find(([k]) => k === station) || [, 'Custom'])[1];
+      openSheetModal({
+        eyebrow: `${esc(label)} Drills`,
+        title: 'Rename drill',
+        subtitle: 'Updates the quick-drill button. Notes you already wrote keep the old wording.',
+        formOnsubmit: `saveRenamedCustomCue(event, '${station}', ${idx}, '${focus}')`,
+        bodyHtml: `<div><label class="block text-[13px] font-bold mb-1.5">Drill name</label><input name="cueName" required maxlength="80" value="${esc(name)}" class="w-full px-3.5 text-[16px]" autocomplete="off" autofocus /></div>`,
+        footerHtml: `<div class="grid grid-cols-[auto_1fr] gap-2"><button type="button" onclick="openDrillsManager('${focus}')" class="px-5 h-[52px] rounded-2xl surface-soft text-[15px] font-extrabold cursor-pointer">Back</button><button type="submit" class="ap-save">Save</button></div>`
+      });
+    }
+    function saveRenamedCustomCue(e, station, idx, focus = '') {
+      e.preventDefault();
+      const list = getCustomCues(station);
+      const old = list[idx];
+      const name = (e.target.cueName?.value || '').trim().slice(0, 80);
+      if (old === undefined || !name) return;
+      if (name !== old && list.some((d, i) => i !== idx && String(d).toLowerCase() === name.toLowerCase())) { showToast(`“${name}” already exists`); return; }
+      state.cal.customCues[station] = list.map((d, i) => i === idx ? name : d);
+      persistSavedLists();
+      openDrillsManager(focus);
+      showToast(`Renamed to “${name}”`);
+    }
+
     function removeCustomCue(station, idx, focus = '') {
       const list = getCustomCues(station);
       const name = list[idx];
@@ -11992,9 +12020,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.37.1';
+    const APP_VERSION = 'v3.37.2';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Tighter section spacing on Home (mobile)';
+    const APP_RELEASE_NOTES = 'Rename saved drill names from the Drill Bank';
 
     function reloadLatestAppVersion() {
       try {
