@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.53.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.54.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -6145,6 +6145,7 @@
         pay._modifiedAt = Date.now();
       });
       if (!f.payStatus) syncSessionPayString(s.id);
+      refreshShareSnapshotsForAthletes(nextAthletes.map(a => a.id));
       s._modifiedAt = Date.now();
 
       if (nextAthletes.length && f.notify?.checked) {
@@ -10310,6 +10311,34 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       if (_recapLinksLive) return `${RECAP_LINK_BASE}/${r.shareToken}`;
       return new URL('note.html#' + r.shareToken, location.href.split('#')[0]).href;
     }
+    function buildShareBilling(athId) {
+      if (!athId) return null;
+      const today = getTodayIsoEst();
+      const rows = buildPaymentLedger().filter(x => x.athleteId === athId && !x.paid && x.iso && x.iso < today)
+        .sort((a, b) => (a.iso || '').localeCompare(b.iso || ''));
+      const clover = (state.cal && state.cal.clover) || {};
+      const payUrl = clover.enabled !== false && /^https:\/\//i.test(String(clover.hostedCheckoutUrl || '')) ? clover.hostedCheckoutUrl : '';
+      return {
+        total: rows.reduce((n, x) => n + Number(x.amount || 0), 0),
+        overdue: rows.map(x => ({ title: x.title, date: payDateLabel(x.iso, true), amount: Number(x.amount || 0) })),
+        payUrl
+      };
+    }
+    function refreshShareSnapshotsForAthletes(athIds) {
+      const ids = new Set([...athIds].filter(Boolean));
+      if (!ids.size) return;
+      (state.sessionRecaps || []).forEach(r => { if (r.shareToken && !r.isDraft && ids.has(r.athleteId)) refreshNoteShareSnapshot(r); });
+    }
+    function dailyShareSnapshotRefresh() {
+      try {
+        if (state.role !== 'coach') return;
+        const today = getTodayIsoEst();
+        if (localStorage.getItem('gfe_snap_refresh') === today) return;
+        localStorage.setItem('gfe_snap_refresh', today);
+        (state.sessionRecaps || []).forEach(r => { if (r.shareToken && !r.isDraft) refreshNoteShareSnapshot(r); });
+      } catch (e) {}
+    }
+    setTimeout(dailyShareSnapshotRefresh, 20000);
     function buildNoteShareSnapshot(r) {
       const ath = state.athletes.find(a => a.id === r.athleteId) || {};
       const grp = r.sessionId ? getSessionGroupInfo(r.sessionId) : { isGroup: false };
@@ -10345,6 +10374,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         updating: Boolean(r.editingFromPublished),
         updatedSections: isRecentlyUpdatedNote(r) && Array.isArray(r.updatedSections) ? r.updatedSections : [],
         updatedAt: r.updatedAt ? new Date(r.updatedAt).toISOString() : '',
+        billing: grp.isGroup ? null : buildShareBilling(r.athleteId),
         clips: sessionNoteClips(r)
           .filter(c => c && /^https:\/\//i.test(String(c.url || '')))
           .map(c => ({ url: c.url, img: /^https:\/\//i.test(String(c.img || '')) ? c.img : '', isVideo: c.isVideo !== false, station: c.station || '', stationLabel: c.stationLabel || '', stationClipNum: c.stationClipNum || 0, note: String(c.note || '').slice(0, 2000) })),
@@ -12553,6 +12583,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         if (e.sessionId) touched.add(e.sessionId);
       });
       touched.forEach(syncSessionPayString);
+      refreshShareSnapshotsForAthletes(rows.map(r => r.athleteId));
       closeModal();
       render(false);
       const total = rows.reduce((n, r) => n + Number(r.amount || 0), 0);
@@ -13542,10 +13573,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.53.1';
+    const APP_VERSION = 'v3.54.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T13:10:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T13:25:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.54.0", "date": "2026-11-29", "title": "Overdue notice on private links", "items": ["An athlete’s private recap link shows a Payment overdue card listing unpaid past sessions", "Pay online button uses your Clover Pay Link from Settings", "Links update when you mark payments, and refresh once a day"] },
       { "version": "v3.53.1", "date": "2026-11-29", "title": "Payment on Session Recap", "items": ["Session Recap header shows payment status (each athlete for groups); tap to mark paid"] },
       { "version": "v3.53.0", "date": "2026-11-29", "title": "Payments everywhere", "items": ["Session cards show that session’s status (Paid · Venmo, $60 due, 2/3 paid); tap to mark paid", "Athlete profiles have a Payments section; tap “$ due” to see and settle everything they owe", "Log payment starts with who paid, then the session", "Note editor payment rows open the same Mark paid sheet", "Manage Session no longer overwrites each group athlete’s status", "Athlete Billing page now shows their real sessions and what’s due"] },
       { "version": "v3.52.0", "date": "2026-11-29", "title": "Payments redesign", "items": ["Every session shows each athlete as Paid or Due, with the lesson, date and time", "“Who owes” groups unpaid sessions by athlete with Mark all paid and Copy reminder", "Mark paid by tapping how they paid (Cash, Venmo, Zelle, Card, Check); change method or mark unpaid any time", "Upcoming, Paid and All views grouped by month; desktop table layout"] },
@@ -13779,7 +13811,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Payment status on Session Recap';
+    const APP_RELEASE_NOTES = 'Private links show overdue payments with a Pay online link';
 
     function reloadLatestAppVersion() {
       try {

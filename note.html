@@ -150,6 +150,15 @@
     .sum-row + .sum-row { padding-top: 10px; border-top: 1px solid var(--line); }
     .sum-rows { gap: 10px !important; margin-top: 14px !important; }
     .clip-note { border-top: 1px solid rgba(255,255,255,0.08); padding-top: 8px !important; }
+    .overdue { padding: 16px; border: 1px solid rgba(245,158,11,0.45); background: linear-gradient(135deg, rgba(251,191,36,0.22), rgba(251,191,36,0.06)), var(--glass-bg); }
+    .od-head { display: flex; align-items: center; gap: 12px; }
+    .od-head b { display: block; font-size: 16px; font-weight: 800; }
+    .od-head span { display: block; font-size: 13px; font-weight: 600; color: var(--muted); }
+    .od-ic { flex-shrink: 0; width: 36px; height: 36px; border-radius: 12px; display: inline-flex !important; align-items: center; justify-content: center; background: #F59E0B; color: #fff; font-weight: 800; font-size: 17px; }
+    .od-list { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid rgba(1,1,1,0.08); }
+    .od-list li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; font-size: 14px; font-weight: 600; border-bottom: 1px solid rgba(1,1,1,0.08); }
+    .od-pay { margin-top: 12px; display: flex; align-items: center; justify-content: center; height: 48px; border-radius: 14px; background: #010101; color: #D5FF5F; font-size: 15px; font-weight: 800; text-decoration: none; }
+    .od-alt { margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
   </style>
 </head>
 <body>
@@ -258,6 +267,16 @@
               <polygon points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/>
             </g>
       </svg>`;
+    function billingHtml(b) {
+      if (!b || !Array.isArray(b.overdue) || !b.overdue.length) return '';
+      const safeUrl = /^https:\/\//i.test(String(b.payUrl || '')) ? b.payUrl : '';
+      return `<section class="card glass overdue" role="status">
+        <div class="od-head"><span class="od-ic">$</span><div><b>Payment overdue · $${esc(b.total)}</b><span>${b.overdue.length === 1 ? '1 past session is' : `${b.overdue.length} past sessions are`} still open</span></div></div>
+        <ul class="od-list">${b.overdue.map(x => `<li><span>${esc(x.title)} · ${esc(x.date)}</span><b>$${esc(x.amount)}</b></li>`).join('')}</ul>
+        ${safeUrl ? `<a class="od-pay" href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer">Pay online</a>` : ''}
+        <p class="od-alt">${safeUrl ? 'Card and Apple Pay accepted. ' : ''}You can also pay Coach Gina by Venmo, Zelle or cash at your next lesson.</p>
+      </section>`;
+    }
     function render(n) {
       const changed = Array.isArray(n.updatedSections) ? n.updatedSections : [];
       const U = (...k) => k.some(x => changed.includes(x)) ? '<span class="upd-chip">Updated</span>' : '';
@@ -302,6 +321,7 @@
           </div>` : ''}
           ${(n.tags || []).length ? `<div class="pills">${n.tags.map(t => `<span class="pill">${esc(t)}</span>`).join('')}</div>` : ''}
         </header>
+        ${billingHtml(n.billing)}
         ${summaryHtml}
         ${n.sessionNotes ? `<section class="card glass coach-notes"><div class="head">${icon('note')}Coaches Notes${U('sessionNotes')}</div><p>${esc(n.sessionNotes)}</p></section>` : ''}
         ${general.length ? `<section class="card glass"><div class="head">${icon('video')}Session Clips${U('clips')}</div>${clipHtml(general)}</section>` : ''}
