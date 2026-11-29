@@ -1623,6 +1623,34 @@
       .home-compact-bar { background: linear-gradient(180deg, rgba(255,255,255,0.82) 0%, rgba(255,255,255,0.62) 100%) !important; }
       html.dark .home-compact-bar { background: linear-gradient(180deg, rgba(44,54,70,0.86) 0%, rgba(16,20,28,0.78) 100%) !important; }
     }
+
+    .n7-strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 4px; scroll-snap-type: x proximity; }
+    .n7-tile { flex: 0 0 auto; min-width: 74px; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 10px 8px; border-radius: 18px; cursor: pointer; transition: transform .15s, background .15s, border-color .15s;
+      background: var(--glass-bg, rgba(255,255,255,0.7)); border: 1px solid var(--glass-border, rgba(255,255,255,0.8)); box-shadow: var(--glass-specular, none), 0 4px 14px rgba(15,23,42,0.06); }
+    .n7-tile:hover { transform: translateY(-1px); }
+    .n7-dow { font-size: 12px; font-weight: 800; letter-spacing: 0.02em; color: var(--text-muted); }
+    .n7-num { font-size: 22px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; color: var(--text-main); font-variant-numeric: tabular-nums; }
+    .n7-all-label { font-size: 15px; line-height: 1.6; white-space: nowrap; }
+    .n7-count { margin-top: 2px; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 9999px; color: var(--text-muted); white-space: nowrap; }
+    .n7-count.has { background: #D5FF5F; color: #010101; }
+    .n7-tile.is-empty .n7-num { color: var(--text-muted); }
+    .n7-tile.is-on { background: linear-gradient(155deg, #1B3148 0%, #14263A 55%, #0F1D2D 100%); border-color: #14263A; box-shadow: inset 0 1px 0 rgba(170,212,240,0.22), 0 8px 20px rgba(10,24,42,0.25); }
+    .n7-tile.is-on .n7-dow { color: rgba(214,228,240,0.8); }
+    .n7-tile.is-on .n7-num { color: #fff; }
+    .n7-tile.is-on .n7-count { color: rgba(214,228,240,0.85); }
+    .n7-tile.is-on .n7-count.has { background: #D5FF5F; color: #010101; }
+    .n7-all { min-width: 96px; }
+    @media (max-width: 639px) {
+      .n7-word { display: none; }
+      .n7-tile { min-width: 60px; padding: 9px 6px; border-radius: 16px; }
+      .n7-all { min-width: 84px; }
+      .n7-num { font-size: 20px; }
+      .n7-all-label { font-size: 14px; }
+    }
+    @media (min-width: 640px) {
+      .n7-strip { display: grid; grid-template-columns: 1.35fr repeat(7, minmax(0, 1fr)); overflow: visible; }
+      .n7-tile { min-width: 0; }
+    }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -6106,27 +6134,27 @@
                   <p class="section-sub">${days[0].shortLabel} – ${days[6].shortLabel}</p>
                 </div>
               </div>
-              <div class="flex items-center gap-2.5 shrink-0">
-                <button type="button" onclick="state.homeDayFilter='all7'; render(false);" class="px-3 py-1.5 rounded-full text-[13px] font-extrabold cursor-pointer transition ${activeDayFilter === 'all7' ? 'obsidian-chip text-[#D5FF5F]' : 'surface-soft text-[var(--text-muted)]'}">
-                  All 7 (${totalNext7Count})
-                </button>
-                <button type="button" onclick="state.schedule.view='month'; setTab('schedule');" class="inline-flex items-center gap-1 text-[13px] font-extrabold text-[#234563] dark:text-[#D5FF5F] hover:opacity-80 transition cursor-pointer whitespace-nowrap">
-                  <span>Full Calendar</span>
-                  ${uiIcon('chevronRight', 'w-3.5 h-3.5 shrink-0')}
-                </button>
-              </div>
+              <button type="button" onclick="state.schedule.view='month'; setTab('schedule');" class="inline-flex items-center gap-1 text-[13px] font-extrabold text-[#234563] dark:text-[#D5FF5F] hover:opacity-80 transition cursor-pointer whitespace-nowrap shrink-0">
+                <span>Full Calendar</span>
+                ${uiIcon('chevronRight', 'w-3.5 h-3.5 shrink-0')}
+              </button>
             </div>
 
-            <!-- 7-Day Rolling Strip -->
-            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+            <!-- Day picker: Show all + 7 days -->
+            <div class="n7-strip no-scrollbar" role="tablist" aria-label="Pick a day">
+              <button type="button" role="tab" aria-selected="${activeDayFilter === 'all7'}" onclick="state.homeDayFilter='all7'; render(false);" class="n7-tile n7-all ${activeDayFilter === 'all7' ? 'is-on' : ''}">
+                <span class="n7-dow">Week</span>
+                <span class="n7-num n7-all-label">Show all</span>
+                <span class="n7-count ${totalNext7Count ? 'has' : ''}">${totalNext7Count ? `${totalNext7Count}<span class="n7-word"> session${totalNext7Count === 1 ? '' : 's'}</span>` : 'None'}</span>
+              </button>
               ${next7DaysWithSessions.map(d => {
                 const isSelected = activeDayFilter === d.iso;
                 const count = d.sessions.length;
                 return `
-                  <button onclick="state.homeDayFilter='${d.iso}'; render(false);" class="flex flex-col items-center justify-center min-w-[68px] py-3 px-2 rounded-2xl border transition cursor-pointer ${isSelected ? 'bg-[#010101] text-[#D5FF5F] border-[#010101] font-extrabold shadow-md' : 'card-white text-[var(--text-muted)] hover:border-[#010101]'}">
-                    <span class="text-[11px] font-bold">${d.isTomorrow ? 'TMRW' : d.dow}</span>
-                    <span class="text-lg font-extrabold leading-tight mt-0.5 ${isSelected ? 'text-[#D5FF5F]' : 'text-[var(--text-main)]'}">${d.num}</span>
-                    <span class="mt-1 text-[11px] font-extrabold px-1.5 py-0.5 rounded-full ${count ? (isSelected ? 'bg-[#D5FF5F] text-[#010101]' : 'bg-[#D5FF5F]/80 text-[#010101]') : 'opacity-40'}">${count ? count : '—'}</span>
+                  <button type="button" role="tab" aria-selected="${isSelected}" onclick="state.homeDayFilter='${d.iso}'; render(false);" class="n7-tile ${isSelected ? 'is-on' : ''} ${count ? '' : 'is-empty'}">
+                    <span class="n7-dow">${d.isTomorrow ? 'Tmrw' : d.dow.charAt(0) + d.dow.slice(1).toLowerCase()}</span>
+                    <span class="n7-num">${d.num}</span>
+                    <span class="n7-count ${count ? 'has' : ''}">${count ? `${count}<span class="n7-word"> session${count === 1 ? '' : 's'}</span>` : 'Open'}</span>
                   </button>
                 `;
               }).join('')}
@@ -12677,10 +12705,19 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.46.1';
+    const APP_VERSION = 'v3.46.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T02:22:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T02:30:00-05:00';
     const APP_CHANGELOG = [
+      {
+        "version": "v3.46.1 – v3.46.2",
+        "date": "2026-11-29",
+        "title": "Next 7 Days & pinned bar polish",
+        "items": [
+          "Show all tile plus full-width day picker with session counts",
+          "Frosted blur behind the pinned bar; Recent no longer sticks"
+        ]
+      },
       {
         "version": "v3.46.0",
         "date": "2026-11-29",
@@ -12854,7 +12891,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Frosted blur behind the pinned top bar';
+    const APP_RELEASE_NOTES = 'Next 7 Days day picker redesign with Show all';
 
     function reloadLatestAppVersion() {
       try {
