@@ -1,6 +1,8 @@
 // GF Elite media Worker: public reads, origin-restricted uploads/deletes, backed by R2.
 const KEY_RE = /^[A-Za-z0-9._\-\/]{1,300}$/;
 const TYPE_OK = /^(video\/|image\/|text\/calendar)/;
+// Shared session-note snapshots: unguessable token, JSON only, never listed
+const SHARE_RE = /^share\/[A-Za-z0-9_-]{20,64}\.json$/;
 
 function cors(env, req) {
   const origin = req.headers.get('Origin') || '';
@@ -30,11 +32,12 @@ export default {
 
     if (url.pathname === '/list' && req.method === 'GET') {
       const prefix = url.searchParams.get('prefix') || '';
+      if (prefix.startsWith('share')) return json([], 200, h);
       const out = [];
       let cursor;
       do {
         const r = await env.MEDIA.list({ prefix, cursor, limit: 1000 });
-        out.push(...r.objects.map(o => ({ name: o.key, size: o.size })));
+        out.push(...r.objects.filter(o => !o.key.startsWith('share/')).map(o => ({ name: o.key, size: o.size })));
         cursor = r.truncated ? r.cursor : undefined;
       } while (cursor && out.length < 10000);
       return json(out, 200, h);
@@ -46,7 +49,10 @@ export default {
     if (req.method === 'PUT') {
       if (!canWrite) return json({ error: 'forbidden' }, 403, h);
       const type = req.headers.get('Content-Type') || 'application/octet-stream';
-      if (!TYPE_OK.test(type)) return json({ error: 'unsupported type' }, 415, h);
+      const isShare = key.startsWith('share/');
+      if (isShare && (!SHARE_RE.test(key) || !/^application\/json/.test(type))) return json({ error: 'bad share' }, 400, h);
+      if (!isShare && !TYPE_OK.test(type)) return json({ error: 'unsupported type' }, 415, h);
+      if (isShare && Number(req.headers.get('Content-Length') || 0) > 256 * 1024) return json({ error: 'note too large' }, 413, h);
       const max = Number(env.MAX_UPLOAD_MB || 95) * 1024 * 1024;
       const len = Number(req.headers.get('Content-Length') || 0);
       if (len > max) return json({ error: 'file too large' }, 413, h);
@@ -67,7 +73,7 @@ export default {
       obj.writeHttpMetadata(headers);
       headers.set('ETag', obj.httpEtag);
       headers.set('Accept-Ranges', 'bytes');
-      headers.set('Cache-Control', 'public, max-age=3600');
+      headers.set('Cache-Control', key.startsWith('share/') ? 'no-store' : 'public, max-age=3600');
       if (!obj.body) return new Response(null, { status: 304, headers });
       let status = 200;
       if (obj.range) {

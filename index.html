@@ -1268,6 +1268,12 @@
     .grp-edit { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; margin-left: 4px; vertical-align: middle; border-radius: 9999px; background: var(--glass-soft); border: 1px solid var(--glass-border); color: var(--text-muted); cursor: pointer; }
     .grp-edit:hover { color: var(--text-main); }
     .grp-edit-sm { width: 22px; height: 22px; margin-left: 2px; }
+
+    .sn-linkbar { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 14px; font-size: 13.5px; font-weight: 700; background: rgba(213,255,95,0.22); box-shadow: 0 0 0 1px rgba(160,210,40,0.35); }
+    html.dark .sn-linkbar { background: rgba(213,255,95,0.10); }
+    .sn-link-dot { width: 8px; height: 8px; border-radius: 9999px; background: #7FB800; box-shadow: 0 0 0 3px rgba(127,184,0,0.2); flex-shrink: 0; }
+    .sn-link-btn { min-height: 32px; padding: 0 12px; border-radius: 9999px; font-size: 13px; font-weight: 800; background: #010101; color: #D5FF5F; cursor: pointer; }
+    .sn-link-off { background: transparent; color: var(--text-muted); box-shadow: inset 0 0 0 1px var(--border-subtle); }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -8408,6 +8414,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const ath = state.athletes.find(a => a.id === r.athleteId);
       r.isDraft = true;
       r.unpublishedAt = Date.now();
+      if (r.shareToken) { removeNoteShareSnapshot(r); delete r.shareToken; }
       r._modifiedAt = Date.now();
       if (typeof saveLocalState === 'function') saveLocalState();
       if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
@@ -8508,6 +8515,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         bodyHtml: `
           <div class="ps-caption">${isPublish ? 'Publish & share with ' : 'Share with '}${esc(info.parentName || info.first)}</div>
           <div class="ps-group">
+            ${row('link', 'link', r.shareToken ? 'Copy private link' : 'Create private link', 'Only this note — no private notes or contact info')}
             ${row('app', 'chat', 'Messages in the app', `Posts to ${esc(who)}’s inbox in this app`)}
             ${row('sms', 'message', 'Text message', info.phone ? `Opens Messages to ${esc(info.ath.parentPhone || info.ath.playerPhone)}` : 'Add a phone number to the athlete profile', !info.phone)}
             ${row('email', 'mail', 'Email', info.email ? `Opens Mail to ${esc(info.email)}` : 'Add an email to the athlete profile', !info.email)}
@@ -8536,6 +8544,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       }
       if (action === 'none') return;
       const info = getSessionNoteShareInfo(r);
+      if (r.shareToken && ['sms', 'email', 'native'].includes(action)) info.text += `\n\nView online: ${getNoteShareUrl(r)}`;
       const logShare = (via, label) => {
         r.shareLog = Array.isArray(r.shareLog) ? r.shareLog : [];
         r.shareLog.push({ via, at: Date.now() });
@@ -8545,6 +8554,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
       };
       if (action === 'app') { sendSessionNoteToFamily(r.id); return; }
+      if (action === 'link') { await copyNoteShareLink(r.id); return; }
       closeModal();
       if (action === 'sms') {
         logShare('sms', `${info.parentName || info.first} (Text)`);
@@ -8568,6 +8578,95 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         try { await navigator.share({ title: info.subject, text: info.text }); logShare('share', null); showToast('Shared'); } catch (_) {}
         render(false);
       }
+    }
+
+
+    // =========================================================================
+    // SECURE NOTE LINKS (v3.34.0) — snapshot of one published note, nothing else
+    // =========================================================================
+    function makeShareToken() {
+      const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+      const bytes = new Uint8Array(24);
+      crypto.getRandomValues(bytes);
+      return Array.from(bytes, b => abc[b % abc.length]).join('');
+    }
+    function getNoteShareUrl(r) {
+      if (!r || !r.shareToken) return '';
+      return new URL('note.html#' + r.shareToken, location.href.split('#')[0]).href;
+    }
+    function buildNoteShareSnapshot(r) {
+      const ath = state.athletes.find(a => a.id === r.athleteId) || {};
+      const grp = r.sessionId ? getSessionGroupInfo(r.sessionId) : { isGroup: false };
+      const n = normalizeRecapForDisplay(r);
+      return {
+        v: 1,
+        who: grp.isGroup ? grp.name : (String(ath.firstName || ath.name || 'Athlete').split(' ')[0]),
+        dateLong: (sessionNoteDateParts(r)?.long) || r.date || '',
+        sessionTitle: r.sessionTitle || '',
+        tags: Array.isArray(r.tags) ? r.tags : [],
+        warmupTitle: n.warmupTitle || '',
+        warmup: n.warmup || '',
+        focus: n.focus || '',
+        tee: n.tee || '',
+        ft: n.ft || '',
+        machine: n.machine || '',
+        homework: n.homework || '',
+        sessionNotes: r.sessionNotes || '',
+        clips: sessionNoteClips(r)
+          .filter(c => c && /^https:\/\//i.test(String(c.url || '')))
+          .map(c => ({ url: c.url, img: /^https:\/\//i.test(String(c.img || '')) ? c.img : '', isVideo: c.isVideo !== false, station: c.station || '', stationLabel: c.stationLabel || '', stationClipNum: c.stationClipNum || 0 })),
+        sharedAt: new Date().toISOString()
+      };
+    }
+    async function uploadNoteShareSnapshot(r) {
+      const body = JSON.stringify(buildNoteShareSnapshot(r));
+      const res = await fetch(`${MEDIA_WORKER_URL}/share/${r.shareToken}.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body });
+      if (!res.ok) throw new Error('share upload ' + res.status);
+    }
+    function refreshNoteShareSnapshot(r) {
+      if (r && r.shareToken && !r.isDraft) uploadNoteShareSnapshot(r).catch(() => {});
+    }
+    function removeNoteShareSnapshot(r) {
+      if (!r || !r.shareToken) return;
+      const token = r.shareToken;
+      fetch(`${MEDIA_WORKER_URL}/share/${token}.json`, { method: 'DELETE' }).catch(() => {});
+    }
+    async function ensureNoteShareLink(recapId) {
+      const r = state.sessionRecaps.find(x => x.id === recapId);
+      if (!r || r.isDraft) return '';
+      const isNew = !r.shareToken;
+      if (isNew) r.shareToken = makeShareToken();
+      try {
+        await uploadNoteShareSnapshot(r);
+      } catch (err) {
+        if (isNew) delete r.shareToken;
+        showToast('Couldn’t create the link — the media server needs its update (see setup steps)');
+        return '';
+      }
+      r.shareUpdatedAt = Date.now();
+      r._modifiedAt = Date.now();
+      if (typeof saveLocalState === 'function') saveLocalState();
+      if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
+      return getNoteShareUrl(r);
+    }
+    async function copyNoteShareLink(recapId) {
+      const url = await ensureNoteShareLink(recapId);
+      if (!url) return;
+      try { await navigator.clipboard.writeText(url); showToast('Private link copied'); }
+      catch (_) { showToast('Link ready — long-press to copy'); }
+      closeModal();
+      render(false);
+    }
+    function turnOffNoteShareLink(recapId) {
+      const r = state.sessionRecaps.find(x => x.id === recapId);
+      if (!r || !r.shareToken) return;
+      removeNoteShareSnapshot(r);
+      delete r.shareToken;
+      r._modifiedAt = Date.now();
+      if (typeof saveLocalState === 'function') saveLocalState();
+      if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
+      render(false);
+      showToast('Link turned off — the old link no longer works');
     }
 
     function openEditSessionNoteModal(recapId) {
@@ -8616,6 +8715,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       r.privateCoachNote = v('privateCoachNote');
       r.note = r.focus || r.sessionNotes || r.note || 'Session note';
       r._modifiedAt = Date.now();
+      refreshNoteShareSnapshot(r);
       if (typeof saveLocalState === 'function') saveLocalState();
       if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
       closeModal();
@@ -8647,6 +8747,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const list = getSortedRecapsForAthlete(r.athleteId, true);
       const i = list.findIndex(x => x.id === recapId);
       const next = list[i + 1] || list[i - 1] || null;
+      removeNoteShareSnapshot(r);
       state.sessionRecaps = state.sessionRecaps.filter(x => x.id !== recapId);
       if (typeof recordDeletedId === 'function') recordDeletedId('sessionRecaps', recapId);
       if (r.isDraft) {
@@ -8717,6 +8818,14 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               <button type="button" onclick="openPublishShareSheet('${r.id}', 'publish')" class="sn-continue">${uiIcon('send', 'w-4 h-4')} Publish to ${esc(firstName)}</button>
               <p class="sn-hint">You’ll choose how to share it next — nothing is sent unless you pick an option.</p>` : `
               <button type="button" onclick="openPublishShareSheet('${r.id}', 'share')" class="sn-continue sn-send">${uiIcon('send', 'w-4 h-4')} ${(r.sentToFamilyAt || /SMS|App message|Text|Email/i.test(r.sentTo || '')) ? 'Share Again' : `Share with ${esc(String(sel.parentName || sel.name).split(' ')[0])}`}</button>`}
+            ${!r.isDraft && r.shareToken ? `
+              <div class="sn-linkbar">
+                <span class="inline-flex items-center gap-1.5 min-w-0"><span class="sn-link-dot"></span><span class="truncate">Private link on</span></span>
+                <span class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" onclick="copyNoteShareLink('${r.id}')" class="sn-link-btn">Copy</button>
+                  <button type="button" onclick="turnOffNoteShareLink('${r.id}')" class="sn-link-btn sn-link-off">Turn off</button>
+                </span>
+              </div>` : ''}
             <div class="sn-toolbar ${r.isDraft ? '' : 'sn-toolbar-4'}">
               ${r.isDraft && isCanonicalDraftId(r)
                 ? `<button type="button" onclick="openSessionRecapModal('${sel.id}', ${r.sessionId ? `'${r.sessionId}'` : 'null'})" class="sn-tool">${uiIcon('edit', 'w-4 h-4')}<span>Editor</span></button>`
@@ -11481,9 +11590,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.33.0';
+    const APP_VERSION = 'v3.34.0';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Name your groups — rename from the session card, notes editor or note page; saved names are reused automatically';
+    const APP_RELEASE_NOTES = 'Private links for published notes — shows only that note, can be turned off anytime';
 
     function reloadLatestAppVersion() {
       try {

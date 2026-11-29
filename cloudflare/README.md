@@ -18,3 +18,14 @@ WORKER_URL=<worker url> ADMIN_KEY=<same string> node scripts/migrate.mjs        
 WORKER_URL=<worker url> ADMIN_KEY=<same string> node scripts/migrate.mjs --rewrite  # copy + update URLs in app data
 ```
 Nothing is deleted from Supabase. Delete old files there only after checking the app.
+
+## Shared session-note links (v3.34)
+Published notes can get a private link (`note.html#<token>`). The app uploads a
+snapshot of the note (no private coach note, no contact info) to `share/<token>.json`.
+Share files are never included in `/list`. After pulling this update, redeploy once:
+```
+cd cloudflare
+npm install
+export CLOUDFLARE_API_TOKEN=<token>
+npx wrangler deploy
+```
