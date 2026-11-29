@@ -69,6 +69,15 @@
     .hero-logo { height: 40px; width: auto; color: #fff; display: block; }
     .hero-upd { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 9999px; background: var(--volt); color: var(--ink); font-size: 11.5px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; }
     .hero h1 { margin-top: 14px !important; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+    .stat { padding: 12px 6px; border-radius: 16px; background: var(--ink); text-align: center; }
+    .stat b { display: block; font-size: 24px; line-height: 1; font-weight: 800; color: var(--volt); letter-spacing: -0.02em; }
+    .stat span { display: block; margin-top: 5px; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255,255,255,0.75); }
+    .sum-rows { margin-top: 12px; display: grid; gap: 10px; }
+    .sum-row { display: flex; align-items: flex-start; gap: 10px; }
+    .sum-row .badge { width: 30px; height: 30px; border-radius: 10px; margin-top: 2px; }
+    .sum-row > div > span { display: block; font-size: 11.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+    .sum-row p { margin: 1px 0 0 !important; font-size: 15px; font-weight: 700; color: var(--text); }
     .coach-notes { border-color: rgba(160,210,40,0.45); background: linear-gradient(135deg, rgba(213,255,95,0.20), rgba(213,255,95,0.05)), var(--glass-bg); }
     .coach-notes p { white-space: pre-wrap; font-size: 15.5px; }
     .infos { margin-top: 14px; padding: 12px 14px; border-radius: 16px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); display: grid; gap: 8px; }
@@ -144,6 +153,7 @@
   <script>
     const MEDIA = 'https://gf-elite-media.gfelite.workers.dev';
     const ICONS = {
+      list: '<path stroke-linecap="round" d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
       flame: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 3c1 3 4 4.5 4 8.5A4 4 0 018 11.5c0-1.5.6-2.6 1.4-3.6C10 9.5 11 10 11 10c0-2.5-.5-4.5 1-7z"/>',
       target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
       ball: '<circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M7 4.5c2 4.5 2 10.5 0 15M17 4.5c-2 4.5-2 10.5 0 15"/>',
@@ -238,6 +248,25 @@
       const general = clips.filter(c => !['tee', 'ft', 'machine'].includes(c.station));
       const st = [['tee', 'Tee', n.tee], ['ft', 'Front Toss', n.ft], ['machine', 'Machine', n.machine]].filter(([k, , t]) => t || at(k).length);
       const hw = lines(n.homework);
+      const drillCount = st.reduce((sum, [, , t]) => sum + lines(t).length, 0);
+      const mins = (String((n.session && n.session.duration) || '').match(/\d+/) || [])[0];
+      const stats = [
+        mins ? [mins, 'Minutes'] : null,
+        st.length ? [st.length, st.length === 1 ? 'Station' : 'Stations'] : null,
+        drillCount ? [drillCount, drillCount === 1 ? 'Drill' : 'Drills'] : null,
+        clips.length ? [clips.length, clips.length === 1 ? 'Clip' : 'Clips'] : null
+      ].filter(Boolean);
+      const firstLine = (t) => lines(t)[0] || '';
+      const sumRows = [
+        n.focus ? ['target', 'Focus', firstLine(n.focus)] : null,
+        st.length ? ['ball', 'Worked on', st.map(([, label]) => label).join(' · ')] : null,
+        hw.length ? ['clip', 'Homework', hw[0]] : null
+      ].filter(Boolean);
+      const summaryHtml = (stats.length || sumRows.length) ? `<section class="card glass summary">
+          <div class="head">${icon('list')}Session Summary</div>
+          ${stats.length ? `<div class="stats">${stats.map(([num, label]) => `<div class="stat"><b>${esc(num)}</b><span>${esc(label)}</span></div>`).join('')}</div>` : ''}
+          ${sumRows.length ? `<div class="sum-rows">${sumRows.map(([ic, label, text]) => `<div class="sum-row">${icon(ic)}<div><span>${esc(label)}</span><p>${esc(text)}</p></div></div>`).join('')}</div>` : ''}
+        </section>` : '';
       document.title = `${n.who || 'Session'} — Session Recap · Gina Fuchs Elite`;
       document.getElementById('note').innerHTML = `
         ${n.updating ? `<div class="updating glass"><span class="upd-dot"></span><div><b>Coach Gina is updating this recap</b><span>You’re seeing the last published version. Check back soon for the update.</span></div></div>` : ''}
@@ -255,6 +284,7 @@
           </div>` : ''}
           <div class="pills"><span class="pill volt">Coach Gina Fuchs</span>${(n.tags || []).map(t => `<span class="pill">${esc(t)}</span>`).join('')}</div>
         </header>
+        ${summaryHtml}
         ${n.sessionNotes ? `<section class="card glass coach-notes"><div class="head">${icon('note')}Coaches Notes${U('sessionNotes')}</div><p>${esc(n.sessionNotes)}</p></section>` : ''}
         ${general.length ? `<section class="card glass"><div class="head">${icon('video')}Session Clips${U('clips')}</div>${clipHtml(general)}</section>` : ''}
         ${n.warmup ? `<section class="card glass"><div class="head">${icon('flame')}${esc(n.warmupTitle || 'Warm Up Routine')}${U('warmup')}</div><p>${esc(n.warmup)}</p></section>` : ''}
