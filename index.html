@@ -1887,6 +1887,13 @@
       return out;
     }
 
+    function wasNotePublished(r) {
+      return Boolean(r && (r.editingFromPublished || r.publishedAt || r._publishedSentAt));
+    }
+    function composerIsRepublish() {
+      const r = _recapEditRecapId && (state.sessionRecaps || []).find(x => x.id === _recapEditRecapId);
+      return wasNotePublished(r);
+    }
     function isRecentlyUpdatedNote(r) {
       return Boolean(r && r.updatedAt && !r.isDraft && (Date.now() - r.updatedAt) < 7 * 24 * 3600 * 1000);
     }
@@ -8692,14 +8699,15 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <span class="text-[var(--text-muted)]">${uiIcon('chevronRight', 'w-4 h-4')}</span>
         </button>`;
       const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+      const rePub = isPublish && wasNotePublished(r);
       openSheetModal({
-        eyebrow: mode === 'updated' ? 'Updated & Republished' : mode === 'shared' ? 'Published' : (isPublish ? 'Publish Note' : 'Share Note'),
-        title: mode === 'updated' ? `Let ${esc(who)} know it’s updated?` : mode === 'shared' ? `Share with ${esc(who)}?` : (isPublish ? `Publish to ${esc(info.first)}` : `Share with ${esc(who)}`),
+        eyebrow: rePub ? 'Re-publish Note' : mode === 'updated' ? 'Updated & Republished' : mode === 'shared' ? 'Published' : (isPublish ? 'Publish Note' : 'Share Note'),
+        title: mode === 'updated' ? `Let ${esc(who)} know it’s updated?` : mode === 'shared' ? `Share with ${esc(who)}?` : (isPublish ? `${rePub ? 'Re-publish' : 'Publish'} to ${esc(info.first)}` : `Share with ${esc(who)}`),
         subtitle: isPublish
           ? `${esc(info.first)} will see this note on their athlete page. Choose how to share it — nothing is sent unless you tap an option.`
           : `It’s on ${esc(info.first)}’s page. Pick how to send it — nothing goes out until you tap.`,
         bodyHtml: `
-          <div class="ps-caption">${isPublish ? 'Publish & share with ' : 'Share with '}${esc(info.parentName || info.first)}</div>
+          <div class="ps-caption">${isPublish ? (rePub ? 'Re-publish & share with ' : 'Publish & share with ') : 'Share with '}${esc(info.parentName || info.first)}</div>
           <div class="ps-group">
             ${row('link', 'link', r.shareToken ? 'Copy private link' : 'Create private link', 'Only this note — no private notes or contact info')}
             ${row('app', 'chat', 'Messages in the app', `Posts to ${esc(who)}’s inbox in this app`)}
@@ -8715,7 +8723,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <p class="text-[12.5px] text-[var(--text-muted)] mt-3 flex items-center gap-1.5">${uiIcon('lock', 'w-3 h-3')} Your private coach note is never included.</p>
         `,
         footerHtml: isPublish
-          ? `<button type="button" onclick="runSessionNoteShare('${r.id}', 'none', true)" class="ap-save">Publish Only</button>`
+          ? `<button type="button" onclick="runSessionNoteShare('${r.id}', 'none', true)" class="ap-save">${rePub ? 'Re-publish Only' : 'Publish Only'}</button>`
           : `<button type="button" onclick="closeModal()" class="w-full h-[52px] rounded-2xl surface-soft text-[15px] font-extrabold cursor-pointer">${mode === 'shared' || mode === 'updated' ? 'Not Now' : 'Done'}</button>`
       });
     }
@@ -9045,7 +9053,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               ${(r.tags || []).map(t => `<span class="ad-pill">${esc(t)}</span>`).join('')}
             </div>
             ${r.isDraft ? `
-              <button type="button" onclick="openPublishShareSheet('${r.id}', 'publish')" class="sn-continue">${uiIcon('send', 'w-4 h-4')} Publish to ${esc(firstName)}</button>
+              <button type="button" onclick="openPublishShareSheet('${r.id}', 'publish')" class="sn-continue">${uiIcon('send', 'w-4 h-4')} ${wasNotePublished(r) ? 'Re-publish' : 'Publish'} to ${esc(firstName)}</button>
               <p class="sn-hint">You’ll choose how to share it next — nothing is sent unless you pick an option.</p>` : `
               <button type="button" onclick="openPublishShareSheet('${r.id}', 'share')" class="sn-continue sn-send">${uiIcon('send', 'w-4 h-4')} ${(r.sentToFamilyAt || /SMS|App message|Text|Email/i.test(r.sentTo || '')) ? 'Share Again' : `Share with ${esc(String(sel.parentName || sel.name).split(' ')[0])}`}</button>`}
             ${!r.isDraft && r.shareToken ? `
@@ -10122,7 +10130,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                 <button type="button" onclick="confirmClearRecapDraft('${ath.id}','${ses ? ses.id : ''}')" aria-label="Clear all" title="Clear all" class="w-[44px] h-[44px] rounded-full surface-soft inline-flex items-center justify-center text-[var(--text-muted)] hover:text-red-600 cursor-pointer">
                   ${uiIcon('trash', 'w-[18px] h-[18px]')}
                 </button>
-                <button type="submit" class="px-5 h-[44px] rounded-full bg-[#010101] text-[#D5FF5F] text-[15px] font-extrabold cursor-pointer shadow-sm hover:opacity-90 transition">Publish</button>
+                <button type="submit" class="px-5 h-[44px] rounded-full bg-[#010101] text-[#D5FF5F] text-[15px] font-extrabold cursor-pointer shadow-sm hover:opacity-90 transition">${composerIsRepublish() ? 'Re-publish' : 'Publish'}</button>
               </div>
             </div>
           </div>
@@ -10407,7 +10415,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             </div>
             <button type="submit" class="w-full py-4 min-h-[54px] rounded-2xl bg-[#D5FF5F] text-[#010101] text-[16px] font-extrabold cursor-pointer shadow-lg hover:brightness-95 transition inline-flex items-center justify-center gap-2">
               ${uiIcon('send', 'w-4 h-4')}
-              <span>${groupAthletes.length > 1 ? `Publish Group Notes (${groupAthletes.length} Athletes)` : `Publish to ${ath.name.split(' ')[0]}`}</span>
+              <span>${composerIsRepublish() ? `Re-publish to ${ath.name.split(' ')[0]}` : groupAthletes.length > 1 ? `Publish Group Notes (${groupAthletes.length} Athletes)` : `Publish to ${ath.name.split(' ')[0]}`}</span>
             </button>
             <button type="button" onclick="saveRecapAsDraftAndClose()" class="w-full py-3.5 min-h-[48px] rounded-2xl card-white text-[15px] font-extrabold text-[var(--text-main)] cursor-pointer hover:border-[#010101] transition inline-flex items-center justify-center gap-2">
               ${uiIcon('lock', 'w-4 h-4')}<span>Save as Draft</span>
@@ -11870,9 +11878,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.35.1';
+    const APP_VERSION = 'v3.35.2';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Clip comments now show on private links and stay in sync when edited';
+    const APP_RELEASE_NOTES = 'Publish buttons say Re-publish for notes that were published before';
 
     function reloadLatestAppVersion() {
       try {
