@@ -1340,6 +1340,16 @@
     .rs-draft { background: rgba(1,1,1,0.07); color: var(--text-main); }
     html.dark .rs-draft { background: rgba(255,255,255,0.10); }
     .rs-none { background: transparent; color: var(--text-muted); border: 1px dashed var(--border-subtle, rgba(15,23,42,0.2)); }
+
+    .ps-link-card { padding: 16px; border-radius: 22px; background: linear-gradient(135deg, rgba(213,255,95,0.22), rgba(213,255,95,0.05)), var(--glass-bg); border: 1px solid rgba(160,210,40,0.40); }
+    .ps-link-url { margin-top: 2px; font-size: 13px; font-weight: 600; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ps-act { height: 50px; border-radius: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 800; cursor: pointer; background: rgba(255,255,255,0.75); color: var(--text-main); border: 1px solid var(--border-subtle, rgba(15,23,42,0.1)); }
+    html.dark .ps-act { background: rgba(255,255,255,0.08); }
+    .ps-act-primary { background: #010101 !important; color: #D5FF5F !important; border-color: #010101 !important; }
+    html.dark .ps-act-primary { background: #D5FF5F !important; color: #010101 !important; border-color: #D5FF5F !important; }
+    .ps-act svg { width: 18px; height: 18px; }
+    .ps-link-card .grid { margin-top: 14px; }
+    .ps-link-note { margin-top: 10px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); line-height: 1.4; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -1523,6 +1533,7 @@
       dollar: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 2v20M17 6.5c0-1.93-2.24-3.5-5-3.5s-5 1.57-5 3.5S9.24 10 12 10s5 1.57 5 3.5S14.76 17 12 17s-5-1.57-5-3.5"/>',
       clipboard: '<rect x="5" y="4" width="14" height="17" rx="2"/><path stroke-linecap="round" d="M9 4V3a1 1 0 011-1h4a1 1 0 011 1v1M9 10h6M9 14h4"/>',
       saveDraft: '<path stroke-linecap="round" stroke-linejoin="round" d="M5 4h11l3 3v12a1 1 0 01-1 1H6a1 1 0 01-1-1V4z"/><path stroke-linecap="round" stroke-linejoin="round" d="M8 4v5h7V4M8 20v-6h8v6"/>',
+      shareUp: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 15V3m0 0L8 7m4-4l4 4"/><path stroke-linecap="round" stroke-linejoin="round" d="M7 10H6a2 2 0 00-2 2v7a2 2 0 002 2h12a2 2 0 002-2v-7a2 2 0 00-2-2h-1"/>',
       history: '<path stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 103-6.7L3 8m0-5v5h5M12 7v5l3 2"/>',
       lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path stroke-linecap="round" d="M8 11V7a4 4 0 018 0v4"/>'
     };
@@ -8808,7 +8819,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         ath, first, parentName, parentFirst,
         phone: String(ath.parentPhone || ath.playerPhone || '').replace(/[^\d+]/g, ''),
         email: ath.parentEmail || ath.playerEmail || '',
-        subject: grp.isGroup ? `${grp.custom ? `${grp.name} — ` : 'Group '}Session Notes — ${when}` : `Session Notes — ${first} — ${when}`,
+        subject: `${r.updatedAt && (Date.now() - r.updatedAt) < 24 * 3600 * 1000 ? 'Updated ' : ''}${grp.isGroup ? `${grp.custom ? `${grp.name} — ` : 'Group '}Session Recap — ${when}` : `Session Recap for ${first} — ${when}`}`,
         text
       };
     }
@@ -8826,29 +8837,32 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <span class="min-w-0 flex-1 text-left"><span class="block text-[15px] font-bold">${title}</span><span class="block text-[12.5px] text-[var(--text-muted)] truncate">${sub}</span></span>
           <span class="text-[var(--text-muted)]">${uiIcon('chevronRight', 'w-4 h-4')}</span>
         </button>`;
-      const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
       const rePub = isPublish && wasNotePublished(r);
       openSheetModal({
         eyebrow: rePub ? 'Re-publish Note' : mode === 'updated' ? 'Updated & Republished' : mode === 'shared' ? 'Published' : (isPublish ? 'Publish Note' : 'Share Note'),
         title: mode === 'updated' ? `Let ${esc(who)} know it’s updated?` : mode === 'shared' ? `Share with ${esc(who)}?` : (isPublish ? `${rePub ? 'Re-publish' : 'Publish'} to ${esc(info.first)}` : `Share with ${esc(who)}`),
         subtitle: isPublish
-          ? `${esc(info.first)} will see this note on their athlete page. Choose how to share it — nothing is sent unless you tap an option.`
-          : `It’s on ${esc(info.first)}’s page. Pick how to send it — nothing goes out until you tap.`,
+          ? `${esc(info.first)} will see this note on their athlete page. Share the private link if you like — nothing is sent unless you tap.`
+          : `It’s on ${esc(info.first)}’s page. Share the private link — nothing goes out until you tap.`,
         bodyHtml: `
-          <div class="ps-caption">${isPublish ? (rePub ? 'Re-publish & share with ' : 'Publish & share with ') : 'Share with '}${esc(info.parentName || info.first)}</div>
-          <div class="ps-group">
-            ${row('link', 'link', r.shareToken ? 'Copy private link' : 'Create private link', 'Only this note — no private notes or contact info')}
-            ${row('app', 'chat', 'Messages in the app', `Posts to ${esc(who)}’s inbox in this app`)}
-            ${row('sms', 'message', 'Text message', info.phone ? `Opens Messages to ${esc(info.ath.parentPhone || info.ath.playerPhone)}` : 'Add a phone number to the athlete profile', !info.phone)}
-            ${row('email', 'mail', 'Email', info.email ? `Opens Mail to ${esc(info.email)}` : 'Add an email to the athlete profile', !info.email)}
-            ${row('copy', 'copy', 'Copy text', 'Paste it anywhere')}
-            ${canNativeShare ? row('native', 'send', 'More options…', 'AirDrop, WhatsApp & more') : ''}
+          <div class="ps-link-card">
+            <div class="flex items-center gap-3">
+              <span class="rn-badge">${uiIcon('link', 'w-[15px] h-[15px]')}</span>
+              <div class="min-w-0 flex-1">
+                <div class="text-[15px] font-extrabold">Private link</div>
+                <div class="ps-link-url">${r.shareToken ? esc(getNoteShareUrl(r).replace(/^https?:\/\//, '')) : 'Created when you copy or share'}</div>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 mt-3.5">
+              <button type="button" onclick="runSessionNoteShare('${r.id}', 'link', ${isPublish})" class="ps-act">${uiIcon('copy', 'w-[18px] h-[18px]')}<span>Copy link</span></button>
+              <button type="button" onclick="runSessionNoteShare('${r.id}', 'native', ${isPublish})" class="ps-act ps-act-primary" aria-label="Share link">${uiIcon('shareUp', 'w-[18px] h-[18px]')}<span>Share</span></button>
+            </div>
+            <p class="ps-link-note">Share opens Messages, Mail, AirDrop &amp; more. Only this note is visible — no private notes or contact info.</p>
           </div>
-          <details class="ps-preview">
-            <summary>Preview what they’ll get</summary>
-            <div class="sn-send-preview mt-2">${esc(info.text)}</div>
-          </details>
-          <p class="text-[12.5px] text-[var(--text-muted)] mt-3 flex items-center gap-1.5">${uiIcon('lock', 'w-3 h-3')} Your private coach note is never included.</p>
+          <div class="ps-group mt-3">
+            ${row('app', 'chat', 'Send link in the app', `Posts the link to ${esc(who)}’s inbox`)}
+          </div>
+          <p class="text-[12.5px] text-[var(--text-muted)] mt-3 flex items-center gap-1.5">${uiIcon('lock', 'w-3 h-3')} Your private coach note is never shared.</p>
         `,
         footerHtml: isPublish
           ? `<button type="button" onclick="runSessionNoteShare('${r.id}', 'none', true)" class="ap-save">${rePub ? 'Re-publish Only' : 'Publish Only'}</button>`
@@ -8866,7 +8880,6 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       }
       if (action === 'none') return;
       const info = getSessionNoteShareInfo(r);
-      if (r.shareToken && ['sms', 'email', 'native'].includes(action)) info.text += `\n\nView online: ${getNoteShareUrl(r)}`;
       const logShare = (via, label) => {
         r.shareLog = Array.isArray(r.shareLog) ? r.shareLog : [];
         r.shareLog.push({ via, at: Date.now() });
@@ -8875,31 +8888,50 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         if (typeof saveLocalState === 'function') saveLocalState();
         if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
       };
-      if (action === 'app') { sendSessionNoteToFamily(r.id); return; }
       if (action === 'link') { await copyNoteShareLink(r.id); return; }
-      closeModal();
-      if (action === 'sms') {
-        logShare('sms', `${info.parentName || info.first} (Text)`);
-        render(false);
-        window.location.href = `sms:${info.phone}${/iPhone|iPad|Mac/i.test(navigator.userAgent) ? '&' : '?'}body=${encodeURIComponent(info.text)}`;
-        return;
-      }
-      if (action === 'email') {
-        logShare('email', `${info.parentName || info.first} (Email)`);
-        render(false);
-        window.location.href = `mailto:${encodeURIComponent(info.email)}?subject=${encodeURIComponent(info.subject)}&body=${encodeURIComponent(info.text)}`;
-        return;
-      }
-      if (action === 'copy') {
-        try { await navigator.clipboard.writeText(info.text); showToast('Note copied — paste it anywhere'); }
-        catch (_) { showToast('Couldn’t copy — try Share instead'); }
-        render(false);
+      if (action === 'app') {
+        const url = await ensureNoteShareLink(r.id);
+        if (!url) return;
+        sendNoteLinkInApp(r.id, url);
         return;
       }
       if (action === 'native') {
-        try { await navigator.share({ title: info.subject, text: info.text }); logShare('share', null); showToast('Shared'); } catch (_) {}
-        render(false);
+        const hadLink = Boolean(r.shareToken);
+        const url = hadLink ? getNoteShareUrl(r) : await ensureNoteShareLink(r.id);
+        if (!url) return;
+        if (hadLink) refreshNoteShareSnapshot(r);
+        const title = info.subject || 'Session Recap';
+        if (typeof navigator.share !== 'function') {
+          try { await navigator.clipboard.writeText(url); showToast('Private link copied — paste it anywhere'); } catch (_) { showToast('Link ready'); }
+          closeModal(); render(false); return;
+        }
+        try {
+          await navigator.share({ title, text: `${title}`, url });
+          logShare('share', `${info.parentName || info.first} (Link)`);
+          closeModal(); render(false); showToast('Link shared');
+        } catch (err) {
+          if (err && err.name === 'NotAllowedError') { openPublishShareSheet(r.id, 'shared'); showToast('Link ready — tap Share again'); }
+        }
       }
+    }
+
+    function sendNoteLinkInApp(recapId, url) {
+      const r = state.sessionRecaps.find(x => x.id === recapId);
+      const ath = r && state.athletes.find(a => a.id === r.athleteId);
+      if (!r || !ath) return;
+      const parentKey = ath.parentName || ath.name;
+      let thread = state.threads.find(t => t.parent === parentKey);
+      if (!thread) { thread = { id: 'msg-' + Date.now(), parent: parentKey, athletes: ath.name, unread: 0, messages: [] }; state.threads.unshift(thread); }
+      const info = getSessionNoteShareInfo(r);
+      thread.messages.push({ from: 'coach', time: 'Just now', text: `${info.subject || 'Session Recap'}\n${url}` });
+      thread._modifiedAt = Date.now();
+      r.sentTo = `${parentKey} (App message)`; r.sentToFamilyAt = Date.now();
+      r.sentAt = new Date().toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: '2-digit' });
+      r._modifiedAt = Date.now();
+      if (typeof saveLocalState === 'function') saveLocalState();
+      if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
+      closeModal(); render(false);
+      showToast(`Link sent to ${parentKey.split(' ')[0]} in Messages`);
     }
 
 
@@ -12056,9 +12088,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.38.0';
+    const APP_VERSION = 'v3.38.1';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Short private links (recap.gfelite.workers.dev) once the recap worker is deployed';
+    const APP_RELEASE_NOTES = 'Share sheet now shares only the private link (Copy, Share, or send in app)';
 
     function reloadLatestAppVersion() {
       try {
