@@ -1274,6 +1274,19 @@
     .sn-link-dot { width: 8px; height: 8px; border-radius: 9999px; background: #7FB800; box-shadow: 0 0 0 3px rgba(127,184,0,0.2); flex-shrink: 0; }
     .sn-link-btn { min-height: 32px; padding: 0 12px; border-radius: 9999px; font-size: 13px; font-weight: 800; background: #010101; color: #D5FF5F; cursor: pointer; }
     .sn-link-off { background: transparent; color: var(--text-muted); box-shadow: inset 0 0 0 1px var(--border-subtle); }
+
+    /* Note pager + swipe */
+    .sn-pager { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 9999px; background: var(--ad-card); box-shadow: 0 0 0 1px var(--ad-line); }
+    .sn-pager .sn-counter { padding: 0 6px; }
+    .sn-pager-btn { width: 34px; height: 34px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; color: var(--ad-label); cursor: pointer; }
+    .sn-pager-btn:not([disabled]):active { background: rgba(1,1,1,0.06); }
+    .sn-pager-btn[disabled] { opacity: 0.3; cursor: default; }
+    .sn-page { touch-action: pan-y; will-change: transform; }
+    .sn-in-right { animation: snInRight 280ms cubic-bezier(0.22,1,0.36,1) both; }
+    .sn-in-left { animation: snInLeft 280ms cubic-bezier(0.22,1,0.36,1) both; }
+    @keyframes snInRight { from { opacity: 0; transform: translate3d(48px,0,0); } to { opacity: 1; transform: none; } }
+    @keyframes snInLeft { from { opacity: 0; transform: translate3d(-48px,0,0); } to { opacity: 1; transform: none; } }
+    .sn-swipe-hint { margin-top: 10px; text-align: center; font-size: 12.5px; font-weight: 600; color: var(--ad-muted); }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -8362,13 +8375,24 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
 
-    function stepSessionNote(recapId) {
+    function stepSessionNote(recapId, dir = '') {
       // Swap notes in place (no extra back-stack entries)
       const r = state.sessionRecaps.find(x => x.id === recapId);
       if (!r) return;
       state.selectedRecapId = recapId;
+      state._noteSlide = dir === 'older' ? 'sn-in-right' : dir === 'newer' ? 'sn-in-left' : '';
       render(false);
       window.scrollTo({ top: 0, behavior: 'auto' });
+      setTimeout(() => { state._noteSlide = ''; }, 0);
+      try { localStorage.setItem('gfe.noteSwipeHintSeen', '1'); } catch (_) {}
+    }
+
+    function getNoteNeighbors(recapId) {
+      const r = state.sessionRecaps.find(x => x.id === recapId);
+      if (!r) return { newer: null, older: null, idx: -1, total: 0 };
+      const list = getSortedRecapsForAthlete(r.athleteId, true);
+      const idx = list.findIndex(x => x.id === recapId);
+      return { newer: idx > 0 ? list[idx - 1] : null, older: idx >= 0 && idx < list.length - 1 ? list[idx + 1] : null, idx, total: list.length };
     }
 
 
@@ -8785,21 +8809,26 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const placedCount = clipsAll.length - clips.length;
       const title = String(r.sessionTitle || 'Session');
       const navCard = (n, dir) => n ? `
-        <button type="button" onclick="stepSessionNote('${n.id}')" class="sn-nav ${dir === 'older' ? '' : 'sn-nav-right'}">
-          <span class="sn-nav-dir">${dir === 'older' ? '‹ Older' : 'Newer ›'}</span>
+        <button type="button" onclick="stepSessionNote('${n.id}', '${dir}')" class="sn-nav ${dir === 'older' ? 'sn-nav-right' : ''}">
+          <span class="sn-nav-dir">${dir === 'older' ? 'Older ›' : '‹ Newer'}</span>
           <span class="sn-nav-title">${esc((sessionNoteDateParts(n)?.long) || (n.isDraft ? 'Draft' : n.date || ''))}</span>
           <span class="sn-nav-sub">${esc(sessionNotePreview(n))}</span>
         </button>` : '<span></span>';
 
       return `
-        <div class="ad-page sn-page max-w-3xl mx-auto">
+        <div class="ad-page sn-page max-w-3xl mx-auto ${state._noteSlide || ''}" id="sn-page">
           <div class="flex items-center justify-between gap-2">
             <button onclick="navigateBack()" class="ad-back">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 18l-6-6 6-6"/></svg>
               ${esc(firstName)}
             </button>
             <div class="flex items-center gap-2">
-              ${list.length > 1 ? `<span class="sn-counter">${idx + 1} of ${list.length}</span>` : ''}
+              ${list.length > 1 ? `
+                <div class="sn-pager" role="group" aria-label="Move between notes">
+                  <button type="button" ${newer ? `onclick="stepSessionNote('${newer.id}', 'newer')"` : 'disabled'} aria-label="Newer note" class="sn-pager-btn"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 18l-6-6 6-6"/></svg></button>
+                  <span class="sn-counter">${idx + 1} of ${list.length}</span>
+                  <button type="button" ${older ? `onclick="stepSessionNote('${older.id}', 'older')"` : 'disabled'} aria-label="Older note" class="sn-pager-btn"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 18l6-6-6-6"/></svg></button>
+                </div>` : ''}
             </div>
           </div>
 
@@ -8863,7 +8892,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             <div class="sn-body sn-sectioned">${renderRecapTemplateBody(r, true, { stationClips: true })}</div>
           </section>
 
-          ${(newer || older) ? `<nav class="sn-nav-wrap" aria-label="Other session notes">${navCard(older, 'older')}${navCard(newer, 'newer')}</nav>` : ''}
+          ${(newer || older) ? `<nav class="sn-nav-wrap" aria-label="Other session notes">${navCard(newer, 'newer')}${navCard(older, 'older')}</nav>
+          ${(() => { try { return localStorage.getItem('gfe.noteSwipeHintSeen') ? '' : `<p class="sn-swipe-hint">Swipe left or right to flip between ${esc(firstName)}’s notes</p>`; } catch (_) { return ''; } })()}` : ''}
         </div>
       `;
     }
@@ -11590,9 +11620,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.34.0';
+    const APP_VERSION = 'v3.34.1';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Private links for published notes — shows only that note, can be turned off anytime';
+    const APP_RELEASE_NOTES = 'Swipe between an athlete’s session notes, with arrows and a counter at the top';
 
     function reloadLatestAppVersion() {
       try {
@@ -13658,6 +13688,47 @@ create policy "Allow media delete" on storage.objects
         }, { passive: true });
       }
 
+      // 3b. Swipe Left / Right on a session note page to flip between that athlete's notes
+      let noteCtx = null;
+      const notePage = () => document.getElementById('sn-page');
+      document.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        if (state.role !== 'coach' || state.coachTab !== 'athletes' || state.rosterView !== 'note') return;
+        if (!document.getElementById('modal-root')?.classList.contains('hidden')) return;
+        if (!document.getElementById('mobile-drawer')?.classList.contains('hidden')) return;
+        const x0 = e.touches[0].clientX;
+        if (x0 <= 44) return; // left edge = swipe back
+        if (e.target.closest?.('.sn-clips, .sn-station-clips, .overflow-x-auto, .no-scrollbar, input, select, textarea, video, [contenteditable]')) return;
+        noteCtx = { x0, y0: e.touches[0].clientY, dx: 0, locked: false, nb: getNoteNeighbors(state.selectedRecapId) };
+      }, { passive: true });
+      document.addEventListener('touchmove', (e) => {
+        if (!noteCtx) return;
+        const dx = e.touches[0].clientX - noteCtx.x0;
+        const dy = e.touches[0].clientY - noteCtx.y0;
+        if (!noteCtx.locked) {
+          if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { noteCtx = null; return; }
+          if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.35) noteCtx.locked = true; else return;
+        }
+        noteCtx.dx = dx;
+        const has = dx < 0 ? noteCtx.nb.older : noteCtx.nb.newer;
+        const pull = has || dx > 0 ? dx * 0.45 : dx * 0.15; // rubber-band when there's nothing older
+        const el = notePage();
+        if (el) { el.style.transition = 'none'; el.style.transform = `translate3d(${pull}px,0,0)`; el.style.opacity = String(1 - Math.min(0.35, Math.abs(pull) / 600)); }
+      }, { passive: true });
+      document.addEventListener('touchend', () => {
+        if (!noteCtx) return;
+        const { dx, locked, nb } = noteCtx;
+        noteCtx = null;
+        const el = notePage();
+        const snapBack = () => { if (el) { el.style.transition = 'transform 0.22s cubic-bezier(0.22,1,0.36,1), opacity 0.22s ease'; el.style.transform = ''; el.style.opacity = ''; } };
+        if (!locked || Math.abs(dx) < 70) { snapBack(); return; }
+        if (dx < 0 && nb.older) { vibrateTap(); stepSessionNote(nb.older.id, 'older'); return; }
+        if (dx > 0 && nb.newer) { vibrateTap(); stepSessionNote(nb.newer.id, 'newer'); return; }
+        if (dx > 0 && !nb.newer) { vibrateTap(); snapBack(); navigateBack(); return; }
+        snapBack();
+      }, { passive: true });
+      document.addEventListener('touchcancel', () => { if (noteCtx) { const el = notePage(); if (el) { el.style.transform = ''; el.style.opacity = ''; } noteCtx = null; } }, { passive: true });
+
       // 4. Swipe Left / Right on Coach Schedule to step Day / Week / Month / Year
       let schedCtx = null;
       document.addEventListener('touchstart', (e) => {
@@ -13732,6 +13803,7 @@ create policy "Allow media delete" on storage.objects
         const y0 = e.touches[0].clientY;
         const fromEdge = x0 <= BACK_EDGE_PX;
         if (!fromEdge && !isOnSubPage()) return;
+        if (!fromEdge && state.role === 'coach' && state.coachTab === 'athletes' && state.rosterView === 'note') return; // note pager owns mid-screen swipes
         if (!fromEdge && e.target.closest?.('.swipe-row, .overflow-x-auto, input, select, textarea, [contenteditable]')) return;
         if (fromEdge && e.target.closest?.('.swipe-row')) return;
         backCtx = {
