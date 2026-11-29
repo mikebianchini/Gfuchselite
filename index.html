@@ -8660,6 +8660,15 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       };
     }
 
+    function sessionNoteDmy(r) {
+      const linked = r && r.sessionId ? state.sessions.find(s => s.id === r.sessionId) : null;
+      let ts = linked && linked.dateIso ? new Date(linked.dateIso + 'T12:00:00').getTime() : 0;
+      if (!ts) ts = getRecapSortTimestamp(r.isDraft ? { ...r, isDraft: false, createdAt: undefined } : r);
+      if (!ts || ts >= Number.MAX_SAFE_INTEGER) return '';
+      const d = new Date(ts);
+      if (Number.isNaN(d.getTime())) return '';
+      return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+    }
     function sessionNotePreview(r) {
       const n = normalizeRecapForDisplay(r);
       const firstLine = (t) => String(t || '').split('\n').map(x => x.trim().replace(/^[•\-*]\s*/, '')).find(Boolean) || '';
@@ -9230,7 +9239,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const navCard = (n, dir) => n ? `
         <button type="button" onclick="stepSessionNote('${n.id}', '${dir}')" class="sn-nav ${dir === 'newer' ? 'sn-nav-right' : ''}">
           <span class="sn-nav-dir">${dir === 'newer' ? 'Next ›' : '‹ Previous'}</span>
-          <span class="sn-nav-title">${esc((sessionNoteDateParts(n)?.long) || (n.isDraft ? 'Draft' : n.date || ''))}</span>
+          <span class="sn-nav-title">${esc(sessionNoteDmy(n) || (n.isDraft ? 'Draft' : n.date || ''))}</span>
         </button>` : '<span></span>';
 
       return `
@@ -12130,9 +12139,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.39.5';
+    const APP_VERSION = 'v3.39.6';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Note page: name opens athlete profile; Lesson X of Y counter';
+    const APP_RELEASE_NOTES = 'Previous / Next show dates as DD/MM/YYYY';
 
     function reloadLatestAppVersion() {
       try {
