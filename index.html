@@ -8906,14 +8906,27 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     // =========================================================================
     // SECURE NOTE LINKS (v3.34.0) — snapshot of one published note, nothing else
     // =========================================================================
+    // Short recap links: https://recap.gfelite.workers.dev/<code> once that worker is deployed.
+    const RECAP_LINK_BASE = 'https://recap.gfelite.workers.dev';
+    let _recapLinksLive = null;
+    function checkRecapLinksLive() {
+      if (_recapLinksLive !== null) return Promise.resolve(_recapLinksLive);
+      return fetch(RECAP_LINK_BASE + '/health', { cache: 'no-store' })
+        .then(res => res.ok ? res.json() : null)
+        .then(j => { _recapLinksLive = Boolean(j && j.ok); return _recapLinksLive; })
+        .catch(() => { _recapLinksLive = false; return false; });
+    }
+    setTimeout(() => { checkRecapLinksLive(); }, 1500);
     function makeShareToken() {
       const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-      const bytes = new Uint8Array(24);
+      const len = _recapLinksLive ? 11 : 24; // 11 chars ≈ 65 bits — still unguessable
+      const bytes = new Uint8Array(len);
       crypto.getRandomValues(bytes);
       return Array.from(bytes, b => abc[b % abc.length]).join('');
     }
     function getNoteShareUrl(r) {
       if (!r || !r.shareToken) return '';
+      if (_recapLinksLive) return `${RECAP_LINK_BASE}/${r.shareToken}`;
       return new URL('note.html#' + r.shareToken, location.href.split('#')[0]).href;
     }
     function buildNoteShareSnapshot(r) {
@@ -8974,6 +8987,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     async function ensureNoteShareLink(recapId) {
       const r = state.sessionRecaps.find(x => x.id === recapId);
       if (!r || r.isDraft) return '';
+      await checkRecapLinksLive();
       const isNew = !r.shareToken;
       if (isNew) r.shareToken = makeShareToken();
       try {
@@ -12042,9 +12056,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.37.4';
+    const APP_VERSION = 'v3.38.0';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Every drill (including the starter drills) can be renamed or removed via Edit Drills';
+    const APP_RELEASE_NOTES = 'Short private links (recap.gfelite.workers.dev) once the recap worker is deployed';
 
     function reloadLatestAppVersion() {
       try {

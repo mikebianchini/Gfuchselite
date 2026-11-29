@@ -29,3 +29,13 @@ npm install
 export CLOUDFLARE_API_TOKEN=<token>
 npx wrangler deploy
 ```
+
+## Short recap links (v3.38)
+Private links become `https://recap.<account>.workers.dev/<code>` once the small
+`recap` worker is deployed. Until then the app keeps using `note.html#<token>`.
+Old links keep working either way. Deploy both workers once:
+```
+cd ~/Gfuchselite/cloudflare && git pull && npx wrangler deploy && cd recap && npx wrangler deploy
+```
+When you buy a domain, add a Custom Domain (e.g. recap.yourdomain.com) to the
+`recap` worker in the Cloudflare dashboard and update RECAP_LINK_BASE in index.html.

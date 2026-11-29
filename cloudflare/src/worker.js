@@ -2,7 +2,7 @@
 const KEY_RE = /^[A-Za-z0-9._\-\/]{1,300}$/;
 const TYPE_OK = /^(video\/|image\/|text\/calendar)/;
 // Shared session-note snapshots: unguessable token, JSON only, never listed
-const SHARE_RE = /^share\/[A-Za-z0-9_-]{20,64}\.json$/;
+const SHARE_RE = /^share\/[A-Za-z0-9_-]{10,64}\.json$/;
 
 function cors(env, req) {
   const origin = req.headers.get('Origin') || '';
