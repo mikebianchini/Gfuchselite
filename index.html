@@ -6125,7 +6125,7 @@
           </div>
         `,
         next7: `
-          <div class="space-y-3.5">
+          <div class="space-y-3.5" id="home-next7">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-3 min-w-0">
                 ${sectionBadge('clock')}
@@ -6142,7 +6142,7 @@
 
             <!-- Day picker: Show all + 7 days -->
             <div class="n7-strip no-scrollbar" role="tablist" aria-label="Pick a day">
-              <button type="button" role="tab" aria-selected="${activeDayFilter === 'all7'}" onclick="state.homeDayFilter='all7'; render(false);" class="n7-tile n7-all ${activeDayFilter === 'all7' ? 'is-on' : ''}">
+              <button type="button" role="tab" aria-selected="${activeDayFilter === 'all7'}" onclick="selectHomeDay('all7')" class="n7-tile n7-all ${activeDayFilter === 'all7' ? 'is-on' : ''}">
                 <span class="n7-dow">Week</span>
                 <span class="n7-num n7-all-label">Show all</span>
                 <span class="n7-count ${totalNext7Count ? 'has' : ''}">${totalNext7Count ? `${totalNext7Count}<span class="n7-word"> session${totalNext7Count === 1 ? '' : 's'}</span>` : 'None'}</span>
@@ -6151,7 +6151,7 @@
                 const isSelected = activeDayFilter === d.iso;
                 const count = d.sessions.length;
                 return `
-                  <button type="button" role="tab" aria-selected="${isSelected}" onclick="state.homeDayFilter='${d.iso}'; render(false);" class="n7-tile ${isSelected ? 'is-on' : ''} ${count ? '' : 'is-empty'}">
+                  <button type="button" role="tab" aria-selected="${isSelected}" onclick="selectHomeDay('${d.iso}')" class="n7-tile ${isSelected ? 'is-on' : ''} ${count ? '' : 'is-empty'}">
                     <span class="n7-dow">${d.isTomorrow ? 'Tmrw' : d.dow.charAt(0) + d.dow.slice(1).toLowerCase()}</span>
                     <span class="n7-num">${d.num}</span>
                     <span class="n7-count ${count ? 'has' : ''}">${count ? `${count}<span class="n7-word"> session${count === 1 ? '' : 's'}</span>` : 'Open'}</span>
@@ -6391,6 +6391,21 @@
       while (holder.lastChild) root.insertBefore(holder.lastChild, root.firstChild);
     }
 
+    function selectHomeDay(iso) {
+      state.homeDayFilter = iso;
+      const cur = document.getElementById('home-next7');
+      if (!cur) { render(false); return; }
+      const tmp = document.createElement('div');
+      tmp.innerHTML = renderCoachToday();
+      const fresh = tmp.querySelector('#home-next7');
+      if (!fresh) { render(false); return; }
+      const strip = cur.querySelector('.n7-strip');
+      const keepScroll = strip ? strip.scrollLeft : 0;
+      cur.innerHTML = fresh.innerHTML;
+      const newStrip = cur.querySelector('.n7-strip');
+      if (newStrip) newStrip.scrollLeft = keepScroll;
+      try { saveLocalState(); } catch (_) {}
+    }
     function homeGreeting() {
       const h = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'America/New_York' })) % 24;
       return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
@@ -12705,16 +12720,17 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.46.2';
+    const APP_VERSION = 'v3.46.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T02:30:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T02:35:00-05:00';
     const APP_CHANGELOG = [
       {
-        "version": "v3.46.1 – v3.46.2",
+        "version": "v3.46.1 – v3.46.3",
         "date": "2026-11-29",
         "title": "Next 7 Days & pinned bar polish",
         "items": [
           "Show all tile plus full-width day picker with session counts",
+          "Picking a day updates only that section — no page refresh",
           "Frosted blur behind the pinned bar; Recent no longer sticks"
         ]
       },
@@ -12891,7 +12907,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Next 7 Days day picker redesign with Show all';
+    const APP_RELEASE_NOTES = 'Picking a day in Next 7 Days updates just that section';
 
     function reloadLatestAppVersion() {
       try {
