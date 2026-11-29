@@ -1214,6 +1214,20 @@
     html.dark .rc-input:checked + .rc-switch, html.dark .rc-switch.is-on { background: #D5FF5F; }
     html.dark .rc-input:checked + .rc-switch > span, html.dark .rc-switch.is-on > span { background: #010101; }
     .rc-input:focus-visible + .rc-switch { outline: 2px solid #D5FF5F; outline-offset: 2px; }
+
+    /* Publish & share sheet */
+    .ps-caption { margin: 2px 4px 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+    .ps-group { border-radius: 18px; overflow: hidden; box-shadow: 0 0 0 1px var(--border-subtle); }
+    .ps-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 62px; padding: 10px 14px; cursor: pointer; background: transparent; color: var(--text-main); }
+    .ps-row + .ps-row { border-top: 1px solid var(--border-subtle); }
+    .ps-row:active { background: rgba(1,1,1,0.04); }
+    .ps-row.is-disabled { opacity: 0.45; cursor: default; }
+    .ps-preview { margin-top: 14px; }
+    .ps-preview summary { cursor: pointer; font-size: 14px; font-weight: 700; color: #2E4A66; list-style: none; }
+    html.dark .ps-preview summary { color: #D5FF5F; }
+    .ps-preview summary::-webkit-details-marker { display: none; }
+    .ps-preview summary::before { content: '▸ '; }
+    .ps-preview[open] summary::before { content: '▾ '; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -1361,6 +1375,7 @@
 
   <script>
     const UI_SVGS = {
+      chat: '<path stroke-linecap="round" stroke-linejoin="round" d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>',
       phone: '<path stroke-linecap="round" stroke-linejoin="round" d="M22 16.92v3a2 2 0 01-2.18 2 19.8 19.8 0 01-8.63-3.07 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.18 2 2 0 014.08 2h3a2 2 0 012 1.72c.12.9.33 1.78.62 2.63a2 2 0 01-.45 2.11L8 9.73a16 16 0 006.27 6.27l1.27-1.27a2 2 0 012.11-.45c.85.29 1.73.5 2.63.62A2 2 0 0122 16.92z"/>',
       mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path stroke-linecap="round" stroke-linejoin="round" d="M3.5 7l8.5 6 8.5-6"/>',
       message: '<path stroke-linecap="round" stroke-linejoin="round" d="M21 11.5a8.4 8.4 0 01-9 8.4 9.3 9.3 0 01-3.9-.85L3 20.5l1.45-4.4A8 8 0 013 11.5 8.4 8.4 0 0112 3a8.4 8.4 0 019 8.5z"/>',
@@ -7909,6 +7924,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     const GINA_HOMEWORK_DEFAULT = `At least 1 bucket of each drill 2-3x a week!`;
 
     let _recapDraftTags = ['Barrel Path', 'Timing'];
+    let _lastPublishedRecapId = null;
     let _recapDraftVideoUrl = null;
     let _recapDraftVideoName = null;
 
@@ -8048,7 +8064,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       return Boolean(r && r.isDraft && r.id === getSessionNoteDraftId(r.athleteId, r.sessionId || null));
     }
 
-    function publishSessionNote(recapId) {
+    function publishSessionNote(recapId, opts = {}) {
       const idx = state.sessionRecaps.findIndex(x => x.id === recapId);
       if (idx < 0) return;
       const r = state.sessionRecaps[idx];
@@ -8076,7 +8092,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
       closeModal();
       render(false);
-      showToast(`Published — ${ath ? ath.name.split(' ')[0] : 'Athlete'} can now see this note`);
+      if (!opts.quiet) showToast(`Published — ${ath ? ath.name.split(' ')[0] : 'Athlete'} can now see this note`);
     }
 
     function unpublishSessionNote(recapId) {
@@ -8139,6 +8155,111 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             <button type="button" onclick="sendSessionNoteToFamily('${r.id}')" class="ap-save inline-flex items-center justify-center gap-2">${uiIcon('send', 'w-4 h-4')} ${again ? 'Send Again' : `Send to ${String(who).split(' ')[0]}`}</button>
           </div>`
       });
+    }
+
+
+    // =========================================================================
+    // PUBLISH & SHARE SHEET (v3.31.0) — nothing is sent unless a share option is tapped
+    // =========================================================================
+    function getSessionNoteShareInfo(r) {
+      const ath = state.athletes.find(a => a.id === r.athleteId) || {};
+      const first = String(ath.name || 'Athlete').split(' ')[0];
+      const parentName = ath.parentName || '';
+      const parentFirst = parentName ? parentName.split(' ')[0] : '';
+      const when = (sessionNoteDateParts(r)?.long) || r.date || 'today';
+      const text = `Session Notes for ${first} — ${when}\n\n${formatRecapPlainText(r)}`;
+      return {
+        ath, first, parentName, parentFirst,
+        phone: String(ath.parentPhone || ath.playerPhone || '').replace(/[^\d+]/g, ''),
+        email: ath.parentEmail || ath.playerEmail || '',
+        subject: `Session Notes — ${first} — ${when}`,
+        text
+      };
+    }
+
+    function openPublishShareSheet(recapId, mode = 'publish') {
+      const r = state.sessionRecaps.find(x => x.id === recapId);
+      if (!r) return;
+      const info = getSessionNoteShareInfo(r);
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const isPublish = mode === 'publish' && r.isDraft;
+      const who = info.parentFirst || info.first;
+      const row = (action, icon, title, sub, disabled = false) => `
+        <button type="button" ${disabled ? 'disabled' : `onclick="runSessionNoteShare('${r.id}', '${action}', ${isPublish})"`} class="ps-row ${disabled ? 'is-disabled' : ''}">
+          <span class="rn-badge">${uiIcon(icon, 'w-[15px] h-[15px]')}</span>
+          <span class="min-w-0 flex-1 text-left"><span class="block text-[15px] font-bold">${title}</span><span class="block text-[12.5px] text-[var(--text-muted)] truncate">${sub}</span></span>
+          <span class="text-[var(--text-muted)]">${uiIcon('chevronRight', 'w-4 h-4')}</span>
+        </button>`;
+      const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+      openSheetModal({
+        eyebrow: mode === 'shared' ? 'Published' : (isPublish ? 'Publish Note' : 'Share Note'),
+        title: mode === 'shared' ? `Share with ${esc(who)}?` : (isPublish ? `Publish to ${esc(info.first)}` : `Share with ${esc(who)}`),
+        subtitle: isPublish
+          ? `${esc(info.first)} will see this note on their athlete page. Choose how to share it — nothing is sent unless you tap an option.`
+          : `It’s on ${esc(info.first)}’s page. Pick how to send it — nothing goes out until you tap.`,
+        bodyHtml: `
+          <div class="ps-caption">${isPublish ? 'Publish & share with ' : 'Share with '}${esc(info.parentName || info.first)}</div>
+          <div class="ps-group">
+            ${row('app', 'chat', 'Messages in the app', `Posts to ${esc(who)}’s inbox in this app`)}
+            ${row('sms', 'message', 'Text message', info.phone ? `Opens Messages to ${esc(info.ath.parentPhone || info.ath.playerPhone)}` : 'Add a phone number to the athlete profile', !info.phone)}
+            ${row('email', 'mail', 'Email', info.email ? `Opens Mail to ${esc(info.email)}` : 'Add an email to the athlete profile', !info.email)}
+            ${row('copy', 'copy', 'Copy text', 'Paste it anywhere')}
+            ${canNativeShare ? row('native', 'send', 'More options…', 'AirDrop, WhatsApp & more') : ''}
+          </div>
+          <details class="ps-preview">
+            <summary>Preview what they’ll get</summary>
+            <div class="sn-send-preview mt-2">${esc(info.text)}</div>
+          </details>
+          <p class="text-[12.5px] text-[var(--text-muted)] mt-3 flex items-center gap-1.5">${uiIcon('lock', 'w-3 h-3')} Your private coach note is never included.</p>
+        `,
+        footerHtml: isPublish
+          ? `<button type="button" onclick="runSessionNoteShare('${r.id}', 'none', true)" class="ap-save">Publish Only</button>`
+          : `<button type="button" onclick="closeModal()" class="w-full h-[52px] rounded-2xl surface-soft text-[15px] font-extrabold cursor-pointer">${mode === 'shared' ? 'Not Now' : 'Done'}</button>`
+      });
+    }
+
+    async function runSessionNoteShare(recapId, action, publishFirst) {
+      let r = state.sessionRecaps.find(x => x.id === recapId);
+      if (!r) return;
+      if (publishFirst && r.isDraft) {
+        publishSessionNote(recapId, { quiet: action !== 'none' });
+        r = state.sessionRecaps.find(x => x.id === (state.selectedRecapId || recapId)) || state.sessionRecaps.find(x => x.publishedAt && x.athleteId === r.athleteId && x.focus === r.focus);
+        if (!r) return;
+      }
+      if (action === 'none') return;
+      const info = getSessionNoteShareInfo(r);
+      const logShare = (via, label) => {
+        r.shareLog = Array.isArray(r.shareLog) ? r.shareLog : [];
+        r.shareLog.push({ via, at: Date.now() });
+        if (label) { r.sentTo = label; r.sentToFamilyAt = Date.now(); r.sentAt = new Date().toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: '2-digit' }); }
+        r._modifiedAt = Date.now();
+        if (typeof saveLocalState === 'function') saveLocalState();
+        if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
+      };
+      if (action === 'app') { sendSessionNoteToFamily(r.id); return; }
+      closeModal();
+      if (action === 'sms') {
+        logShare('sms', `${info.parentName || info.first} (Text)`);
+        render(false);
+        window.location.href = `sms:${info.phone}${/iPhone|iPad|Mac/i.test(navigator.userAgent) ? '&' : '?'}body=${encodeURIComponent(info.text)}`;
+        return;
+      }
+      if (action === 'email') {
+        logShare('email', `${info.parentName || info.first} (Email)`);
+        render(false);
+        window.location.href = `mailto:${encodeURIComponent(info.email)}?subject=${encodeURIComponent(info.subject)}&body=${encodeURIComponent(info.text)}`;
+        return;
+      }
+      if (action === 'copy') {
+        try { await navigator.clipboard.writeText(info.text); showToast('Note copied — paste it anywhere'); }
+        catch (_) { showToast('Couldn’t copy — try Share instead'); }
+        render(false);
+        return;
+      }
+      if (action === 'native') {
+        try { await navigator.share({ title: info.subject, text: info.text }); logShare('share', null); showToast('Shared'); } catch (_) {}
+        render(false);
+      }
     }
 
     function openEditSessionNoteModal(recapId) {
@@ -8278,13 +8399,13 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               ${r.isDraft
                 ? `<span class="sn-status sn-status-draft">${uiIcon('lock', 'w-3 h-3')} Draft · hidden from ${esc(firstName)}</span>`
                 : `<span class="sn-status sn-status-live">${uiIcon('eye', 'w-3 h-3')} Published · ${esc(firstName)} can see this</span>`}
-              ${!r.isDraft && r.sentTo && /SMS|App message/i.test(r.sentTo) ? `<span class="ad-pill">${uiIcon('send', 'w-3 h-3')} Sent to ${esc(r.sentTo.replace(/\s*\(.*\)\s*$/, '').split(' ')[0])}${r.sentAt ? ` · ${esc(r.sentAt)}` : ''}</span>` : ''}
+              ${!r.isDraft && r.sentTo && /SMS|App message|Text|Email/i.test(r.sentTo) ? `<span class="ad-pill">${uiIcon('send', 'w-3 h-3')} ${/Email/.test(r.sentTo) ? 'Emailed' : /Text/.test(r.sentTo) ? 'Texted' : 'Sent to'} ${esc(r.sentTo.replace(/\s*\(.*\)\s*$/, '').split(' ')[0])}${r.sentAt ? ` · ${esc(r.sentAt)}` : ''}</span>` : ''}
               ${(r.tags || []).map(t => `<span class="ad-pill">${esc(t)}</span>`).join('')}
             </div>
             ${r.isDraft ? `
-              <button type="button" onclick="publishSessionNote('${r.id}')" class="sn-continue">${uiIcon('send', 'w-4 h-4')} Publish to ${esc(firstName)}</button>
-              <p class="sn-hint">Publishing makes this note visible on ${esc(firstName)}’s athlete page. It doesn’t message anyone.</p>` : `
-              <button type="button" onclick="confirmSendSessionNote('${r.id}')" class="sn-continue sn-send">${uiIcon('send', 'w-4 h-4')} ${(r.sentToFamilyAt || /SMS|App message/i.test(r.sentTo || '')) ? 'Send Again' : `Send to ${esc(String(sel.parentName || sel.name).split(' ')[0])}`}</button>`}
+              <button type="button" onclick="openPublishShareSheet('${r.id}', 'publish')" class="sn-continue">${uiIcon('send', 'w-4 h-4')} Publish to ${esc(firstName)}</button>
+              <p class="sn-hint">You’ll choose how to share it next — nothing is sent unless you pick an option.</p>` : `
+              <button type="button" onclick="openPublishShareSheet('${r.id}', 'share')" class="sn-continue sn-send">${uiIcon('send', 'w-4 h-4')} ${(r.sentToFamilyAt || /SMS|App message|Text|Email/i.test(r.sentTo || '')) ? 'Share Again' : `Share with ${esc(String(sel.parentName || sel.name).split(' ')[0])}`}</button>`}
             <div class="sn-toolbar ${r.isDraft ? '' : 'sn-toolbar-4'}">
               ${r.isDraft && isCanonicalDraftId(r)
                 ? `<button type="button" onclick="openSessionRecapModal('${sel.id}', ${r.sessionId ? `'${r.sessionId}'` : 'null'})" class="sn-tool">${uiIcon('edit', 'w-4 h-4')}<span>Editor</span></button>`
@@ -9622,7 +9743,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             <button type="button" onclick="saveRecapAsDraftAndClose()" class="w-full py-3.5 min-h-[48px] rounded-2xl card-white text-[15px] font-extrabold text-[var(--text-main)] cursor-pointer hover:border-[#010101] transition inline-flex items-center justify-center gap-2">
               ${uiIcon('lock', 'w-4 h-4')}<span>Save as Draft</span>
             </button>
-            <p class="text-[13px] font-semibold text-[var(--text-muted)] text-center leading-snug">Drafts stay hidden from ${escHtml(ath.name.split(' ')[0])} until you publish. Publishing doesn’t message anyone — tap Send on the note when you’re ready.</p>
+            <p class="text-[13px] font-semibold text-[var(--text-muted)] text-center leading-snug">Drafts stay hidden from ${escHtml(ath.name.split(' ')[0])} until you publish. After publishing you’ll pick how to share it — nothing is sent automatically.</p>
             ${nextTodayAth && nextTodaySes ? `
               <button type="button" onclick="openNextTodayRecap('${nextTodayAth.id}', '${nextTodaySes.id}')" class="w-full py-3.5 min-h-[48px] rounded-2xl card-white text-[15px] font-extrabold text-[var(--text-main)] cursor-pointer hover:border-[#010101] transition inline-flex items-center justify-center gap-2">
                 <span>Save Draft &amp; Jump to Next: ${escHtml(nextTodayAth.name)}${nextTodaySes.time ? ` (${escHtml(nextTodaySes.time)})` : ''} →</span>
@@ -9647,7 +9768,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const sessionNotes = (f.sessionNotes?.value || '').trim();
       const privateCoachNote = (f.privateCoachNote?.value || '').trim();
       const homework = (f.homework?.value || '').trim() || GINA_HOMEWORK_DEFAULT;
-      const sendNow = false; // Publishing never messages the family — use Send on the note page
+      const sendNow = false; // Publishing never messages the family — share options appear after publishing
+      _lastPublishedRecapId = null;
 
       // Determine target athletes (single or all athletes in a Small Group session)
       const shareGroup = Boolean(f.wrapShareGroup?.checked && ses && Array.isArray(ses.athleteIds) && ses.athleteIds.length > 1);
@@ -9694,6 +9816,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           _modifiedAt: Date.now() + idx
         };
 
+        _lastPublishedRecapId = newRecap.id;
         const sesDraftId = getSessionNoteDraftId(targetAth.id, ses ? ses.id : null);
         state.sessionRecaps = state.sessionRecaps.filter(r => r.id !== sesDraftId && r.id !== `draft-${targetAth.id}` && !(ses && r.athleteId === targetAth.id && r.sessionId === ses.id));
         state.sessionRecaps.unshift(newRecap);
@@ -9761,6 +9884,17 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       }
 
       const payMsg = f.wrapLogPayment?.checked ? ' + payment logged' : '';
+      if (targets.length === 1 && _lastPublishedRecapId) {
+        // Land on the published note and offer sharing (nothing is sent automatically)
+        state.coachTab = 'athletes';
+        state.selectedAthleteId = targets[0].id;
+        state.selectedRecapId = _lastPublishedRecapId;
+        state.rosterView = 'note';
+        render();
+        openPublishShareSheet(_lastPublishedRecapId, 'shared');
+        showToast(`Published — ${ath.name.split(' ')[0]} can now see these notes${payMsg}${rebookedMsg}`);
+        return;
+      }
       state.coachTab = _recapReturnTab || 'athletes';
       render();
       showToast(targets.length > 1
@@ -11031,9 +11165,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.30.0';
+    const APP_VERSION = 'v3.31.0';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Athlete roster: choose which columns to show (default Athlete + Last Seen)';
+    const APP_RELEASE_NOTES = 'Publishing a note now shows sharing options: app Messages, text, email, copy, share sheet — nothing sends unless you tap';
 
     function reloadLatestAppVersion() {
       try {
