@@ -1180,8 +1180,28 @@
     .sn-toolbar { margin-top: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
     .sn-tool { height: 44px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 700; color: var(--ad-label); background: var(--ad-card); box-shadow: 0 0 0 1px var(--ad-line); cursor: pointer; }
     .sn-tool:active { transform: scale(0.97); }
+    .sn-toolbar-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    @media (min-width: 640px) { .sn-toolbar-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
     .sn-tool-danger { color: #DC2626; }
     html.dark .sn-tool-danger { color: #F87171; }
+
+    /* =====================================================================
+       DRAFT / PUBLISHED SESSION NOTES (v3.29.0)
+       ===================================================================== */
+    .rn-head { display: flex; align-items: center; gap: 10px; font-size: 15.5px; font-weight: 800; letter-spacing: -0.01em; color: var(--text-main); }
+    .rn-badge { width: 32px; height: 32px; flex-shrink: 0; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; background: #010101; color: #D5FF5F; box-shadow: 0 2px 6px rgba(1,1,1,0.18), inset 0 1px 0 rgba(255,255,255,0.10); }
+    html.dark .rn-badge { box-shadow: 0 0 0 1px rgba(213,255,95,0.22), 0 2px 6px rgba(0,0,0,0.4); }
+    .sn-status { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 9999px; font-size: 12.5px; font-weight: 800; }
+    .sn-status-draft { background: #010101; color: #D5FF5F; }
+    .sn-status-live { background: #D5FF5F; color: #010101; }
+    .sn-meta-live { color: #3F6212; }
+    html.dark .sn-meta-live { color: #D5FF5F; }
+    .sn-hint { margin-top: 8px; font-size: 12.5px; font-weight: 600; color: var(--ad-muted); text-align: center; }
+
+    .sn-send { background: #010101 !important; color: #D5FF5F !important; box-shadow: 0 8px 20px rgba(1,1,1,0.18) !important; }
+    html.dark .sn-send { background: #D5FF5F !important; color: #010101 !important; }
+    .sn-send-preview { white-space: pre-line; font-size: 14px; line-height: 1.5; padding: 14px; border-radius: 16px; background: rgba(1,1,1,0.04); max-height: 46vh; overflow-y: auto; }
+    html.dark .sn-send-preview { background: rgba(255,255,255,0.06); }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -4783,7 +4803,7 @@
               <div class="text-[13px] font-extrabold text-slate-900 dark:text-white">Log Update in Coach Messages</div>
               <div class="text-[13px] text-slate-500 dark:text-slate-400">Records the updated details in each selected family’s thread</div>
             </div>
-            <input type="checkbox" name="notify" checked class="w-5 h-5 accent-[#010101]" />
+            <input type="checkbox" name="notify" class="w-5 h-5 accent-[#010101]" />
           </label>
         ` : ''}
 
@@ -4948,7 +4968,8 @@
       s.status = 'Canceled';
       s._modifiedAt = Date.now();
 
-      if (s.athleteId) {
+      const notifyFamilyOnCancel = false; // Nothing messages families automatically — message them from Messages when ready
+      if (notifyFamilyOnCancel && s.athleteId) {
         const ath = state.athletes.find(a => a.id === s.athleteId);
         const parentKey = ath?.parentName || ath?.name || (s.athletes?.[0] || 'Family');
         let thread = state.threads.find(t => t.parent === parentKey);
@@ -6369,7 +6390,7 @@
             <div class="text-[13px] font-extrabold text-slate-900 dark:text-white">Notify ${ath.parentName || ath.name}</div>
             <div class="text-[13px] text-slate-500 dark:text-slate-400">Logs session confirmation${ath.parentPhone ? ` for ${ath.parentPhone}` : ' in Coach Messages'}</div>
           </div>
-          <input type="checkbox" name="notify" checked class="w-5 h-5 accent-[#010101]" />
+          <input type="checkbox" name="notify" class="w-5 h-5 accent-[#010101]" />
         </label>
       `;
 
@@ -7907,7 +7928,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             </span>
             <span class="block text-[13.5px] text-[var(--text-muted)] font-medium truncate">${esc(sessionNotePreview(r))}</span>
             <span class="sn-row-meta">
-              ${r.isDraft ? `<span>Auto-saved ${esc(r.sentAt || '')}</span>` : `<span>${uiIcon('check', 'w-3 h-3')} Sent</span>`}
+              ${r.isDraft ? `<span>${uiIcon('lock', 'w-3 h-3')} Hidden from athlete</span>` : `<span class="sn-meta-live">${uiIcon('eye', 'w-3 h-3')} Published</span>`}
               ${clips.length ? `<span>${uiIcon('video', 'w-3 h-3')} ${clips.length} clip${clips.length === 1 ? '' : 's'}</span>` : ''}
               ${(r.tags || []).slice(0, 2).map(t => `<span>${esc(t)}</span>`).join('')}
             </span>
@@ -7939,6 +7960,104 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     }
 
 
+
+    function isCanonicalDraftId(r) {
+      return Boolean(r && r.isDraft && r.id === getSessionNoteDraftId(r.athleteId, r.sessionId || null));
+    }
+
+    function publishSessionNote(recapId) {
+      const idx = state.sessionRecaps.findIndex(x => x.id === recapId);
+      if (idx < 0) return;
+      const r = state.sessionRecaps[idx];
+      const ath = state.athletes.find(a => a.id === r.athleteId);
+      const now = Date.now();
+      const published = {
+        ...r,
+        isDraft: false,
+        publishedAt: now,
+        createdAt: r.createdAt || now,
+        sentTo: (r.sentTo && !/draft/i.test(r.sentTo) && r.sentTo !== 'Saved Private') ? r.sentTo : 'Published in app',
+        sentAt: r.sentAt && !r.isDraft ? r.sentAt : new Date().toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: '2-digit' }),
+        _modifiedAt: now
+      };
+      // Auto-save drafts use a fixed id per athlete/session; give the published note its own id so the next draft can't overwrite it
+      if (isCanonicalDraftId(r)) {
+        published.id = 'rec-' + now;
+        try {
+          localStorage.removeItem(getRecapDraftStorageKey(r.athleteId, r.sessionId || null));
+        } catch (_) {}
+      }
+      state.sessionRecaps[idx] = published;
+      if (state.selectedRecapId === recapId) state.selectedRecapId = published.id;
+      if (typeof saveLocalState === 'function') saveLocalState();
+      if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
+      closeModal();
+      render(false);
+      showToast(`Published — ${ath ? ath.name.split(' ')[0] : 'Athlete'} can now see this note`);
+    }
+
+    function unpublishSessionNote(recapId) {
+      const r = state.sessionRecaps.find(x => x.id === recapId);
+      if (!r) return;
+      const ath = state.athletes.find(a => a.id === r.athleteId);
+      r.isDraft = true;
+      r.unpublishedAt = Date.now();
+      r._modifiedAt = Date.now();
+      if (typeof saveLocalState === 'function') saveLocalState();
+      if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
+      render(false);
+      showToast(`Moved to Drafts — hidden from ${ath ? ath.name.split(' ')[0] : 'the athlete'}`);
+    }
+
+
+    function sendSessionNoteToFamily(recapId) {
+      const r = state.sessionRecaps.find(x => x.id === recapId);
+      if (!r || r.isDraft) return;
+      const ath = state.athletes.find(a => a.id === r.athleteId);
+      if (!ath) return;
+      const parentKey = ath.parentName || ath.name;
+      let thread = state.threads.find(t => t.parent === parentKey);
+      if (!thread) {
+        thread = { id: 'msg-' + Date.now(), parent: parentKey, athletes: ath.name, unread: 0, messages: [] };
+        state.threads.unshift(thread);
+      }
+      const clipCount = sessionNoteClips(r).length;
+      thread.messages.push({
+        from: 'coach',
+        time: 'Just now',
+        text: `Session Notes for ${ath.name.split(' ')[0]}:\n${formatRecapPlainText(r)}${clipCount ? `\n${clipCount} video clip${clipCount === 1 ? '' : 's'} on ${ath.name.split(' ')[0]}’s page` : ''}`
+      });
+      thread._modifiedAt = Date.now();
+      r.sentTo = `${parentKey} (App message)`;
+      r.sentToFamilyAt = Date.now();
+      r.sentAt = new Date().toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: '2-digit' });
+      r._modifiedAt = Date.now();
+      if (typeof saveLocalState === 'function') saveLocalState();
+      if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
+      closeModal();
+      render(false);
+      showToast(`Sent to ${parentKey.split(' ')[0]} in Messages`);
+    }
+
+    function confirmSendSessionNote(recapId) {
+      const r = state.sessionRecaps.find(x => x.id === recapId);
+      if (!r) return;
+      const ath = state.athletes.find(a => a.id === r.athleteId);
+      const who = (ath && (ath.parentName || ath.name)) || 'the family';
+      const again = Boolean(r.sentToFamilyAt) || /SMS|App message/i.test(r.sentTo || '');
+      openSheetModal({
+        eyebrow: again ? 'Send Again' : 'Send Session Note',
+        title: `Send to ${who}?`,
+        subtitle: 'Posts this note to their Messages inbox in the app. Your private coach note is never included.',
+        bodyHtml: `<div class="sn-send-preview">${String(formatRecapPlainText(r)).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</div>`,
+        footerHtml: `
+          <div class="grid grid-cols-[auto_1fr] gap-2">
+            <button type="button" onclick="closeModal()" class="px-5 h-[52px] rounded-2xl surface-soft text-[15px] font-extrabold cursor-pointer">Cancel</button>
+            <button type="button" onclick="sendSessionNoteToFamily('${r.id}')" class="ap-save inline-flex items-center justify-center gap-2">${uiIcon('send', 'w-4 h-4')} ${again ? 'Send Again' : `Send to ${String(who).split(' ')[0]}`}</button>
+          </div>`
+      });
+    }
+
     function openEditSessionNoteModal(recapId) {
       const r = state.sessionRecaps.find(x => x.id === recapId);
       if (!r) return;
@@ -7951,7 +8070,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       openSheetModal({
         eyebrow: 'Edit Session Note',
         title: (sessionNoteDateParts(r)?.long) || r.date || 'Session note',
-        subtitle: 'Changes save to this note. Nothing is re-sent to the family.',
+        subtitle: r.isDraft ? 'Still a draft — hidden from the athlete until you publish.' : 'Changes show on the athlete’s page right away. Nothing is re-texted.',
         formOnsubmit: `saveEditedSessionNote(event, '${r.id}')`,
         bodyHtml: `
           ${field('focus', 'What’s New / Focus', r.focus || r.note, 3)}
@@ -8069,20 +8188,26 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           </div>
 
           <header class="sn-header">
-            <div class="sn-eyebrow">${esc(sel.name)} · ${r.isDraft ? 'Draft Note' : 'Session Note'}</div>
+            <div class="sn-eyebrow">${esc(sel.name)} · ${r.isDraft ? 'Draft' : 'Published Note'}</div>
             <h1 class="sn-title">${dp ? esc(dp.long) : esc(r.date || (r.isDraft ? 'Draft note' : 'Session note'))}</h1>
             <div class="sn-subtitle">${esc(title)}</div>
             <div class="ad-pills justify-start mt-3">
               ${r.isDraft
-                ? `<span class="ad-pill ad-pill-dark">${uiIcon('edit', 'w-3 h-3')} Draft · auto-saved ${esc(r.sentAt || '')}</span>`
-                : `<span class="ad-pill">${uiIcon('check', 'w-3 h-3')} Sent to ${esc(r.sentTo || 'parent')}${r.sentAt ? ` · ${esc(r.sentAt)}` : ''}</span>`}
+                ? `<span class="sn-status sn-status-draft">${uiIcon('lock', 'w-3 h-3')} Draft · hidden from ${esc(firstName)}</span>`
+                : `<span class="sn-status sn-status-live">${uiIcon('eye', 'w-3 h-3')} Published · ${esc(firstName)} can see this</span>`}
+              ${!r.isDraft && r.sentTo && /SMS|App message/i.test(r.sentTo) ? `<span class="ad-pill">${uiIcon('send', 'w-3 h-3')} Sent to ${esc(r.sentTo.replace(/\s*\(.*\)\s*$/, '').split(' ')[0])}${r.sentAt ? ` · ${esc(r.sentAt)}` : ''}</span>` : ''}
               ${(r.tags || []).map(t => `<span class="ad-pill">${esc(t)}</span>`).join('')}
             </div>
             ${r.isDraft ? `
-              <button type="button" onclick="openSessionRecapModal('${sel.id}', ${r.sessionId ? `'${r.sessionId}'` : 'null'})" class="sn-continue">${uiIcon('edit', 'w-4 h-4')} Continue editing & send</button>` : ''}
-            <div class="sn-toolbar">
-              ${r.isDraft ? '' : `<button type="button" onclick="openEditSessionNoteModal('${r.id}')" class="sn-tool">${uiIcon('edit', 'w-4 h-4')}<span>Edit</span></button>`}
+              <button type="button" onclick="publishSessionNote('${r.id}')" class="sn-continue">${uiIcon('send', 'w-4 h-4')} Publish to ${esc(firstName)}</button>
+              <p class="sn-hint">Publishing makes this note visible on ${esc(firstName)}’s athlete page. It doesn’t message anyone.</p>` : `
+              <button type="button" onclick="confirmSendSessionNote('${r.id}')" class="sn-continue sn-send">${uiIcon('send', 'w-4 h-4')} ${(r.sentToFamilyAt || /SMS|App message/i.test(r.sentTo || '')) ? 'Send Again' : `Send to ${esc(String(sel.parentName || sel.name).split(' ')[0])}`}</button>`}
+            <div class="sn-toolbar ${r.isDraft ? '' : 'sn-toolbar-4'}">
+              ${r.isDraft && isCanonicalDraftId(r)
+                ? `<button type="button" onclick="openSessionRecapModal('${sel.id}', ${r.sessionId ? `'${r.sessionId}'` : 'null'})" class="sn-tool">${uiIcon('edit', 'w-4 h-4')}<span>Editor</span></button>`
+                : `<button type="button" onclick="openEditSessionNoteModal('${r.id}')" class="sn-tool">${uiIcon('edit', 'w-4 h-4')}<span>Edit</span></button>`}
               <button type="button" onclick="copyRecapNote('${r.id}')" class="sn-tool">${uiIcon('copy', 'w-4 h-4')}<span>Copy</span></button>
+              ${r.isDraft ? '' : `<button type="button" onclick="unpublishSessionNote('${r.id}')" class="sn-tool">${uiIcon('lock', 'w-4 h-4')}<span>Unpublish</span></button>`}
               <button type="button" onclick="confirmDeleteSessionNote('${r.id}')" class="sn-tool sn-tool-danger">${uiIcon('trash', 'w-4 h-4')}<span>${r.isDraft ? 'Discard' : 'Delete'}</span></button>
             </div>
           </header>
@@ -8202,6 +8327,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         return `<p class="text-sm leading-relaxed">${r.note || 'Session notes recorded.'}</p>`;
       }
       const boxCls = compact ? 'card-white' : 'surface-soft';
+      const rnHead = (icon, title) => `<div class="rn-head"><span class="rn-badge" aria-hidden="true">${uiIcon(icon, 'w-[15px] h-[15px]')}</span><span>${title}</span></div>`;
       const hwLines = (r.homework || '').split('\n').map(l => l.trim()).filter(Boolean);
       const hwHead = hwLines[0] || '';
       const hwBullets = hwLines.slice(1);
@@ -8211,21 +8337,21 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         <div class="space-y-3.5 text-sm">
           ${r.warmup ? `
             <div class="${boxCls} rounded-2xl p-3.5 space-y-1.5">
-              <div class="inline-flex items-center gap-2 text-[15px] font-extrabold tracking-tight text-[var(--text-main)]">${uiIcon('flame', 'w-4 h-4 text-[#4E6075] dark:text-[#D5FF5F]')} ${r.warmupTitle || 'Warm Up Routine'}</div>
+              ${rnHead('flame', r.warmupTitle || 'Warm Up Routine')}
               <div class="text-sm leading-relaxed whitespace-pre-line text-[var(--text-muted)]">${r.warmup}</div>
             </div>
           ` : ''}
 
           ${r.focus ? `
             <div class="space-y-1">
-              <div class="inline-flex items-center gap-2 text-[15px] font-extrabold tracking-tight text-[var(--text-main)]">${uiIcon('target', 'w-4 h-4 text-[#4E6075] dark:text-[#9AC0D6]')} What’s New / Focus for Lesson</div>
+              ${rnHead('target', 'What’s New / Focus for Lesson')}
               <p class="text-sm font-semibold leading-relaxed whitespace-pre-line">${r.focus}</p>
             </div>
           ` : ''}
 
           ${(r.tee || r.ft || r.machine) ? `
             <div class="space-y-2">
-              <div class="inline-flex items-center gap-2 text-[15px] font-extrabold tracking-tight text-[var(--text-main)]">${uiIcon('softball', 'w-4 h-4 text-[#4E6075] dark:text-[#D5FF5F]')} What We Did Today</div>
+              ${rnHead('softball', 'What We Did Today')}
               <div class="grid ${gridColsCls} gap-2.5">
                 ${r.tee ? `
                   <div class="${boxCls} rounded-2xl p-3 space-y-1">
@@ -8251,17 +8377,15 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
 
           ${hwHead ? `
             <div class="rounded-2xl px-3.5 py-3 bg-[#D5FF5F]/25 dark:bg-[#D5FF5F]/15 border border-[#D5FF5F]/60 space-y-1">
-              <div class="flex items-start gap-2 text-sm leading-snug">
-                ${uiIcon('clipboard', 'w-4 h-4 mt-0.5 shrink-0')}
-                <div><span class="text-[15px] font-extrabold tracking-tight">Homework:</span> ${hwHead}</div>
-              </div>
-              ${hwBullets.length ? `<ul class="pl-5 space-y-0.5 text-sm leading-snug">${formatBulletLines(hwBullets.join('\n'))}</ul>` : ''}
+              ${rnHead('clipboard', 'Homework')}
+              <div class="text-sm leading-snug font-semibold pl-[42px]">${hwHead}</div>
+              ${hwBullets.length ? `<ul class="pl-[42px] space-y-0.5 text-sm leading-snug">${formatBulletLines(hwBullets.join('\n'))}</ul>` : ''}
             </div>
           ` : ''}
 
           ${r.sessionNotes ? `
             <div class="${boxCls} rounded-2xl p-3.5 space-y-1.5">
-              <div class="inline-flex items-center gap-2 text-[15px] font-extrabold tracking-tight text-[var(--text-main)]">${uiIcon('note', 'w-4 h-4 text-[#4E6075] dark:text-[#9AC0D6]')} Session Notes</div>
+              ${rnHead('note', 'Session Notes')}
               <div class="text-sm leading-relaxed whitespace-pre-line">${String(r.sessionNotes).replace(/</g, '&lt;')}</div>
             </div>
           ` : ''}
@@ -8489,6 +8613,12 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       _recapDraftClips = [];
       render();
       showToast('Draft reset to blank template.');
+    }
+
+    function saveRecapAsDraftAndClose() {
+      const ath = state.athletes.find(a => a.id === _recapActiveAthId);
+      closeRecapComposer();
+      showToast(`Draft saved — hidden from ${ath ? ath.name.split(' ')[0] : 'the athlete'}`);
     }
 
     function closeRecapComposer() {
@@ -9101,7 +9231,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               </span>
               <div class="flex items-center gap-1.5 shrink-0">
                 <button type="button" onclick="clearRecapDraft('${ath.id}','${ses ? ses.id : ''}')" class="px-3 py-2 min-h-[42px] rounded-full surface-soft text-[14px] font-semibold text-[var(--text-muted)] cursor-pointer">Reset</button>
-                <button type="submit" class="px-4 py-2 min-h-[42px] rounded-full bg-[#010101] text-[#D5FF5F] text-[14px] font-extrabold cursor-pointer shadow-sm hover:opacity-90 transition">Send</button>
+                <button type="submit" class="px-4 py-2 min-h-[42px] rounded-full bg-[#010101] text-[#D5FF5F] text-[14px] font-extrabold cursor-pointer shadow-sm hover:opacity-90 transition">Publish</button>
               </div>
             </div>
 
@@ -9400,15 +9530,16 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               <div class="text-[14px] font-bold text-[var(--text-muted)]">
                 ${_recapDraftClips.length ? `${_recapDraftClips.length} video clip${_recapDraftClips.length === 1 ? '' : 's'} attached across stations` : 'Add videos inside Tee, Front Toss, or Machine above'}
               </div>
-              <label class="inline-flex items-center gap-2.5 text-[15px] font-extrabold cursor-pointer">
-                <span>Text ${(ath.parentName || 'Parent').split(' ')[0]}</span>
-                <input type="checkbox" name="sendNow" checked class="w-5 h-5 accent-[#010101]" />
-              </label>
+
             </div>
             <button type="submit" class="w-full py-4 min-h-[54px] rounded-2xl bg-[#D5FF5F] text-[#010101] text-[16px] font-extrabold cursor-pointer shadow-lg hover:brightness-95 transition inline-flex items-center justify-center gap-2">
               ${uiIcon('send', 'w-4 h-4')}
-              <span>${groupAthletes.length > 1 ? `Send Group Recap (${groupAthletes.length} Athletes)` : `Send Recap to ${ath.name.split(' ')[0]} & ${(ath.parentName || 'Parent').split(' ')[0]}`}</span>
+              <span>${groupAthletes.length > 1 ? `Publish Group Recap (${groupAthletes.length} Athletes)` : `Publish to ${ath.name.split(' ')[0]}`}</span>
             </button>
+            <button type="button" onclick="saveRecapAsDraftAndClose()" class="w-full py-3.5 min-h-[48px] rounded-2xl card-white text-[15px] font-extrabold text-[var(--text-main)] cursor-pointer hover:border-[#010101] transition inline-flex items-center justify-center gap-2">
+              ${uiIcon('lock', 'w-4 h-4')}<span>Save as Draft</span>
+            </button>
+            <p class="text-[13px] font-semibold text-[var(--text-muted)] text-center leading-snug">Drafts stay hidden from ${escHtml(ath.name.split(' ')[0])} until you publish. Publishing doesn’t message anyone — tap Send on the note when you’re ready.</p>
             ${nextTodayAth && nextTodaySes ? `
               <button type="button" onclick="openNextTodayRecap('${nextTodayAth.id}', '${nextTodaySes.id}')" class="w-full py-3.5 min-h-[48px] rounded-2xl card-white text-[15px] font-extrabold text-[var(--text-main)] cursor-pointer hover:border-[#010101] transition inline-flex items-center justify-center gap-2">
                 <span>Save Draft &amp; Jump to Next: ${escHtml(nextTodayAth.name)}${nextTodaySes.time ? ` (${escHtml(nextTodaySes.time)})` : ''} →</span>
@@ -9433,7 +9564,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const sessionNotes = (f.sessionNotes?.value || '').trim();
       const privateCoachNote = (f.privateCoachNote?.value || '').trim();
       const homework = (f.homework?.value || '').trim() || GINA_HOMEWORK_DEFAULT;
-      const sendNow = Boolean(f.sendNow?.checked);
+      const sendNow = false; // Publishing never messages the family — use Send on the note page
 
       // Determine target athletes (single or all athletes in a Small Group session)
       const shareGroup = Boolean(f.wrapShareGroup?.checked && ses && Array.isArray(ses.athleteIds) && ses.athleteIds.length > 1);
@@ -9473,8 +9604,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           videoImg: vidImg,
           videoUrl: _recapDraftVideoUrl,
           clips,
-          sentTo: sendNow ? `${targetAth.parentName || targetAth.name} (SMS + App)` : 'Saved Private',
+          sentTo: sendNow ? `${targetAth.parentName || targetAth.name} (SMS + App)` : 'Published in app',
           sentAt: 'Just now',
+          publishedAt: Date.now() + idx,
           createdAt: Date.now() + idx,
           _modifiedAt: Date.now() + idx
         };
@@ -9549,8 +9681,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       state.coachTab = _recapReturnTab || 'athletes';
       render();
       showToast(targets.length > 1
-        ? `Group recap sent to ${targets.length} athletes${payMsg}${rebookedMsg}!`
-        : `Session notes saved for ${ath.name.split(' ')[0]}${payMsg}${rebookedMsg}!`);
+        ? `Published to ${targets.length} athletes${payMsg}${rebookedMsg}!`
+        : `Published — ${ath.name.split(' ')[0]} can now see these notes${payMsg}${rebookedMsg}`);
     }
 
     function updateSavedRecapClipNote(recapId, clipIdx, value) {
@@ -10503,7 +10635,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                 <div class="text-[13px] font-extrabold text-slate-900 dark:text-white">Send Parent Confirmation</div>
                 <div class="text-[13px] text-slate-500 dark:text-slate-400">Logs session date &amp; time in Coach Messages</div>
               </div>
-              <input type="checkbox" name="notify" checked onchange="updateScheduleOptionsSummary(this.form)" class="w-5 h-5 accent-[#010101]" />
+              <input type="checkbox" name="notify" onchange="updateScheduleOptionsSummary(this.form)" class="w-5 h-5 accent-[#010101]" />
             </label>
           </div>
         </details>
@@ -10816,9 +10948,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.28.2';
+    const APP_VERSION = 'v3.29.0';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Session notes editor: content now blurs behind the sticky top bar while scrolling';
+    const APP_RELEASE_NOTES = 'Session notes: Draft vs Published (nothing auto-sends — explicit Send button), black & volt headers';
 
     function reloadLatestAppVersion() {
       try {
