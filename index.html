@@ -5026,37 +5026,24 @@
                 <p class="section-sub">Tap any tile to jump straight in</p>
               </div>
             </div>
-            <div class="grid grid-cols-3 gap-2.5 sm:gap-3.5">
-              <button onclick="scheduleSelectDate('${today.iso}', 'day'); setTab('schedule');" class="coach-metrics-glass rounded-[24px] p-3.5 sm:p-4 text-left flex flex-col justify-between gap-3 active:scale-[0.97] transition cursor-pointer">
-                <div class="flex items-center justify-between gap-1">
-                  <span class="w-8 h-8 rounded-xl bg-[#010101] text-[#D5FF5F] inline-flex items-center justify-center shrink-0 shadow-sm">${uiIcon('calendar', 'w-4 h-4')}</span>
-                  <span class="text-[#2E4A66]/70 dark:text-[#D5FF5F]/80">${uiIcon('chevronRight', 'w-4 h-4')}</span>
-                </div>
-                <div>
-                  <div class="text-[28px] sm:text-[32px] font-extrabold leading-none tracking-tight text-[#0B121B] dark:text-white tabular-nums">${todaySessions.length}</div>
-                  <div class="text-[13px] font-bold text-[#2E4A66] dark:text-white/80 mt-1.5 leading-tight">Today</div>
-                </div>
-              </button>
-              <button onclick="state.schedule.view='week'; setTab('schedule');" class="coach-metrics-glass rounded-[24px] p-3.5 sm:p-4 text-left flex flex-col justify-between gap-3 active:scale-[0.97] transition cursor-pointer">
-                <div class="flex items-center justify-between gap-1">
-                  <span class="w-8 h-8 rounded-xl bg-[#010101] text-[#D5FF5F] inline-flex items-center justify-center shrink-0 shadow-sm">${uiIcon('clock', 'w-4 h-4')}</span>
-                  <span class="text-[#2E4A66]/70 dark:text-[#D5FF5F]/80">${uiIcon('chevronRight', 'w-4 h-4')}</span>
-                </div>
-                <div>
-                  <div class="text-[28px] sm:text-[32px] font-extrabold leading-none tracking-tight text-[#0B121B] dark:text-white tabular-nums">${totalNext7Count}</div>
-                  <div class="text-[13px] font-bold text-[#2E4A66] dark:text-white/80 mt-1.5 leading-tight">Next 7 Days</div>
-                </div>
-              </button>
-              <button onclick="setTab('athletes')" class="coach-metrics-glass rounded-[24px] p-3.5 sm:p-4 text-left flex flex-col justify-between gap-3 active:scale-[0.97] transition cursor-pointer">
-                <div class="flex items-center justify-between gap-1">
-                  <span class="w-8 h-8 rounded-xl bg-[#010101] text-[#D5FF5F] inline-flex items-center justify-center shrink-0 shadow-sm">${uiIcon('users', 'w-4 h-4')}</span>
-                  <span class="text-[#2E4A66]/70 dark:text-[#D5FF5F]/80">${uiIcon('chevronRight', 'w-4 h-4')}</span>
-                </div>
-                <div>
-                  <div class="text-[28px] sm:text-[32px] font-extrabold leading-none tracking-tight text-[#0B121B] dark:text-white tabular-nums">${activeAthletesCount}</div>
-                  <div class="text-[13px] font-bold text-[#2E4A66] dark:text-white/80 mt-1.5 leading-tight">Athletes</div>
-                </div>
-              </button>
+            <div class="glance-grid grid grid-cols-3 gap-2 sm:gap-3.5">
+              ${[
+                { icon: 'calendar', value: todaySessions.length, label: 'Today', sub: todaySessions.length === 1 ? 'session' : 'sessions', action: `scheduleSelectDate('${today.iso}', 'day'); setTab('schedule');` },
+                { icon: 'clock', value: totalNext7Count, label: 'Next 7 Days', sub: totalNext7Count === 1 ? 'session' : 'sessions', action: `state.schedule.view='week'; setTab('schedule');` },
+                { icon: 'users', value: activeAthletesCount, label: 'Athletes', sub: 'active', action: `setTab('athletes')` }
+              ].map(t => `
+                <button onclick="${t.action}" aria-label="${t.label}: ${t.value} ${t.sub}" class="glance-tile coach-metrics-glass rounded-[22px] sm:rounded-[24px] p-3 sm:p-4 text-left flex flex-col gap-2.5 sm:gap-3 min-w-0 active:scale-[0.96] transition cursor-pointer">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] sm:rounded-xl bg-[#010101] text-[#D5FF5F] inline-flex items-center justify-center shrink-0 shadow-sm">${uiIcon(t.icon, 'w-3.5 h-3.5 sm:w-4 sm:h-4')}</span>
+                    <span class="hidden sm:inline text-[#2E4A66]/70 dark:text-[#D5FF5F]/80">${uiIcon('chevronRight', 'w-4 h-4')}</span>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-[30px] sm:text-[32px] font-extrabold leading-none tracking-tight text-[#0B121B] dark:text-white tabular-nums">${t.value}</div>
+                    <div class="text-[12.5px] sm:text-[13px] font-extrabold text-[#2E4A66] dark:text-white/85 mt-1.5 leading-tight whitespace-nowrap truncate">${t.label}</div>
+                    <div class="text-[11px] font-semibold text-[var(--text-soft)] leading-tight whitespace-nowrap truncate">${t.sub}</div>
+                  </div>
+                </button>
+              `).join('')}
             </div>
           </div>
         `,
@@ -10355,9 +10342,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.24.2';
+    const APP_VERSION = 'v3.25.0';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Frosted glass menus; mobile menu opacity tuned for readability';
+    const APP_RELEASE_NOTES = 'Cleaner At a Glance tiles on iPhone: aligned numbers, one-line labels, unit hints';
 
     function reloadLatestAppVersion() {
       try {
