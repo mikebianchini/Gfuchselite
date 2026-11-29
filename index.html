@@ -1717,6 +1717,12 @@
     .ms-act { height: 44px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13.5px; font-weight: 800; cursor: pointer; background: var(--bg-elevated, rgba(1,1,1,0.04)); border: 1px solid var(--border-subtle); color: var(--text-main); }
     .ms-act.is-danger { color: #DC2626; background: rgba(239,68,68,0.08); border-color: rgba(239,68,68,0.2); }
     html.dark .ms-act.is-danger { color: #F87171; }
+
+    .drawer-version { margin-top: 18px; width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; cursor: pointer; background: rgba(255,255,255,0.45); border: 1px solid var(--glass-border, rgba(255,255,255,0.7)); color: var(--text-main); }
+    html.dark .drawer-version { background: rgba(255,255,255,0.06); }
+    .dv-badge { flex-shrink: 0; padding: 4px 9px; border-radius: 9999px; font-size: 12px; font-weight: 800; background: #010101; color: #D5FF5F; font-variant-numeric: tabular-nums; }
+    .dv-title { display: block; font-size: 13.5px; font-weight: 800; }
+    .dv-sub { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -1834,6 +1840,12 @@
 
           <nav id="mobile-drawer-nav" class="space-y-1.5"></nav>
         </div>
+
+        <button type="button" id="drawer-version" onclick="closeMobileDrawer(); openChangelogSheet();" class="drawer-version" aria-label="App version and what's new">
+          <span class="dv-badge" id="drawer-version-num">v—</span>
+          <span class="min-w-0 text-left"><span class="dv-title">What’s new</span><span class="dv-sub" id="drawer-version-sub">Updated —</span></span>
+          <svg class="w-4 h-4 shrink-0 opacity-60" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg>
+        </button>
 
       </div>
     </div>
@@ -12933,18 +12945,19 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.48.1';
+    const APP_VERSION = 'v3.48.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T09:48:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T09:55:00-05:00';
     const APP_CHANGELOG = [
       {
-        "version": "v3.48.0 – v3.48.1",
+        "version": "v3.48.0 – v3.48.2",
         "date": "2026-11-29",
         "title": "Manage Session redesign",
         "items": [
           "Change lesson type, location, price, payment status and method",
           "Attendance (Scheduled / No-Show / Late Cancel) and length as quick toggles",
-          "Session notes now always open scrolled to the top"
+          "Session notes now always open scrolled to the top",
+          "Version number and What’s New at the bottom of the menu"
         ]
       },
       {
@@ -13140,7 +13153,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Session notes always open at the top';
+    const APP_RELEASE_NOTES = 'Version number in the menu';
 
     function reloadLatestAppVersion() {
       try {
@@ -14995,6 +15008,8 @@ create policy "Allow media delete" on storage.objects
         else if (state.parentTab === 'profile') root.innerHTML = renderAthleteProfile();
       }
       _wasWideLayout = layoutBucket();
+      const dvn = document.getElementById('drawer-version-num'); if (dvn) dvn.textContent = APP_VERSION;
+      const dvs = document.getElementById('drawer-version-sub'); if (dvs) { const ud = new Date(APP_UPDATED_AT); dvs.textContent = Number.isNaN(ud.getTime()) ? `Updated ${APP_BUILD_DATE}` : `Updated ${ud.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${ud.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`; }
       applyDesktopPageHero(root);
       // Pinned compact bar must live outside #app-root (its view animation uses transform)
       document.getElementById('hcb-live')?.remove();
