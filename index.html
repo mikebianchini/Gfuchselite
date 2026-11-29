@@ -5757,11 +5757,13 @@
       const isReordering = Boolean(state.homeReordering);
       const sectionOrder = getHomeSectionOrder();
       const sectionMeta = {
-        metrics: { label: 'At-a-Glance Metrics', sub: 'Today, Next 7 Days & Athletes counters' },
+        metrics: { label: 'At-a-Glance Metrics', sub: 'Today, Next 7 Days & Recent counters' },
         today: { label: 'Today’s Schedule', sub: `${todaySessions.length} session${todaySessions.length === 1 ? '' : 's'} today` },
         next7: { label: 'Next 7 Days', sub: `${totalNext7Count} scheduled this week` },
         recent: { label: 'Recent Sessions', sub: 'Your last 5 sessions' }
       };
+      const weekAgoIso = (() => { const d = new Date(today.iso + 'T12:00:00'); d.setDate(d.getDate() - 7); return d.toISOString().slice(0, 10); })();
+      const recentWeekCount = (state.sessions || []).filter(x => x.dateIso && x.status !== 'Canceled' && x.dateIso < today.iso && x.dateIso >= weekAgoIso).length;
       const recentSessions = (state.sessions || [])
         .filter(x => x.dateIso && x.status !== 'Canceled' && x.dateIso < today.iso)
         .sort((a, b) => (b.dateIso + parseTime12To24(b.time)).localeCompare(a.dateIso + parseTime12To24(a.time)))
@@ -5771,7 +5773,7 @@
       const activeAthletesCount = state.athletes.filter(a => !a.archived).length;
       const sectionHtmlMap = {
         recent: `
-          <div class="space-y-3.5">
+          <div id="home-recent-sessions" class="space-y-3.5" style="scroll-margin-top: 16px">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-3 min-w-0">
                 ${sectionBadge('history')}
@@ -5802,7 +5804,7 @@
               ${[
                 { icon: 'calendar', value: todaySessions.length, label: 'Today', sub: todaySessions.length === 1 ? 'session' : 'sessions', action: `scheduleSelectDate('${today.iso}', 'day'); setTab('schedule');` },
                 { icon: 'clock', value: totalNext7Count, label: 'Next 7 Days', sub: totalNext7Count === 1 ? 'session' : 'sessions', action: `state.schedule.view='week'; setTab('schedule');` },
-                { icon: 'users', value: activeAthletesCount, label: 'Athletes', sub: 'active', action: `setTab('athletes')` }
+                { icon: 'history', value: recentWeekCount, label: 'Recent', sub: 'past 7 days', action: `document.getElementById('home-recent-sessions')?.scrollIntoView({ behavior: 'smooth', block: 'start' })` }
               ].map(t => `
                 <button onclick="${t.action}" aria-label="${t.label}: ${t.value} ${t.sub}" class="glance-tile coach-metrics-glass rounded-[22px] sm:rounded-[24px] p-3 sm:p-4 text-left flex flex-col gap-2.5 sm:gap-3 min-w-0 active:scale-[0.96] transition cursor-pointer">
                   <div class="flex items-center justify-between gap-1">
@@ -12123,9 +12125,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.39.0';
+    const APP_VERSION = 'v3.39.1';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Note page matches the private link: session hero, Share button, Coaches Notes up top';
+    const APP_RELEASE_NOTES = 'At a Glance: Recent sessions tile replaces Athletes';
 
     function reloadLatestAppVersion() {
       try {
