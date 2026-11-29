@@ -1515,7 +1515,7 @@
     }
 
     #app-root.root-wide { max-width: 1360px !important; }
-    .home-2col { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); gap: 32px; align-items: start; }
+    .home-2col { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(0, 1.6fr); gap: 32px; align-items: start; }
     .home-rail { position: sticky; top: 24px; }
     .home-rail .glance-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .md-wrap { display: grid; gap: 18px; align-items: start; }
@@ -1594,6 +1594,22 @@
       .hcb-btn kbd { background: rgba(1,1,1,0.07); }
       html.dark .hcb-btn { background: rgba(255,255,255,0.08); }
       .hcb-add { height: 36px; padding: 0 14px; border-radius: 9999px; display: inline-flex; align-items: center; gap: 6px; background: #010101; color: #D5FF5F; font-size: 13.5px; font-weight: 800; cursor: pointer; }
+    }
+
+    .page-hero-desk { display: none; }
+    @media (min-width: 1024px) {
+      .ph-hidden { display: none !important; }
+      .page-hero-desk { position: relative; overflow: hidden; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 24px 26px; border-radius: 28px; color: #fff; margin-bottom: 6px;
+        background: radial-gradient(115% 95% at 100% 0%, rgba(213,255,95,0.20) 0%, rgba(213,255,95,0) 50%), radial-gradient(125% 100% at 0% 100%, rgba(122,182,224,0.42) 0%, rgba(122,182,224,0) 62%), linear-gradient(155deg, rgba(16,36,58,0.97) 0%, rgba(11,25,42,0.96) 55%, rgba(20,44,70,0.97) 100%);
+        border: 1px solid rgba(170,212,240,0.24); box-shadow: inset 0 1.5px 0 rgba(210,234,252,0.30), 0 20px 44px rgba(10,24,42,0.24); }
+      .page-hero-desk .hh-mark { left: auto; right: 30%; bottom: -80px; width: 260px; }
+      .ph-left, .ph-right { position: relative; z-index: 1; min-width: 0; }
+      .ph-title { margin-top: 6px; font-size: 34px; line-height: 1.05; font-weight: 800; letter-spacing: -0.035em; }
+      .ph-sub { margin-top: 6px; font-size: 15px; color: rgba(226,236,246,0.85); }
+      .ph-right { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
+      .ph-right .hh-stats { margin-top: 0; justify-content: flex-end; }
+      .ph-right .hh-stat { cursor: default; }
+      .ph-right .hh-tools { width: 380px; max-width: 100%; }
     }
   </style>
 </head>
@@ -6219,7 +6235,7 @@
             const mainIds = sectionOrder.filter(id => id === 'today' || id === 'next7');
             const railIds = sectionOrder.filter(id => id === 'metrics' || id === 'recent');
             const join = (ids) => ids.map(id => sectionHtmlMap[id] || '').filter(Boolean).join('<hr class="section-divider" aria-hidden="true" />');
-            return `<div class="home-2col"><div class="home-main space-y-8">${join(mainIds)}</div><aside class="home-rail space-y-8">${join(railIds)}</aside></div>`;
+            return `<div class="home-2col"><aside class="home-rail space-y-8">${join(railIds)}</aside><div class="home-main space-y-8">${join(mainIds)}</div></div>`;
           })() : renderedSections}
 
           <div class="flex justify-center pt-2 pb-4">
@@ -6251,6 +6267,89 @@
       `).join('');
     }
 
+
+
+    const PAGE_HERO_META = {
+      schedule: { title: 'Schedule', sub: 'Your sessions, availability and calendar' },
+      sessions: { title: 'Lessons', sub: 'Lesson offerings and timed classes' },
+      athletes: { title: 'Athletes', sub: 'Your roster, last and next sessions' },
+      payments: { title: 'Payments', sub: 'Clover, cash, Venmo and Zelle' },
+      messaging: { title: 'Messages', sub: 'Conversations with your families' },
+      settings: { title: 'Settings', sub: 'Locations, payments, sync and backup' },
+      video: { title: 'Practice Clips', sub: 'Clips your athletes sent in' }
+    };
+    function renderPageHeroDesktop(tab) {
+      const meta = PAGE_HERO_META[tab];
+      if (!meta) return '';
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const today = getRolling7Days(0)[0];
+      const live = (x) => x && x.status !== 'Canceled';
+      const todayCount = state.sessions.filter(x => live(x) && sessionMatchesDay(x, today)).length;
+      const next7 = getRolling7Days(1).reduce((n, d) => n + state.sessions.filter(x => live(x) && sessionMatchesDay(x, d)).length, 0);
+      const active = state.athletes.filter(a => !a.archived);
+      let stats = [];
+      if (tab === 'schedule' || tab === 'sessions') stats = [[todayCount, 'Today'], [next7, 'Next 7 days'], [state.sessions.filter(x => live(x) && x.dateIso && x.dateIso >= today.iso).length, 'Upcoming']];
+      else if (tab === 'athletes') {
+        const booked = active.filter(a => getAthleteNextSession(a.id)).length;
+        const drafts = new Set(state.sessionRecaps.filter(r => r.isDraft).map(r => r.athleteId)).size;
+        stats = [[active.length, 'Active'], [booked, 'Booked'], [drafts, 'Drafts']];
+      } else if (tab === 'payments') {
+        let due = 0, people = 0;
+        active.forEach(a => { const u = getAthleteUnpaidInfo(a.id); if (u.total > 0) { due += u.total; people++; } });
+        stats = [[`$${due}`, 'Due'], [people, people === 1 ? 'Athlete owes' : 'Athletes owe'], [todayCount, 'Sessions today']];
+      } else if (tab === 'messaging') {
+        const unread = state.threads.reduce((n, t) => n + (Number(t.unread) || 0), 0);
+        stats = [[state.threads.length, 'Conversations'], [unread, 'Unread']];
+      } else if (tab === 'settings') {
+        stats = [[APP_VERSION, 'Version'], [formatAppUpdatedAt(), 'Last updated']];
+      } else if (tab === 'video') {
+        stats = [[(state.videos || []).length, 'Clips']];
+      }
+      const dateLabel = new Date(today.iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+      return `
+        <section class="page-hero-desk" id="page-hero-desk">
+          <svg class="hh-mark" viewBox="14 42 168 168" fill="none" aria-hidden="true"><polygon fill="currentColor" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="currentColor" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/></svg>
+          <div class="ph-left">
+            <div class="hh-date">${esc(dateLabel)}</div>
+            <h1 class="ph-title">${esc(meta.title)}</h1>
+            <p class="ph-sub">${esc(meta.sub)}</p>
+          </div>
+          <div class="ph-right">
+            <div class="hh-stats">${stats.map(([n, l]) => `<span class="hh-stat"><b>${esc(n)}</b><span>${esc(l)}</span></span>`).join('')}</div>
+            <div class="hh-tools">
+              <button type="button" onclick="openQuickFindSheet()" class="hh-search"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg><span>Search</span><kbd>⌘K</kbd></button>
+              <button type="button" onclick="openAddSessionModal('${today.iso}')" class="hh-add">${uiIcon('plus', 'w-4 h-4')} Session</button>
+            </div>
+          </div>
+        </section>
+        <div class="home-compact-bar" id="home-compact-bar" aria-hidden="true">
+          <span class="hcb-logo"><svg viewBox="14 42 168 168" fill="none" aria-hidden="true"><polygon fill="currentColor" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="currentColor" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/></svg></span>
+          <span class="hcb-title">${esc(meta.title)} <em>· ${esc(new Date(today.iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))}</em></span>
+          <span class="hcb-tools">
+            <button type="button" onclick="openQuickFindSheet()" class="hcb-btn" aria-label="Search"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg><kbd>⌘K</kbd></button>
+            <button type="button" onclick="openAddSessionModal('${today.iso}')" class="hcb-add">${uiIcon('plus', 'w-4 h-4')} Session</button>
+          </span>
+        </div>`;
+    }
+    function applyDesktopPageHero(root) {
+      if (!root || state.role !== 'coach' || !isDesktopLayout()) return;
+      const tab = state.coachTab;
+      if (!PAGE_HERO_META[tab]) return;
+      if (tab === 'athletes' && state.rosterView && state.rosterView !== 'list') return;
+      const holder = document.createElement('div');
+      holder.innerHTML = renderPageHeroDesktop(tab);
+      // Hide the page's own title + subtitle (keep its buttons and controls)
+      if (tab !== 'schedule') {
+        const h1 = root.querySelector('h1');
+        if (h1) {
+          h1.classList.add('ph-hidden');
+          const p = h1.nextElementSibling;
+          if (p && p.tagName === 'P') p.classList.add('ph-hidden');
+          if (tab === 'settings') h1.closest('.card-mist')?.classList.add('ph-hidden');
+        }
+      }
+      while (holder.lastChild) root.insertBefore(holder.lastChild, root.firstChild);
+    }
 
     function homeGreeting() {
       const h = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'America/New_York' })) % 24;
@@ -6317,7 +6416,7 @@
     }
     function syncHomeCompactBar() {
       const bar = document.getElementById('hcb-live');
-      const hero = document.getElementById('home-hero-desk');
+      const hero = document.getElementById('home-hero-desk') || document.getElementById('page-hero-desk');
       if (!bar || !hero) return;
       const show = isDesktopLayout() && hero.getBoundingClientRect().bottom < 12;
       bar.classList.toggle('is-shown', show);
@@ -12562,10 +12661,19 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.45.2';
+    const APP_VERSION = 'v3.46.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T02:03:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T02:15:00-05:00';
     const APP_CHANGELOG = [
+      {
+        "version": "v3.46.0",
+        "date": "2026-11-29",
+        "title": "Desktop headers everywhere",
+        "items": [
+          "Schedule, Lessons, Athletes, Payments, Messages and Settings get the navy header with key stats",
+          "Home: Recent Sessions now on the left, schedule on the right"
+        ]
+      },
       {
         "version": "v3.45.1 – v3.45.2",
         "date": "2026-11-29",
@@ -12730,7 +12838,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Last Session column on the athlete roster';
+    const APP_RELEASE_NOTES = 'Desktop page headers on every coach page; Home rail moved left';
 
     function reloadLatestAppVersion() {
       try {
@@ -14585,6 +14693,7 @@ create policy "Allow media delete" on storage.objects
         else if (state.parentTab === 'profile') root.innerHTML = renderAthleteProfile();
       }
       _wasWideLayout = layoutBucket();
+      applyDesktopPageHero(root);
       // Pinned compact bar must live outside #app-root (its view animation uses transform)
       document.getElementById('hcb-live')?.remove();
       const freshBar = root && root.querySelector('#home-compact-bar');
