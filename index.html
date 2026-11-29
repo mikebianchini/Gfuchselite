@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.61.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.61.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -10802,9 +10802,15 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const rows = buildPaymentLedger().filter(x => x.athleteId === athId && !x.paid && x.iso && x.iso < today)
         .sort((a, b) => (a.iso || '').localeCompare(b.iso || ''));
       const urls = [...new Set(rows.map(x => x.payUrl).filter(Boolean))];
+      const cardFor = (x) => {
+        const les = x.sessionId ? getSessionLesson(state.sessions.find(y => y.id === x.sessionId)) : null;
+        const diff = les ? Math.max(0, Number(getCardPrice(les)) - Number(getCashPrice(les))) : 0;
+        return Number(x.amount || 0) + diff;
+      };
       return {
         total: rows.reduce((n, x) => n + Number(x.amount || 0), 0),
-        overdue: rows.map(x => ({ title: x.title, date: payDateLabel(x.iso, true), amount: Number(x.amount || 0), payUrl: x.payUrl || '' })),
+        cardTotal: rows.reduce((n, x) => n + cardFor(x), 0),
+        overdue: rows.map(x => ({ title: x.title, date: payDateLabel(x.iso, true), amount: Number(x.amount || 0), cardAmount: cardFor(x), payUrl: x.payUrl || '' })),
         payUrl: urls.length === 1 ? urls[0] : ''
       };
     }
@@ -14165,10 +14171,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.61.1';
+    const APP_VERSION = 'v3.61.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T17:35:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T17:50:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.61.2", "date": "2026-11-29", "title": "Private link polish", "items": ["Private links say Session Recap at the top", "Overdue card shows cash and card prices, and Pay buttons show they open a new page", "Session summary has its own look; minutes removed (already in the header)"] },
       { "version": "v3.61.1", "date": "2026-11-29", "title": "Matching icons", "items": ["Page header icons now use the same icons as the menu"] },
       { "version": "v3.61.0", "date": "2026-11-29", "title": "Mobile page headers", "items": ["Schedule, Athletes, Messages and Settings open with the same navy header as desktop: icon, title, quick stats and the page’s main button", "Header title icons are plain white"] },
       { "version": "v3.60.3", "date": "2026-11-29", "title": "Cleaner headers", "items": ["Removed the + Session button from the Home and Schedule headers and the sticky top bar"] },
@@ -14420,7 +14427,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Header icons match the menu';
+    const APP_RELEASE_NOTES = 'Private link polish: title, cash & card prices, new summary';
 
     function reloadLatestAppVersion() {
       try {

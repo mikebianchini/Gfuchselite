@@ -161,6 +161,32 @@
     .od-r { display: inline-flex; align-items: center; gap: 10px; }
     .od-item-pay { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 10px; background: #010101; color: #D5FF5F; font-size: 13px; font-weight: 800; text-decoration: none; }
     .od-alt { margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
+
+    .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+    .hero .hero-top .hero-upd { margin-bottom: 0; }
+    /* overdue */
+    .od-list li { align-items: center; }
+    .od-what { display: flex; flex-direction: column; min-width: 0; font-weight: 700; }
+    .od-what small { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+    .od-money { display: grid; grid-template-columns: auto auto; column-gap: 5px; align-items: baseline; text-align: right; }
+    .od-money b { font-size: 15px; font-weight: 800; }
+    .od-money em { font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--muted); text-align: left; }
+    .od-total .od-what { font-weight: 800; }
+    .od-list li.od-total { border-bottom: 0; }
+    .ext { width: 15px; height: 15px; flex-shrink: 0; }
+    .od-pay { gap: 8px; }
+    .od-item-pay { gap: 5px; }
+    /* summary — distinct "at a glance" panel */
+    .summary-v2 { margin-top: 16px; padding: 16px 18px; border-radius: 24px; background: linear-gradient(160deg, #3A5A7C 0%, #253E57 100%); color: #fff; box-shadow: 0 14px 32px rgba(20,40,64,0.18); }
+    .sv-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+    .sv-head > span:first-child { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #D5FF5F; }
+    .sv-stats { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; font-weight: 600; color: rgba(226,236,246,0.85); }
+    .sv-stats b { font-size: 15px; font-weight: 800; color: #fff; }
+    .summary-v2 .sum-rows { margin-top: 12px !important; }
+    .summary-v2 .sum-row + .sum-row { border-top-color: rgba(255,255,255,0.14); }
+    .summary-v2 .sum-row .badge { background: rgba(255,255,255,0.12) !important; color: #D5FF5F !important; }
+    .summary-v2 .sum-row > div > span { color: rgba(214,228,240,0.8); }
+    .summary-v2 .sum-row p { color: #fff; }
   </style>
 </head>
 <body>
@@ -271,12 +297,20 @@
       </svg>`;
     function billingHtml(b) {
       if (!b || !Array.isArray(b.overdue) || !b.overdue.length) return '';
-      const safeUrl = /^https:\/\//i.test(String(b.payUrl || '')) ? b.payUrl : '';
+      const ok = (u) => /^https:\/\//i.test(String(u || ''));
+      const safeUrl = ok(b.payUrl) ? b.payUrl : '';
+      const ext = '<svg class="ext" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/></svg>';
+      const money = (cash, card) => Number(card) && Number(card) !== Number(cash)
+        ? `<span class="od-money"><b>$${esc(cash)}</b><em>cash</em><b>$${esc(card)}</b><em>card</em></span>`
+        : `<span class="od-money"><b>$${esc(cash)}</b></span>`;
+      const anyOnline = safeUrl || b.overdue.some(x => ok(x.payUrl));
       return `<section class="card glass overdue" role="status">
-        <div class="od-head"><span class="od-ic">$</span><div><b>Payment overdue · $${esc(b.total)}</b><span>${b.overdue.length === 1 ? '1 past session is' : `${b.overdue.length} past sessions are`} still open</span></div></div>
-        <ul class="od-list">${b.overdue.map(x => { const u = !safeUrl && /^https:\/\//i.test(String(x.payUrl || '')) ? x.payUrl : ''; return `<li><span>${esc(x.title)} · ${esc(x.date)}</span><span class="od-r"><b>$${esc(x.amount)}</b>${u ? `<a class="od-item-pay" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Pay</a>` : ''}</span></li>`; }).join('')}</ul>
-        ${safeUrl ? `<a class="od-pay" href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer">Pay online</a>` : ''}
-        <p class="od-alt">${safeUrl || b.overdue.some(x => x.payUrl) ? 'Card and Apple Pay accepted online. ' : ''}You can also pay Coach Gina by Venmo, Zelle or cash at your next lesson.</p>
+        <div class="od-head"><span class="od-ic">$</span><div><b>Payment overdue</b><span>${b.overdue.length === 1 ? '1 past session is' : `${b.overdue.length} past sessions are`} still open</span></div></div>
+        <ul class="od-list">${b.overdue.map(x => { const u = !safeUrl && ok(x.payUrl) ? x.payUrl : ''; return `<li><span class="od-what">${esc(x.title)}<small>${esc(x.date)}</small></span><span class="od-r">${money(x.amount, x.cardAmount)}${u ? `<a class="od-item-pay" href="${esc(u)}" target="_blank" rel="noopener noreferrer" aria-label="Pay online (opens a new page)">Pay ${ext}</a>` : ''}</span></li>`; }).join('')}
+          ${b.overdue.length > 1 ? `<li class="od-total"><span class="od-what">Total</span><span class="od-r">${money(b.total, b.cardTotal)}</span></li>` : ''}
+        </ul>
+        ${safeUrl ? `<a class="od-pay" href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer">Pay online ${ext}</a>` : ''}
+        <p class="od-alt">${anyOnline ? 'Pay online with card or Apple Pay (opens Clover in a new page), or pay in cash at your next session.' : 'Pay in cash at your next session.'}</p>
       </section>`;
     }
     function render(n) {
@@ -290,7 +324,6 @@
       const drillCount = st.reduce((sum, [, , t]) => sum + lines(t).length, 0);
       const mins = (() => { const d = String((n.session && n.session.duration) || '').toLowerCase(); const hm = d.match(/(\d+(?:\.\d+)?)\s*h(?:r|our)?s?(?:\s*(\d+)\s*m)?/); if (hm) return String(Math.round(Number(hm[1]) * 60 + (hm[2] ? Number(hm[2]) : 0))); const mm = d.match(/(\d+)/); return mm ? mm[1] : ''; })();
       const stats = [
-        mins ? [mins, 'Minutes'] : null,
         st.length ? [st.length, st.length === 1 ? 'Station' : 'Stations'] : null,
         drillCount ? [drillCount, drillCount === 1 ? 'Drill' : 'Drills'] : null,
         clips.length ? [clips.length, clips.length === 1 ? 'Clip' : 'Clips'] : null
@@ -301,9 +334,8 @@
         st.length ? ['ball', 'Worked on', st.map(([, label]) => label).join(' · ')] : null,
         hw.length ? ['clip', 'Homework', hw[0]] : null
       ].filter(Boolean);
-      const summaryHtml = (stats.length || sumRows.length) ? `<section class="card glass summary">
-          <div class="head">${icon('list')}Session Summary</div>
-          ${stats.length ? `<div class="stats">${stats.map(([num, label]) => `<div class="stat"><b>${esc(num)}</b><span>${esc(label)}</span></div>`).join('')}</div>` : ''}
+      const summaryHtml = (stats.length || sumRows.length) ? `<section class="summary-v2">
+          <div class="sv-head"><span>Session Summary</span>${stats.length ? `<span class="sv-stats">${stats.map(([num, label]) => `<span><b>${esc(num)}</b> ${esc(label.toLowerCase())}</span>`).join('')}</span>` : ''}</div>
           ${sumRows.length ? `<div class="sum-rows">${sumRows.map(([ic, label, text]) => `<div class="sum-row">${icon(ic)}<div><span>${esc(label)}</span><p>${esc(text)}</p></div></div>`).join('')}</div>` : ''}
         </section>` : '';
       document.title = `${n.who || 'Session'} — Session Recap · Gina Fuchs Elite`;
@@ -311,7 +343,7 @@
         ${n.updating ? `<div class="updating glass"><span class="upd-dot"></span><div><b>Coach Gina is updating this recap</b><span>You’re seeing the last published version. Check back soon for the update.</span></div></div>` : ''}
         <header class="hero">
           ${MARK_SVG}
-          ${n.updatedAt && !n.updating ? '<span class="hero-upd">Updated</span>' : ''}
+          <div class="hero-top"><span class="eyebrow">Session Recap</span>${n.updatedAt && !n.updating ? '<span class="hero-upd">Updated</span>' : ''}</div>
           <h1>${esc(n.dateLong || n.date || 'Session')}</h1>
           ${n.session && n.session.time ? `<div class="when"><svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">${ICONS.clock}</svg><span>${esc(n.session.time)}</span>${n.session.duration && !String(n.session.time).includes(n.session.duration) ? `<em>${esc(n.session.duration)}</em>` : ''}</div>` : ''}
           <div class="who">${esc(n.who || 'Athlete')}</div>
