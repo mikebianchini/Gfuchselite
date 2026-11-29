@@ -2681,7 +2681,7 @@
                   <div>
                     <div class="text-[13px] font-extrabold text-[#4E6075] dark:text-[#9AC0D6]">${s.day} • ${s.time}</div>
                     <div class="font-extrabold text-sm mt-0.5">${s.focus}</div>
-                    <div class="text-[13px] text-[var(--text-muted)]">${s.type} • ${s.duration}</div>
+                    <div class="text-[13px] text-[var(--text-muted)]">${s.type} • ${durLabelFor(s)}</div>
                   </div>
                   <button onclick="cancelSessionParent('${s.id}')" class="px-3 py-1.5 rounded-xl card-white text-[13px] font-bold text-[var(--text-muted)] cursor-pointer">Cancel</button>
                 </div>
@@ -4032,7 +4032,7 @@
             <div>
               <label class="block text-[var(--text-muted)] font-bold mb-1">Default Session Length</label>
               <select name="duration" class="w-full px-3 py-2.5 rounded-2xl surface-soft font-semibold">
-                ${durations.map(m => `<option value="${m}" ${(existing?.duration || 45) === m ? 'selected' : ''}>${m >= 60 && m % 60 === 0 ? `${m / 60}h (${m} min)` : `${m} min`}</option>`).join('')}
+                ${durations.map(m => `<option value="${m}" ${(existing?.duration || 45) === m ? 'selected' : ''}>${m} min</option>`).join('')}
               </select>
             </div>
           </div>
@@ -4108,7 +4108,7 @@
       e.preventDefault();
       const f = e.target;
       const dur = Number(f.duration.value);
-      const durationLabel = dur >= 60 && dur % 60 === 0 ? `${dur / 60}h` : `${dur}m`;
+      const durationLabel = `${dur} min`;
       const availabilityMode = f.availabilityMode?.value === 'custom' ? 'custom' : 'coach';
       const checkedDays = Array.from(f.querySelectorAll('input[name="availDay"]:checked')).map(el => Number(el.value));
       const cashPrice = Number(f.cashPrice.value);
@@ -4318,7 +4318,7 @@
                       <div class="space-y-1.5">
                         ${lessonSessions.slice(0, 3).map(s => `
                           <button type="button" onclick="openManageSessionModal('${s.id}')" class="w-full text-left flex items-center justify-between gap-2 px-3 py-2 rounded-xl surface-soft hover:border-[#010101] cursor-pointer">
-                            <span class="font-bold truncate tabular-nums">${s.day || s.dateIso || 'Scheduled'} · ${s.time} (${s.duration})</span>
+                            <span class="font-bold truncate tabular-nums">${s.day || s.dateIso || 'Scheduled'} · ${s.time} (${durLabelFor(s)})</span>
                             <span class="text-[13px] font-medium text-[var(--text-muted)] truncate max-w-[120px]">${(s.athletes && s.athletes.length) ? s.athletes.join(', ') : 'Open Session'}</span>
                           </button>
                         `).join('')}
@@ -4469,12 +4469,14 @@
       if (numOnly) return Number(numOnly[1]);
       return 0;
     }
+    function durLabelFor(ses) {
+      if (!ses) return '';
+      return formatDurationShort(Number(ses.durationMin) || ses.duration) || String(ses.duration || '');
+    }
     function formatDurationShort(durationVal) {
       const m = sessionDurationMinutes(durationVal);
       if (!m) return '';
-      if (m < 60) return `${m}m`;
-      const h = Math.floor(m / 60), r = m % 60;
-      return r ? `${h}h ${r}m` : `${h}h`;
+      return `${m} min`;
     }
     function formatSessionTimeRange(startTimeStr, durationVal) {
       const raw = String(startTimeStr || '').trim();
@@ -5222,7 +5224,7 @@
           <div>
             <label class="block text-[13px] font-bold mb-1.5">Length *</label>
             <select name="durationMin" class="w-full px-2.5">
-              ${durations.map(m => `<option value="${m}" ${durMin === m ? 'selected' : ''}>${m >= 60 && m % 60 === 0 ? `${m / 60}h` : `${m}m`}</option>`).join('')}
+              ${durations.map(m => `<option value="${m}" ${durMin === m ? 'selected' : ''}>${m} min</option>`).join('')}
             </select>
           </div>
         </div>
@@ -5290,7 +5292,7 @@
       openSheetModal({
         eyebrow: isCanceled ? 'Canceled Session' : 'Manage Session',
         title: lessonLabel,
-        subtitle: `${players} • ${s.day || iso} at ${s.time} (${s.duration})`,
+        subtitle: `${players} • ${s.day || iso} at ${s.time} (${durLabelFor(s)})`,
         formOnsubmit: `submitRescheduleSession(event, '${s.id}')`,
         bodyHtml,
         footerHtml
@@ -5314,7 +5316,7 @@
       const dayNice = dObj.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
       const dayKey = dObj.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' }).replace(',', '');
       const durMin = Number(f.durationMin?.value) || Number(s.durationMin) || 45;
-      const durLabel = durMin >= 60 && durMin % 60 === 0 ? `${durMin / 60}H` : `${durMin}M`;
+      const durLabel = `${durMin} min`;
       const newFocus = f.focus.value.trim() || s.lessonTitle || s.focus;
 
       if (oldSlotKey) {
@@ -5397,7 +5399,7 @@
         openDoubleConfirmModal({
           tag: 'Cancel Session',
           title: `Cancel ${label}${players}?`,
-          detail: `Scheduled for ${s.day || s.dateIso} at ${s.time} (${s.duration}). Canceling will reopen this time slot on your booking calendar and remove it from your synced calendar feed.`,
+          detail: `Scheduled for ${s.day || s.dateIso} at ${s.time} (${durLabelFor(s)}). Canceling will reopen this time slot on your booking calendar and remove it from your synced calendar feed.`,
           step1Label: 'Continue to Cancel',
           step2Title: 'Final Confirmation — Cancel Session',
           step2Detail: `Tap below to confirm canceling ${label}${players} on ${s.day || s.dateIso} at ${s.time}.`,
@@ -6934,7 +6936,7 @@
           <div>
             <label class="block text-[13px] font-bold mb-1.5">Length *</label>
             <select name="durationMin" class="w-full px-2.5">
-              ${durations.map(m => `<option value="${m}" ${defaultDur === m ? 'selected' : ''}>${m >= 60 && m % 60 === 0 ? `${m / 60}h` : `${m}m`}</option>`).join('')}
+              ${durations.map(m => `<option value="${m}" ${defaultDur === m ? 'selected' : ''}>${m} min</option>`).join('')}
             </select>
           </div>
         </div>
@@ -7017,7 +7019,7 @@
       const h12 = hh % 12 || 12;
       const timeNice = `${h12}:${String(mm).padStart(2, '0')} ${ampm}`;
       const durMin = Number(f.durationMin?.value) || Number(evt?.duration) || 45;
-      const durLabel = durMin >= 60 && durMin % 60 === 0 ? `${durMin / 60}H` : `${durMin}M`;
+      const durLabel = `${durMin} min`;
       const focus = f.focus.value.trim() || evt.title;
       const payStatus = f.paymentStatus?.value || 'Pending';
       const payMethod = f.paymentMethod?.value || 'Cash';
@@ -8589,7 +8591,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                     <div class="ad-row ad-row-tall ${s.status === 'Canceled' ? 'opacity-55' : ''}">
                       <button type="button" onclick="openManageSessionModal('${s.id}')" class="ad-row-value min-w-0 text-left cursor-pointer">
                         <span class="block font-bold text-[15px] truncate ${s.status === 'Canceled' ? 'line-through' : ''}">${esc(s.lessonTitle || s.focus || 'Session')}</span>
-                        <span class="block text-[13px] text-[var(--text-muted)] truncate">${esc([s.day, s.time, s.duration].filter(Boolean).join(' · '))}${off ? ` · <span class="font-bold text-amber-700 dark:text-amber-300">${esc(s.status)}</span>` : ''}</span>
+                        <span class="block text-[13px] text-[var(--text-muted)] truncate">${esc([s.day, s.time, durLabelFor(s)].filter(Boolean).join(' · '))}${off ? ` · <span class="font-bold text-amber-700 dark:text-amber-300">${esc(s.status)}</span>` : ''}</span>
                       </button>
                       ${s.status !== 'Canceled' ? `<button type="button" onclick="openSessionRecapModal('${sel.id}', '${s.id}')" class="ad-mini-btn">Notes</button>` : ''}
                     </div>`;
@@ -9282,7 +9284,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               const ses = r.sessionId ? state.sessions.find(x => x.id === r.sessionId) : null;
               const grp = r.sessionId ? getSessionGroupInfo(r.sessionId) : { isGroup: false };
               const timeRange = ses && ses.time ? formatSessionTimeRange(ses.time, ses.duration) : '';
-              const dur = ses && ses.duration && !String(timeRange).includes(String(ses.duration)) ? String(ses.duration) : '';
+              const dur = ses ? durLabelFor(ses) : '';
               const whoLine = grp.isGroup ? `${esc(grp.name)} · ${grp.count} athletes <button type="button" onclick="openRenameGroupModal('${r.sessionId}')" aria-label="Rename group" class="grp-edit grp-edit-sm">${uiIcon('edit', 'w-3 h-3')}</button>` : esc(sel.name);
               const infoRows = [ses && ses.location ? ['pin', ses.location] : null, ses && ses.type ? ['users', ses.type] : null].filter(Boolean);
               return `
@@ -10397,7 +10399,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const sesTitle = ses ? (ses.lessonTitle || ses.focus || 'Training Session') : '';
       const sesDateLabel = formatRecapSessionDate(ses);
       const sesTimeLabel = ses?.time || '';
-      const sesDurationLabel = ses?.duration ? `${ses.duration} min` : '';
+      const sesDurationLabel = ses ? durLabelFor(ses) : '';
       const sesLocationLabel = ses?.location || '';
       const autoSaveBadgeText = saved?.savedAt
         ? (/^auto-created$/i.test(saved.savedAt) ? 'Auto-created' : `Auto-saved ${saved.savedAt}`)
@@ -11804,7 +11806,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <div>
             <label class="block text-[13px] font-bold mb-1.5">Length *</label>
             <select name="durationMin" class="w-full px-2.5">
-              ${durations.map(m => `<option value="${m}" ${defaultDur === m ? 'selected' : ''}>${m >= 60 && m % 60 === 0 ? `${m / 60}h` : `${m}m`}</option>`).join('')}
+              ${durations.map(m => `<option value="${m}" ${defaultDur === m ? 'selected' : ''}>${m} min</option>`).join('')}
             </select>
           </div>
         </div>
@@ -12198,9 +12200,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.41.2';
+    const APP_VERSION = 'v3.41.3';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Session lengths in hours show correctly (1h, 1h 30m)';
+    const APP_RELEASE_NOTES = 'Session lengths always shown in minutes';
 
     function reloadLatestAppVersion() {
       try {
@@ -13608,7 +13610,7 @@ create policy "Allow media delete" on storage.objects
           <div class="p-3.5 rounded-2xl card-mist space-y-2.5 text-[13px]">
             <div>
               <div class="font-extrabold text-sm">${(focusSession.athletes || []).join(', ') || focusSession.focus}</div>
-              <div class="text-[var(--text-muted)] font-semibold">${focusSession.day || focusSession.dateIso || ''} • ${focusSession.time} (${focusSession.duration}) EST</div>
+              <div class="text-[var(--text-muted)] font-semibold">${focusSession.day || focusSession.dateIso || ''} • ${focusSession.time} (${durLabelFor(focusSession)}) EST</div>
             </div>
             <div class="grid grid-cols-2 gap-2">
               <button type="button" onclick="downloadSingleLessonIcs('${focusSession.id}')" class="py-2.5 px-3 rounded-xl bg-[#010101] text-[#D5FF5F] text-[13px] font-extrabold cursor-pointer">Apple / Outlook (.ics)</button>
@@ -13662,7 +13664,7 @@ create policy "Allow media delete" on storage.objects
                 <div class="surface-soft rounded-2xl p-2.5 flex items-center justify-between gap-2">
                   <div class="min-w-0">
                     <div class="font-extrabold truncate">${s.lessonTitle || s.focus}${(s.athletes && s.athletes.length) ? ` — ${s.athletes.join(', ')}` : ''}</div>
-                    <div class="text-xs text-[var(--text-muted)]">${s.day || s.dateIso || ''} • ${s.time} (${s.duration})</div>
+                    <div class="text-xs text-[var(--text-muted)]">${s.day || s.dateIso || ''} • ${s.time} (${durLabelFor(s)})</div>
                   </div>
                   <div class="flex items-center gap-1 shrink-0">
                     <a href="${getGoogleCalendarUrl(s)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-xl bg-[#010101] text-[#D5FF5F] text-xs font-extrabold">Google ↗</a>
