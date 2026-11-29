@@ -1350,6 +1350,31 @@
     .ps-act svg { width: 18px; height: 18px; }
     .ps-link-card .grid { margin-top: 14px; }
     .ps-link-note { margin-top: 10px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); line-height: 1.4; }
+
+    .sn-header { padding: 0 !important; background: transparent !important; border: 0 !important; box-shadow: none !important; }
+    .sn-hero { position: relative; overflow: hidden; padding: 16px 18px; border-radius: 24px; color: #fff;
+      background: radial-gradient(115% 95% at 100% 0%, rgba(213,255,95,0.22) 0%, rgba(213,255,95,0) 50%), radial-gradient(125% 100% at 0% 100%, rgba(122,182,224,0.44) 0%, rgba(122,182,224,0) 62%), linear-gradient(155deg, rgba(16,36,58,0.97) 0%, rgba(11,25,42,0.96) 55%, rgba(20,44,70,0.97) 100%);
+      border: 1px solid rgba(170,212,240,0.24); box-shadow: inset 0 1.5px 0 rgba(210,234,252,0.30), 0 18px 40px rgba(10,24,42,0.26); margin-bottom: 14px; }
+    .sn-hero > *:not(.sn-hero-mark) { position: relative; z-index: 1; }
+    .sn-hero-mark { position: absolute; z-index: 0; right: -26px; bottom: -26px; width: 180px; height: auto; color: #D5FF5F; opacity: 0.09; transform: rotate(-8deg); pointer-events: none; }
+    .sn-hero-status { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 9999px; font-size: 11.5px; font-weight: 800; letter-spacing: 0.03em; }
+    .sn-hero-status.is-live { background: #D5FF5F; color: #010101; }
+    .sn-hero-status.is-draft { background: rgba(255,255,255,0.14); color: #fff; border: 1px solid rgba(255,255,255,0.22); }
+    .sn-hero-title { margin-top: 8px; font-size: 23px; line-height: 1.15; font-weight: 800; letter-spacing: -0.03em; }
+    .sn-hero-when { margin-top: 8px; display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px 4px 9px; border-radius: 9999px; background: rgba(213,255,95,0.16); border: 1px solid rgba(213,255,95,0.35); font-size: 14px; font-weight: 800; }
+    .sn-hero-when svg { color: #D5FF5F; }
+    .sn-hero-when em { font-style: normal; font-weight: 700; color: rgba(214,228,240,0.85); }
+    .sn-hero-who { margin-top: 6px; font-size: 15px; font-weight: 700; color: rgba(255,255,255,0.92); display: flex; align-items: center; gap: 6px; }
+    .sn-hero-sub { margin-top: 2px; font-size: 14px; font-weight: 600; color: rgba(214,228,240,0.82); }
+    .sn-hero-infos { margin-top: 10px; padding: 9px 12px; border-radius: 16px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); display: grid; gap: 6px; }
+    .sn-hero-infos > div { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
+    .sn-hero-infos svg { color: #D5FF5F; width: 16px; height: 16px; }
+    .sn-hero-pills { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+    .sn-hero-pills span { padding: 4px 10px; border-radius: 9999px; font-size: 12.5px; font-weight: 700; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18); }
+    .sn-toolbar.sn-toolbar-2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+    .sn-sectioned > div > div.cn-card { background: linear-gradient(135deg, rgba(213,255,95,0.30), rgba(213,255,95,0.10)), var(--ad-card) !important; box-shadow: 0 0 0 1px rgba(160,210,40,0.4) !important; }
+    .ss-card { display: block; }
+    .cn-card { background: linear-gradient(135deg, rgba(213,255,95,0.22), rgba(213,255,95,0.06)), var(--glass-bg, rgba(255,255,255,0.7)); border: 1px solid rgba(160,210,40,0.40); }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -9216,36 +9241,50 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           </div>
 
           <header class="sn-header">
-            <div class="sn-eyebrow">${r.sessionId && getSessionGroupInfo(r.sessionId).isGroup ? `${esc(getSessionGroupInfo(r.sessionId).name)} · ${getSessionGroupInfo(r.sessionId).count} athletes <button type="button" onclick="openRenameGroupModal('${r.sessionId}')" aria-label="Rename group" class="grp-edit grp-edit-sm">${uiIcon('edit', 'w-3 h-3')}</button>` : esc(sel.name)} · ${r.isDraft ? 'Draft' : 'Published Note'}</div>
-            <h1 class="sn-title">${dp ? esc(dp.long) : esc(r.date || (r.isDraft ? 'Draft note' : 'Session note'))}</h1>
-            <div class="sn-subtitle">${esc(title)}</div>
-            <div class="ad-pills justify-start mt-3">
-              ${r.isDraft
-                ? `<span class="sn-status sn-status-draft">${uiIcon('lock', 'w-3 h-3')} ${r.editingFromPublished ? `Editing · ${esc(firstName)} sees “Coach is updating”` : `Draft · hidden from ${esc(firstName)}`}</span>`
-                : `<span class="sn-status sn-status-live">${uiIcon('eye', 'w-3 h-3')} Published · ${esc(firstName)} can see this</span>`}
-              ${!r.isDraft && r.sentTo && /SMS|App message|Text|Email/i.test(r.sentTo) ? `<span class="ad-pill">${uiIcon('send', 'w-3 h-3')} ${/Email/.test(r.sentTo) ? 'Emailed' : /Text/.test(r.sentTo) ? 'Texted' : 'Sent to'} ${esc(r.sentTo.replace(/\s*\(.*\)\s*$/, '').split(' ')[0])}${r.sentAt ? ` · ${esc(r.sentAt)}` : ''}</span>` : ''}
-              ${(r.tags || []).map(t => `<span class="ad-pill">${esc(t)}</span>`).join('')}
-            </div>
+            ${(() => {
+              const ses = r.sessionId ? state.sessions.find(x => x.id === r.sessionId) : null;
+              const grp = r.sessionId ? getSessionGroupInfo(r.sessionId) : { isGroup: false };
+              const timeRange = ses && ses.time ? formatSessionTimeRange(ses.time, ses.duration) : '';
+              const dur = ses && ses.duration && !String(timeRange).includes(String(ses.duration)) ? String(ses.duration) : '';
+              const whoLine = grp.isGroup ? `${esc(grp.name)} · ${grp.count} athletes <button type="button" onclick="openRenameGroupModal('${r.sessionId}')" aria-label="Rename group" class="grp-edit grp-edit-sm">${uiIcon('edit', 'w-3 h-3')}</button>` : esc(sel.name);
+              const infoRows = [ses && ses.location ? ['pin', ses.location] : null, ses && ses.type ? ['users', ses.type] : null].filter(Boolean);
+              return `
+              <div class="sn-hero">
+                <svg class="sn-hero-mark" viewBox="14 42 168 168" fill="none" aria-hidden="true"><polygon fill="currentColor" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="currentColor" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/></svg>
+                <div class="sn-hero-top">
+                  ${r.isDraft
+                    ? `<span class="sn-hero-status is-draft">${uiIcon('lock', 'w-3 h-3')} ${r.editingFromPublished ? `Editing · ${esc(firstName)} sees “Coach is updating”` : `Draft · hidden from ${esc(firstName)}`}</span>`
+                    : `<span class="sn-hero-status is-live">${uiIcon('eye', 'w-3 h-3')} Published${isRecentlyUpdatedNote(r) ? ' · Updated' : ''}</span>`}
+                </div>
+                <h1 class="sn-hero-title">${dp ? esc(dp.long) : esc(r.date || (r.isDraft ? 'Draft note' : 'Session note'))}</h1>
+                ${timeRange ? `<div class="sn-hero-when">${uiIcon('clock', 'w-4 h-4')}<span>${esc(timeRange)}</span>${dur ? `<em>· ${esc(dur)}</em>` : ''}</div>` : ''}
+                <div class="sn-hero-who">${whoLine}</div>
+                ${!ses ? `<div class="sn-hero-sub">${esc(title)}</div>` : ''}
+                ${infoRows.length ? `<div class="sn-hero-infos">${infoRows.map(([ic, t]) => `<div>${uiIcon(ic, 'w-4 h-4')}<span>${esc(t)}</span></div>`).join('')}</div>` : ''}
+                ${(r.tags || []).length ? `<div class="sn-hero-pills">${r.tags.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
+              </div>`;
+            })()}
             ${r.isDraft ? `
               <button type="button" onclick="openPublishShareSheet('${r.id}', 'publish')" class="sn-continue">${uiIcon('send', 'w-4 h-4')} ${wasNotePublished(r) ? 'Re-publish' : 'Publish'} to ${esc(firstName)}</button>
               <p class="sn-hint">You’ll choose how to share it next — nothing is sent unless you pick an option.</p>` : `
-              <button type="button" onclick="openPublishShareSheet('${r.id}', 'share')" class="sn-continue sn-send">${uiIcon('send', 'w-4 h-4')} ${(r.sentToFamilyAt || /SMS|App message|Text|Email/i.test(r.sentTo || '')) ? 'Share Again' : `Share with ${esc(String(sel.parentName || sel.name).split(' ')[0])}`}</button>`}
+              <button type="button" onclick="openPublishShareSheet('${r.id}', 'share')" class="sn-continue sn-send">${uiIcon('shareUp', 'w-4 h-4')} Share</button>`}
             ${!r.isDraft && r.shareToken ? `
               <div class="sn-linkbar">
                 <span class="inline-flex items-center gap-1.5 min-w-0"><span class="sn-link-dot"></span><span class="truncate">Private link on</span></span>
                 <span class="flex items-center gap-1.5 shrink-0">
-                  <button type="button" onclick="copyNoteShareLink('${r.id}')" class="sn-link-btn">Copy</button>
                   <button type="button" onclick="turnOffNoteShareLink('${r.id}')" class="sn-link-btn sn-link-off">Turn off</button>
                 </span>
               </div>` : ''}
-            <div class="sn-toolbar ${r.isDraft ? '' : 'sn-toolbar-4'}">
+            <div class="sn-toolbar ${r.isDraft ? 'sn-toolbar-2' : ''}">
               <button type="button" onclick="openNoteInEditor('${r.id}')" class="sn-tool">${uiIcon('edit', 'w-4 h-4')}<span>Edit</span></button>
-              <button type="button" onclick="copyRecapNote('${r.id}')" class="sn-tool">${uiIcon('copy', 'w-4 h-4')}<span>Copy</span></button>
               ${r.isDraft ? '' : `<button type="button" onclick="unpublishSessionNote('${r.id}')" class="sn-tool">${uiIcon('lock', 'w-4 h-4')}<span>Unpublish</span></button>`}
               <button type="button" onclick="confirmDeleteSessionNote('${r.id}')" class="sn-tool sn-tool-danger">${uiIcon('trash', 'w-4 h-4')}<span>${r.isDraft ? 'Discard' : 'Delete'}</span></button>
             </div>
           </header>
 
+          <section class="mt-6">
+            <div class="sn-body sn-sectioned">${renderSessionSummaryHtml(r)}${renderRecapTemplateBody(r, true, { stationClips: true })}</div>
+          </section>
           <section class="mt-6">
             <div class="ad-caption"><span>${placedCount ? 'Session Clips' : 'Clips'}${clips.length ? ` · ${clips.length}` : ''}</span>
               <label class="ad-caption-link cursor-pointer">+ Add
@@ -9268,10 +9307,6 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               </label>`}
           </section>
 
-          <section class="mt-6">
-            <div class="ad-caption"><span>Session Notes</span></div>
-            <div class="sn-body sn-sectioned">${renderSessionSummaryHtml(r)}${renderRecapTemplateBody(r, true, { stationClips: true })}</div>
-          </section>
 
           ${(newer || older) ? `<nav class="sn-nav-wrap" aria-label="Other session notes">${navCard(newer, 'newer')}${navCard(older, 'older')}</nav>
           ${(() => { try { return localStorage.getItem('gfe.noteSwipeHintSeen') ? '' : `<p class="sn-swipe-hint">Swipe left or right to flip between ${esc(firstName)}’s notes</p>`; } catch (_) { return ''; } })()}` : ''}
@@ -9381,11 +9416,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       ].filter(Boolean);
       if (!stats.length && !rows.length) return '';
       return `
-        <div class="ss-card">
+        <section class="ss-card">
           <div class="rn-head"><span class="rn-badge" aria-hidden="true">${uiIcon('list', 'w-[15px] h-[15px]')}</span><span>Session Summary</span></div>
           ${stats.length ? `<div class="ss-stats" style="grid-template-columns: repeat(${stats.length}, minmax(0, 1fr))">${stats.map(([n, l]) => `<div class="ss-stat"><b>${esc(n)}</b><span>${esc(l)}</span></div>`).join('')}</div>` : ''}
           ${rows.length ? `<div class="ss-rows">${rows.map(([ic, l, t]) => `<div class="ss-row"><span class="ss-ic">${uiIcon(ic, 'w-[14px] h-[14px]')}</span><div><span class="ss-label">${esc(l)}</span><p>${esc(t)}</p></div></div>`).join('')}</div>` : ''}
-        </div>`;
+        </section>`;
     }
 
     function renderRecapTemplateBody(rawRecap, compact = false, opts = {}) {
@@ -9418,6 +9453,12 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const gridColsCls = drillCols === 1 ? 'grid-cols-1' : drillCols === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-3';
       return `
         <div class="space-y-3.5 text-sm">
+          ${r.sessionNotes ? `
+            <div class="cn-card rounded-2xl p-3.5 space-y-1.5">
+              ${rnHead('note', 'Coaches Notes', upd('sessionNotes'))}
+              <div class="text-[15px] leading-relaxed whitespace-pre-line">${String(r.sessionNotes).replace(/</g, '&lt;')}</div>
+            </div>
+          ` : ''}
           ${r.warmup ? `
             <div class="${boxCls} rounded-2xl p-3.5 space-y-1.5">
               ${rnHead('flame', r.warmupTitle || 'Warm Up Routine', upd('warmup'))}
@@ -9469,12 +9510,6 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             </div>
           ` : ''}
 
-          ${r.sessionNotes ? `
-            <div class="${boxCls} rounded-2xl p-3.5 space-y-1.5">
-              ${rnHead('note', 'Session Notes', upd('sessionNotes'))}
-              <div class="text-sm leading-relaxed whitespace-pre-line">${String(r.sessionNotes).replace(/</g, '&lt;')}</div>
-            </div>
-          ` : ''}
 
           ${state.role === 'coach' && r.privateCoachNote ? `
             <div class="rounded-2xl p-3 space-y-1 bg-amber-400/15 dark:bg-amber-400/10 border border-amber-400/40">
@@ -12088,9 +12123,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.38.1';
+    const APP_VERSION = 'v3.39.0';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Share sheet now shares only the private link (Copy, Share, or send in app)';
+    const APP_RELEASE_NOTES = 'Note page matches the private link: session hero, Share button, Coaches Notes up top';
 
     function reloadLatestAppVersion() {
       try {
