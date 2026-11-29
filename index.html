@@ -1202,6 +1202,18 @@
     html.dark .sn-send { background: #D5FF5F !important; color: #010101 !important; }
     .sn-send-preview { white-space: pre-line; font-size: 14px; line-height: 1.5; padding: 14px; border-radius: 16px; background: rgba(1,1,1,0.04); max-height: 46vh; overflow-y: auto; }
     html.dark .sn-send-preview { background: rgba(255,255,255,0.06); }
+
+    /* Roster column picker */
+    .rc-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; padding: 8px 4px; cursor: pointer; }
+    .rc-row + .rc-row { border-top: 1px solid var(--border-subtle); }
+    .rc-row-locked { cursor: default; opacity: 0.7; }
+    .rc-switch { position: relative; flex-shrink: 0; width: 51px; height: 31px; border-radius: 9999px; background: rgba(120,120,128,0.22); transition: background 180ms ease; }
+    .rc-switch > span { position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 9999px; background: #FFFFFF; box-shadow: 0 2px 6px rgba(0,0,0,0.18); transition: transform 180ms cubic-bezier(0.22,1,0.36,1); }
+    .rc-input:checked + .rc-switch, .rc-switch.is-on { background: #010101; }
+    .rc-input:checked + .rc-switch > span, .rc-switch.is-on > span { transform: translateX(20px); background: #D5FF5F; }
+    html.dark .rc-input:checked + .rc-switch, html.dark .rc-switch.is-on { background: #D5FF5F; }
+    html.dark .rc-input:checked + .rc-switch > span, html.dark .rc-switch.is-on > span { background: #010101; }
+    .rc-input:focus-visible + .rc-switch { outline: 2px solid #D5FF5F; outline-offset: 2px; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -6702,6 +6714,12 @@
       const col = state.rosterSortCol || 'lastSeen';
       const arrow = (c) => col === c ? (state.rosterSortDir === 'desc' ? ' ↓' : ' ↑') : '';
 
+      const cols = getRosterColumns();
+      const on = (k) => cols.includes(k);
+      const th = (label, sortKey, extra = '') => `<th class="py-3 px-2 whitespace-nowrap ${extra}">${sortKey ? `<button type="button" onclick="setRosterSort('${sortKey}')" class="cursor-pointer hover:text-[var(--text-main)]">${label}${arrow(sortKey)}</button>` : label}</th>`;
+      const dash = `<span class="text-[var(--text-muted)]">—</span>`;
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
       return `
         <div class="card-white rounded-[26px] overflow-hidden">
           <div class="overflow-x-auto">
@@ -6709,23 +6727,23 @@
               <thead>
                 <tr class="border-b border-[var(--border-subtle)] bg-white/40 dark:bg-white/5 text-[13px] font-bold text-[var(--text-muted)]">
                   <th class="py-3 pl-4 pr-2">
-                    <button type="button" onclick="setRosterSort('name')" class="cursor-pointer hover:text-[var(--text-main)]">Athlete${arrow('name')}</button>
+                    <button type="button" onclick="setRosterSort('firstName')" class="cursor-pointer hover:text-[var(--text-main)]">Athlete${arrow('firstName')}</button>
                   </th>
-                  <th class="py-3 px-2">
-                    <button type="button" onclick="setRosterSort('lastSeen')" class="cursor-pointer hover:text-[var(--text-main)]">Last seen${arrow('lastSeen')}</button>
-                  </th>
-                  <th class="py-3 px-2 hidden md:table-cell">
-                    <button type="button" onclick="setRosterSort('age')" class="cursor-pointer hover:text-[var(--text-main)]">Age${arrow('age')}</button>
-                  </th>
-                  <th class="py-3 px-2 hidden sm:table-cell">Parent</th>
-                  <th class="py-3 pl-2 pr-4 text-right">Actions</th>
+                  ${on('lastSeen') ? th('Last seen', 'lastSeen') : ''}
+                  ${on('age') ? th('Age', 'age') : ''}
+                  ${on('gradYear') ? th('Grad', 'gradYear') : ''}
+                  ${on('position') ? th('Position') : ''}
+                  ${on('team') ? th('Team') : ''}
+                  ${on('parent') ? th('Parent') : ''}
+                  ${on('phone') ? th('Parent phone') : ''}
+                  ${on('actions') ? `<th class="py-3 pl-2 pr-4 text-right">Actions</th>` : ''}
                 </tr>
               </thead>
               <tbody class="divide-y divide-[var(--border-subtle)] text-[13px]">
                 ${list.map(a => {
                   const hasDraft = draftIds.has(a.id);
                   const isArchived = Boolean(a.archived);
-                  const seen = getAthleteLastSeenInfo(a.id);
+                  const seen = on('lastSeen') ? getAthleteLastSeenInfo(a.id) : null;
                   const unpaid = getAthleteUnpaidInfo(a.id);
                   return `
                     <tr onclick="openCoachAthleteDetail('${a.id}')" class="hover:bg-white/50 dark:hover:bg-white/5 transition cursor-pointer ${isArchived ? 'opacity-75' : ''}">
@@ -6741,22 +6759,17 @@
                               ${hasDraft ? `<span class="px-1.5 py-0.5 rounded bg-[#D5FF5F] text-[#010101] text-[11px] font-extrabold shrink-0">DRAFT</span>` : ''}
                               ${unpaid.total > 0 && !isArchived ? `<span class="px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-800 dark:text-amber-300 text-[11px] font-extrabold shrink-0">$${unpaid.total} due</span>` : ''}
                             </div>
-                            ${[a.ageGroup, a.position, a.team].filter(Boolean).length ? `<div class="md:hidden text-xs text-[var(--text-muted)] truncate">${[a.ageGroup, a.position, a.team].filter(Boolean).join(' • ')}</div>` : ''}
                           </div>
                         </div>
                       </td>
-                      <td class="py-3 px-2 whitespace-nowrap">
-                        <span class="px-2 py-0.5 rounded-full text-xs font-bold ${seen.isAtRisk ? 'bg-amber-400/20 text-amber-800 dark:text-amber-300' : 'surface-soft text-[var(--text-muted)]'}">${seen.label}</span>
-                      </td>
-                      <td class="py-3 px-2 hidden md:table-cell whitespace-nowrap">
-                        ${a.ageGroup ? `<span class="px-2 py-0.5 rounded-full surface-soft text-xs font-extrabold">${a.ageGroup}</span>` : `<span class="text-[var(--text-muted)]">—</span>`}
-                      </td>
-                      <td class="py-3 px-2 hidden sm:table-cell">
-                        ${a.parentName || a.parentPhone ? `
-                          <div class="font-semibold truncate max-w-[140px]">${a.parentName || '—'}</div>
-                          ${a.parentPhone ? `<div class="text-[13px] text-[var(--text-muted)] tabular-nums">${a.parentPhone}</div>` : ''}
-                        ` : `<span class="text-[var(--text-muted)]">—</span>`}
-                      </td>
+                      ${on('lastSeen') ? `<td class="py-3 px-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-xs font-bold ${seen.isAtRisk ? 'bg-amber-400/20 text-amber-800 dark:text-amber-300' : 'surface-soft text-[var(--text-muted)]'}">${seen.label}</span></td>` : ''}
+                      ${on('age') ? `<td class="py-3 px-2 whitespace-nowrap">${a.ageGroup ? `<span class="px-2 py-0.5 rounded-full surface-soft text-xs font-extrabold">${esc(a.ageGroup)}</span>` : dash}</td>` : ''}
+                      ${on('gradYear') ? `<td class="py-3 px-2 whitespace-nowrap font-semibold tabular-nums">${a.gradYear ? esc(a.gradYear) : dash}</td>` : ''}
+                      ${on('position') ? `<td class="py-3 px-2 whitespace-nowrap font-semibold">${a.position ? esc(a.position) : dash}</td>` : ''}
+                      ${on('team') ? `<td class="py-3 px-2"><div class="font-semibold truncate max-w-[160px]">${a.team ? esc(a.team) : dash}</div></td>` : ''}
+                      ${on('parent') ? `<td class="py-3 px-2"><div class="font-semibold truncate max-w-[140px]">${a.parentName ? esc(a.parentName) : dash}</div></td>` : ''}
+                      ${on('phone') ? `<td class="py-3 px-2 whitespace-nowrap tabular-nums" onclick="event.stopPropagation()">${a.parentPhone ? `<a href="tel:${esc(String(a.parentPhone).replace(/[^\d+]/g, ''))}" class="font-semibold hover:underline">${esc(a.parentPhone)}</a>` : dash}</td>` : ''}
+                      ${on('actions') ? `
                       <td class="py-3 pl-2 pr-4 text-right whitespace-nowrap" onclick="event.stopPropagation()">
                         <div class="inline-flex items-center gap-1.5">
                           ${isArchived ? `
@@ -6767,7 +6780,7 @@
                             <button onclick="openAddSessionForAthleteModal('${a.id}')" title="Add Session" aria-label="Add session for ${a.name}" class="w-8 h-8 rounded-xl surface-soft text-xs font-extrabold inline-flex items-center justify-center cursor-pointer">+</button>
                           `}
                         </div>
-                      </td>
+                      </td>` : ''}
                     </tr>
                   `;
                 }).join('')}
@@ -6776,6 +6789,73 @@
           </div>
         </div>
       `;
+    }
+
+    // ---- Roster column picker (saved per device) ----
+    const ROSTER_COLUMN_OPTIONS = [
+      { key: 'lastSeen', label: 'Last Seen', hint: 'Days since their last session' },
+      { key: 'age', label: 'Age Group', hint: '10U, 12U, 14U…' },
+      { key: 'gradYear', label: 'Grad Year', hint: 'Class of…' },
+      { key: 'position', label: 'Position', hint: 'SS / 3B, OF / Slapper…' },
+      { key: 'team', label: 'Team', hint: 'Travel or school team' },
+      { key: 'parent', label: 'Parent', hint: 'Parent / guardian name' },
+      { key: 'phone', label: 'Parent Phone', hint: 'Tap to call' },
+      { key: 'actions', label: 'Quick Actions', hint: 'Edit, Notes, + Session buttons' }
+    ];
+    const ROSTER_COLUMNS_DEFAULT = ['lastSeen'];
+    const ROSTER_COLUMNS_KEY = 'gfe.rosterColumns.v1';
+
+    function getRosterColumns() {
+      if (Array.isArray(state.rosterColumns)) return state.rosterColumns;
+      let cols = null;
+      try { cols = JSON.parse(localStorage.getItem(ROSTER_COLUMNS_KEY) || 'null'); } catch (_) {}
+      const valid = ROSTER_COLUMN_OPTIONS.map(o => o.key);
+      state.rosterColumns = Array.isArray(cols) ? cols.filter(k => valid.includes(k)) : [...ROSTER_COLUMNS_DEFAULT];
+      return state.rosterColumns;
+    }
+
+    function setRosterColumns(cols) {
+      const valid = ROSTER_COLUMN_OPTIONS.map(o => o.key);
+      state.rosterColumns = valid.filter(k => cols.includes(k));
+      try { localStorage.setItem(ROSTER_COLUMNS_KEY, JSON.stringify(state.rosterColumns)); } catch (_) {}
+      const box = document.getElementById('roster-list-container');
+      if (box) box.innerHTML = renderRosterRowsHtml();
+      const badge = document.getElementById('roster-columns-count');
+      if (badge) badge.textContent = String(state.rosterColumns.length + 1);
+    }
+
+    function toggleRosterColumn(key, checked) {
+      const cols = getRosterColumns().filter(k => k !== key);
+      if (checked) cols.push(key);
+      setRosterColumns(cols);
+    }
+
+    function openRosterColumnsModal() {
+      const cols = getRosterColumns();
+      openSheetModal({
+        eyebrow: 'Athlete Roster',
+        title: 'Columns',
+        subtitle: 'Choose what shows in the roster table. Saved on this device.',
+        bodyHtml: `
+          <div class="ap-group" style="--ap-card: transparent">
+            <div class="rc-row rc-row-locked">
+              <span class="min-w-0"><span class="block text-[15px] font-bold">Athlete</span><span class="block text-[12.5px] text-[var(--text-muted)]">Always shown</span></span>
+              <span class="rc-switch is-on is-locked" aria-hidden="true"><span></span></span>
+            </div>
+            ${ROSTER_COLUMN_OPTIONS.map(o => `
+              <label class="rc-row">
+                <span class="min-w-0"><span class="block text-[15px] font-bold">${o.label}</span><span class="block text-[12.5px] text-[var(--text-muted)]">${o.hint}</span></span>
+                <input type="checkbox" class="sr-only rc-input" ${cols.includes(o.key) ? 'checked' : ''} onchange="toggleRosterColumn('${o.key}', this.checked)" />
+                <span class="rc-switch" aria-hidden="true"><span></span></span>
+              </label>`).join('')}
+          </div>
+        `,
+        footerHtml: `
+          <div class="grid grid-cols-[auto_1fr] gap-2">
+            <button type="button" onclick="setRosterColumns(ROSTER_COLUMNS_DEFAULT); openRosterColumnsModal();" class="px-5 h-[52px] rounded-2xl surface-soft text-[15px] font-extrabold cursor-pointer">Reset</button>
+            <button type="button" onclick="closeModal()" class="ap-save">Done</button>
+          </div>`
+      });
     }
 
     function updateRosterSearch(val) {
@@ -7595,7 +7675,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                   />
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                  <label for="roster-sort-select" class="text-[13px] font-bold text-[var(--text-muted)] whitespace-nowrap pl-1">Sort:</label>
+                  <label for="roster-sort-select" class="hidden sm:inline text-[13px] font-bold text-[var(--text-muted)] whitespace-nowrap pl-1">Sort:</label>
                   <select id="roster-sort-select" aria-label="Sort athletes" onchange="setRosterSortPreset(this.value)" class="flex-1 sm:flex-none px-3 py-2.5 rounded-2xl card-white text-sm font-extrabold cursor-pointer">
                     ${[
                       { val: 'lastSeen:asc', label: 'Last Seen (Recent)' },
@@ -7611,6 +7691,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                       return `<option value="${opt.val}" ${cur === opt.val ? 'selected' : ''}>${opt.label}</option>`;
                     }).join('')}
                   </select>
+                  <button type="button" onclick="openRosterColumnsModal()" aria-label="Choose roster columns" class="shrink-0 inline-flex items-center gap-1.5 px-3 py-2.5 rounded-2xl card-white text-sm font-extrabold cursor-pointer">
+                    ${uiIcon('sliders', 'w-4 h-4')}<span class="hidden sm:inline">Columns</span><span id="roster-columns-count" class="px-1.5 py-0.5 rounded-full bg-[#010101] text-[#D5FF5F] text-[11px] font-extrabold leading-none">${getRosterColumns().length + 1}</span>
+                  </button>
                 </div>
               </div>
               <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
@@ -10948,9 +11031,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.29.1';
+    const APP_VERSION = 'v3.30.0';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Athlete roster now sorts by Last Seen (most recent first) by default';
+    const APP_RELEASE_NOTES = 'Athlete roster: choose which columns to show (default Athlete + Last Seen)';
 
     function reloadLatestAppVersion() {
       try {
