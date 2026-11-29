@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.60.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.60.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2192,8 +2192,11 @@
     .ls-meta span { display: inline-flex; align-items: flex-start; gap: 5px; }
     .ls-meta svg { margin-top: 2px; flex-shrink: 0; }
     .ls-price { text-align: right; flex-shrink: 0; }
-    .ls-price b { display: block; font-size: 22px; font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; }
-    .ls-price span { font-size: 12px; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
+    .ls-price { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+    .ls-price-row { display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; }
+    .ls-price-row b { font-size: 18px; font-weight: 800; line-height: 1.15; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+    .ls-price-row span { width: 34px; text-align: left; font-size: 12.5px; font-weight: 700; color: var(--text-muted); }
+    .ls-price-note { font-size: 12.5px; font-weight: 700; color: var(--text-muted); }
     .ls-desc { font-size: 13.5px; line-height: 1.5; color: var(--text-muted); }
     .ls-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .ls-fact { display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; border-radius: 14px; background: var(--glass-bg, rgba(255,255,255,0.6)); border: 1px solid var(--border-subtle); text-align: left; cursor: pointer; min-width: 0; }
@@ -5114,7 +5117,9 @@
                 <h3 class="ls-title">${esc(t.title)}</h3>
                 <div class="ls-meta"><span>${uiIcon('clock', 'w-3.5 h-3.5')}${esc(dur)}</span>${t.location ? `<span>${uiIcon('pin', 'w-3.5 h-3.5')}${esc(t.location)}</span>` : ''}</div>
               </div>
-              <div class="ls-price"><b>$${esc(getCashPrice(t))}</b><span>cash · $${esc(getCardPrice(t))} card</span></div>
+              ${Number(getCashPrice(t)) === Number(getCardPrice(t))
+                ? `<div class="ls-price"><div class="ls-price-row"><b>$${esc(getCashPrice(t))}</b></div><div class="ls-price-note">cash or card</div></div>`
+                : `<div class="ls-price"><div class="ls-price-row"><b>$${esc(getCashPrice(t))}</b><span>Cash</span></div><div class="ls-price-row"><b>$${esc(getCardPrice(t))}</b><span>Card</span></div></div>`}
             </div>
             ${t.desc && !/^Fastpitch training (lesson|session) with Coach Gina\.?$/i.test(t.desc) ? `<p class="ls-desc">${esc(t.desc)}</p>` : ''}
             <div class="ls-facts">
@@ -14104,10 +14109,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.60.0';
+    const APP_VERSION = 'v3.60.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T17:20:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T17:15:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.60.1", "date": "2026-11-29", "title": "Clearer lesson prices", "items": ["Lesson cards list Cash and Card prices on their own labeled lines"] },
       { "version": "v3.60.0", "date": "2026-11-29", "title": "Lessons page redesign", "items": ["Header shows lesson stats; one New lesson button", "Lesson cards: type, length, place, cash/card price, when it’s bookable, payment link", "Only upcoming sessions listed, with a Book button", "Booking link, Edit and Remove in one tidy footer"] },
       { "version": "v3.59.0", "date": "2026-11-29", "title": "Payment links", "items": ["Each lesson type can have its own online payment link", "Manage Session and Book a session accept a link for just that session (its athlete or group)", "Order used: session link → lesson link → main Clover link", "Private links, reminders, the athlete Billing page and the Mark paid sheet use the right link"] },
       { "version": "v3.58.1", "date": "2026-11-29", "title": "Profile links on notes", "items": ["Draft and published session notes have a View profile link (one per athlete for groups); drafts save first"] },
@@ -14354,7 +14360,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Lessons page redesign';
+    const APP_RELEASE_NOTES = 'Clearer lesson prices';
 
     function reloadLatestAppVersion() {
       try {
