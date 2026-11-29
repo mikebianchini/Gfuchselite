@@ -9305,6 +9305,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             : state.sessionRecaps.findIndex(r => r.id === draftId || (ses && r.athleteId === athId && r.sessionId === ses.id));
           const prevObj = existingIdx >= 0 ? state.sessionRecaps[existingIdx] : null;
           const draftRecap = {
+            ...(prevObj || {}),
             id: prevObj ? prevObj.id : draftId,
             isDraft: prevObj ? prevObj.isDraft : true,
             athleteId: athId,
@@ -9331,6 +9332,10 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           };
           if (existingIdx >= 0) state.sessionRecaps[existingIdx] = draftRecap;
           else state.sessionRecaps.unshift(draftRecap);
+          if (draftRecap.shareToken && !draftRecap.isDraft) {
+            clearTimeout(window._recapShareRefreshTimer);
+            window._recapShareRefreshTimer = setTimeout(() => refreshNoteShareSnapshot(draftRecap), 1500);
+          }
           if (typeof saveLocalState === 'function') saveLocalState();
           clearTimeout(window._recapDraftCloudTimer);
           window._recapDraftCloudTimer = setTimeout(() => {
@@ -10356,6 +10361,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
 
         _lastPublishedRecapId = newRecap.id;
         const sesDraftId = getSessionNoteDraftId(targetAth.id, ses ? ses.id : null);
+        const replacedWithLink = state.sessionRecaps.find(r => r.shareToken && r.athleteId === targetAth.id && (r.id === sesDraftId || (ses && r.sessionId === ses.id)));
+        if (replacedWithLink) {
+          newRecap.shareToken = replacedWithLink.shareToken;
+          setTimeout(() => refreshNoteShareSnapshot(newRecap), 300);
+        }
         state.sessionRecaps = state.sessionRecaps.filter(r => r.id !== sesDraftId && r.id !== `draft-${targetAth.id}` && !(ses && r.athleteId === targetAth.id && r.sessionId === ses.id));
         state.sessionRecaps.unshift(newRecap);
         try {
@@ -11703,9 +11713,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.34.4';
+    const APP_VERSION = 'v3.34.5';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Session Recap link page: session time up top, cleaner What We Did Today, single-column stations';
+    const APP_RELEASE_NOTES = 'Fix: editing a published note no longer drops its private link';
 
     function reloadLatestAppVersion() {
       try {
