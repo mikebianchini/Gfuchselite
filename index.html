@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.60.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.61.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -1598,6 +1598,7 @@
     }
 
     .page-hero-desk { display: none; }
+    .ph-hidden { display: none !important; }
     @media (min-width: 1024px) {
       .ph-hidden { display: none !important; }
       .page-hero-desk { position: relative; overflow: hidden; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 24px 26px; border-radius: 28px; color: #fff; margin-bottom: 6px;
@@ -2238,6 +2239,29 @@
     .pg-h1 > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     .ph-title { display: flex; align-items: center; gap: 12px; }
     .pay-hero-eyebrow { display: flex; align-items: center; gap: 8px; }
+
+    /* ---- Mobile page headers ---- */
+    .mph { position: relative; overflow: hidden; padding: 16px 16px 14px; border-radius: 26px; color: #fff;
+      background: radial-gradient(115% 95% at 100% 0%, rgba(213,255,95,0.18) 0%, rgba(213,255,95,0) 50%), radial-gradient(125% 100% at 0% 100%, rgba(122,182,224,0.40) 0%, rgba(122,182,224,0) 62%), linear-gradient(155deg, rgba(16,36,58,0.97) 0%, rgba(11,25,42,0.96) 55%, rgba(20,44,70,0.97) 100%);
+      border: 1px solid rgba(170,212,240,0.24); box-shadow: inset 0 1.5px 0 rgba(210,234,252,0.30), 0 16px 36px rgba(10,24,42,0.22); }
+    .mph > *:not(.sn-hero-mark) { position: relative; z-index: 1; }
+    .mph .sn-hero-mark { position: absolute; right: -34px; bottom: -40px; width: 170px; color: #D5FF5F; opacity: 0.07; transform: rotate(-10deg); pointer-events: none; }
+    .mph-top { display: flex; align-items: center; gap: 8px; }
+    .mph-date { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #D5FF5F; }
+    .mph-title { margin-top: 6px; font-size: 28px; line-height: 1.08; font-weight: 800; letter-spacing: -0.03em; }
+    .mph-sub { margin-top: 4px; font-size: 14px; color: rgba(226,236,246,0.85); }
+    .mph-stats { margin-top: 12px; display: grid; gap: 8px; }
+    .mph-stat { display: flex; flex-direction: column; min-width: 0; padding: 8px 10px; border-radius: 14px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); }
+    .mph-stat b { font-size: 18px; font-weight: 800; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mph-stat span { font-size: 11.5px; font-weight: 700; color: rgba(214,228,240,0.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mph-act { margin-top: 12px; width: 100%; height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 14px; background: #D5FF5F; color: #010101; font-size: 14.5px; font-weight: 800; cursor: pointer; }
+    @media (min-width: 1024px) { .mph { display: none; } }
+
+    /* Header title icons: plain white, no tile */
+    .pg-ic.is-volt, .pg-ic.is-dark, html.dark .pg-ic.is-volt, html.dark .pg-ic.is-dark { width: auto; height: auto; border-radius: 0; background: transparent; color: #fff; }
+    .pg-ic.is-volt svg { width: 18px; height: 18px; }
+    .pg-ic.is-dark svg { width: 30px; height: 30px; }
+    .ph-title { gap: 10px; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -7170,9 +7194,9 @@
       settings: { title: 'Settings', icon: 'gear', sub: 'Locations, payments, sync and backup' },
       video: { title: 'Practice Clips', icon: 'video', sub: 'Clips your athletes sent in' }
     };
-    function renderPageHeroDesktop(tab) {
+    function renderPageHeroDesktop(tab, statsOnly = false) {
       const meta = PAGE_HERO_META[tab];
-      if (!meta) return '';
+      if (!meta) return statsOnly ? [] : '';
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const today = getRolling7Days(0)[0];
       const live = (x) => x && x.status !== 'Canceled';
@@ -7206,6 +7230,7 @@
       } else if (tab === 'video') {
         stats = [[(state.videos || []).length, 'Clips']];
       }
+      if (statsOnly) return stats;
       const dateLabel = new Date(today.iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
       return `
         <section class="page-hero-desk" id="page-hero-desk">
@@ -7232,13 +7257,33 @@
           </span>
         </div>`;
     }
+    function renderPageHeroMobile(tab) {
+      const meta = PAGE_HERO_META[tab];
+      if (!meta) return '';
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const stats = renderPageHeroDesktop(tab, true) || [];
+      const dateLabel = new Date(getTodayIsoEst() + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      return `<section class="mph" id="page-hero-mob">
+        <svg class="sn-hero-mark" viewBox="14 42 168 168" fill="none" aria-hidden="true"><polygon fill="currentColor" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="currentColor" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/></svg>
+        <div class="mph-top">
+          ${meta.icon ? pageIconTile(meta.icon, 'is-volt') : ''}
+          <span class="mph-date">${esc(dateLabel)}</span>
+        </div>
+        <h1 class="mph-title">${esc(meta.title)}</h1>
+        <p class="mph-sub">${esc(meta.sub)}</p>
+        ${stats.length ? `<div class="mph-stats" style="grid-template-columns: repeat(${stats.length}, minmax(0, 1fr))">${stats.map(([n, l]) => `<div class="mph-stat"><b>${esc(n)}</b><span>${esc(l)}</span></div>`).join('')}</div>` : ''}
+        ${meta.action ? `<button type="button" onclick="${meta.action[1]}" class="mph-act">${meta.action[0].startsWith('Log') || meta.action[0].startsWith('New') ? '' : uiIcon('plus', 'w-4 h-4')} ${esc(meta.action[0].startsWith('Log') || meta.action[0].startsWith('New') ? meta.action[0] : 'New ' + meta.action[0].toLowerCase())}</button>` : ''}
+      </section>`;
+    }
     function applyDesktopPageHero(root) {
-      if (!root || state.role !== 'coach' || !isDesktopLayout()) return;
+      if (!root || state.role !== 'coach') return;
       const tab = state.coachTab;
       if (!PAGE_HERO_META[tab]) return;
       if (tab === 'athletes' && state.rosterView && state.rosterView !== 'list') return;
+      const mobile = !isDesktopLayout();
+      if (mobile && (tab === 'sessions' || tab === 'payments')) return; // these pages already open with their own navy header
       const holder = document.createElement('div');
-      holder.innerHTML = renderPageHeroDesktop(tab);
+      holder.innerHTML = mobile ? renderPageHeroMobile(tab) : renderPageHeroDesktop(tab);
       // Hide the page's own title + subtitle (keep its buttons and controls)
       if (tab !== 'schedule') {
         const h1 = root.querySelector('h1');
@@ -14119,10 +14164,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.60.3';
+    const APP_VERSION = 'v3.61.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T17:30:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T17:45:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.61.0", "date": "2026-11-29", "title": "Mobile page headers", "items": ["Schedule, Athletes, Messages and Settings open with the same navy header as desktop: icon, title, quick stats and the page’s main button", "Header title icons are plain white"] },
       { "version": "v3.60.3", "date": "2026-11-29", "title": "Cleaner headers", "items": ["Removed the + Session button from the Home and Schedule headers and the sticky top bar"] },
       { "version": "v3.60.2", "date": "2026-11-29", "title": "Page title icons", "items": ["Every page title now has an icon (Schedule, Lessons, Athletes, Payments, Messages, Settings, and the athlete pages)"] },
       { "version": "v3.60.1", "date": "2026-11-29", "title": "Clearer lesson prices", "items": ["Lesson cards list Cash and Card prices on their own labeled lines"] },
@@ -14372,7 +14418,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Removed + Session from top headers';
+    const APP_RELEASE_NOTES = 'Navy page headers on mobile';
 
     function reloadLatestAppVersion() {
       try {
@@ -16182,7 +16228,7 @@ create policy "Allow media delete" on storage.objects
         <div class="card-mist rounded-[28px] p-5 sm:p-6 space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h1 class="pg-h1 text-2xl sm:text-3xl font-extrabold">${pageIconTile('calendar', 'is-sub')}<span>${rangeLabel}</span></h1>
+              <h1 class="pg-h1 text-2xl sm:text-3xl font-extrabold"><span>${rangeLabel}</span></h1>
               <p class="text-[13px] font-medium text-[var(--text-muted)] mt-0.5">Pittsburgh · Eastern Time (EST)</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
