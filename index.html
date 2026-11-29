@@ -1392,6 +1392,22 @@
     .prev-older-cap { font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); margin: 0 4px 6px; }
     .prev-older-row { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: 14px; font-size: 14px; cursor: pointer; background: var(--glass-bg, rgba(255,255,255,0.7)); border: 1px solid var(--border-subtle, rgba(15,23,42,0.1)); }
     .prev-older-row + .prev-older-row { margin-top: 6px; }
+
+    .sc-foot { padding-top: 12px; border-top: 1px solid var(--border-subtle); display: grid; gap: 10px; }
+    .sc-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .sc-ghost, .sc-primary { min-height: 44px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+    .sc-ghost { background: var(--bg-elevated, rgba(1,1,1,0.04)); color: var(--text-main); border: 1px solid var(--border-subtle); }
+    .sc-primary { background: #D5FF5F; color: #010101; box-shadow: 0 2px 8px rgba(160,210,40,0.25); }
+    .sc-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .sc-pay { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 9999px; font-size: 12.5px; font-weight: 800; color: var(--text-muted); background: var(--bg-elevated, rgba(1,1,1,0.04)); }
+    .sc-pay-paid { color: #047857; background: rgba(16,185,129,0.14); }
+    html.dark .sc-pay-paid { color: #6EE7B7; }
+    .sc-pay-due { color: #78350F; background: rgba(251,191,36,0.25); cursor: pointer; }
+    html.dark .sc-pay-due { color: #FCD34D; }
+    .sc-pay-pend { color: #78350F; background: rgba(251,191,36,0.18); }
+    html.dark .sc-pay-pend { color: #FCD34D; }
+    .sc-edit { display: inline-flex; align-items: center; gap: 5px; padding: 6px 4px; font-size: 13px; font-weight: 800; color: var(--text-muted); cursor: pointer; }
+    .sc-edit:hover { color: var(--text-main); }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -5627,13 +5643,7 @@
                 ${metaBits ? `<span class="text-[13px] font-bold text-[var(--text-muted)] truncate">${esc(metaBits)}</span>` : ''}
                 ${s.recurrenceGroupId ? `<span title="Recurring standing slot" class="inline-flex items-center justify-center w-6 h-6 rounded-full surface-soft text-[var(--text-muted)]">${uiIcon('repeat', 'w-3 h-3')}</span>` : ''}
               </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                ${!isCanceled ? (unpaidInfo.total > 0
-                  ? `<button type="button" onclick="event.stopPropagation(); state.paymentFilterUnpaid=true; setTab('payments');" class="inline-flex items-center gap-0.5 px-2.5 py-1 rounded-full bg-amber-400/25 text-amber-900 dark:text-amber-300 text-xs font-extrabold cursor-pointer">${uiIcon('dollar', 'w-3 h-3')}${unpaidInfo.total} due</button>`
-                  : `<span class="px-2.5 py-1 rounded-full text-xs font-extrabold ${payBadgeCls}">${esc(payText)}</span>`
-                ) : ''}
-                <button type="button" onclick="event.stopPropagation(); openManageSessionModal('${s.id}')" title="Edit session" aria-label="Edit session" class="w-9 h-9 rounded-xl surface-soft flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] shrink-0 cursor-pointer">${uiIcon('edit', 'w-4 h-4')}</button>
-              </div>
+              ${isAttendanceFlag ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-400/20 text-amber-800 dark:text-amber-300 text-xs font-extrabold shrink-0">${uiIcon('alertTriangle', 'w-3 h-3')} ${esc(s.status)}</span>` : ''}
             </div>
 
             <!-- Main Row: Athlete-First Identity + Lesson Subtitle -->
@@ -5649,7 +5659,6 @@
                   ${s.location ? `<span class="inline-flex items-center gap-1 text-[13px] shrink-0">${uiIcon('pin', 'w-3.5 h-3.5')} ${esc(s.location)}</span>` : ''}
                 </div>
               </div>
-              ${isAttendanceFlag ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-400/20 text-amber-800 dark:text-amber-300 text-xs font-extrabold shrink-0">${uiIcon('alertTriangle', 'w-3 h-3')} ${esc(s.status)}</span>` : ''}
             </div>
 
             <!-- Coaching Cue Inset (Full Width, Up to 2 Readable Lines) -->
@@ -5673,16 +5682,24 @@
               </button>
             ` : ''}
 
-            <!-- Balanced Footer -->
-            ${!isCanceled ? (s.athleteId ? `
-              <div class="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
-                ${isGroupSes ? `<span class="text-[13px] font-bold text-[var(--text-muted)] inline-flex items-center gap-1.5">${uiIcon('users', 'w-3.5 h-3.5')} Group session</span>` : `<button type="button" onclick="event.stopPropagation(); openPreviousSessionsModal('${s.athleteId}', '${s.id}')" class="min-h-[38px] px-3.5 py-1.5 rounded-xl surface-soft text-[13px] font-bold cursor-pointer hover:border-[#010101] inline-flex items-center gap-1.5">${uiIcon('history', 'w-3.5 h-3.5')} Last Session</button>`}
-                <span class="inline-flex items-center gap-1.5 text-[14px] font-extrabold text-[#0B121B] dark:text-[#D5FF5F]">
-                  <span>Session Notes</span>
-                  ${uiIcon('chevronRight', 'w-4 h-4')}
-                </span>
+            <!-- Footer: actions, then payment + edit -->
+            ${!isCanceled ? `
+              <div class="sc-foot">
+                ${s.athleteId ? `
+                  <div class="sc-actions">
+                    ${isGroupSes
+                      ? `<span class="sc-ghost">${uiIcon('users', 'w-4 h-4')} Group session</span>`
+                      : `<button type="button" onclick="event.stopPropagation(); openPreviousSessionsModal('${s.athleteId}', '${s.id}')" class="sc-ghost">${uiIcon('history', 'w-4 h-4')} Last Session</button>`}
+                    <button type="button" onclick="event.stopPropagation(); openSessionRecapModal('${s.athleteId}', '${s.id}')" class="sc-primary">${uiIcon('note', 'w-4 h-4')} Session Notes</button>
+                  </div>` : ''}
+                <div class="sc-meta">
+                  ${unpaidInfo.total > 0
+                    ? `<button type="button" onclick="event.stopPropagation(); state.paymentFilterUnpaid=true; setTab('payments');" class="sc-pay sc-pay-due">${uiIcon('alertTriangle', 'w-3.5 h-3.5')} $${unpaidInfo.total} due <span class="opacity-70">· View</span></button>`
+                    : `<span class="sc-pay ${isPaid ? 'sc-pay-paid' : isPending ? 'sc-pay-pend' : ''}">${isPaid ? uiIcon('check', 'w-3.5 h-3.5') : uiIcon('dollar', 'w-3.5 h-3.5')} ${esc(payText)}</span>`}
+                  <button type="button" onclick="event.stopPropagation(); openManageSessionModal('${s.id}')" class="sc-edit" aria-label="Edit session">${uiIcon('edit', 'w-3.5 h-3.5')} Edit session</button>
+                </div>
               </div>
-            ` : '') : `
+            ` : `
               <div class="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
                 <span class="px-2.5 py-1.5 rounded-xl bg-red-500/15 text-red-600 dark:text-red-400 text-xs font-extrabold">Canceled</span>
                 <button type="button" onclick="event.stopPropagation(); openManageSessionModal('${s.id}')" class="px-3 py-2 rounded-xl surface-soft text-[13px] font-extrabold cursor-pointer">Restore / Delete</button>
@@ -12158,9 +12175,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.40.0';
+    const APP_VERSION = 'v3.40.1';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Last Session sheet matches the session notes page; Notes Started label removed';
+    const APP_RELEASE_NOTES = 'Cleaner session cards: actions, payment and edit at the bottom';
 
     function reloadLatestAppVersion() {
       try {
