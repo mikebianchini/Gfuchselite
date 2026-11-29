@@ -1651,6 +1651,33 @@
       .n7-strip { display: grid; grid-template-columns: 1.35fr repeat(7, minmax(0, 1fr)); overflow: visible; }
       .n7-tile { min-width: 0; }
     }
+
+    .home-hero-mob, .hm-search-wrap { display: none; }
+    @media (max-width: 1023px) {
+      .home-classic-header { display: none !important; }
+      .hm-search-wrap { display: block; margin-top: 12px !important; }
+      .home-hero-mob { display: block; position: relative; overflow: hidden; padding: 18px 16px 16px; border-radius: 26px; color: #fff;
+        background: radial-gradient(115% 95% at 100% 0%, rgba(213,255,95,0.20) 0%, rgba(213,255,95,0) 50%), radial-gradient(125% 100% at 0% 100%, rgba(122,182,224,0.42) 0%, rgba(122,182,224,0) 62%), linear-gradient(155deg, rgba(16,36,58,0.97) 0%, rgba(11,25,42,0.96) 55%, rgba(20,44,70,0.97) 100%);
+        border: 1px solid rgba(170,212,240,0.24); box-shadow: inset 0 1.5px 0 rgba(210,234,252,0.30), 0 16px 36px rgba(10,24,42,0.24); }
+      .home-hero-mob > *:not(.hm-mark) { position: relative; z-index: 1; }
+      .hm-mark { position: absolute; right: -36px; bottom: -40px; width: 190px; color: #D5FF5F; opacity: 0.07; transform: rotate(-10deg); pointer-events: none; }
+      .home-hero-mob .hh-date { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #D5FF5F; }
+      .hm-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+      .hm-title { margin-top: 4px; font-size: 27px; line-height: 1.1; font-weight: 800; letter-spacing: -0.03em; }
+      .hm-add { width: 42px; height: 42px; flex-shrink: 0; border-radius: 14px; display: grid; place-items: center; background: #D5FF5F; color: #010101; }
+      .hm-brief { margin-top: 8px; font-size: 14.5px; line-height: 1.5; color: rgba(226,236,246,0.88); }
+      .hm-brief strong, .hm-brief b { color: #fff; }
+      .hm-next { margin-top: 12px; width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 18px; text-align: left; background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.16); color: #fff; }
+      .hm-next-time { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .hm-next-time small { margin-left: 3px; font-size: 11px; font-weight: 800; color: #D5FF5F; }
+      .hm-next-cap { display: block; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(214,228,240,0.8); }
+      .hm-next-who { display: block; font-size: 15px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .hm-next-go { width: 30px; height: 30px; flex-shrink: 0; border-radius: 10px; display: grid; place-items: center; background: #D5FF5F; color: #010101; }
+      .hm-stats { margin-top: 10px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+      .hm-stat { display: flex; flex-direction: column; align-items: flex-start; padding: 8px 10px; border-radius: 14px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); color: #fff; text-align: left; }
+      .hm-stat b { font-size: 20px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+      .hm-stat span { font-size: 12px; font-weight: 700; color: rgba(214,228,240,0.85); white-space: nowrap; }
+    }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -6030,7 +6057,7 @@
         : next7DaysWithSessions.filter(d => d.iso === activeDayFilter);
 
       const isReordering = Boolean(state.homeReordering);
-      const sectionOrder = getHomeSectionOrder().filter(id => !(id === 'metrics' && isDesktopLayout() && !state.homeReordering));
+      const sectionOrder = getHomeSectionOrder().filter(id => !(id === 'metrics' && !state.homeReordering));
       const sectionMeta = {
         metrics: { label: 'At-a-Glance Metrics', sub: 'Today, Next 7 Days & Recent counters' },
         today: { label: 'Today’s Schedule', sub: `${todaySessions.length} session${todaySessions.length === 1 ? '' : 's'} today` },
@@ -6220,7 +6247,8 @@
       }).filter(Boolean).join(isReordering ? '' : '<hr class="section-divider" aria-hidden="true" />');
 
       const todaySummaryHtml = buildCoachTodaySummary(todaySessions, next7DaysWithSessions);
-      const heroHtml = renderHomeHeroDesktop(today, todaySessions, next7DaysWithSessions, todaySummaryHtml, totalNext7Count, recentWeekCount);
+      const heroHtml = renderHomeHeroDesktop(today, todaySessions, next7DaysWithSessions, todaySummaryHtml, totalNext7Count, recentWeekCount)
+        + (isReordering ? '' : renderHomeHeroMobile(today, todaySessions, next7DaysWithSessions, todaySummaryHtml, totalNext7Count, recentWeekCount));
 
       return `
         <div class="space-y-6 sm:space-y-10 pt-1">
@@ -6410,6 +6438,51 @@
       const h = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'America/New_York' })) % 24;
       return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
     }
+
+    function renderHomeHeroMobile(today, todaySessions, next7Days, summaryHtml, next7Count, recentCount) {
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const nowHm = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'America/New_York' });
+      const live = (x) => x && x.status !== 'Canceled';
+      let next = todaySessions.filter(live).find(x => parseTime12To24(x.time) >= nowHm) || null;
+      let nextDay = 'Today';
+      if (!next) { const d = next7Days.find(d => d.sessions.some(live)); if (d) { next = d.sessions.filter(live)[0]; nextDay = d.isTomorrow ? 'Tomorrow' : d.shortLabel; } }
+      const m = next ? String(next.time || '').match(/^(\d{1,2}:\d{2})\s*(AM|PM)?/i) : null;
+      const grp = next ? getSessionGroupInfo(next) : null;
+      const who = next ? (grp.isGroup ? grp.name : ((next.athletes && next.athletes[0]) || 'Open session')) : '';
+      const dateLabel = new Date(today.iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+      const q = (state.homeQuickSearch || '').replace(/"/g, '&quot;');
+      return `
+        <section class="home-hero-mob">
+          <svg class="hm-mark" viewBox="14 42 168 168" fill="none" aria-hidden="true"><polygon fill="currentColor" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="currentColor" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/></svg>
+          <div class="hm-top">
+            <div class="min-w-0">
+              <div class="hh-date">${esc(dateLabel)}</div>
+              <h1 class="hm-title">${homeGreeting()}, Gina</h1>
+            </div>
+            <button type="button" onclick="openAddSessionModal('${today.iso}')" class="hm-add" aria-label="Add session">${uiIcon('plus', 'w-5 h-5')}</button>
+          </div>
+          <p class="hm-brief">${summaryHtml}</p>
+          ${next ? `
+            <button type="button" onclick="${next.athleteId ? `openSessionRecapModal('${next.athleteId}', '${next.id}')` : `openManageSessionModal('${next.id}')`}" class="hm-next">
+              <span class="hm-next-time">${m ? esc(m[1]) : esc(next.time || '')}<small>${m ? esc((m[2] || '').toUpperCase()) : ''}</small></span>
+              <span class="min-w-0 flex-1"><span class="hm-next-cap">Next up · ${esc(nextDay)}</span><span class="hm-next-who">${esc(who)}</span></span>
+              <span class="hm-next-go">${uiIcon('chevronRight', 'w-4 h-4')}</span>
+            </button>` : ''}
+          <div class="hm-stats">
+            <button type="button" onclick="scheduleSelectDate('${today.iso}', 'day'); setTab('schedule');" class="hm-stat"><b>${todaySessions.filter(live).length}</b><span>Today</span></button>
+            <button type="button" onclick="state.schedule.view='week'; setTab('schedule');" class="hm-stat"><b>${next7Count}</b><span>Next 7 days</span></button>
+            <button type="button" onclick="(document.getElementById('home-recent-sessions'))?.scrollIntoView({ behavior: 'smooth', block: 'start' })" class="hm-stat"><b>${recentCount}</b><span>Past 7 days</span></button>
+          </div>
+        </section>
+        <div class="hm-search-wrap">
+          <div class="relative">
+            <svg class="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+            <input type="search" value="${q}" oninput="updateHomeQuickSearch(this.value)" placeholder="Search athletes &amp; notes" class="w-full pl-10 pr-4 py-3 rounded-2xl card-white text-[16px] font-medium" />
+          </div>
+          <div id="home-quick-search-results-m" class="${q.trim() ? '' : 'hidden'} mt-2 space-y-1.5">${q.trim() ? renderHomeQuickSearchResults() : ''}</div>
+        </div>`;
+    }
+
     function renderHomeHeroDesktop(today, todaySessions, next7Days, summaryHtml, next7Count, recentCount) {
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const nowHm = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'America/New_York' });
@@ -6499,15 +6572,12 @@
 
     function updateHomeQuickSearch(val) {
       state.homeQuickSearch = val;
-      const box = document.getElementById('home-quick-search-results');
-      if (!box) return;
-      if (!val.trim()) {
-        box.classList.add('hidden');
-        box.innerHTML = '';
-      } else {
-        box.classList.remove('hidden');
-        box.innerHTML = renderHomeQuickSearchResults();
-      }
+      ['home-quick-search-results', 'home-quick-search-results-m'].forEach(id => {
+        const box = document.getElementById(id);
+        if (!box) return;
+        if (!val.trim()) { box.classList.add('hidden'); box.innerHTML = ''; }
+        else { box.classList.remove('hidden'); box.innerHTML = renderHomeQuickSearchResults(); }
+      });
     }
 
     const HOME_SECTION_DEFAULTS = ['today', 'recent', 'next7', 'metrics'];
@@ -12740,10 +12810,19 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.46.4';
+    const APP_VERSION = 'v3.47.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T02:40:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T02:50:00-05:00';
     const APP_CHANGELOG = [
+      {
+        "version": "v3.47.0",
+        "date": "2026-11-29",
+        "title": "New iPhone Home header",
+        "items": [
+          "Navy header with greeting, briefing, Next up and quick stats",
+          "Quick + to add a session; search sits right under the header"
+        ]
+      },
       {
         "version": "v3.46.1 – v3.46.3",
         "date": "2026-11-29",
@@ -12928,7 +13007,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Sessions count column on the athlete roster';
+    const APP_RELEASE_NOTES = 'New iPhone Home header to match desktop';
 
     function reloadLatestAppVersion() {
       try {
