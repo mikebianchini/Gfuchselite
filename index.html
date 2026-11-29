@@ -1310,6 +1310,19 @@
     .upd-chip::before { content: ""; width: 6px; height: 6px; border-radius: 9999px; background: #010101; }
     .flex .upd-chip { margin-left: 4px; }
     .rn-head .upd-chip { margin-left: auto; }
+
+    .ss-card { padding: 14px; border-radius: 20px; background: linear-gradient(135deg, rgba(213,255,95,0.22), rgba(213,255,95,0.05)), var(--glass-bg); border: 1px solid rgba(160,210,40,0.40); box-shadow: var(--glass-specular); margin-bottom: 14px; }
+    .ss-stats { display: grid; gap: 8px; margin-top: 12px; }
+    .ss-stat { padding: 11px 4px; border-radius: 14px; background: #010101; text-align: center; }
+    .ss-stat b { display: block; font-size: 22px; line-height: 1; font-weight: 800; color: #D5FF5F; letter-spacing: -0.02em; }
+    .ss-stat span { display: block; margin-top: 5px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255,255,255,0.75); }
+    .ss-rows { margin-top: 12px; display: grid; gap: 9px; }
+    .ss-row { display: flex; align-items: flex-start; gap: 10px; }
+    .ss-ic { width: 28px; height: 28px; flex-shrink: 0; border-radius: 9px; display: grid; place-items: center; background: #010101; color: #D5FF5F; margin-top: 1px; }
+    .ss-ic svg { width: 14px; height: 14px; }
+    .ss-stat span { letter-spacing: 0.03em; }
+    .ss-label { display: block; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+    .ss-row p { margin: 1px 0 0; font-size: 14.5px; font-weight: 700; color: var(--text-main); line-height: 1.35; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -1470,6 +1483,7 @@
       pin: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-6-5.3-6-10a6 6 0 1112 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2"/>',
       globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>',
       link: '<path stroke-linecap="round" stroke-linejoin="round" d="M10 13a5 5 0 007.07 0l2.12-2.12a5 5 0 00-7.07-7.07L10.5 5.4M14 11a5 5 0 00-7.07 0l-2.12 2.12a5 5 0 007.07 7.07l1.62-1.62"/>',
+      list: '<path stroke-linecap="round" d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
       softball: '<circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M8.5 5.5c2 2.5 2 10.5 0 13M15.5 5.5c-2 2.5-2 10.5 0 13"/>',
       calendar: '<rect x="3" y="4" width="18" height="17" rx="2.5"/><path stroke-linecap="round" d="M8 2v4m8-4v4M3 9h18"/>',
       clock: '<circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2"/>',
@@ -3404,6 +3418,7 @@
                       ${r.tags.map(t => `<span class="px-2.5 py-0.5 rounded-full surface-soft text-xs font-extrabold">${t}</span>`).join('')}
                     </div>
                   </div>
+                  ${renderSessionSummaryHtml(r)}
                   ${renderRecapTemplateBody(r)}
                 </div>
               </div>
@@ -9096,7 +9111,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
 
           <section class="mt-6">
             <div class="ad-caption"><span>Session Notes</span></div>
-            <div class="sn-body sn-sectioned">${renderRecapTemplateBody(r, true, { stationClips: true })}</div>
+            <div class="sn-body sn-sectioned">${renderSessionSummaryHtml(r)}${renderRecapTemplateBody(r, true, { stationClips: true })}</div>
           </section>
 
           ${(newer || older) ? `<nav class="sn-nav-wrap" aria-label="Other session notes">${navCard(newer, 'newer')}${navCard(older, 'older')}</nav>
@@ -9180,6 +9195,38 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         };
       }
       return r;
+    }
+
+
+    function renderSessionSummaryHtml(rawRecap) {
+      if (!rawRecap) return '';
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const r = normalizeRecapForDisplay(rawRecap);
+      const lines = (t) => String(t || '').split('\n').map(x => x.trim().replace(/^[•\-*]\s*/, '')).filter(Boolean);
+      const clips = sessionNoteClips(rawRecap);
+      const st = [['tee', 'Tee', r.tee], ['ft', 'Front Toss', r.ft], ['machine', 'Machine', r.machine]].filter(([k, , t]) => t || clips.some(c => c.station === k));
+      const drills = st.reduce((n, [, , t]) => n + lines(t).length, 0);
+      const ses = rawRecap.sessionId ? (state.sessions || []).find(x => x.id === rawRecap.sessionId) : null;
+      const mins = (String((ses && ses.duration) || '').match(/\d+/) || [])[0];
+      const stats = [
+        mins ? [mins, 'Minutes'] : null,
+        st.length ? [st.length, st.length === 1 ? 'Station' : 'Stations'] : null,
+        drills ? [drills, drills === 1 ? 'Drill' : 'Drills'] : null,
+        clips.length ? [clips.length, clips.length === 1 ? 'Clip' : 'Clips'] : null
+      ].filter(Boolean);
+      const hw = lines(r.homework);
+      const rows = [
+        r.focus ? ['target', 'Focus', lines(r.focus)[0]] : null,
+        st.length ? ['softball', 'Worked on', st.map(([, l]) => l).join(' · ')] : null,
+        hw.length ? ['clipboard', 'Homework', hw[0]] : null
+      ].filter(Boolean);
+      if (!stats.length && !rows.length) return '';
+      return `
+        <div class="ss-card">
+          <div class="rn-head"><span class="rn-badge" aria-hidden="true">${uiIcon('list', 'w-[15px] h-[15px]')}</span><span>Session Summary</span></div>
+          ${stats.length ? `<div class="ss-stats" style="grid-template-columns: repeat(${stats.length}, minmax(0, 1fr))">${stats.map(([n, l]) => `<div class="ss-stat"><b>${esc(n)}</b><span>${esc(l)}</span></div>`).join('')}</div>` : ''}
+          ${rows.length ? `<div class="ss-rows">${rows.map(([ic, l, t]) => `<div class="ss-row"><span class="ss-ic">${uiIcon(ic, 'w-[14px] h-[14px]')}</span><div><span class="ss-label">${esc(l)}</span><p>${esc(t)}</p></div></div>`).join('')}</div>` : ''}
+        </div>`;
     }
 
     function renderRecapTemplateBody(rawRecap, compact = false, opts = {}) {
@@ -10706,6 +10753,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             <div class="flex flex-wrap gap-1.5">
               ${(r.tags || []).map(t => `<span class="px-2.5 py-0.5 rounded-full surface-soft text-xs font-extrabold">${t}</span>`).join('')}
             </div>
+            ${renderSessionSummaryHtml(r)}
             ${renderRecapTemplateBody(r)}
             <div class="grid grid-cols-3 gap-2 pt-1">
               <label class="py-2.5 rounded-2xl surface-soft text-[13px] font-extrabold cursor-pointer text-center">+ Video<input type="file" accept="video/*,image/*" multiple onchange="attachVideosToRecap('${r.id}', this).then(() => openRecapViewerModal('${r.id}', 0))" class="hidden" /></label>
@@ -11878,9 +11926,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.35.2';
+    const APP_VERSION = 'v3.36.0';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Publish buttons say Re-publish for notes that were published before';
+    const APP_RELEASE_NOTES = 'Session Summary card on athlete recaps (minutes, stations, drills, clips, focus, homework)';
 
     function reloadLatestAppVersion() {
       try {
