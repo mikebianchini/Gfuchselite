@@ -5115,6 +5115,19 @@
       return state.sessionRecaps.some(r => r.athleteId === athId && r.isDraft && Boolean((r.warmup || r.focus || r.tee || r.ft || r.machine || r.sessionNotes || r.privateCoachNote || '').trim()));
     }
 
+
+    // Group sessions are labeled "Group" — never by the first player's name
+    function getSessionGroupInfo(sessionOrId) {
+      const ses = typeof sessionOrId === 'string' ? state.sessions.find(x => x.id === sessionOrId) : sessionOrId;
+      if (!ses) return { isGroup: false, count: 0, names: [] };
+      const ids = Array.isArray(ses.athleteIds) ? ses.athleteIds.filter(Boolean) : [];
+      const names = ids.length
+        ? ids.map(id => (state.athletes.find(a => a.id === id) || {}).name).filter(Boolean)
+        : (Array.isArray(ses.athletes) ? ses.athletes.filter(Boolean) : []);
+      const count = Math.max(ids.length, names.length);
+      return { isGroup: count > 1 || /group|clinic|team/i.test(String(ses.type || '')) && count > 1, count, names };
+    }
+
     function renderCoachSessionRow(s, showDate = false) {
       const lessonLabel = s.lessonTitle || s.focus || 'Training Session';
       const customFocus = s.lessonTitle && s.focus && s.focus !== s.lessonTitle ? s.focus : '';
@@ -5124,8 +5137,10 @@
         : `Open Session (0/${s.spotsMax || 1} spots)`;
       const isCanceled = s.status === 'Canceled';
       const isAttendanceFlag = s.status === 'No-Show' || s.status === 'Late Cancel';
-      const primaryAth = s.athleteId ? state.athletes.find(a => a.id === s.athleteId) : null;
-      const initials = primaryAth?.initials || (hasAthletes
+      const groupInfo = getSessionGroupInfo(s);
+      const isGroupSes = groupInfo.isGroup;
+      const primaryAth = s.athleteId && !isGroupSes ? state.athletes.find(a => a.id === s.athleteId) : null;
+      const initials = isGroupSes ? '' : primaryAth?.initials || (hasAthletes
         ? String(s.athletes[0]).trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase()
         : '');
       const lastInfo = primaryAth ? getAthleteLastSeenInfo(primaryAth.id) : null;
@@ -5180,10 +5195,11 @@
             <!-- Main Row: Athlete-First Identity + Lesson Subtitle -->
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-11 h-11 rounded-2xl ${hasAthletes ? 'bg-[#010101] text-[#D5FF5F]' : 'surface-soft text-[var(--text-muted)]'} font-extrabold text-sm flex items-center justify-center shrink-0 shadow-sm ${isCanceled ? 'grayscale' : ''}">
-                ${initials ? esc(initials) : uiIcon('softball', 'w-5 h-5')}
+                ${isGroupSes ? uiIcon('users', 'w-5 h-5') : (initials ? esc(initials) : uiIcon('softball', 'w-5 h-5'))}
               </div>
               <div class="min-w-0 flex-1">
-                <div class="text-[18px] font-extrabold tracking-tight leading-snug text-[var(--text-main)] truncate ${isCanceled ? 'line-through' : ''}">${esc(athDisplay)}</div>
+                <div class="text-[18px] font-extrabold tracking-tight leading-snug text-[var(--text-main)] truncate ${isCanceled ? 'line-through' : ''}">${isGroupSes ? `Group <span class="text-[15px] font-bold text-[var(--text-muted)]">· ${groupInfo.count} athletes</span>` : esc(athDisplay)}</div>
+                ${isGroupSes ? `<div class="text-[13.5px] font-semibold text-[var(--text-muted)] truncate">${esc(groupInfo.names.join(', '))}</div>` : ''}
                 <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[14px] font-medium text-[var(--text-muted)]">
                   <span class="truncate">${esc(lessonLabel)}${customFocus ? ` — ${esc(customFocus)}` : ''}</span>
                   ${s.location ? `<span class="inline-flex items-center gap-1 text-[13px] shrink-0">${uiIcon('pin', 'w-3.5 h-3.5')} ${esc(s.location)}</span>` : ''}
@@ -5216,7 +5232,7 @@
             <!-- Balanced Footer -->
             ${!isCanceled ? (s.athleteId ? `
               <div class="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
-                <button type="button" onclick="event.stopPropagation(); openPreviousSessionsModal('${s.athleteId}', '${s.id}')" class="min-h-[38px] px-3.5 py-1.5 rounded-xl surface-soft text-[13px] font-bold cursor-pointer hover:border-[#010101] inline-flex items-center gap-1.5">${uiIcon('history', 'w-3.5 h-3.5')} Last Session</button>
+                ${isGroupSes ? `<span class="text-[13px] font-bold text-[var(--text-muted)] inline-flex items-center gap-1.5">${uiIcon('users', 'w-3.5 h-3.5')} Group session</span>` : `<button type="button" onclick="event.stopPropagation(); openPreviousSessionsModal('${s.athleteId}', '${s.id}')" class="min-h-[38px] px-3.5 py-1.5 rounded-xl surface-soft text-[13px] font-bold cursor-pointer hover:border-[#010101] inline-flex items-center gap-1.5">${uiIcon('history', 'w-3.5 h-3.5')} Last Session</button>`}
                 <span class="inline-flex items-center gap-1.5 text-[14px] font-extrabold text-[#0B121B] dark:text-[#D5FF5F]">
                   ${noteStarted ? '<span class="w-2 h-2 rounded-full bg-[#9ED11E] shrink-0"></span><span>Notes Started</span>' : '<span>Session Notes</span>'}
                   ${uiIcon('chevronRight', 'w-4 h-4')}
@@ -8308,7 +8324,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       thread.messages.push({
         from: 'coach',
         time: 'Just now',
-        text: `Session Notes for ${ath.name.split(' ')[0]}:\n${formatRecapPlainText(r)}${clipCount ? `\n${clipCount} video clip${clipCount === 1 ? '' : 's'} on ${ath.name.split(' ')[0]}’s page` : ''}`
+        text: `${r.sessionId && getSessionGroupInfo(r.sessionId).isGroup ? 'Group Session Notes' : `Session Notes for ${ath.name.split(' ')[0]}`}:\n${formatRecapPlainText(r)}${clipCount ? `\n${clipCount} video clip${clipCount === 1 ? '' : 's'} on ${ath.name.split(' ')[0]}’s page` : ''}`
       });
       thread._modifiedAt = Date.now();
       r.sentTo = `${parentKey} (App message)`;
@@ -8347,16 +8363,17 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     // =========================================================================
     function getSessionNoteShareInfo(r) {
       const ath = state.athletes.find(a => a.id === r.athleteId) || {};
-      const first = String(ath.name || 'Athlete').split(' ')[0];
+      const grp = r.sessionId ? getSessionGroupInfo(r.sessionId) : { isGroup: false };
+      const first = grp.isGroup ? 'Group' : String(ath.name || 'Athlete').split(' ')[0];
       const parentName = ath.parentName || '';
       const parentFirst = parentName ? parentName.split(' ')[0] : '';
       const when = (sessionNoteDateParts(r)?.long) || r.date || 'today';
-      const text = `Session Notes for ${first} — ${when}\n\n${formatRecapPlainText(r)}`;
+      const text = `${grp.isGroup ? 'Group Session Notes' : `Session Notes for ${first}`} — ${when}\n\n${formatRecapPlainText(r)}`;
       return {
         ath, first, parentName, parentFirst,
         phone: String(ath.parentPhone || ath.playerPhone || '').replace(/[^\d+]/g, ''),
         email: ath.parentEmail || ath.playerEmail || '',
-        subject: `Session Notes — ${first} — ${when}`,
+        subject: grp.isGroup ? `Group Session Notes — ${when}` : `Session Notes — ${first} — ${when}`,
         text
       };
     }
@@ -8576,7 +8593,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           </div>
 
           <header class="sn-header">
-            <div class="sn-eyebrow">${esc(sel.name)} · ${r.isDraft ? 'Draft' : 'Published Note'}</div>
+            <div class="sn-eyebrow">${r.sessionId && getSessionGroupInfo(r.sessionId).isGroup ? `Group · ${getSessionGroupInfo(r.sessionId).count} athletes` : esc(sel.name)} · ${r.isDraft ? 'Draft' : 'Published Note'}</div>
             <h1 class="sn-title">${dp ? esc(dp.long) : esc(r.date || (r.isDraft ? 'Draft note' : 'Session note'))}</h1>
             <div class="sn-subtitle">${esc(title)}</div>
             <div class="ad-pills justify-start mt-3">
@@ -9655,10 +9672,10 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <!-- Athlete & Session Studio Header -->
           <div class="card-mist rounded-[28px] p-5 sm:p-6 space-y-4">
             <div class="flex items-center gap-3.5 min-w-0">
-              <div class="w-12 h-12 rounded-2xl bg-[#010101] text-[#D5FF5F] font-extrabold text-[15px] flex items-center justify-center shrink-0">${ath.initials}</div>
+              <div class="w-12 h-12 rounded-2xl bg-[#010101] text-[#D5FF5F] font-extrabold text-[15px] flex items-center justify-center shrink-0">${groupAthletes.length > 1 ? uiIcon('users', 'w-5 h-5') : ath.initials}</div>
               <div class="min-w-0 flex-1">
                 <div class="text-[13px] font-bold text-[#4E6075] dark:text-[#9AC0D6]">Session Notes Studio</div>
-                <h1 class="text-[22px] sm:text-2xl font-extrabold tracking-tight truncate">${ath.name} ${ath.ageGroup ? `<span class="text-[15px] font-bold text-[var(--text-muted)]">(${ath.ageGroup})</span>` : ''}</h1>
+                <h1 class="text-[22px] sm:text-2xl font-extrabold tracking-tight truncate">${groupAthletes.length > 1 ? `Group <span class="text-[15px] font-bold text-[var(--text-muted)]">(${groupAthletes.length} athletes)</span>` : `${ath.name} ${ath.ageGroup ? `<span class="text-[15px] font-bold text-[var(--text-muted)]">(${ath.ageGroup})</span>` : ''}`}</h1>
               </div>
             </div>
 
@@ -9922,12 +9939,12 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             </div>
             <button type="submit" class="w-full py-4 min-h-[54px] rounded-2xl bg-[#D5FF5F] text-[#010101] text-[16px] font-extrabold cursor-pointer shadow-lg hover:brightness-95 transition inline-flex items-center justify-center gap-2">
               ${uiIcon('send', 'w-4 h-4')}
-              <span>${groupAthletes.length > 1 ? `Publish Group Recap (${groupAthletes.length} Athletes)` : `Publish to ${ath.name.split(' ')[0]}`}</span>
+              <span>${groupAthletes.length > 1 ? `Publish Group Notes (${groupAthletes.length} Athletes)` : `Publish to ${ath.name.split(' ')[0]}`}</span>
             </button>
             <button type="button" onclick="saveRecapAsDraftAndClose()" class="w-full py-3.5 min-h-[48px] rounded-2xl card-white text-[15px] font-extrabold text-[var(--text-main)] cursor-pointer hover:border-[#010101] transition inline-flex items-center justify-center gap-2">
               ${uiIcon('lock', 'w-4 h-4')}<span>Save as Draft</span>
             </button>
-            <p class="text-[13px] font-semibold text-[var(--text-muted)] text-center leading-snug">Drafts stay hidden from ${escHtml(ath.name.split(' ')[0])} until you publish. After publishing you’ll pick how to share it — nothing is sent automatically.</p>
+            <p class="text-[13px] font-semibold text-[var(--text-muted)] text-center leading-snug">Drafts stay hidden from ${groupAthletes.length > 1 ? 'the group' : escHtml(ath.name.split(' ')[0])} until you publish. After publishing you’ll pick how to share it — nothing is sent automatically.</p>
             ${nextTodayAth && nextTodaySes ? `
               <button type="button" onclick="openNextTodayRecap('${nextTodayAth.id}', '${nextTodaySes.id}')" class="w-full py-3.5 min-h-[48px] rounded-2xl card-white text-[15px] font-extrabold text-[var(--text-main)] cursor-pointer hover:border-[#010101] transition inline-flex items-center justify-center gap-2">
                 <span>Save Draft &amp; Jump to Next: ${escHtml(nextTodayAth.name)}${nextTodaySes.time ? ` (${escHtml(nextTodaySes.time)})` : ''} →</span>
@@ -11349,9 +11366,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.32.0';
+    const APP_VERSION = 'v3.32.1';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Athlete roster: saved, named filters with live counts (replaces age group chips)';
+    const APP_RELEASE_NOTES = 'Group sessions & notes are labeled Group instead of the first player';
 
     function reloadLatestAppVersion() {
       try {
