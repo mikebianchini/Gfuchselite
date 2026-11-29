@@ -8678,8 +8678,22 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const ath = state.athletes.find(a => a.id === r.athleteId) || {};
       const grp = r.sessionId ? getSessionGroupInfo(r.sessionId) : { isGroup: false };
       const n = normalizeRecapForDisplay(r);
+      const ses = r.sessionId ? state.sessions.find(x => x.id === r.sessionId) : null;
+      let session = null;
+      if (ses) {
+        const d = ses.dateIso ? new Date(ses.dateIso + 'T12:00:00') : null;
+        session = {
+          date: d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : (ses.day || ''),
+          time: ses.time ? formatSessionTimeRange(ses.time, ses.duration) : '',
+          duration: ses.durationMin ? `${ses.durationMin} min` : (ses.duration || ''),
+          location: ses.location || '',
+          type: grp.isGroup ? (grp.custom ? `${grp.name} · Group` : 'Small Group') : (ses.type || ''),
+          title: ses.lessonTitle || ses.focus || ''
+        };
+      }
       return {
-        v: 1,
+        v: 2,
+        session,
         who: grp.isGroup ? grp.name : (String(ath.firstName || ath.name || 'Athlete').split(' ')[0]),
         dateLong: (sessionNoteDateParts(r)?.long) || r.date || '',
         sessionTitle: r.sessionTitle || '',
@@ -8702,6 +8716,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const body = JSON.stringify(buildNoteShareSnapshot(r));
       const res = await fetch(`${MEDIA_WORKER_URL}/share/${r.shareToken}.json`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body });
       if (!res.ok) throw new Error('share upload ' + res.status);
+      r.shareV = 2;
     }
     function refreshNoteShareSnapshot(r) {
       if (r && r.shareToken && !r.isDraft) uploadNoteShareSnapshot(r).catch(() => {});
@@ -10079,11 +10094,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             <div class="flex items-center gap-3 min-w-0">
               ${sectionBadge('target')}
               <div class="min-w-0">
-                <label for="recap-focus-input" class="section-heading block">Player Notes and Focus *</label>
+                <label for="recap-focus-input" class="section-heading block">Player Notes and Focus</label>
                 <p class="section-sub">What’s new with the player and what they want to work on</p>
               </div>
             </div>
-            <textarea id="recap-focus-input" name="focus" rows="3" class="w-full px-4 py-3.5 rounded-2xl surface-soft text-[16px] leading-relaxed resize-none" placeholder="e.g., Playing in 14U tourney this weekend • Wants to work on inside pitch timing…" required>${d.focus || ''}</textarea>
+            <textarea id="recap-focus-input" name="focus" rows="3" class="w-full px-4 py-3.5 rounded-2xl surface-soft text-[16px] leading-relaxed resize-none" placeholder="e.g., Playing in 14U tourney this weekend • Wants to work on inside pitch timing…">${d.focus || ''}</textarea>
           </div>
 
           <!-- 3. What We Worked On: Tee | Front Toss | Machine -->
@@ -10283,6 +10298,10 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const machine = (f.machine?.value || '').trim();
       const sessionNotes = (f.sessionNotes?.value || '').trim();
       const privateCoachNote = (f.privateCoachNote?.value || '').trim();
+      if (!warmup && !baseFocus && !tee && !ft && !machine && !sessionNotes && !_recapDraftClips.length) {
+        showToast('Add a note, drill or clip before publishing — or Save as Draft');
+        return;
+      }
       const homework = (f.homework?.value || '').trim() || GINA_HOMEWORK_DEFAULT;
       const sendNow = false; // Publishing never messages the family — share options appear after publishing
       _lastPublishedRecapId = null;
@@ -11681,9 +11700,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.34.2';
+    const APP_VERSION = 'v3.34.3';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Remove saved group names & custom drills (Settings, notes editor, rename sheet); custom drills now save & sync';
+    const APP_RELEASE_NOTES = 'Focus is optional in drafts; private note links show session date, time, length & location';
 
     function reloadLatestAppVersion() {
       try {
@@ -13514,6 +13533,14 @@ create policy "Allow media delete" on storage.objects
     loadLocalState();
     render(false);
     initSupabaseSync();
+    // Bring existing private note links up to the latest snapshot format (adds session details)
+    setTimeout(() => {
+      try {
+        const stale = (state.sessionRecaps || []).filter(r => r && r.shareToken && !r.isDraft && r.shareV !== 2);
+        stale.forEach(r => refreshNoteShareSnapshot(r));
+        if (stale.length) setTimeout(() => { if (typeof saveLocalState === 'function') saveLocalState(); }, 4000);
+      } catch (_) {}
+    }, 6000);
 
     // =========================================================================
     // NATIVE-FEELING LIQUID GLASS PULL-TO-REFRESH
