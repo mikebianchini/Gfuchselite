@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer" />
   <meta name="theme-color" content="#DDE6EA" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#0B0F14" media="(prefers-color-scheme: dark)" />
-  <title>Session Notes — Gina Fuchs Elite Fastpitch</title>
+  <title>Session Recap — Gina Fuchs Elite Fastpitch</title>
   <link rel="icon" href="favicon.ico" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -66,6 +66,10 @@
     .infos { margin-top: 14px; padding: 12px 14px; border-radius: 16px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); display: grid; gap: 8px; }
     .info { display: flex; align-items: center; gap: 10px; font-size: 14.5px; font-weight: 600; color: rgba(255,255,255,0.94); }
     .info svg { width: 17px; height: 17px; flex-shrink: 0; color: var(--volt); }
+    .when { margin-top: 8px; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 10px; border-radius: 9999px; background: rgba(213,255,95,0.16); border: 1px solid rgba(213,255,95,0.35); font-size: 15px; font-weight: 800; color: #fff; }
+    .when svg { width: 17px; height: 17px; color: var(--volt); }
+    .when em { font-style: normal; font-weight: 700; color: rgba(214,228,240,0.85); }
+    .when em::before { content: "· "; }
     .pills { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px; }
     .pill { padding: 5px 11px; border-radius: 9999px; font-size: 12.5px; font-weight: 700; background: rgba(255,255,255,0.12); color: #fff; border: 1px solid rgba(255,255,255,0.18); }
     .pill.volt { background: var(--volt); color: var(--ink); border-color: transparent; }
@@ -81,10 +85,17 @@
     ul { margin: 0; padding-left: 18px; }
     li::marker { color: #7FA21A; }
     @media (prefers-color-scheme: dark) { li::marker { color: var(--volt); } }
-    .stations { display: grid; gap: 10px; }
-    @media (min-width: 560px) { .stations.n2 { grid-template-columns: 1fr 1fr; } .stations.n3 { grid-template-columns: 1fr 1fr 1fr; } }
-    .station { padding: 12px 13px; border-radius: 16px; background: var(--inset); min-width: 0; }
-    .station b { display: block; font-size: 13.5px; font-weight: 800; margin-bottom: 4px; }
+    .stations { display: flex; flex-direction: column; gap: 10px; }
+    .station { padding: 12px 12px 12px 14px; border-radius: 18px; background: var(--inset); min-width: 0; }
+    .st-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .st-chip { display: inline-flex; align-items: center; padding: 5px 11px; border-radius: 9999px; background: var(--ink); color: var(--volt); font-size: 12px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; }
+    @media (prefers-color-scheme: dark) { .st-chip { background: var(--volt); color: var(--ink); } }
+    .st-meta { font-size: 12.5px; font-weight: 700; color: var(--soft); }
+    .drills { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+    .drills li { display: flex; align-items: flex-start; gap: 10px; padding: 7px 2px; font-size: 15px; font-weight: 600; line-height: 1.4; }
+    .drills li + li { border-top: 1px solid var(--line); }
+    .drills .num { flex-shrink: 0; width: 22px; height: 22px; margin-top: 0; border-radius: 7px; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: rgba(213,255,95,0.55); color: var(--ink); }
+    @media (prefers-color-scheme: dark) { .drills .num { background: rgba(213,255,95,0.18); color: var(--volt); } }
     .clips { display: flex; gap: 8px; overflow-x: auto; padding-top: 10px; scroll-snap-type: x mandatory; scrollbar-width: none; }
     .clips::-webkit-scrollbar { display: none; }
     .clip { flex: 0 0 auto; width: 78%; max-width: 320px; border-radius: 16px; overflow: hidden; background: #000; scroll-snap-align: start; box-shadow: 0 8px 22px rgba(15,23,42,0.16); }
@@ -136,12 +147,12 @@
               <polygon points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/>
             </g>
       </svg>
-      <span class="tag">Session Notes</span>
+      <span class="tag">Session Recap</span>
     </div>
   </div>
 
   <main>
-    <div id="note"><div class="state glass">Loading session notes…</div></div>
+    <div id="note"><div class="state glass">Loading session recap…</div></div>
   </main>
   <footer>
     <div class="mark"><i></i>GINA FUCHS ELITE FASTPITCH</div>
@@ -182,16 +193,16 @@
       const general = clips.filter(c => !['tee', 'ft', 'machine'].includes(c.station));
       const st = [['tee', 'Tee', n.tee], ['ft', 'Front Toss', n.ft], ['machine', 'Machine', n.machine]].filter(([k, , t]) => t || at(k).length);
       const hw = lines(n.homework);
-      document.title = `${n.who || 'Session'} — Session Notes · Gina Fuchs Elite`;
+      document.title = `${n.who || 'Session'} — Session Recap · Gina Fuchs Elite`;
       document.getElementById('note').innerHTML = `
         <header class="hero">
-          <div class="eyebrow">Lesson Recap</div>
+          <div class="eyebrow">Session Recap</div>
           <h1>${esc(n.dateLong || n.date || 'Session')}</h1>
+          ${n.session && n.session.time ? `<div class="when"><svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">${ICONS.clock}</svg><span>${esc(n.session.time)}</span>${n.session.duration && !String(n.session.time).includes(n.session.duration) ? `<em>${esc(n.session.duration)}</em>` : ''}</div>` : ''}
           <div class="who">${esc(n.who || 'Athlete')}</div>
           ${n.sessionTitle ? `<div class="sub">${esc(n.sessionTitle)}</div>` : ''}
-          ${n.session ? `<div class="infos">
+          ${n.session && (n.session.location || n.session.type || (n.session.date && !String(n.session.date).startsWith(n.dateLong || '~'))) ? `<div class="infos">
             ${n.dateLong && String(n.session.date || '').startsWith(n.dateLong) ? '' : infoRow('calendar', n.session.date)}
-            ${infoRow('clock', [n.session.time, n.session.duration && !String(n.session.time).includes(n.session.duration) ? n.session.duration : ''].filter(Boolean).join(' · '))}
             ${infoRow('pin', n.session.location)}
             ${infoRow('users', n.session.type)}
           </div>` : ''}
@@ -200,7 +211,16 @@
         ${general.length ? `<section class="card glass"><div class="head">${icon('video')}Session Clips</div>${clipHtml(general)}</section>` : ''}
         ${n.warmup ? `<section class="card glass"><div class="head">${icon('flame')}${esc(n.warmupTitle || 'Warm Up Routine')}</div><p>${esc(n.warmup)}</p></section>` : ''}
         ${n.focus ? `<section class="card glass"><div class="head">${icon('target')}What’s New / Focus for Lesson</div><p>${esc(n.focus)}</p></section>` : ''}
-        ${st.length ? `<section class="card glass"><div class="head">${icon('ball')}What We Did Today</div><div class="stations n${st.length}">${st.map(([k, label, t]) => `<div class="station"><b>${label}</b>${t ? bullets(t) : ''}${clipHtml(at(k))}</div>`).join('')}</div></section>` : ''}
+        ${st.length ? `<section class="card glass"><div class="head">${icon('ball')}What We Did Today</div><div class="stations">${st.map(([k, label, t]) => {
+          const drills = lines(t);
+          const clipsHere = at(k);
+          const meta = [drills.length ? `${drills.length} drill${drills.length === 1 ? '' : 's'}` : '', clipsHere.length ? `${clipsHere.length} clip${clipsHere.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
+          return `<div class="station">
+            <div class="st-head"><span class="st-chip">${label}</span>${meta ? `<span class="st-meta">${meta}</span>` : ''}</div>
+            ${drills.length ? `<ol class="drills">${drills.map((d, i) => `<li><span class="num">${i + 1}</span><span>${esc(d)}</span></li>`).join('')}</ol>` : ''}
+            ${clipHtml(clipsHere)}
+          </div>`;
+        }).join('')}</div></section>` : ''}
         ${hw.length ? `<section class="card glass hw"><div class="head">${icon('clip')}Homework</div><p><b>${esc(hw[0])}</b></p>${hw.length > 1 ? bullets(hw.slice(1).join('\n')) : ''}</section>` : ''}
         ${n.sessionNotes ? `<section class="card glass"><div class="head">${icon('note')}Session Notes</div><p>${esc(n.sessionNotes)}</p></section>` : ''}
       `;
