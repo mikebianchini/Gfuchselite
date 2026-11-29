@@ -1297,6 +1297,8 @@
 
     /* Note page: drill stations stack in one column on every screen size */
     .sn-sectioned .grid { grid-template-columns: minmax(0, 1fr) !important; }
+
+    .sm-edit { width: 36px; height: 36px; flex-shrink: 0; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-main); background: rgba(120,120,128,0.12); cursor: pointer; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -4431,38 +4433,80 @@
 
     // ---- Manage saved group names & custom drills ----
     const SAVED_DRILL_STATIONS = [['warmup', 'Warm Up'], ['tee', 'Tee'], ['ft', 'Front Toss'], ['machine', 'Machine'], ['homework', 'Homework']];
-    function openSavedNamesManager(focus = '') {
+    function savedRowHtml(label, actions) {
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      const groups = getSavedGroupNames();
-      const row = (label, onRemove) => `
-        <div class="sm-row"><span class="min-w-0 truncate text-[15px] font-semibold">${esc(label)}</span>
-          <button type="button" onclick="${onRemove}" class="sm-remove" aria-label="Remove ${esc(label)}">${uiIcon('trash', 'w-4 h-4')}</button></div>`;
-      const section = (id, title, rows, empty) => `
-        <section id="sm-${id}">
-          <div class="ps-caption">${title}</div>
-          <div class="ps-group">${rows.length ? rows.join('') : `<div class="sm-empty">${empty}</div>`}</div>
-        </section>`;
+      return `<div class="sm-row"><span class="min-w-0 truncate text-[15px] font-semibold">${esc(label)}</span><span class="flex items-center gap-1.5 shrink-0">${actions}</span></div>`;
+    }
+    // Saved group names only (Settings)
+    function openSavedNamesManager() {
+      const groups = getSavedGroupNames().slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
       openSheetModal({
         eyebrow: 'Settings',
-        title: 'Saved Names & Drills',
-        subtitle: 'Remove names you no longer use. Past notes and sessions keep their text.',
+        title: 'Saved Group Names',
+        subtitle: 'Rename or remove group names. Renaming updates every session using that name.',
         bodyHtml: `
-          ${section('groups', 'Group names', groups.map(g => row(g.name, `removeSavedGroupName('${g.id}', '${focus}')`)), 'No saved group names yet')}
-          ${SAVED_DRILL_STATIONS.map(([k, label]) => section(k, `${label} drills`, getCustomCues(k).map((d, i) => row(d, `removeCustomCue('${k}', ${i}, '${focus}')`)), 'No custom drills — add one with “+ New Drill” in session notes')).join('')}
+          <div class="ps-group">${groups.length ? groups.map(g => savedRowHtml(g.name, `
+            <button type="button" onclick="openRenameSavedGroup('${g.id}')" class="sm-edit" aria-label="Rename">${uiIcon('edit', 'w-4 h-4')}</button>
+            <button type="button" onclick="removeSavedGroupName('${g.id}')" class="sm-remove" aria-label="Remove">${uiIcon('trash', 'w-4 h-4')}</button>`)).join('')
+            : `<div class="sm-empty">No saved group names yet — tap the pencil next to “Group” on a group session to name one.</div>`}</div>
         `,
+        footerHtml: `<button type="button" onclick="closeModal()" class="ap-save">Done</button>`
+      });
+    }
+    function openRenameSavedGroup(id) {
+      const g = getSavedGroupNames().find(x => x.id === id);
+      if (!g) return;
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const uses = state.sessions.filter(x => String(x.groupName || '').toLowerCase() === String(g.name).toLowerCase()).length;
+      openSheetModal({
+        eyebrow: 'Saved Group Names',
+        title: `Rename “${esc(g.name)}”`,
+        subtitle: uses ? `Updates ${uses} session${uses === 1 ? '' : 's'} using this name.` : 'Not used on any sessions yet.',
+        formOnsubmit: `saveRenamedSavedGroup(event, '${g.id}')`,
+        bodyHtml: `<div><label class="block text-[13px] font-bold mb-1.5">Group name</label><input name="gName" required maxlength="32" value="${esc(g.name)}" class="w-full px-3.5 text-[16px]" autocomplete="off" autofocus /></div>`,
+        footerHtml: `<div class="grid grid-cols-[auto_1fr] gap-2"><button type="button" onclick="openSavedNamesManager()" class="px-5 h-[52px] rounded-2xl surface-soft text-[15px] font-extrabold cursor-pointer">Back</button><button type="submit" class="ap-save">Save</button></div>`
+      });
+    }
+    function saveRenamedSavedGroup(e, id) {
+      e.preventDefault();
+      const g = getSavedGroupNames().find(x => x.id === id);
+      const name = (e.target.gName?.value || '').trim().slice(0, 32);
+      if (!g || !name) return;
+      const old = String(g.name);
+      const dup = getSavedGroupNames().find(x => x.id !== id && x.name.toLowerCase() === name.toLowerCase());
+      if (dup) { showToast(`“${name}” already exists`); return; }
+      state.sessions.forEach(x => { if (String(x.groupName || '').toLowerCase() === old.toLowerCase()) { x.groupName = name; x._modifiedAt = Date.now(); } });
+      g.name = name; g.lastUsedAt = Date.now();
+      (state.sessionRecaps || []).forEach(r => { if (r.shareToken && !r.isDraft && r.sessionId && getSessionGroupInfo(r.sessionId).isGroup) refreshNoteShareSnapshot(r); });
+      persistSavedLists();
+      render(false);
+      openSavedNamesManager();
+      showToast(`Renamed to “${name}”`);
+    }
+    // Custom drills (opened from "Manage" in the notes editor)
+    function openDrillsManager(station = '') {
+      const sections = SAVED_DRILL_STATIONS.filter(([k]) => !station || k === station);
+      openSheetModal({
+        eyebrow: 'Drill Bank',
+        title: station ? `${(SAVED_DRILL_STATIONS.find(([k]) => k === station) || [, 'Custom'])[1]} Drills` : 'Custom Drills',
+        subtitle: 'Remove quick-drill buttons you no longer use. Past notes keep their text.',
+        bodyHtml: sections.map(([k, label]) => `
+          <section>
+            ${station ? '' : `<div class="ps-caption">${label}</div>`}
+            <div class="ps-group">${getCustomCues(k).length ? getCustomCues(k).map((d, i) => savedRowHtml(d, `<button type="button" onclick="removeCustomCue('${k}', ${i}, '${station}')" class="sm-remove" aria-label="Remove">${uiIcon('trash', 'w-4 h-4')}</button>`)).join('') : `<div class="sm-empty">No custom drills here.</div>`}</div>
+          </section>`).join(''),
         footerHtml: `<button type="button" onclick="closeModal(); if (state.coachTab === 'recap') render(false);" class="ap-save">Done</button>`
       });
-      if (focus) setTimeout(() => document.getElementById('sm-' + focus)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60);
     }
     function persistSavedLists() {
       if (typeof saveLocalState === 'function') saveLocalState();
       if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
     }
-    function removeSavedGroupName(id, focus = '') {
+    function removeSavedGroupName(id) {
       const g = getSavedGroupNames().find(x => x.id === id);
       state.cal.groupNames = getSavedGroupNames().filter(x => x.id !== id);
       persistSavedLists();
-      openSavedNamesManager(focus || 'groups');
+      openSavedNamesManager();
       showToast(g ? `Removed “${g.name}”` : 'Removed');
     }
     function removeCustomCue(station, idx, focus = '') {
@@ -4471,7 +4515,7 @@
       if (name === undefined) return;
       state.cal.customCues[station] = list.filter((_, i) => i !== idx);
       persistSavedLists();
-      openSavedNamesManager(focus || station);
+      openDrillsManager(focus);
       showToast(`Removed “${name}”`);
     }
 
@@ -5250,7 +5294,7 @@
           </div>
           ${saved.length ? `
             <div>
-              <div class="text-[13px] font-bold mb-2 flex items-center justify-between gap-2"><span>Your group names <span class="font-semibold text-[var(--text-muted)]">tap to reuse</span></span><button type="button" onclick="openSavedNamesManager('groups')" class="text-[13px] font-extrabold text-[#2E4A66] dark:text-[#D5FF5F] cursor-pointer">Manage</button></div>
+              <div class="text-[13px] font-bold mb-2 flex items-center justify-between gap-2"><span>Your group names <span class="font-semibold text-[var(--text-muted)]">tap to reuse</span></span><button type="button" onclick="openSavedNamesManager()" class="text-[13px] font-extrabold text-[#2E4A66] dark:text-[#D5FF5F] cursor-pointer">Manage</button></div>
               <div class="ap-chips">${saved.map(g => `<button type="button" onclick="this.form.gName.value=this.dataset.name; this.form.gName.focus();" data-name="${esc(g.name)}" class="ap-chip ap-chip-btn"><span>${esc(g.name)}${g.rosterKey && g.rosterKey === groupRosterKey(info.ids) ? ' ✓' : ''}</span></button>`).join('')}</div>
             </div>` : ''}
           <div class="rc-group">
@@ -10091,7 +10135,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               <div class="flex flex-wrap gap-2">
                 ${warmupQuick.map(q => renderDrillBtn('recap-warmup-input', q)).join('')}
                 <button type="button" onclick="addCustomCuePrompt('warmup')" class="min-h-[38px] px-3.5 py-2 rounded-full border border-dashed border-[var(--border-subtle)] text-[14px] font-extrabold text-[#4E6075] dark:text-[#9AC0D6] cursor-pointer">+ New Drill</button>
-                ${getCustomCues('warmup').length ? `<button type="button" onclick="openSavedNamesManager('warmup')" class="min-h-[38px] px-3 py-2 rounded-full text-[14px] font-bold text-[var(--text-muted)] cursor-pointer inline-flex items-center gap-1">${uiIcon('sliders', 'w-3.5 h-3.5')} Manage</button>` : ''}
+                ${getCustomCues('warmup').length ? `<button type="button" onclick=\"openDrillsManager('warmup')\" class="min-h-[38px] px-3 py-2 rounded-full text-[14px] font-bold text-[var(--text-muted)] cursor-pointer inline-flex items-center gap-1">${uiIcon('sliders', 'w-3.5 h-3.5')} Manage</button>` : ''}
               </div>
               <textarea id="recap-warmup-input" name="warmup" rows="3" class="w-full px-4 py-3.5 rounded-2xl surface-soft text-[16px] leading-relaxed resize-none" placeholder="Tap drills above or type warm-up routine…">${d.warmup || ''}</textarea>
             </div>
@@ -10145,7 +10189,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               <div class="flex flex-wrap gap-2">
                 ${teeQuick.map(q => renderDrillBtn('recap-tee-input', q)).join('')}
                 <button type="button" onclick="addCustomCuePrompt('tee')" class="min-h-[38px] px-3.5 py-2 rounded-full border border-dashed border-[var(--border-subtle)] text-[14px] font-extrabold text-[#4E6075] dark:text-[#9AC0D6] cursor-pointer">+ New Drill</button>
-                ${getCustomCues('tee').length ? `<button type="button" onclick="openSavedNamesManager('tee')" class="min-h-[38px] px-3 py-2 rounded-full text-[14px] font-bold text-[var(--text-muted)] cursor-pointer inline-flex items-center gap-1">${uiIcon('sliders', 'w-3.5 h-3.5')} Manage</button>` : ''}
+                ${getCustomCues('tee').length ? `<button type="button" onclick=\"openDrillsManager('tee')\" class="min-h-[38px] px-3 py-2 rounded-full text-[14px] font-bold text-[var(--text-muted)] cursor-pointer inline-flex items-center gap-1">${uiIcon('sliders', 'w-3.5 h-3.5')} Manage</button>` : ''}
               </div>
               <textarea id="recap-tee-input" name="tee" rows="3" class="w-full px-4 py-3.5 rounded-2xl surface-soft text-[16px] leading-relaxed resize-none" placeholder="• Extensions 3/3/3&#10;• Swing 3/3/3">${d.tee || ''}</textarea>
               ${renderStationVideoBar('tee', 'Tee')}
@@ -10156,7 +10200,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               <div class="flex flex-wrap gap-2">
                 ${ftQuick.map(q => renderDrillBtn('recap-ft-input', q)).join('')}
                 <button type="button" onclick="addCustomCuePrompt('ft')" class="min-h-[38px] px-3.5 py-2 rounded-full border border-dashed border-[var(--border-subtle)] text-[14px] font-extrabold text-[#4E6075] dark:text-[#9AC0D6] cursor-pointer">+ New Drill</button>
-                ${getCustomCues('ft').length ? `<button type="button" onclick="openSavedNamesManager('ft')" class="min-h-[38px] px-3 py-2 rounded-full text-[14px] font-bold text-[var(--text-muted)] cursor-pointer inline-flex items-center gap-1">${uiIcon('sliders', 'w-3.5 h-3.5')} Manage</button>` : ''}
+                ${getCustomCues('ft').length ? `<button type="button" onclick=\"openDrillsManager('ft')\" class="min-h-[38px] px-3 py-2 rounded-full text-[14px] font-bold text-[var(--text-muted)] cursor-pointer inline-flex items-center gap-1">${uiIcon('sliders', 'w-3.5 h-3.5')} Manage</button>` : ''}
               </div>
               <textarea id="recap-ft-input" name="ft" rows="3" class="w-full px-4 py-3.5 rounded-2xl surface-soft text-[16px] leading-relaxed resize-none" placeholder="• Shorty baseballs&#10;• Worked on at bats & attacking pitches you are hunting!!">${d.ft || ''}</textarea>
               ${renderStationVideoBar('ft', 'Front Toss')}
@@ -10167,7 +10211,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               <div class="flex flex-wrap gap-2">
                 ${machQuick.map(q => renderDrillBtn('recap-machine-input', q)).join('')}
                 <button type="button" onclick="addCustomCuePrompt('machine')" class="min-h-[38px] px-3.5 py-2 rounded-full border border-dashed border-[var(--border-subtle)] text-[14px] font-extrabold text-[#4E6075] dark:text-[#9AC0D6] cursor-pointer">+ New Drill</button>
-                ${getCustomCues('machine').length ? `<button type="button" onclick="openSavedNamesManager('machine')" class="min-h-[38px] px-3 py-2 rounded-full text-[14px] font-bold text-[var(--text-muted)] cursor-pointer inline-flex items-center gap-1">${uiIcon('sliders', 'w-3.5 h-3.5')} Manage</button>` : ''}
+                ${getCustomCues('machine').length ? `<button type="button" onclick=\"openDrillsManager('machine')\" class="min-h-[38px] px-3 py-2 rounded-full text-[14px] font-bold text-[var(--text-muted)] cursor-pointer inline-flex items-center gap-1">${uiIcon('sliders', 'w-3.5 h-3.5')} Manage</button>` : ''}
               </div>
               <textarea id="recap-machine-input" name="machine" rows="3" class="w-full px-4 py-3.5 rounded-2xl surface-soft text-[16px] leading-relaxed resize-none" placeholder="• Fastball timing reps (optional)">${d.machine || ''}</textarea>
               ${renderStationVideoBar('machine', 'Machine')}
@@ -10186,7 +10230,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               </button>
               <div class="flex items-center gap-1.5 shrink-0">
                 <button type="button" onclick="addCustomCuePrompt('homework')" class="px-3 py-1.5 min-h-[38px] rounded-full border border-dashed border-[var(--border-subtle)] text-[14px] font-extrabold text-[#4E6075] dark:text-[#9AC0D6] cursor-pointer shrink-0">+ New Drill</button>
-                ${getCustomCues('homework').length ? `<button type="button" onclick="openSavedNamesManager('homework')" class="px-3 py-1.5 min-h-[38px] rounded-full text-[14px] font-bold text-[var(--text-muted)] cursor-pointer inline-flex items-center gap-1 shrink-0">${uiIcon('sliders', 'w-3.5 h-3.5')} Manage</button>` : ''}
+                ${getCustomCues('homework').length ? `<button type="button" onclick=\"openDrillsManager('homework')\" class="px-3 py-1.5 min-h-[38px] rounded-full text-[14px] font-bold text-[var(--text-muted)] cursor-pointer inline-flex items-center gap-1 shrink-0">${uiIcon('sliders', 'w-3.5 h-3.5')} Manage</button>` : ''}
                 <button type="button" onclick="toggleRecapSectionCollapse('homework')" aria-label="Toggle Homework" class="w-9 h-9 rounded-full surface-soft flex items-center justify-center text-[var(--text-muted)] cursor-pointer shrink-0">
                   <span id="recap-chev-homework" class="inline-block transition-transform duration-200" style="transform: ${homeworkCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)'}">▾</span>
                 </button>
@@ -11713,9 +11757,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.34.5';
+    const APP_VERSION = 'v3.34.6';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Fix: editing a published note no longer drops its private link';
+    const APP_RELEASE_NOTES = 'Settings: Saved Group Names — rename or remove (drills managed from the notes editor)';
 
     function reloadLatestAppVersion() {
       try {
@@ -11745,11 +11789,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <!-- Saved Names & Drills -->
+            <!-- Saved Group Names -->
             <button type="button" onclick="openSavedNamesManager()" class="lg:col-span-2 card-white rounded-[28px] p-5 sm:p-6 flex items-center justify-between gap-3 text-left cursor-pointer">
               <span class="flex items-center gap-3 min-w-0">
                 <span class="rn-badge">${uiIcon('clipboard', 'w-[15px] h-[15px]')}</span>
-                <span class="min-w-0"><span class="block text-base font-extrabold">Saved Names &amp; Drills</span><span class="block text-sm text-[var(--text-muted)]">${getSavedGroupNames().length} group name${getSavedGroupNames().length === 1 ? '' : 's'} · ${SAVED_DRILL_STATIONS.reduce((n, [k]) => n + getCustomCues(k).length, 0)} custom drills</span></span>
+                <span class="min-w-0"><span class="block text-base font-extrabold">Saved Group Names</span><span class="block text-sm text-[var(--text-muted)]">${getSavedGroupNames().length} saved · rename or remove</span></span>
               </span>
               <span class="text-[var(--text-muted)]">${uiIcon('chevronRight', 'w-5 h-5')}</span>
             </button>
