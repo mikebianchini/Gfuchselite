@@ -8352,6 +8352,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
 
     let _recapDraftTags = ['Barrel Path', 'Timing'];
     let _lastPublishedRecapId = null;
+    let _recapEditRecapId = null; // set when a published note is reopened in the editor
     let _recapDraftVideoUrl = null;
     let _recapDraftVideoName = null;
 
@@ -8515,10 +8516,12 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         isDraft: false,
         publishedAt: now,
         createdAt: r.createdAt || now,
-        sentTo: (r.sentTo && !/draft/i.test(r.sentTo) && r.sentTo !== 'Saved Private') ? r.sentTo : 'Published in app',
+        sentTo: r._publishedSentTo || ((r.sentTo && !/draft/i.test(r.sentTo) && r.sentTo !== 'Saved Private') ? r.sentTo : 'Published in app'),
         sentAt: r.sentAt && !r.isDraft ? r.sentAt : new Date().toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: '2-digit' }),
         _modifiedAt: now
       };
+      if (r._publishedSentAt) published.sentAt = r._publishedSentAt;
+      delete published._publishedSentTo; delete published._publishedSentAt; delete published.editingFromPublished;
       // Auto-save drafts use a fixed id per athlete/session; give the published note its own id so the next draft can't overwrite it
       if (isCanonicalDraftId(r)) {
         published.id = 'rec-' + now;
@@ -8811,6 +8814,25 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       showToast('Link turned off — the old link no longer works');
     }
 
+
+    function openNoteInEditor(recapId) {
+      const r = state.sessionRecaps.find(x => x.id === recapId);
+      if (!r) return;
+      const wasPublished = !r.isDraft;
+      if (wasPublished) {
+        r._publishedSentTo = r.sentTo;
+        r._publishedSentAt = r.sentAt;
+        r.editingFromPublished = true;
+        r.isDraft = true;
+        r._modifiedAt = Date.now();
+        if (typeof saveLocalState === 'function') saveLocalState();
+        if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
+      }
+      const ath = state.athletes.find(a => a.id === r.athleteId);
+      openSessionRecapModal(r.athleteId, r.sessionId || null, { recapId: r.id });
+      if (wasPublished) showToast(`Back in Draft — hidden from ${ath ? ath.name.split(' ')[0] : 'the athlete'} until you Publish`);
+    }
+
     function openEditSessionNoteModal(recapId) {
       const r = state.sessionRecaps.find(x => x.id === recapId);
       if (!r) return;
@@ -8956,7 +8978,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             <div class="sn-subtitle">${esc(title)}</div>
             <div class="ad-pills justify-start mt-3">
               ${r.isDraft
-                ? `<span class="sn-status sn-status-draft">${uiIcon('lock', 'w-3 h-3')} Draft · hidden from ${esc(firstName)}</span>`
+                ? `<span class="sn-status sn-status-draft">${uiIcon('lock', 'w-3 h-3')} ${r.editingFromPublished ? 'Editing' : 'Draft'} · hidden from ${esc(firstName)}</span>`
                 : `<span class="sn-status sn-status-live">${uiIcon('eye', 'w-3 h-3')} Published · ${esc(firstName)} can see this</span>`}
               ${!r.isDraft && r.sentTo && /SMS|App message|Text|Email/i.test(r.sentTo) ? `<span class="ad-pill">${uiIcon('send', 'w-3 h-3')} ${/Email/.test(r.sentTo) ? 'Emailed' : /Text/.test(r.sentTo) ? 'Texted' : 'Sent to'} ${esc(r.sentTo.replace(/\s*\(.*\)\s*$/, '').split(' ')[0])}${r.sentAt ? ` · ${esc(r.sentAt)}` : ''}</span>` : ''}
               ${(r.tags || []).map(t => `<span class="ad-pill">${esc(t)}</span>`).join('')}
@@ -8974,9 +8996,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                 </span>
               </div>` : ''}
             <div class="sn-toolbar ${r.isDraft ? '' : 'sn-toolbar-4'}">
-              ${r.isDraft && isCanonicalDraftId(r)
-                ? `<button type="button" onclick="openSessionRecapModal('${sel.id}', ${r.sessionId ? `'${r.sessionId}'` : 'null'})" class="sn-tool">${uiIcon('edit', 'w-4 h-4')}<span>Editor</span></button>`
-                : `<button type="button" onclick="openEditSessionNoteModal('${r.id}')" class="sn-tool">${uiIcon('edit', 'w-4 h-4')}<span>Edit</span></button>`}
+              <button type="button" onclick="openNoteInEditor('${r.id}')" class="sn-tool">${uiIcon('edit', 'w-4 h-4')}<span>Edit</span></button>
               <button type="button" onclick="copyRecapNote('${r.id}')" class="sn-tool">${uiIcon('copy', 'w-4 h-4')}<span>Copy</span></button>
               ${r.isDraft ? '' : `<button type="button" onclick="unpublishSessionNote('${r.id}')" class="sn-tool">${uiIcon('lock', 'w-4 h-4')}<span>Unpublish</span></button>`}
               <button type="button" onclick="confirmDeleteSessionNote('${r.id}')" class="sn-tool sn-tool-danger">${uiIcon('trash', 'w-4 h-4')}<span>${r.isDraft ? 'Discard' : 'Delete'}</span></button>
@@ -9291,7 +9311,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     }
 
     function loadSavedRecapDraft(athId, sessionId = null) {
-      const mem = findBestRecapForSession(athId, sessionId);
+      const mem = (_recapEditRecapId && state.sessionRecaps.find(r => r.id === _recapEditRecapId)) || findBestRecapForSession(athId, sessionId);
       if (mem) {
         return {
           warmup: mem.warmup || '',
@@ -9343,7 +9363,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           const vidTitle = _recapDraftVideoName || `${ath.name.split(' ')[0]} Session Clip — Draft`;
           const clips = _recapDraftClips.length ? _recapDraftClips.map(c => ({ ...c, img: vidImg })) : [{ title: vidTitle, img: vidImg, url: _recapDraftVideoUrl }];
           const draftId = getSessionNoteDraftId(athId, ses ? ses.id : null);
-          const bestPrev = findBestRecapForSession(athId, ses ? ses.id : null);
+          const bestPrev = (_recapEditRecapId && state.sessionRecaps.find(r => r.id === _recapEditRecapId)) || findBestRecapForSession(athId, ses ? ses.id : null);
           const existingIdx = bestPrev
             ? state.sessionRecaps.findIndex(r => r.id === bestPrev.id)
             : state.sessionRecaps.findIndex(r => r.id === draftId || (ses && r.athleteId === athId && r.sessionId === ses.id));
@@ -9429,6 +9449,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
 
     function closeRecapComposer() {
       autoSaveRecapDraft(true);
+      _recapEditRecapId = null;
       _recapActiveAthId = null;
       _recapActiveSesId = null;
       state.coachTab = _recapReturnTab || 'athletes';
@@ -9441,7 +9462,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       openSessionRecapModal(newAthId, null);
     }
 
-    function openSessionRecapModal(athId, sessionId) {
+    function openSessionRecapModal(athId, sessionId, opts = {}) {
+      _recapEditRecapId = opts.recapId || null;
       const ath = state.athletes.find(a => a.id === athId) || state.athletes[0];
       const ses = sessionId ? state.sessions.find(s => s.id === sessionId) : null;
       if (state.coachTab !== 'recap') {
@@ -10375,13 +10397,15 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         const vidImg = getAthleteCoverImg(targetAth);
         const clips = _recapDraftClips.length ? _recapDraftClips.map(c => ({ ...c, img: vidImg })) : [{ title: vidTitle, img: vidImg, url: _recapDraftVideoUrl }];
 
+        const editedOld = (_recapEditRecapId && targets.length === 1) ? state.sessionRecaps.find(r => r.id === _recapEditRecapId && r.athleteId === targetAth.id) : null;
         const newRecap = {
-          id: 'rec-' + (Date.now() + idx),
+          ...(editedOld || {}),
+          id: editedOld ? editedOld.id : 'rec-' + (Date.now() + idx),
           isDraft: false,
           athleteId: targetAth.id,
           sessionId: ses ? ses.id : null,
-          date: todayLabel,
-          sessionTitle: ses ? (ses.lessonTitle || ses.focus) : '1-on-1 Training Session',
+          date: editedOld?.date || todayLabel,
+          sessionTitle: ses ? (ses.lessonTitle || ses.focus) : (editedOld?.sessionTitle || '1-on-1 Training Session'),
           tags: [..._recapDraftTags],
           warmup,
           focus,
@@ -10396,10 +10420,10 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           videoImg: vidImg,
           videoUrl: _recapDraftVideoUrl,
           clips,
-          sentTo: sendNow ? `${targetAth.parentName || targetAth.name} (SMS + App)` : 'Published in app',
-          sentAt: 'Just now',
+          sentTo: sendNow ? `${targetAth.parentName || targetAth.name} (SMS + App)` : (editedOld?._publishedSentTo || 'Published in app'),
+          sentAt: editedOld?._publishedSentAt || 'Just now',
           publishedAt: Date.now() + idx,
-          createdAt: Date.now() + idx,
+          createdAt: editedOld?.createdAt || (Date.now() + idx),
           _modifiedAt: Date.now() + idx
         };
 
@@ -10410,16 +10434,23 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           newRecap.shareToken = replacedWithLink.shareToken;
           setTimeout(() => refreshNoteShareSnapshot(newRecap), 300);
         }
+        if (editedOld) {
+          delete newRecap._publishedSentTo; delete newRecap._publishedSentAt; delete newRecap.editingFromPublished;
+          const at = state.sessionRecaps.findIndex(r => r.id === editedOld.id);
+          if (at >= 0) state.sessionRecaps[at] = newRecap; else state.sessionRecaps.unshift(newRecap);
+          if (newRecap.shareToken) setTimeout(() => refreshNoteShareSnapshot(newRecap), 300);
+        } else {
         state.sessionRecaps = state.sessionRecaps.filter(r => r.id !== sesDraftId && r.id !== `draft-${targetAth.id}` && !(ses && r.athleteId === targetAth.id && r.sessionId === ses.id));
         state.sessionRecaps.unshift(newRecap);
+        }
         try {
           localStorage.removeItem(getRecapDraftStorageKey(targetAth.id, ses ? ses.id : null));
           localStorage.removeItem(getRecapDraftStorageKey(targetAth.id));
         } catch (_) {}
 
-        targetAth.notes.unshift({ date: 'Today', text: focus });
+        if (!editedOld) targetAth.notes.unshift({ date: 'Today', text: focus });
         const firstDrillLine = (tee || ft || machine).split('\n').map(l => l.trim().replace(/^[•\-*]\s*/, '')).find(Boolean);
-        if (firstDrillLine) {
+        if (firstDrillLine && !editedOld) {
           targetAth.drills.unshift({ id: 'd-' + (Date.now() + idx), title: firstDrillLine, reps: '1 bucket • 2-3x/wk', focus: _recapDraftTags[0] || 'Session Focus', done: false, img: vidImg });
         }
 
@@ -10476,6 +10507,17 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       }
 
       const payMsg = f.wrapLogPayment?.checked ? ' + payment logged' : '';
+      const wasEdit = Boolean(_recapEditRecapId);
+      _recapEditRecapId = null;
+      if (targets.length === 1 && _lastPublishedRecapId && wasEdit) {
+        state.coachTab = 'athletes';
+        state.selectedAthleteId = targets[0].id;
+        state.selectedRecapId = _lastPublishedRecapId;
+        state.rosterView = 'note';
+        render();
+        showToast(`Republished — ${ath.name.split(' ')[0]} sees the updated note`);
+        return;
+      }
       if (targets.length === 1 && _lastPublishedRecapId) {
         // Land on the published note and offer sharing (nothing is sent automatically)
         state.coachTab = 'athletes';
@@ -11757,9 +11799,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.34.6';
+    const APP_VERSION = 'v3.34.7';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Settings: Saved Group Names — rename or remove (drills managed from the notes editor)';
+    const APP_RELEASE_NOTES = 'Edit on a published note reopens it as a draft in the notes editor; Publish updates it in place';
 
     function reloadLatestAppVersion() {
       try {
