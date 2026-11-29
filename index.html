@@ -2335,7 +2335,9 @@
 
     function setTab(tab) {
       const currentTab = state.role === 'coach' ? state.coachTab : state.parentTab;
-      if (currentTab !== tab) pushNavHistory();
+      const leavingAthleteSubpage = state.role === 'coach' && tab === 'athletes' && state.rosterView && state.rosterView !== 'list';
+      if (currentTab !== tab || leavingAthleteSubpage) pushNavHistory();
+      if (state.role === 'coach' && tab === 'athletes') { state.rosterView = 'list'; state.selectedRecapId = null; }
       if (state.role === 'coach') state.coachTab = tab;
       else state.parentTab = tab;
       closeMobileDrawer();
@@ -9231,7 +9233,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       return `
         <div class="ad-page sn-page max-w-3xl mx-auto ${state._noteSlide || ''}" id="sn-page">
           <div class="flex items-center justify-between gap-2">
-            <button onclick="navigateBack()" class="ad-back">
+            <button onclick="setTab('athletes')" class="ad-back">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 18l-6-6 6-6"/></svg>
               ${esc(firstName)}
             </button>
@@ -12129,9 +12131,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.39.2';
+    const APP_VERSION = 'v3.39.3';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Session Notes label in the note header';
+    const APP_RELEASE_NOTES = 'Athletes menu and note-page name both return to the athletes list';
 
     function reloadLatestAppVersion() {
       try {
