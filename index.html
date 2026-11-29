@@ -1325,6 +1325,21 @@
     .ss-card .rn-head { padding-bottom: 10px; border-bottom: 1px solid var(--border-subtle, rgba(15,23,42,0.09)); }
     .ss-label { display: block; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
     .ss-row p { margin: 1px 0 0; font-size: 14.5px; font-weight: 700; color: var(--text-main); line-height: 1.35; }
+
+    .rs-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; text-align: left; cursor: pointer; background: transparent; }
+    .rs-row + .rs-row { border-top: 1px solid var(--border-subtle, rgba(15,23,42,0.09)); }
+    .rs-row:active { background: rgba(1,1,1,0.04); }
+    .rs-date { width: 44px; height: 46px; flex-shrink: 0; border-radius: 13px; background: #010101; color: #D5FF5F; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+    .rs-date b { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; }
+    .rs-date i { font-style: normal; font-size: 18px; font-weight: 800; margin-top: 3px; color: #fff; }
+    .rs-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .rs-who { font-size: 15px; font-weight: 800; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rs-sub { font-size: 13px; font-weight: 600; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+    .rs-tag { flex-shrink: 0; padding: 4px 9px; border-radius: 9999px; font-size: 11px; font-weight: 800; }
+    .rs-live { background: #D5FF5F; color: #010101; }
+    .rs-draft { background: rgba(1,1,1,0.07); color: var(--text-main); }
+    html.dark .rs-draft { background: rgba(255,255,255,0.10); }
+    .rs-none { background: transparent; color: var(--text-muted); border: 1px dashed var(--border-subtle, rgba(15,23,42,0.2)); }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -5431,6 +5446,26 @@
       showToast('Using “Group”');
     }
 
+
+    function renderRecentSessionRow(x) {
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const d = new Date(x.dateIso + 'T12:00:00');
+      const grp = getSessionGroupInfo(x);
+      const who = grp.isGroup ? grp.name : ((x.athletes && x.athletes[0]) || 'Open session');
+      const athId = x.athleteId || (x.athleteIds && x.athleteIds[0]) || '';
+      const recap = athId ? (state.sessionRecaps || []).find(r => r.sessionId === x.id && (r.athleteId === athId || grp.isGroup)) : null;
+      const status = recap ? (recap.isDraft ? ['Draft', 'rs-draft'] : ['Published', 'rs-live']) : (athId ? ['No note', 'rs-none'] : null);
+      const open = recap ? `openSessionNotePage('${recap.id}')` : (athId ? `openSessionRecapModal('${athId}', '${x.id}')` : `openManageSessionModal('${x.id}')`);
+      const sub = [x.lessonTitle || x.focus || x.type || 'Session', x.time].filter(Boolean).join(' · ');
+      return `
+        <button type="button" onclick="${open}" class="rs-row">
+          <span class="rs-date"><b>${d.toLocaleDateString('en-US', { month: 'short' }).toUpperCase()}</b><i>${d.getDate()}</i></span>
+          <span class="rs-main"><span class="rs-who">${esc(who)}</span><span class="rs-sub">${esc(sub)}</span></span>
+          ${status ? `<span class="rs-tag ${status[1]}">${status[0]}</span>` : ''}
+          <span class="text-[var(--text-muted)] shrink-0">${uiIcon('chevronRight', 'w-4 h-4')}</span>
+        </button>`;
+    }
+
     function renderCoachSessionRow(s, showDate = false) {
       const lessonLabel = s.lessonTitle || s.focus || 'Training Session';
       const customFocus = s.lessonTitle && s.focus && s.focus !== s.lessonTitle ? s.focus : '';
@@ -5641,11 +5676,36 @@
       const sectionMeta = {
         metrics: { label: 'At-a-Glance Metrics', sub: 'Today, Next 7 Days & Athletes counters' },
         today: { label: 'Today’s Schedule', sub: `${todaySessions.length} session${todaySessions.length === 1 ? '' : 's'} today` },
-        next7: { label: 'Next 7 Days', sub: `${totalNext7Count} scheduled this week` }
+        next7: { label: 'Next 7 Days', sub: `${totalNext7Count} scheduled this week` },
+        recent: { label: 'Recent Sessions', sub: 'Your last 5 sessions' }
       };
+      const recentSessions = (state.sessions || [])
+        .filter(x => x.dateIso && x.status !== 'Canceled' && x.dateIso < today.iso)
+        .sort((a, b) => (b.dateIso + parseTime12To24(b.time)).localeCompare(a.dateIso + parseTime12To24(a.time)))
+        .slice(0, 5)
+        .map(x => ({ ...x, day: new Date(x.dateIso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) }));
 
       const activeAthletesCount = state.athletes.filter(a => !a.archived).length;
       const sectionHtmlMap = {
+        recent: `
+          <div class="space-y-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-3 min-w-0">
+                ${sectionBadge('history')}
+                <div class="min-w-0">
+                  <h2 class="text-lg font-extrabold tracking-tight leading-tight">Recent Sessions</h2>
+                  <p class="section-sub">Last ${recentSessions.length || 5} sessions</p>
+                </div>
+              </div>
+              <button type="button" onclick="state.schedule.view='month'; setTab('schedule');" class="inline-flex items-center gap-1 text-[13px] font-extrabold text-[#234563] dark:text-[#D5FF5F] hover:opacity-80 transition cursor-pointer whitespace-nowrap shrink-0">
+                <span>All</span>${uiIcon('chevronRight', 'w-3.5 h-3.5 shrink-0')}
+              </button>
+            </div>
+            ${recentSessions.length
+              ? `<div class="card-white rounded-[22px] overflow-hidden rs-list">${recentSessions.map(renderRecentSessionRow).join('')}</div>`
+              : `<div class="card-white rounded-[22px] p-4 text-[13px] text-[var(--text-muted)] font-semibold">No past sessions yet.</div>`}
+          </div>
+        `,
         metrics: `
           <div class="space-y-3.5">
             <div class="flex items-center gap-3 min-w-0">
@@ -5815,10 +5875,6 @@
                 </span>
                 <h1 class="text-[24px] sm:text-3xl font-extrabold tracking-tight leading-none text-[var(--text-main)] truncate">Hey Coach Gina!</h1>
               </div>
-              <button onclick="toggleHomeReorderMode()" title="Reorder Home sections" aria-label="Reorder Home sections" class="px-3 py-2 rounded-2xl text-[13px] font-bold cursor-pointer shrink-0 inline-flex items-center gap-1 ${isReordering ? 'bg-[#010101] text-[#D5FF5F] shadow-sm' : 'card-white text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[#010101]'}">
-                <span>⇅</span>
-                <span class="${isReordering ? '' : 'hidden sm:inline'}">${isReordering ? 'Done' : 'Reorder'}</span>
-              </button>
             </div>
 
             <div class="coach-hero-glass coach-briefing-inset rounded-[26px] px-5 py-4 space-y-1.5">
@@ -5854,6 +5910,12 @@
           ${!isReordering ? '<hr class="section-divider" aria-hidden="true" />' : ''}
 
           ${renderedSections}
+
+          <div class="flex justify-center pt-2 pb-4">
+            <button type="button" onclick="toggleHomeReorderMode()" class="inline-flex items-center gap-2 px-4 h-[44px] rounded-full text-[14px] font-extrabold cursor-pointer ${isReordering ? 'bg-[#010101] text-[#D5FF5F] shadow-sm' : 'card-white text-[var(--text-muted)] hover:text-[var(--text-main)]'}">
+              ${isReordering ? `${uiIcon('check', 'w-4 h-4')} Done Customizing` : `${uiIcon('sliders', 'w-4 h-4')} Customize Home Layout`}
+            </button>
+          </div>
         </div>
       `;
     }
@@ -5891,14 +5953,16 @@
       }
     }
 
-    const HOME_SECTION_DEFAULTS = ['today', 'next7', 'metrics'];
+    const HOME_SECTION_DEFAULTS = ['today', 'recent', 'next7', 'metrics'];
     let _draggedHomeSectionId = null;
 
     function getHomeSectionOrder() {
       const saved = Array.isArray(state.cal?.homeSectionOrder) ? state.cal.homeSectionOrder : [];
       const valid = saved.filter(id => HOME_SECTION_DEFAULTS.includes(id));
       HOME_SECTION_DEFAULTS.forEach(id => {
-        if (!valid.includes(id)) valid.push(id);
+        if (valid.includes(id)) return;
+        if (id === 'recent' && valid.includes('today')) valid.splice(valid.indexOf('today') + 1, 0, id);
+        else valid.push(id);
       });
       return valid;
     }
@@ -11928,9 +11992,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.36.0';
+    const APP_VERSION = 'v3.37.0';
     const APP_BUILD_DATE = 'Nov 28, 2026';
-    const APP_RELEASE_NOTES = 'Session Summary card on athlete recaps (minutes, stations, drills, clips, focus, homework)';
+    const APP_RELEASE_NOTES = 'Home: Recent Sessions (last 5); layout customizing moved to the bottom';
 
     function reloadLatestAppVersion() {
       try {
