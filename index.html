@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.63.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.63.3' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -10161,6 +10161,18 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const latestHwRecap = recaps.filter(r => !r.isDraft && String(r.homework || '').trim()).sort((a, b) => getRecapSortTimestamp(b) - getRecapSortTimestamp(a))[0];
       const hwLines = latestHwRecap ? String(latestHwRecap.homework).split('\n').map(l => l.trim().replace(/^[•\-*]\s*/, '')).filter(Boolean) : [];
       const myDrills = sel.drills || [];
+      const paymentsSection = (() => {
+                const pr = getPaymentLedgerCached().filter(r => r.athleteId === sel.id);
+                if (!pr.length) return '';
+                const due = pr.filter(r => r.state === 'due').sort((x, y) => (x.iso || '').localeCompare(y.iso || ''));
+                const recent = pr.filter(r => r.state !== 'due').sort((x, y) => (y.iso || '').localeCompare(x.iso || ''));
+                const show = [...due, ...recent].slice(0, 4);
+                const dueTot = due.reduce((n, r) => n + Number(r.amount || 0), 0);
+                return `<section>
+                  ${adHead('dollar', 'Payments', dueTot ? `<b class="text-amber-700 dark:text-amber-300">$${dueTot} due</b>` : 'All paid up', `<button type="button" onclick="openAthletePaySheet('${sel.id}')" class="ad-caption-link">See all</button>`)}
+                  <div class="pay-month">${show.map(r => renderPayRow(r, { compact: true })).join('')}</div>
+                </section>`;
+              })();
       const homeworkSection = `
         <section>
           ${adHead('target', 'Homework', latestHwRecap ? `From ${esc(sessionNoteDmy(latestHwRecap) || 'last recap')}` : 'Nothing assigned yet', `<button type="button" onclick="openAddDrillModal('${sel.id}')" class="ad-caption-link">+ Add</button>`)}
@@ -10286,18 +10298,6 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                 </div>` : ''}
 
 
-              ${(() => {
-                const pr = getPaymentLedgerCached().filter(r => r.athleteId === sel.id);
-                if (!pr.length) return '';
-                const due = pr.filter(r => r.state === 'due').sort((x, y) => (x.iso || '').localeCompare(y.iso || ''));
-                const recent = pr.filter(r => r.state !== 'due').sort((x, y) => (y.iso || '').localeCompare(x.iso || ''));
-                const show = [...due, ...recent].slice(0, 4);
-                const dueTot = due.reduce((n, r) => n + Number(r.amount || 0), 0);
-                return `<section>
-                  ${adHead('dollar', 'Payments', dueTot ? `<b class="text-amber-700 dark:text-amber-300">$${dueTot} due</b>` : 'All paid up', `<button type="button" onclick="openAthletePaySheet('${sel.id}')" class="ad-caption-link">See all</button>`)}
-                  <div class="pay-month">${show.map(r => renderPayRow(r, { compact: true })).join('')}</div>
-                </section>`;
-              })()}
 
               <div class="hidden lg:block space-y-5">
                 ${homeworkSection}
@@ -10352,6 +10352,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                         </button>`}
                     </div>
                   </section>
+                  ${paymentsSection}
                   <section>
                     ${adHead('note', 'Past sessions & notes', `${pubCount} recap${pubCount === 1 ? '' : 's'}${recaps.some(r => r.isDraft) ? ` · ${recaps.filter(r => r.isDraft).length} draft` : ''}${past.filter(x => x.status !== 'Canceled' && !recapBySes.has(x.id)).length ? ` · ${past.filter(x => x.status !== 'Canceled' && !recapBySes.has(x.id)).length} without notes` : ''}`, `<button type="button" onclick="openSessionRecapModal('${sel.id}', null)" class="ad-caption-link">+ Note</button>`)}
                     <div class="ad-group">
@@ -14350,10 +14351,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.63.2';
+    const APP_VERSION = 'v3.63.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T20:50:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T20:55:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.63.3", "date": "2026-11-29", "title": "Profile columns", "items": ["Desktop profile: player info, focus, homework, contact and manage on the left; upcoming, payments and past sessions on the right"] },
       { "version": "v3.63.2", "date": "2026-11-29", "title": "Sessions + notes together", "items": ["Athlete profile shows Upcoming sessions, then one Past sessions & notes timeline", "Past sessions without a note show Write note"] },
       { "version": "v3.63.1", "date": "2026-11-29", "title": "Simpler athlete header", "items": ["Removed the Notes, Book, Call and Text buttons from the athlete profile header"] },
       { "version": "v3.63.0", "date": "2026-11-29", "title": "Cleaner homework", "items": ["Publishing a note no longer adds a drill to the athlete’s profile", "Profile Homework shows the homework from the latest published recap", "Old auto-added drills and the starter placeholder were cleared; drills Gina adds by hand stay (with a remove button)"] },
@@ -14622,7 +14624,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Athlete profile: sessions and notes combined';
+    const APP_RELEASE_NOTES = 'Profile: player info left, sessions & payments right';
 
     function reloadLatestAppVersion() {
       try {
