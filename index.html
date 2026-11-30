@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.64.4' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.64.5' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -6525,7 +6525,7 @@
             thread = { id: 'msg-' + (Date.now() + idx), parent: parentKey, athletes: ath.name, unread: 0, messages: [] };
             state.threads.unshift(thread);
           }
-          thread.messages.push({
+          thread.messages.push({ at: Date.now(),
             from: 'coach',
             time: 'Just now',
             text: `Updated ${s.lessonTitle || s.focus} session to ${dayNice} at ${timeNice} EST (${durLabel.toLowerCase()}). See you then!`
@@ -6572,7 +6572,7 @@
           thread = { id: 'msg-' + Date.now(), parent: parentKey, athletes: ath?.name || (s.athletes?.[0] || ''), unread: 0, messages: [] };
           state.threads.unshift(thread);
         }
-        thread.messages.push({
+        thread.messages.push({ at: Date.now(),
           from: 'coach',
           time: 'Just now',
           text: `Canceled ${s.lessonTitle || s.focus} session originally scheduled for ${s.day || s.dateIso} at ${s.time} EST.`
@@ -8673,7 +8673,7 @@
             thread = { id: 'msg-' + (Date.now() + aIdx), parent: parentKey, athletes: ath.name, unread: 0, messages: [] };
             state.threads.unshift(thread);
           }
-          thread.messages.push({
+          thread.messages.push({ at: Date.now(),
             from: 'coach',
             time: 'Just now',
             text: `Scheduled ${ath.name.split(' ')[0]} for ${evt.title} session on ${firstDayNice} at ${timeNice} EST${seriesNote} (${durLabel.toLowerCase()}, ${payLabel}). See you in the cage!`
@@ -10693,7 +10693,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         state.threads.unshift(thread);
       }
       const clipCount = sessionNoteClips(r).length;
-      thread.messages.push({
+      thread.messages.push({ at: Date.now(),
         from: 'coach',
         time: 'Just now',
         text: `${r.sessionId && getSessionGroupInfo(r.sessionId).isGroup ? `${getSessionGroupInfo(r.sessionId).custom ? getSessionGroupInfo(r.sessionId).name + ' — ' : 'Group '}Session Notes` : `Session Notes for ${ath.name.split(' ')[0]}`}:\n${formatRecapPlainText(r)}${clipCount ? `\n${clipCount} video clip${clipCount === 1 ? '' : 's'} on ${ath.name.split(' ')[0]}’s page` : ''}`
@@ -10848,7 +10848,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       let thread = state.threads.find(t => t.parent === parentKey);
       if (!thread) { thread = { id: 'msg-' + Date.now(), parent: parentKey, athletes: ath.name, unread: 0, messages: [] }; state.threads.unshift(thread); }
       const info = getSessionNoteShareInfo(r);
-      thread.messages.push({ from: 'coach', time: 'Just now', text: `${info.subject || 'Session Recap'}\n${url}` });
+      thread.messages.push({ at: Date.now(), from: 'coach', time: 'Just now', text: `${info.subject || 'Session Recap'}\n${url}` });
       thread._modifiedAt = Date.now();
       r.sentTo = `${parentKey} (App message)`; r.sentToFamilyAt = Date.now();
       r.sentAt = new Date().toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: '2-digit' });
@@ -12703,7 +12703,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             thread = { id: 'msg-' + (Date.now() + idx), parent: parentKey, athletes: targetAth.name, unread: 0, messages: [] };
             state.threads.unshift(thread);
           }
-          thread.messages.push({
+          thread.messages.push({ at: Date.now(),
             from: 'coach',
             time: 'Just now',
             text: `Session Notes for ${targetAth.name.split(' ')[0]}:\n${formatRecapPlainText(newRecap)}\nVideo attached: ${vidTitle}`
@@ -13351,7 +13351,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         thread = { id: 'msg-' + Date.now(), parent: parentKey, athletes: ath.name, unread: 0, messages: [], _modifiedAt: Date.now() };
         state.threads.unshift(thread);
       }
-      thread.messages.push({ from: 'coach', time: nowTime, text });
+      thread.messages.push({ at: Date.now(), from: 'coach', time: nowTime, text });
       thread._modifiedAt = Date.now();
       state.activeThreadId = thread.id;
       state.mobileMsgOpen = true;
@@ -13436,7 +13436,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           thread = { id: 'msg-' + (Date.now() + idx), parent: parentKey, athletes: ath.name, unread: 0, messages: [], _modifiedAt: Date.now() };
           state.threads.unshift(thread);
         }
-        thread.messages.push({ from: 'coach', time: nowTime, text });
+        thread.messages.push({ at: Date.now(), from: 'coach', time: nowTime, text });
         thread._modifiedAt = Date.now();
         sent++;
       });
@@ -13544,7 +13544,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                       <div class="min-w-0 flex-1">
                         <div class="flex items-center justify-between gap-2">
                           <span class="font-extrabold text-[13px] truncate">${esc(t.parent)}</span>
-                          <span class="text-xs shrink-0 ${isActive ? 'text-white/70' : 'text-[var(--text-muted)]'}">${esc(last?.time || '')}</span>
+                          <span class="text-xs shrink-0 ${isActive ? 'text-white/70' : 'text-[var(--text-muted)]'}">${esc(msgStamp(last, true))}</span>
                         </div>
                         <div class="text-[13px] truncate ${isActive ? 'text-[#D5FF5F]' : 'text-[#4E6075] dark:text-[#9AC0D6]'} font-semibold">${esc(t.athletes || '')}</div>
                         <div class="flex items-center justify-between gap-2 mt-0.5">
@@ -13590,7 +13590,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                   ${thread.messages.map(m => `
                     <div class="flex flex-col ${m.from === 'coach' ? 'items-end' : 'items-start'}">
                       <div class="max-w-[85%] sm:max-w-md px-4 py-3 rounded-2xl text-sm whitespace-pre-line leading-relaxed ${m.from === 'coach' ? 'bg-[#D5FF5F] text-[#010101] font-semibold rounded-br-sm' : 'surface-soft rounded-bl-sm'}">${esc(m.text)}</div>
-                      ${m.time ? `<span class="text-xs text-[var(--text-muted)] mt-1 px-1">${m.from === 'coach' ? 'Coach Gina • ' : ''}${esc(m.time)}</span>` : ''}
+                      ${(m.at || m.time) ? `<span class="text-xs text-[var(--text-muted)] mt-1 px-1">${m.from === 'coach' ? 'Coach Gina • ' : ''}${esc(msgStamp(m))}</span>` : ''}
                     </div>
                   `).join('')}
                 </div>
@@ -13673,7 +13673,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const t = state.threads.find(x => x.id === id);
       if (!t || !text) return;
       const nowTime = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-      t.messages.push({ from: 'coach', time: nowTime, text });
+      t.messages.push({ at: Date.now(), from: 'coach', time: nowTime, text });
       t._modifiedAt = Date.now();
       render();
     }
@@ -14372,10 +14372,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.64.4';
+    const APP_VERSION = 'v3.64.5';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T22:10:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T22:15:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.64.5", "date": "2026-11-29", "title": "Messages cleared + timestamps", "items": ["Deleted messages are marked deleted so sync can’t restore them", "Every message shows when it was sent (Today 9:12 PM, Yesterday, Nov 27, 4:05 PM)"] },
       { "version": "v3.64.4", "date": "2026-11-29", "title": "Which sessions are owed", "items": ["Private link overdue box lists each unpaid session with its date, lesson and price"] },
       { "version": "v3.64.3", "date": "2026-11-29", "title": "Messages cleared", "items": ["All message threads were deleted (one-time cleanup)"] },
       { "version": "v3.64.2", "date": "2026-11-29", "title": "No note messages", "items": ["Publishing or updating a session note never posts to Messages; the “Send link in the app” option is gone"] },
@@ -14656,7 +14657,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Overdue box lists each unpaid session';
+    const APP_RELEASE_NOTES = 'Messages cleared for good; message timestamps';
 
     function reloadLatestAppVersion() {
       try {
@@ -16517,10 +16518,25 @@ create policy "Allow media delete" on storage.objects
         _wasWideLayout = w;
       }, 150);
     });
+    function msgStamp(m, short = false) {
+      if (!m) return '';
+      if (!m.at) return m.time || '';
+      const d = new Date(Number(m.at));
+      const today = new Date();
+      const yest = new Date(); yest.setDate(today.getDate() - 1);
+      const same = (a, b) => a.toDateString() === b.toDateString();
+      const t = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+      if (same(d, today)) return short ? t : `Today ${t}`;
+      if (same(d, yest)) return short ? 'Yesterday' : `Yesterday ${t}`;
+      const date = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(d.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}) });
+      return short ? date : `${date}, ${t}`;
+    }
     function clearAllMessagesOnce() {
-      if (state._messagesCleared20261129) return;
+      // One-time: delete every thread and mark each as deleted so cloud sync can't bring them back.
+      if (state._messagesClearedV2) return;
+      (state.threads || []).forEach(t => { try { recordDeletedId('threads', t.id); } catch (e) {} });
       state.threads = [];
-      state._messagesCleared20261129 = true;
+      state._messagesClearedV2 = Date.now();
     }
     function normalizeAthleteStats() {
       clearAllMessagesOnce();
