@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.63.6' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.63.8' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2361,6 +2361,11 @@
     .hw-line + .hw-line { margin-top: 3px; }
     .hw-x { width: 32px; height: 32px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-muted); flex-shrink: 0; cursor: pointer; }
     .hw-x:hover { background: rgba(239,68,68,0.1); color: #DC2626; }
+
+    .cn-wrap { border-radius: 20px; background: var(--ad-card, rgba(255,255,255,0.9)); box-shadow: 0 0 0 1px var(--ad-line, rgba(1,1,1,0.06)); padding: 6px; }
+    .cn-input { width: 100%; min-height: 96px; padding: 10px 12px; border-radius: 14px; font-size: 15px; font-weight: 500; line-height: 1.5; background: transparent !important; border: 0 !important; box-shadow: none !important; resize: vertical; color: var(--text-main); }
+    .cn-input:focus { outline: none; background: rgba(1,1,1,0.03) !important; }
+    .cn-status { padding: 0 12px 6px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -6177,7 +6182,7 @@
           <button type="button" onclick="closeModal()" aria-label="Close" class="w-9 h-9 rounded-full surface-soft text-xs font-bold cursor-pointer">✕</button>
         </div>
 
-        ${ath.currentFocus ? `
+        ${false && ath.currentFocus ? `
           <div class="card-mist rounded-2xl p-3 space-y-0.5 text-[13px]">
             <div class="inline-flex items-center gap-1 font-extrabold text-[#4E6075] dark:text-[#9AC0D6]">${uiIcon('target', 'w-3.5 h-3.5')} Pinned Focus</div>
             <div class="font-semibold">${esc(ath.currentFocus)}</div>
@@ -6801,7 +6806,7 @@
         : '');
       const lastInfo = primaryAth ? getAthleteLastSeenInfo(primaryAth.id) : null;
       const unpaidInfo = primaryAth ? getAthleteUnpaidInfo(primaryAth.id) : { count: 0, total: 0 };
-      const briefCue = primaryAth?.currentFocus || lastInfo?.lastFocus || '';
+      const briefCue = lastInfo?.lastFocus || '';
       const plan = s.sessionPlan && (s.sessionPlan.goal || s.sessionPlan.drills) ? s.sessionPlan : null;
       const noteStarted = s.athleteId ? hasStartedSessionNote(s.athleteId, s.id) : false;
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -6855,7 +6860,7 @@
                   ${isAttendanceFlag ? `<span class="sc-flag">${uiIcon('alertTriangle', 'w-3 h-3')} ${esc(s.status)}</span>` : ''}
                 </div>
               </div>
-              ${briefCue && !isCanceled ? `<div class="sc-cue">${uiIcon('target', 'w-4 h-4')}<span><b>${primaryAth?.currentFocus ? 'Focus' : 'Last'}:</b> ${esc(briefCue)}</span></div>` : ''}
+              ${briefCue && !isCanceled ? `<div class="sc-cue">${uiIcon('target', 'w-4 h-4')}<span><b>Last:</b> ${esc(briefCue)}</span></div>` : ''}
               ${plan && !isCanceled ? `<button type="button" onclick="event.stopPropagation(); openSessionPlanModal('${s.id}')" class="sc-cue sc-cue-btn">${uiIcon('clipboard', 'w-4 h-4')}<span><b>Plan:</b> ${esc(plan.goal || plan.drills.replace(/\n/g, ' • '))}</span></button>` : ''}
               ${!isCanceled ? `
                 <div class="sc-foot">
@@ -10140,7 +10145,6 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const privateRows = [
         sel.emergencyContact ? adRow('Emergency', esc(sel.emergencyContact)) : '',
         sel.medicalNotes ? adRow('Medical', esc(sel.medicalNotes)) : '',
-        sel.coachBio ? adRow('Coach notes', esc(sel.coachBio)) : ''
       ].filter(Boolean);
 
       const contactSection = `
@@ -10292,13 +10296,17 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                 </div>
               </section>
 
+              <!-- Coach notes (coach only) -->
+              <section>
+                ${adHead('lock', 'Coach notes', 'Only coaches see this', '')}
+                <div class="cn-wrap">
+                  <textarea id="coach-notes-${sel.id}" rows="4" class="cn-input" placeholder="Goals, swing cues, parent preferences, anything to remember…" oninput="coachNotesDirty('${sel.id}')" onblur="saveCoachNotes('${sel.id}', this.value)">${esc(sel.coachBio || '')}</textarea>
+                  <div class="cn-status" id="coach-notes-status-${sel.id}">${sel.coachBioUpdatedAt ? `Saved ${esc(new Date(sel.coachBioUpdatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}` : 'Saves automatically'}</div>
+                </div>
+              </section>
+
               ${contactSection}
 
-              <!-- Focus -->
-              <button type="button" onclick="openEditCurrentFocusModal('${sel.id}')" class="ad-focus ${sel.currentFocus ? 'is-set' : ''}">
-                <span class="ad-focus-top"><span class="inline-flex items-center gap-1.5">${uiIcon('target', 'w-3.5 h-3.5')} Current Focus</span><span class="ad-focus-edit">${sel.currentFocus ? 'Edit' : 'Set'}</span></span>
-                <span class="ad-focus-text">${sel.currentFocus ? esc(sel.currentFocus) : 'Pin a season goal or key cue — it shows on Today’s session card.'}</span>
-              </button>
 
 
 
@@ -13639,6 +13647,18 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     }
     function notifyWaitlist(id) { state.waitlist.find(x => x.id === id).status = 'Notified'; render(); showToast('Waitlist SMS sent!'); }
     function jumpToAthlete(id) { pushNavHistory(); state.selectedAthleteId = id; state.rosterView = 'detail'; state.coachTab = 'athletes'; render(); }
+    function coachNotesDirty(athId) { const el = document.getElementById('coach-notes-status-' + athId); if (el) el.textContent = 'Editing…'; }
+    function saveCoachNotes(athId, val) {
+      const ath = state.athletes.find(a => a.id === athId);
+      if (!ath) return;
+      const v = String(val || '').trim();
+      if (v === (ath.coachBio || '')) { const el = document.getElementById('coach-notes-status-' + athId); if (el) el.textContent = 'Saved'; return; }
+      ath.coachBio = v;
+      ath.coachBioUpdatedAt = Date.now();
+      ath._modifiedAt = Date.now();
+      render();
+      showToast('Coach notes saved');
+    }
     function removeAthleteDrill(a, d) { const ath = state.athletes.find(x => x.id === a); if (!ath) return; ath.drills = (ath.drills || []).filter(x => x.id !== d); render(); showToast('Drill removed'); }
     function toggleDrill(a, d) { const dr = state.athletes.find(x => x.id === a).drills.find(x => x.id === d); dr.done = !dr.done; render(); showToast(dr.done ? 'Drill completed!' : 'Drill unchecked.'); }
     function markVideoReviewed(id) { state.videos.find(x => x.id === id).status = 'Reviewed'; render(); showToast('Marked reviewed & notified parent!'); }
@@ -14356,10 +14376,12 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.63.6';
+    const APP_VERSION = 'v3.63.8';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T21:10:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T21:20:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.63.8", "date": "2026-11-29", "title": "Coach notes", "items": ["New Coach notes section on athlete profiles — type right there, saves automatically, only coaches see it"] },
+      { "version": "v3.63.7", "date": "2026-11-29", "title": "No Current Focus", "items": ["Removed the Current Focus card from the athlete profile"] },
       { "version": "v3.63.6", "date": "2026-11-29", "title": "Header stats", "items": ["Athlete header shows Upcoming and Completed sessions; Recaps and Open drills removed"] },
       { "version": "v3.63.5", "date": "2026-11-29", "title": "Grouped profile sections", "items": ["About the athlete together: Player info, Contact, Current focus, Manage", "Sessions together: attendance alert, Upcoming, Past sessions & notes, then Payments"] },
       { "version": "v3.63.4", "date": "2026-11-29", "title": "Leaner athlete profile", "items": ["Removed the Homework section from the coach’s athlete profile", "Header stat Open drills replaced with Upcoming sessions"] },
@@ -14632,7 +14654,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Athlete header: Upcoming and Completed sessions';
+    const APP_RELEASE_NOTES = 'Coach notes on athlete profiles';
 
     function reloadLatestAppVersion() {
       try {
