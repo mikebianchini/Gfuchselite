@@ -200,6 +200,19 @@
     .od-way .od-pay { margin-top: 10px; }
     .od-way-ic { font-size: 20px; line-height: 1; flex-shrink: 0; }
     @media (prefers-color-scheme: dark) { .od-way { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.08); } }
+    .od2 { margin-top: 14px; padding: 12px 14px; border-radius: 18px; background: linear-gradient(135deg, rgba(251,191,36,0.18), rgba(251,191,36,0.06)), var(--glass-bg); border: 1px solid rgba(245,158,11,0.40); }
+    .od2-top { display: flex; align-items: center; gap: 10px; }
+    .od2-ic { width: 30px; height: 30px; border-radius: 10px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; background: #F59E0B; color: #fff; font-weight: 800; font-size: 15px; }
+    .od2-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+    .od2-txt b { font-size: 15px; font-weight: 800; }
+    .od2-txt span { font-size: 12.5px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .od2-amt { font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
+    .od2-pay { margin-top: 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; line-height: 1.4; color: var(--muted); }
+    .od2-pay span { flex: 1 1 180px; }
+    .od2-pay b { color: var(--text); font-weight: 800; }
+    .od2-btn { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 11px; background: #010101; color: #D5FF5F; font-size: 13.5px; font-weight: 800; text-decoration: none; white-space: nowrap; }
+    .od2-items { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+    .od2-item { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border-radius: 9px; background: #010101; color: #D5FF5F; font-size: 12.5px; font-weight: 800; text-decoration: none; }
   </style>
 </head>
 <body>
@@ -311,22 +324,23 @@
     function billingHtml(b) {
       if (!b || !Array.isArray(b.overdue) || !b.overdue.length) return '';
       const ok = (u) => /^https:\/\//i.test(String(u || ''));
-      const safeUrl = ok(b.payUrl) ? b.payUrl : '';
+      const urls = [...new Set(b.overdue.map(x => x.payUrl).filter(ok))];
+      const oneUrl = ok(b.payUrl) ? b.payUrl : (urls.length === 1 ? urls[0] : '');
       const ext = '<svg class="ext" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/></svg>';
-      const money = (cash, card) => Number(card) && Number(card) !== Number(cash)
-        ? `<span class="od-money2"><span><b>$${esc(cash)}</b> cash</span><span class="od-or">or</span><span><b>$${esc(card)}</b> card</span></span>`
-        : `<span class="od-money2"><span><b>$${esc(cash)}</b></span></span>`;
-      const anyOnline = safeUrl || b.overdue.some(x => ok(x.payUrl));
-      return `<section class="card glass overdue" role="status">
-        <div class="od-head"><span class="od-ic">$</span><div><b>Payment overdue</b><span>${b.overdue.length === 1 ? '1 past session is' : `${b.overdue.length} past sessions are`} still open</span></div></div>
-        <ul class="od-list">${b.overdue.map(x => { const u = !safeUrl && ok(x.payUrl) ? x.payUrl : ''; return `<li><span class="od-what">${esc(x.title)}<small>${esc(x.date)}</small></span><span class="od-r">${money(x.amount, x.cardAmount)}${u ? `<a class="od-item-pay" href="${esc(u)}" target="_blank" rel="noopener noreferrer" aria-label="Pay online (opens a new page)">Pay ${ext}</a>` : ''}</span></li>`; }).join('')}
-          ${b.overdue.length > 1 ? `<li class="od-total"><span class="od-what">Total</span><span class="od-r">${money(b.total, b.cardTotal)}</span></li>` : ''}
-        </ul>
-        ${(() => { const diff = Number(b.cardTotal) && Number(b.cardTotal) !== Number(b.total); return `<div class="od-ways">
-          <div class="od-way"><span class="od-way-ic">💵</span><div><b>Cash · $${esc(b.total)}</b><span>Pay at your next session</span></div></div>
-          <div class="od-way is-card"><div class="od-way-row"><span class="od-way-ic">💳</span><div><b>Card · $${esc(diff ? b.cardTotal : b.total)}</b><span>${anyOnline ? 'Card or Apple Pay online' : 'Pay by card at your next session'}</span></div></div>
-            ${safeUrl ? `<a class="od-pay" href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer">Pay online ${ext}</a>` : ''}</div>
-        </div>`; })()}
+      const card = Number(b.cardTotal) && Number(b.cardTotal) !== Number(b.total) ? Number(b.cardTotal) : Number(b.total);
+      const sessions = b.overdue.map(x => `${esc(x.date.replace(/^[A-Za-z]{3},\s*/, '').replace(/,\s*\d{4}$/, ''))}`).join(', ');
+      const perItem = !oneUrl && urls.length > 1;
+      return `<section class="od2" role="status">
+        <div class="od2-top">
+          <span class="od2-ic">$</span>
+          <div class="od2-txt"><b>Payment overdue</b><span>${b.overdue.length === 1 ? '1 session' : `${b.overdue.length} sessions`} · ${sessions}</span></div>
+          <div class="od2-amt">$${esc(b.total)}</div>
+        </div>
+        <div class="od2-pay">
+          <span>Pay <b>$${esc(b.total)}</b> cash at your next session${card !== Number(b.total) || oneUrl ? `, or <b>$${esc(card)}</b> by card` : ''}.</span>
+          ${oneUrl ? `<a class="od2-btn" href="${esc(oneUrl)}" target="_blank" rel="noopener noreferrer">Pay online ${ext}</a>` : ''}
+        </div>
+        ${perItem ? `<div class="od2-items">${b.overdue.filter(x => ok(x.payUrl)).map(x => `<a class="od2-item" href="${esc(x.payUrl)}" target="_blank" rel="noopener noreferrer">${esc(x.title)} · ${esc(x.date.replace(/^[A-Za-z]{3},\s*/, '').replace(/,\s*\d{4}$/, ''))} ${ext}</a>`).join('')}</div>` : ''}
       </section>`;
     }
     function render(n) {
