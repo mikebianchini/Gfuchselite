@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.62.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.62.3' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3321,7 +3321,7 @@
 
       const ath = getActiveAthlete();
       const dispName = isCoach ? 'Gina Fuchs' : ath.name;
-      const dispSub = isCoach ? 'Head Coach • Elite Fastpitch' : `${ath.ageGroup ? ath.ageGroup + ' • ' : ''}View Profile`;
+      const dispSub = isCoach ? 'Head Coach • Elite Fastpitch' : `${classOf(ath) ? classOf(ath) + ' • ' : ''}View Profile`;
       const dispAv = isCoach ? 'GF' : (ath.initials || 'EF');
       const isProfileActive = !isCoach && state.parentTab === 'profile';
 
@@ -3423,7 +3423,7 @@
         <div class="flex items-center justify-between gap-2">
           <button onclick="openProfileFromName('${ath.id}')" title="Tap to view ${ath.name}'s profile" class="flex items-center gap-2 px-3 py-2 min-h-[40px] rounded-full text-[13px] font-extrabold transition cursor-pointer bg-[#010101] text-[#D5FF5F] shadow-md min-w-0">
             <span class="w-6 h-6 rounded-full flex items-center justify-center text-[11px] bg-[#D5FF5F] text-[#010101] shrink-0">${ath.initials}</span>
-            <span class="truncate">${ath.name.split(' ')[0]} (${ath.ageGroup})</span>
+            <span class="truncate">${ath.name.split(' ')[0]}${classOf(ath) ? ` (${classOf(ath)})` : ''}</span>
             ${!isProfile ? `<span class="ml-0.5 px-1.5 py-0.5 rounded-full bg-white/15 text-[11px] font-bold text-white shrink-0">Profile ›</span>` : ''}
           </button>
           <button onclick="setTab('book'); if(state.cal.cart.length){ state.cal.step='details'; render(); }" class="px-3.5 py-2 min-h-[40px] rounded-full card-white text-[13px] font-extrabold cursor-pointer shrink-0 whitespace-nowrap inline-flex items-center gap-1.5">
@@ -4243,7 +4243,7 @@
               <div class="flex items-center gap-3">
                 <div class="w-10 h-10 rounded-full bg-[#010101] text-[#D5FF5F] font-extrabold text-xs flex items-center justify-center shrink-0">GF</div>
                 <div>
-                  <div class="text-[13px] text-[var(--text-muted)] font-bold">Booking for ${ath.name.split(' ')[0]} (${ath.ageGroup})</div>
+                  <div class="text-[13px] text-[var(--text-muted)] font-bold">Booking for ${ath.name.split(' ')[0]}${classOf(ath) ? ` (${classOf(ath)})` : ''}</div>
                   <div class="font-extrabold text-base leading-tight">${evt.title}</div>
                 </div>
               </div>
@@ -4595,7 +4595,7 @@
       const f = e.target;
       ath.team = f.team.value.trim();
       ath.gradYear = f.gradYear.value ? Number(f.gradYear.value) : '';
-      ath.height = f.height.value.trim();
+      if (f.height) ath.height = f.height.value.trim();
       ath.batsThrows = f.batsThrows.value.trim();
       ath.position = f.position.value.trim();
       ath.birthday = (f.birthday?.value || '').trim();
@@ -4638,8 +4638,8 @@
                 </div>
                 <div class="space-y-1">
                   <div class="flex flex-wrap items-center gap-2">
-                    <span class="px-2.5 py-0.5 rounded-full bg-[#D5FF5F] text-[#010101] text-xs font-extrabold">${ath.ageGroup}</span>
-                    <span class="px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur text-xs font-bold">Class of ${ath.gradYear}</span>
+                    ${classOf(ath) ? `<span class="px-2.5 py-0.5 rounded-full bg-[#D5FF5F] text-[#010101] text-xs font-extrabold">${classOf(ath)}</span>` : ''}
+                    <span class="px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur text-xs font-bold">Grad year ${ath.gradYear}</span>
                   </div>
                   <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">${ath.name}</h1>
                   <p class="text-sm text-[#D6DFE2] font-medium">${[ath.position, batsThrowsLabel(ath.batsThrows), ath.height, ath.school, ath.team].filter(Boolean).join(' • ')}</p>
@@ -4777,7 +4777,7 @@
             </div>
             <div class="grid grid-cols-2 gap-2.5 text-[13px]">
               <div class="surface-soft rounded-2xl p-3"><div class="text-[13px] text-[var(--text-muted)]">Travel / School Team</div><div class="font-extrabold mt-0.5">${ath.team}</div></div>
-              <div class="surface-soft rounded-2xl p-3"><div class="text-[13px] text-[var(--text-muted)]">Grad Year</div><div class="font-extrabold mt-0.5">Class of ${ath.gradYear}</div></div>
+              <div class="surface-soft rounded-2xl p-3"><div class="text-[13px] text-[var(--text-muted)]">Grad Year</div><div class="font-extrabold mt-0.5">Grad year ${ath.gradYear}</div></div>
               <div class="surface-soft rounded-2xl p-3"><div class="text-[13px] text-[var(--text-muted)]">Height &amp; B/T</div><div class="font-extrabold mt-0.5">${ath.height} • ${ath.batsThrows}</div></div>
               <div class="surface-soft rounded-2xl p-3"><div class="text-[13px] text-[var(--text-muted)]">Positions</div><div class="font-extrabold mt-0.5">${ath.position || '—'}</div></div>
             </div>
@@ -4801,7 +4801,7 @@
             <h2 class="text-sm font-extrabold">Waiver Status</h2>
             <div class="surface-soft rounded-2xl p-3.5 flex items-center justify-between gap-2">
               <div>
-                <div class="font-extrabold text-[13px]">${ath.name} (${ath.ageGroup})</div>
+                <div class="font-extrabold text-[13px]">${ath.name}${classOf(ath) ? ` (${classOf(ath)})` : ''}</div>
                 <div class="text-[13px] text-[var(--text-muted)]">${ath.waiverSigned ? `Signed ${ath.waiverDate}` : 'Signature required'}</div>
               </div>
               <span class="px-2.5 py-1 rounded-full text-xs font-extrabold ${ath.waiverSigned ? 'bg-[#D5FF5F] text-[#010101]' : 'bg-red-500/20 text-red-500'}">
@@ -6110,7 +6110,7 @@
         <div class="flex items-start justify-between gap-2">
           <div>
             <div class="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#4E6075] dark:text-[#9AC0D6]">${uiIcon('history', 'w-3.5 h-3.5')} Last Session</div>
-            <h3 class="font-extrabold text-base mt-0.5">${esc(ath.name)} ${ath.ageGroup ? `<span class="text-[13px] font-bold text-[var(--text-muted)]">(${esc(ath.ageGroup)})</span>` : ''}</h3>
+            <h3 class="font-extrabold text-base mt-0.5">${esc(ath.name)} ${classOf(ath) ? `<span class="text-[13px] font-bold text-[var(--text-muted)]">(${esc(classOf(ath))})</span>` : ''}</h3>
           </div>
           <button type="button" onclick="closeModal()" aria-label="Close" class="w-9 h-9 rounded-full surface-soft text-xs font-bold cursor-pointer">✕</button>
         </div>
@@ -7228,6 +7228,7 @@
 
 
 
+    function classOf(a) { return a && a.gradYear ? `Grad year ${a.gradYear}` : ''; }
     function pageIconTile(icon, variant = '') { const svg = (typeof icons !== 'undefined' && icons[icon]) ? icons[icon] : uiIcon(icon, 'w-[18px] h-[18px]'); return `<span class="pg-ic ${variant}" aria-hidden="true">${svg}</span>`; }
     const PAGE_HERO_META = {
       schedule: { title: 'Schedule', icon: 'calendar', sub: 'Your sessions, availability and calendar' },
@@ -7501,7 +7502,7 @@
       const athSub = (a) => {
         const nx = getAthleteNextSession(a.id);
         const u = getAthleteUnpaidInfo(a.id);
-        return [a.ageGroup, nx ? `Next ${nx.day} ${nx.time}` : 'Not booked', u.total ? `<em class="qf-due">$${u.total} due</em>` : ''].filter(Boolean).join(' · ');
+        return [classOf(a), nx ? `Next ${nx.day} ${nx.time}` : 'Not booked', u.total ? `<em class="qf-due">$${u.total} due</em>` : ''].filter(Boolean).join(' · ');
       };
       const section = (label, html) => html ? `<div class="qf-sec"><div class="qf-cap">${label}</div><div class="qf-list">${html}</div></div>` : '';
       if (!q) {
@@ -7727,7 +7728,7 @@
         rows += matches.map(a => {
           const isSel = selectedId === a.id;
           const label = formatAthleteLastFirst(a);
-          const sub = [a.ageGroup, a.parentName].filter(Boolean).join(' • ');
+          const sub = [classOf(a), a.parentName].filter(Boolean).join(' • ');
           return `
             <button type="button" onclick="selectAthletePickerItem('${pickerId}', '${a.id}', '${escJs(label)}')" class="w-full text-left px-3 py-2.5 rounded-xl text-[13px] flex items-center justify-between gap-2 cursor-pointer transition ${isSel ? 'bg-[#D5FF5F]/35 dark:bg-[#D5FF5F]/20 text-slate-950 dark:text-white font-extrabold' : 'text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-white/10'}">
               <span class="min-w-0 truncate">
@@ -7849,7 +7850,7 @@
         const isSel = st.selectedIds.has(a.id);
         const locked = st.lockedIds.has(a.id);
         const label = formatAthleteLastFirst(a);
-        const sub = [a.ageGroup, a.parentName].filter(Boolean).join(' • ');
+        const sub = [classOf(a), a.parentName].filter(Boolean).join(' • ');
         return `
           <button type="button" onclick="toggleMultiAthletePickerItem('${pickerId}', '${a.id}')" class="w-full text-left px-3 py-2.5 rounded-xl text-[13px] flex items-center justify-between gap-2.5 cursor-pointer transition ${isSel ? 'bg-[#D5FF5F]/30 dark:bg-[#D5FF5F]/15 text-slate-950 dark:text-white' : 'text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-white/10'}">
             <span class="flex items-center gap-2.5 min-w-0">
@@ -7969,19 +7970,7 @@
           </div>
 
           <div class="grid grid-cols-2 gap-2.5">
-            <div>
-              <label class="block font-bold text-[var(--text-muted)] mb-1">Age Group</label>
-              <select name="ageGroup" class="w-full px-3 py-2.5 rounded-2xl surface-soft font-bold">
-                <option value="8U">8U</option>
-                <option value="10U">10U</option>
-                <option value="12U">12U</option>
-                <option value="14U" selected>14U</option>
-                <option value="16U">16U</option>
-                <option value="18U">18U</option>
-                <option value="College">College</option>
-              </select>
-            </div>
-            <div>
+            <div class="col-span-2">
               <label class="block font-bold text-[var(--text-muted)] mb-1">Grad Year</label>
               <input name="gradYear" type="number" min="2025" max="2038" value="2030" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft font-bold" required />
             </div>
@@ -7993,10 +7982,7 @@
               <input name="position" list="pos-suggest" autocomplete="off" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft font-bold" placeholder="e.g. SS / Pitcher" />
               <datalist id="pos-suggest">${POSITION_SUGGESTIONS.map(p => `<option value="${p}">`).join('')}</datalist>
             </div>
-            <div>
-              <label class="block font-bold text-[var(--text-muted)] mb-1">Height</label>
-              <input name="height" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft font-bold" placeholder="5'5&quot;" />
-            </div>
+
           </div>
           <div>
             <label class="block font-bold text-[var(--text-muted)] mb-1">Bats / Throws</label>
@@ -8083,7 +8069,7 @@
         parentName: f.parentName.value.trim(),
         parentPhone: f.parentPhone.value.trim(),
         parentEmail: (f.parentEmail?.value || '').trim(),
-        ageGroup: f.ageGroup.value,
+        ageGroup: f.ageGroup ? f.ageGroup.value : '',
         gradYear: Number(f.gradYear.value) || 2030,
         position,
         batsThrows: f.batsThrows.value,
@@ -8200,10 +8186,6 @@
         <div class="ap-caption">Softball</div>
         <div class="ap-group">
           <div class="ap-block">
-            <div class="ap-block-label">Age Group</div>
-            <div class="ap-chips">${radioChips('ageGroup', ageGroups, ath.ageGroup || '')}</div>
-          </div>
-          <div class="ap-block">
             <div class="ap-block-label">Primary position</div>
             <input name="position" value="${esc(ath.position || '')}" placeholder="Type anything, e.g. SS / Pitcher" autocomplete="off" class="modal-bare-input ap-input ap-input-boxed" oninput="apLiveUpdate(this.form)" />
             <div class="ap-hint">Or tap to add:</div>
@@ -8213,8 +8195,7 @@
             <div class="ap-block-label">Bats / Throws</div>
             ${btPickerHtml(ath.batsThrows || '')}
           </div>
-          ${row('Grad Year', input('gradYear', ath.gradYear || '', 'type="number" inputmode="numeric" min="2024" max="2040" placeholder="2030" oninput="apLiveUpdate(this.form)"'))}
-          ${row('Height', input('height', ath.height || '', 'placeholder="5\'5&quot;" autocomplete="off"'))}
+          ${row('Grad year', input('gradYear', ath.gradYear || '', 'type="number" inputmode="numeric" min="2024" max="2040" placeholder="2030" oninput="apLiveUpdate(this.form)"'))}
           ${row('Travel team', input('team', ath.team || '', 'placeholder="e.g. Pittsburgh Passion 14U" autocomplete="off" oninput="apLiveUpdate(this.form)"'))}
           ${row('School', input('school', ath.school || '', 'placeholder="e.g. Upper St. Clair HS" autocomplete="off" autocapitalize="words" oninput="apLiveUpdate(this.form)"'))}
         </div>
@@ -8266,7 +8247,7 @@
       if (av) av.textContent = ((first[0] || '') + (last[0] || '')).toUpperCase() || '?';
       if (nm) nm.textContent = [first, last].filter(Boolean).join(' ') || 'New Athlete';
       if (meta) {
-        const bits = [v('ageGroup'), v('gradYear') ? `Class of ${v('gradYear')}` : '', v('position')].filter(Boolean);
+        const bits = [v('gradYear') ? `Grad year ${v('gradYear')}` : '', v('position')].filter(Boolean);
         meta.innerHTML = bits.length
           ? bits.map(b => `<span class="ap-pill">${String(b).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>`).join('')
           : '<span class="ap-pill ap-pill-muted">Add age group & position</span>';
@@ -8315,9 +8296,9 @@
       ath.lastName = lastName || parts.slice(1).join(' ') || '';
       ath.name = newName;
       ath.initials = ((ath.firstName[0] || parts[0]?.[0] || 'A') + (ath.lastName[0] || parts[1]?.[0] || parts[0]?.[1] || 'F')).toUpperCase();
-      ath.ageGroup = f.ageGroup.value;
+      if (f.ageGroup) ath.ageGroup = f.ageGroup.value;
       ath.gradYear = f.gradYear.value ? Number(f.gradYear.value) : '';
-      ath.height = f.height.value.trim();
+      if (f.height) ath.height = f.height.value.trim();
       ath.position = f.position.value.trim();
       ath.batsThrows = f.batsThrows.value;
       ath.team = f.team.value.trim();
@@ -8357,7 +8338,7 @@
     function openRemoveAthleteModal(athId) {
       const ath = state.athletes.find(a => a.id === athId);
       if (!ath) return;
-      const meta = [ath.ageGroup, ath.position].filter(Boolean).join(' • ');
+      const meta = [classOf(ath), ath.position].filter(Boolean).join(' • ');
       openDoubleConfirmModal({
         tag: 'Delete Athlete',
         title: `Permanently remove ${ath.name}?`,
@@ -8744,7 +8725,7 @@
     function readRosterFilterForm(form) {
       const checked = (name) => [...form.querySelectorAll(`input[name="${name}"]:checked`)].map(i => i.value);
       return {
-        ageGroups: checked('rfAge'),
+        gradYears: checked('rfGrad'),
         lastSeen: (form.querySelector('input[name="rfSeen"]:checked') || {}).value || 'any',
         hasDraft: Boolean(form.elements.rfDraft?.checked),
         unpaid: Boolean(form.elements.rfUnpaid?.checked),
@@ -8762,7 +8743,7 @@
       const existing = filterId ? getRosterSavedFilters().find(x => x.id === filterId) : null;
       const r = existing ? (existing.rules || {}) : { lastSeen: 'any', text: (state.rosterSearch || '').trim() };
       const esc = escRosterFilterName;
-      const ages = ['8U', '10U', '12U', '14U', '16U', '18U', 'College'];
+      const years = [...new Set(state.athletes.filter(a => !a.archived && a.gradYear).map(a => String(a.gradYear)))].sort();
       const seen = [['any', 'Any time'], ['week', 'This week'], ['month', 'Last 30 days'], ['stale', '30+ days ago'], ['never', 'Never']];
       const chip = (type, name, value, label, on) => `<label class="ap-chip"><input type="${type}" name="${name}" value="${value}" ${on ? 'checked' : ''} class="sr-only" /><span>${label}</span></label>`;
       const sw = (name, label, hint, on) => `
@@ -8782,8 +8763,8 @@
             <input name="rfName" required maxlength="28" value="${esc(existing ? existing.name : '')}" placeholder="e.g., Tuesday Hitters, 14U Travel" class="w-full px-3.5 text-[16px]" autocomplete="off" />
           </div>
           <div>
-            <div class="text-[13px] font-bold mb-2">Age groups <span class="font-semibold text-[var(--text-muted)]">any if none picked</span></div>
-            <div class="ap-chips">${ages.map(ag => chip('checkbox', 'rfAge', ag, ag, (r.ageGroups || []).includes(ag))).join('')}</div>
+            <div class="text-[13px] font-bold mb-2">Grad year <span class="font-semibold text-[var(--text-muted)]">any if none picked</span></div>
+            <div class="ap-chips">${years.length ? years.map(y => chip('checkbox', 'rfGrad', y, y, (r.gradYears || []).map(String).includes(y))).join('') : '<span class="text-[13px] text-[var(--text-muted)]">Add class years to athletes to filter by them.</span>'}</div>
           </div>
           <div>
             <div class="text-[13px] font-bold mb-2">Last seen</div>
@@ -8972,8 +8953,8 @@
                   ${on('sessionCount') ? th('Sessions', 'sessionCount', 'text-center') : ''}
                   ${on('lastSession') ? th('Last session', 'lastSession') : ''}
                   ${on('nextSession') ? th('Next session', 'nextSession') : ''}
-                  ${on('age') ? th('Age', 'age') : ''}
-                  ${on('gradYear') ? th('Grad', 'gradYear') : ''}
+                  
+                  ${on('gradYear') ? th('Grad year', 'gradYear') : ''}
                   ${on('position') ? th('Position') : ''}
                   ${on('team') ? th('Team') : ''}
                   ${on('parent') ? th('Parent') : ''}
@@ -9008,7 +8989,6 @@
                       ${on('sessionCount') ? (() => { const c = getAthleteSessionCount(a.id); return `<td class="py-3 px-2 whitespace-nowrap text-center"><span class="inline-flex min-w-[30px] justify-center px-2 py-0.5 rounded-full text-xs font-extrabold tabular-nums ${c ? 'surface-soft text-[var(--text-main)]' : 'text-[var(--text-muted)]'}">${c}</span></td>`; })() : ''}
                       ${on('lastSession') ? (() => { const ls = getAthleteLastSession(a.id); return `<td class="py-3 px-2 whitespace-nowrap">${ls ? `<span class="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-main)]">${uiIcon('history', 'w-3 h-3')}${esc(ls.day)} · ${esc(ls.time)}</span>` : `<span class="text-xs font-semibold text-[var(--text-muted)]">None yet</span>`}</td>`; })() : ''}
                       ${on('nextSession') ? (() => { const nx = getAthleteNextSession(a.id); return `<td class="py-3 px-2 whitespace-nowrap">${nx ? `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-bold ${nx.soon ? 'bg-[#D5FF5F] text-[#010101]' : 'surface-soft text-[var(--text-main)]'}">${uiIcon('calendar', 'w-3 h-3')}${esc(nx.day)} · ${esc(nx.time)}</span>` : `<span class="text-xs font-semibold text-[var(--text-muted)]">Not booked</span>`}</td>`; })() : ''}
-                      ${on('age') ? `<td class="py-3 px-2 whitespace-nowrap">${a.ageGroup ? `<span class="px-2 py-0.5 rounded-full surface-soft text-xs font-extrabold">${esc(a.ageGroup)}</span>` : dash}</td>` : ''}
                       ${on('gradYear') ? `<td class="py-3 px-2 whitespace-nowrap font-semibold tabular-nums">${a.gradYear ? esc(a.gradYear) : dash}</td>` : ''}
                       ${on('position') ? `<td class="py-3 px-2 whitespace-nowrap font-semibold">${a.position ? esc(a.position) : dash}</td>` : ''}
                       ${on('team') ? `<td class="py-3 px-2"><div class="font-semibold truncate max-w-[160px]">${a.team ? esc(a.team) : dash}</div></td>` : ''}
@@ -9042,8 +9022,7 @@
       { key: 'sessionCount', label: 'Sessions', hint: 'How many sessions they have done' },
       { key: 'lastSession', label: 'Last Session', hint: 'Date and time of their most recent session' },
       { key: 'nextSession', label: 'Next Session', hint: 'Their next booked session' },
-      { key: 'age', label: 'Age Group', hint: '10U, 12U, 14U…' },
-      { key: 'gradYear', label: 'Grad Year', hint: 'Class of…' },
+      { key: 'gradYear', label: 'Grad Year', hint: 'Graduation year' },
       { key: 'position', label: 'Position', hint: 'SS / 3B, OF / Slapper…' },
       { key: 'team', label: 'Team', hint: 'Travel or school team' },
       { key: 'parent', label: 'Parent', hint: 'Parent / guardian name' },
@@ -10048,8 +10027,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                       { val: 'firstName:desc', label: 'First Name (Z → A)' },
                       { val: 'lastName:asc', label: 'Last Name (A → Z)' },
                       { val: 'lastName:desc', label: 'Last Name (Z → A)' },
-                      { val: 'gradYear:asc', label: 'Grad Year (Soonest)' },
-                      { val: 'age:asc', label: 'Age Group (10U → 18U)' }
+                      { val: 'gradYear:asc', label: 'Grad Year (Soonest)' }
                     ].map(opt => {
                       const cur = `${state.rosterSortCol || 'lastSeen'}:${state.rosterSortDir || 'asc'}`;
                       return `<option value="${opt.val}" ${cur === opt.val ? 'selected' : ''}>${opt.label}</option>`;
@@ -10183,7 +10161,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                   <div class="min-w-0 flex-1">
                     <div class="pr-eyebrow">Athlete${sel.archived ? ' · Archived' : ''}</div>
                     <h1 class="pr-name">${esc(sel.name)}</h1>
-                    <div class="pr-sub">${esc([sel.ageGroup, sel.gradYear ? `Class of ${sel.gradYear}` : ''].filter(Boolean).join(' · ')) || '&nbsp;'}</div>
+                    <div class="pr-sub">${sel.gradYear ? `Grad year ${esc(sel.gradYear)}` : '&nbsp;'}</div>
                   </div>
                 </div>
                 ${(() => {
@@ -10191,8 +10169,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                     sel.position ? ['target', sel.position] : null,
                     batsThrowsLabel(sel.batsThrows) ? ['softball', batsThrowsLabel(sel.batsThrows)] : null,
                     sel.school ? ['book', sel.school] : null,
-                    sel.team ? ['users', sel.team] : null,
-                    sel.height ? ['ruler', sel.height] : null
+                    sel.team ? ['users', sel.team] : null
                   ].filter(Boolean);
                   return chips.length
                     ? `<div class="pr-chips">${chips.map(([ic, t]) => `<span class="pr-chip">${uiIcon(ic, 'w-3.5 h-3.5')}${esc(t)}</span>`).join('')}</div>`
@@ -10226,8 +10203,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                     ['Bats / Throws', batsThrowsLabel(sel.batsThrows)],
                     ['School', sel.school],
                     ['Travel team', sel.team],
-                    ['Age group', [sel.ageGroup, sel.gradYear ? `Class of ${sel.gradYear}` : ''].filter(Boolean).join(' · ')],
-                    ['Height', sel.height]
+                    ['Grad year', sel.gradYear ? String(sel.gradYear) : '']
                   ].map(([l, v]) => `<button type="button" onclick="openEditAthleteModal('${sel.id}')" class="ad-row pr-info-row"><span class="pr-info-l">${l}</span><span class="pr-info-v ${v ? '' : 'is-empty'}">${v ? esc(v) : 'Add'}</span></button>`).join('')}
                 </div>
               </section>
@@ -12281,7 +12257,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               <span class="cm-eyebrow"><span class="cm-eyebrow-ic">${uiIcon('note', 'w-3.5 h-3.5')}</span>Session Notes</span>
               <span class="cm-status">${uiIcon('lock', 'w-3 h-3')} ${composerIsRepublish() ? 'Editing · re-publish to share' : 'Draft · not shared yet'}</span>
             </div>
-            <h1 class="cm-title">${groupAthletes.length > 1 ? `${groupLabelHtml(getSessionGroupInfo(ses))} <button type="button" onclick="openRenameGroupModal('${ses.id}')" aria-label="Rename group" class="grp-edit">${uiIcon('edit', 'w-3.5 h-3.5')}</button>` : `${ath.name} ${ath.ageGroup ? `<span class="cm-age">(${ath.ageGroup})</span>` : ''}`}</h1>
+            <h1 class="cm-title">${groupAthletes.length > 1 ? `${groupLabelHtml(getSessionGroupInfo(ses))} <button type="button" onclick="openRenameGroupModal('${ses.id}')" aria-label="Rename group" class="grp-edit">${uiIcon('edit', 'w-3.5 h-3.5')}</button>` : `${ath.name} ${classOf(ath) ? `<span class="cm-age">(${classOf(ath)})</span>` : ''}`}</h1>
             ${renderNoteProfileLinks(groupAthletes.length > 1 ? groupAthletes : [ath], true)}
             <div class="cm-chips">
               ${ses ? `
@@ -14283,10 +14259,12 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.62.1';
+    const APP_VERSION = 'v3.62.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T20:15:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T20:35:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.62.3", "date": "2026-11-29", "title": "Grad year, not age group", "items": ["Everywhere that showed an age group (14U) now shows Grad year", "Roster column, sort and saved filters use Grad year"] },
+      { "version": "v3.62.2", "date": "2026-11-29", "title": "Simpler athlete profile", "items": ["Removed age group and height from the athlete profile, Edit and Add Athlete"] },
       { "version": "v3.62.1", "date": "2026-11-29", "title": "Cash or card only", "items": ["Removed Venmo and Zelle from payment options, reminders and family-facing text"] },
       { "version": "v3.62.0", "date": "2026-11-29", "title": "Better Mark paid", "items": ["Shows Cash price and Card price side by side", "Picking Card fills in the card amount automatically", "One clear button: “Mark paid · $65 card”", "Payment link and reminder tidied up"] },
       { "version": "v3.61.5", "date": "2026-11-29", "title": "Cash or card, clearly", "items": ["Overdue card on private links shows “$60 cash or $65 card” and two clear ways to pay"] },
@@ -14544,7 +14522,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Cash or card only';
+    const APP_RELEASE_NOTES = 'Grad year replaces age group';
 
     function reloadLatestAppVersion() {
       try {
