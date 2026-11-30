@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.62.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.62.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4384,7 +4384,7 @@
           <svg class="sn-hero-mark" viewBox="14 42 168 168" fill="none" aria-hidden="true"><polygon fill="currentColor" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="currentColor" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/></svg>
           <div class="pay-hero-eyebrow">${pageIconTile('wallet', 'is-volt')}Billing${first ? ' · ' + first : ''}</div>
           <h1 class="pay-hero-title">${sum(due) ? `$${sum(due).toLocaleString()} <span>due</span>` : 'All paid up'}</h1>
-          <p class="pay-hero-sub">${sum(due) ? `For ${due.length} past ${due.length === 1 ? 'session' : 'sessions'}. Pay Coach Gina by Venmo, Zelle, card or cash at your next lesson.` : 'Thanks! Nothing is due right now.'}</p>
+          <p class="pay-hero-sub">${sum(due) ? `For ${due.length} past ${due.length === 1 ? 'session' : 'sessions'}. Pay Coach Gina in cash at your next lesson, or by card.` : 'Thanks! Nothing is due right now.'}</p>
           <div class="pay-stats">
             <div class="pay-stat"><b>$${sum(paid).toLocaleString()}</b><span>Paid to date</span></div>
             <div class="pay-stat"><b>$${sum(up).toLocaleString()}</b><span>Upcoming sessions</span></div>
@@ -5888,7 +5888,7 @@
     function copyPaymentReminder(paymentId) {
       const p = state.payments.find(x => x.id === paymentId);
       if (!p) return;
-      const msg = `Hi ${p.family}! Friendly reminder for ${p.item} on ${p.date} ($${p.amount}). You can send via Venmo, Zelle, Cash at our next lesson, or Clover. Thanks! – Coach Gina`;
+      const msg = `Hi ${p.family}! Friendly reminder for ${p.item} on ${p.date} ($${p.amount}). You can pay in cash at our next lesson, or by card with Clover. Thanks! – Coach Gina`;
       if (navigator.clipboard?.writeText) {
         navigator.clipboard.writeText(msg).then(() => showToast(`Reminder copied for ${p.family} ($${p.amount})!`));
       } else {
@@ -6211,7 +6211,7 @@
       const sesPays = (state.payments || []).filter(p => p.sessionId === s.id);
       const isPaidNow = sesPays.length ? sesPays.every(p => p.status === 'Paid' || (p.status !== 'Pending Cash' && p.status !== 'Unpaid' && p.status !== 'Pending')) : /paid/i.test(payStr) && !/pending|due/i.test(payStr);
       const curMethod = (sesPays.find(p => p.status === 'Paid')?.method) || (payStr.match(/^(Cash|Venmo|Zelle|Clover \/ Card|Clover|Card|Check \/ Other)/i) || [])[1] || 'Cash';
-      const methods = ['Cash', 'Venmo', 'Zelle', 'Clover / Card', 'Check / Other'];
+      const methods = ['Cash', 'Clover / Card', 'Check / Other'];
       const attendance = ['No-Show', 'Late Cancel'].includes(s.status) ? s.status : 'Confirmed';
       const m = String(s.time || '').match(/^(\d{1,2}:\d{2})\s*(AM|PM)?/i);
       const seg = (name, value, options) => `
@@ -8466,8 +8466,6 @@
           <label class="block text-[13px] font-bold mb-1.5">Payment Method</label>
           <select name="paymentMethod" class="w-full px-3.5">
             <option value="Cash">Cash</option>
-            <option value="Venmo">Venmo</option>
-            <option value="Zelle">Zelle</option>
             <option value="Clover / Card">Clover / Card</option>
             <option value="Check / Other">Check / Other</option>
           </select>
@@ -13044,7 +13042,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     }
 
     const PAY_METHODS = [
-      ['Cash', 'Cash', 'cash'], ['Venmo', 'Venmo', 'dollar'], ['Zelle', 'Zelle', 'dollar'],
+      ['Cash', 'Cash', 'cash'],
       ['Card', 'Clover • Card', 'card'], ['Check / Other', 'Check / Other', 'checkCircle']
     ];
     function findLedgerRows(keysCsv) {
@@ -13088,8 +13086,6 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     const PAY_METHODS_V2 = [
       { id: 'Cash', label: 'Cash', value: 'Cash', kind: 'cash', icon: 'cash' },
       { id: 'Card', label: 'Card', value: 'Clover • Card', kind: 'card', icon: 'card' },
-      { id: 'Venmo', label: 'Venmo', value: 'Venmo', kind: 'cash', icon: 'phone' },
-      { id: 'Zelle', label: 'Zelle', value: 'Zelle', kind: 'cash', icon: 'phone' },
       { id: 'Other', label: 'Check / Other', value: 'Check / Other', kind: 'cash', icon: 'checkCircle' }
     ];
     function openPayRowSheet(keysCsv) {
@@ -13120,7 +13116,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
 
           <div class="pr2-price">
             <button type="button" class="pr2-pick ${curMethod.kind === 'cash' ? 'is-on' : ''}" data-kind="cash" onclick="pr2PickKind('cash')">
-              <span class="pr2-pick-l">${uiIcon('cash', 'w-4 h-4')} Cash price</span><b>$${cashTotal}</b><em>Cash · Venmo · Zelle</em>
+              <span class="pr2-pick-l">${uiIcon('cash', 'w-4 h-4')} Cash price</span><b>$${cashTotal}</b><em>Paid in cash</em>
             </button>
             <button type="button" class="pr2-pick ${curMethod.kind === 'card' ? 'is-on' : ''}" data-kind="card" onclick="pr2PickKind('card')">
               <span class="pr2-pick-l">${uiIcon('card', 'w-4 h-4')} Card price</span><b>$${cardTotal}</b><em>${hasDiff ? `+$${cardTotal - cashTotal} card fee` : 'Same as cash'}</em>
@@ -13218,7 +13214,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const first = String(rows[0].name).split(' ')[0];
       const urls = [...new Set(rows.map(r => r.payUrl).filter(Boolean))];
       const lines = rows.map(r => `• ${r.title} on ${payDateLabel(r.iso, true)} — $${r.amount}${urls.length > 1 && r.payUrl ? `\n  Pay: ${r.payUrl}` : ''}`).join('\n');
-      const msg = `Hi ${rows[0].family || 'there'}! Friendly reminder that ${rows.length === 1 ? 'this session is' : 'these sessions are'} still open for ${first}:\n${lines}\nTotal: $${total}.${urls.length === 1 ? ` Pay online: ${urls[0]}\n` : ' '}Venmo, Zelle, cash at the next lesson, or card all work. Thanks! – Coach Gina`;
+      const msg = `Hi ${rows[0].family || 'there'}! Friendly reminder that ${rows.length === 1 ? 'this session is' : 'these sessions are'} still open for ${first}:\n${lines}\nTotal: $${total}.${urls.length === 1 ? ` Pay online: ${urls[0]}\n` : ' '}Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const done = () => showToast(`Reminder copied — $${total} for ${first}`);
       if (navigator.clipboard?.writeText) navigator.clipboard.writeText(msg).then(done, done); else done();
     }
@@ -13635,7 +13631,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           </div>
           <div>
             <label class="block font-bold text-[var(--text-muted)] mb-1">Internal Note <span class="font-normal">(Coach Only — Private)</span></label>
-            <textarea name="internalNote" rows="2" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft text-sm" placeholder="e.g., Paid $40 Venmo + $20 cash">${esc(p.internalNote || '')}</textarea>
+            <textarea name="internalNote" rows="2" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft text-sm" placeholder="e.g., Paid $40 card + $20 cash">${esc(p.internalNote || '')}</textarea>
           </div>
           <button type="submit" class="w-full py-3 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer shadow-sm hover:brightness-95">Save Payment Notes</button>
         </form>
@@ -13660,8 +13656,6 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const methods = [
         { label: 'Cash', value: 'Cash (Collected ✓)', icon: 'cash', primary: true },
-        { label: 'Venmo', value: 'Venmo', icon: 'dollar' },
-        { label: 'Zelle', value: 'Zelle', icon: 'dollar' },
         { label: 'Clover / Card', value: 'Clover • Card', icon: 'card' },
         { label: 'Check / Other', value: 'Check / Other', icon: 'checkCircle' }
       ];
@@ -13701,7 +13695,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const wasPaid = payIsPaidEntry(p);
       if (wasPaid === Boolean(isPaid) && !selectedMethod) return;
 
-      // When marking Paid without a chosen method, prompt Coach Gina to pick Cash / Venmo / Zelle / Clover
+      // When marking Paid without a chosen method, prompt Coach Gina to pick Cash / Clover
       if (isPaid && !selectedMethod) {
         const row = getPaymentLedgerCached().find(r => r.payId === payId);
         if (row) openPayRowSheet(row.key); else openMarkPaidMethodModal(payId);
@@ -13782,7 +13776,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         const iso = d.toISOString().slice(0, 10);
         return [iso, i === 0 ? 'Today' : i === 1 ? 'Tmrw' : d.toLocaleDateString('en-US', { weekday: 'short' }), d.getDate()];
       });
-      const methods = ['Cash', 'Venmo', 'Zelle', 'Clover / Card', 'Check / Other'];
+      const methods = ['Cash', 'Clover / Card', 'Check / Other'];
       const seg = (name, value, options) => `
         <div class="ms-seg" role="radiogroup">
           ${options.map(([v, label]) => `<label class="ms-seg-opt"><input type="radio" name="${name}" value="${esc(v)}" ${v === value ? 'checked' : ''} /><span>${label}</span></label>`).join('')}
@@ -14289,10 +14283,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.62.0';
+    const APP_VERSION = 'v3.62.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T20:10:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T20:15:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.62.1", "date": "2026-11-29", "title": "Cash or card only", "items": ["Removed Venmo and Zelle from payment options, reminders and family-facing text"] },
       { "version": "v3.62.0", "date": "2026-11-29", "title": "Better Mark paid", "items": ["Shows Cash price and Card price side by side", "Picking Card fills in the card amount automatically", "One clear button: “Mark paid · $65 card”", "Payment link and reminder tidied up"] },
       { "version": "v3.61.5", "date": "2026-11-29", "title": "Cash or card, clearly", "items": ["Overdue card on private links shows “$60 cash or $65 card” and two clear ways to pay"] },
       { "version": "v3.61.4", "date": "2026-11-29", "title": "Easier-to-read text", "items": ["Body text is a little heavier (medium weight) across the app and private links"] },
@@ -14549,7 +14544,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Mark paid: cash and card prices, clearer flow';
+    const APP_RELEASE_NOTES = 'Cash or card only';
 
     function reloadLatestAppVersion() {
       try {
@@ -14913,8 +14908,6 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <label class="block text-[13px] font-bold mb-1.5">Payment Method</label>
           <select name="m" class="w-full px-3.5">
             <option value="Cash">Cash</option>
-            <option value="Venmo">Venmo</option>
-            <option value="Zelle">Zelle</option>
             <option value="Clover / Card">Clover / Card</option>
             <option value="Check / Other">Check / Other</option>
           </select>
@@ -14925,7 +14918,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         </div>
         <div>
           <label class="block text-[13px] font-bold mb-1.5">Internal Note <span class="font-normal text-slate-500">(Coach Only — Private)</span></label>
-          <input name="intNote" class="w-full px-3.5" placeholder="e.g., Paid half Venmo / half cash" />
+          <input name="intNote" class="w-full px-3.5" placeholder="e.g., Paid half card / half cash" />
         </div>
       `;
       const footerHtml = `
@@ -14934,7 +14927,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       openSheetModal({
         eyebrow: 'Payments',
         title: 'Other payment',
-        subtitle: 'Cash, Clover, Venmo, or Zelle',
+        subtitle: 'Cash or card (Clover)',
         formOnsubmit: 'submitLogPayment(event)',
         bodyHtml,
         footerHtml
