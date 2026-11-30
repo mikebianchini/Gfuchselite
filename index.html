@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.63.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.63.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -10285,27 +10285,6 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                   <span>${attendanceFlags.filter(s => s.status === 'No-Show').length} no-show · ${attendanceFlags.filter(s => s.status === 'Late Cancel').length} late cancel</span>
                 </div>` : ''}
 
-              <!-- Sessions -->
-              <section>
-                ${adHead('calendar', 'Sessions', (() => { const nx = getAthleteNextSession(sel.id); return nx ? `Next ${esc(nx.day)} · ${esc(nx.time)}` : 'Nothing booked'; })(), `<button type="button" onclick="openAddSessionForAthleteModal('${sel.id}')" class="ad-caption-link">+ Book</button>`)}
-                <div class="ad-group">
-                  ${athSessions.length ? athSessions.map(s => {
-                    const off = s.status === 'Canceled' || s.status === 'No-Show' || s.status === 'Late Cancel';
-                    return `
-                    <div class="ad-row ad-row-tall ${s.status === 'Canceled' ? 'opacity-55' : ''}">
-                      <button type="button" onclick="openManageSessionModal('${s.id}')" class="ad-row-value min-w-0 text-left cursor-pointer">
-                        <span class="block font-bold text-[15px] truncate ${s.status === 'Canceled' ? 'line-through' : ''}">${esc(s.lessonTitle || s.focus || 'Session')}</span>
-                        <span class="block text-[13px] text-[var(--text-muted)] truncate">${esc([s.dateIso ? payDateLabel(s.dateIso) : s.day, s.time, durLabelFor(s)].filter(Boolean).join(' · '))}${off ? ` · <span class="font-bold text-amber-700 dark:text-amber-300">${esc(s.status)}</span>` : ''}</span>
-                      </button>
-                      ${s.status !== 'Canceled' ? `<button type="button" onclick="openSessionRecapModal('${sel.id}', '${s.id}')" class="ad-mini-btn">Notes</button>` : ''}
-                    </div>`;
-                  }).join('') : `
-                    <button type="button" onclick="openAddSessionForAthleteModal('${sel.id}')" class="ad-empty-row">
-                      <span class="ad-empty-icon">${uiIcon('calendar', 'w-4 h-4')}</span>
-                      <span><span class="block font-extrabold text-[15px]">Nothing booked</span><span class="block text-[13px] text-[var(--text-muted)]">Book ${esc(firstName)}’s next lesson</span></span>
-                    </button>`}
-                </div>
-              </section>
 
               ${(() => {
                 const pr = getPaymentLedgerCached().filter(r => r.athleteId === sel.id);
@@ -10327,16 +10306,63 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               </div>
             </div>
 
-            <!-- Session Notes & Videos -->
-            <div id="athlete-profile-notes" class="lg:col-span-7 scroll-mt-20">
-              ${adHead('note', 'Session notes & videos', `${recaps.filter(r => !r.isDraft).length} published${recaps.some(r => r.isDraft) ? ` · ${recaps.filter(r => r.isDraft).length} draft` : ''}`, `<button type="button" onclick="openSessionRecapModal('${sel.id}', null)" class="ad-caption-link">+ New</button>`)}
-              <div class="ad-group">
-                ${recaps.length ? recaps.map(r => renderSessionNoteRow(r)).join('') : `
-                  <button type="button" onclick="openSessionRecapModal('${sel.id}', null)" class="ad-empty-row">
-                    <span class="ad-empty-icon">${uiIcon('note', 'w-4 h-4')}</span>
-                    <span><span class="block font-extrabold text-[15px]">No session notes yet</span><span class="block text-[13px] text-[var(--text-muted)]">After today’s lesson, tap Notes to log it and send it home</span></span>
-                  </button>`}
-              </div>
+            <!-- Sessions & notes (combined) -->
+            <div id="athlete-profile-notes" class="lg:col-span-7 scroll-mt-20 space-y-5">
+              ${(() => {
+                const today = getTodayIsoEst();
+                const live = athSessions.filter(x => x.status !== 'Canceled');
+                const isUp = (x) => (x.dateIso || '') > today || ((x.dateIso || '') === today && (parseTime12To24(x.time) || '00:00') > new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'America/New_York' }));
+                const upcoming = live.filter(isUp).sort((a, b) => `${a.dateIso} ${parseTime12To24(a.time)}`.localeCompare(`${b.dateIso} ${parseTime12To24(b.time)}`));
+                const past = athSessions.filter(x => !isUp(x));
+                const recapBySes = new Map();
+                recaps.forEach(r => { if (r.sessionId && !recapBySes.has(r.sessionId)) recapBySes.set(r.sessionId, r); });
+                const tile = (iso) => { if (!iso) return `<span class="sn-date is-draft"><span class="sn-date-draft">${uiIcon('calendar', 'w-4 h-4')}</span></span>`; const d = new Date(iso + 'T12:00:00'); return `<span class="sn-date"><span class="sn-date-mon">${d.toLocaleDateString('en-US', { month: 'short' })}</span><span class="sn-date-day">${d.getDate()}</span></span>`; };
+                const timeline = [];
+                past.forEach(x => {
+                  const r = recapBySes.get(x.id);
+                  timeline.push({ ts: x.dateIso ? new Date(x.dateIso + 'T12:00:00').getTime() : 0, html: r ? renderSessionNoteRow(r) : `
+                    <div class="ad-row ad-row-btn sn-row ${x.status === 'Canceled' ? 'opacity-55' : ''}">
+                      ${tile(x.dateIso)}
+                      <button type="button" onclick="openManageSessionModal('${x.id}')" class="min-w-0 flex-1 text-left cursor-pointer">
+                        <span class="block font-bold text-[15px] truncate ${x.status === 'Canceled' ? 'line-through' : ''}">${esc(x.lessonTitle || x.focus || 'Session')}</span>
+                        <span class="block text-[13px] text-[var(--text-muted)] truncate">${esc([x.time, durLabelFor(x)].filter(Boolean).join(' · '))}${x.status && x.status !== 'Confirmed' ? ` · <b class="text-amber-700 dark:text-amber-300">${esc(x.status)}</b>` : ' · No note yet'}</span>
+                      </button>
+                      ${x.status !== 'Canceled' ? `<button type="button" onclick="openSessionRecapModal('${sel.id}', '${x.id}')" class="ad-mini-btn">Write note</button>` : ''}
+                    </div>` });
+                });
+                recaps.forEach(r => { if (!r.sessionId || !past.some(x => x.id === r.sessionId)) { if (r.sessionId && upcoming.some(x => x.id === r.sessionId)) return; timeline.push({ ts: getRecapSortTimestamp(r), html: renderSessionNoteRow(r) }); } });
+                timeline.sort((a, b) => b.ts - a.ts);
+                const pubCount = recaps.filter(r => !r.isDraft).length;
+                return `
+                  <section>
+                    ${adHead('calendar', 'Upcoming', upcoming.length ? `${upcoming.length} booked` : 'Nothing booked', `<button type="button" onclick="openAddSessionForAthleteModal('${sel.id}')" class="ad-caption-link">+ Book</button>`)}
+                    <div class="ad-group">
+                      ${upcoming.length ? upcoming.map(x => { const r = recapBySes.get(x.id); return `
+                        <div class="ad-row ad-row-btn sn-row">
+                          ${tile(x.dateIso)}
+                          <button type="button" onclick="openManageSessionModal('${x.id}')" class="min-w-0 flex-1 text-left cursor-pointer">
+                            <span class="block font-bold text-[15px] truncate">${esc(x.lessonTitle || x.focus || 'Session')}</span>
+                            <span class="block text-[13px] text-[var(--text-muted)] truncate">${esc([payDateLabel(x.dateIso), x.time, durLabelFor(x), x.location].filter(Boolean).join(' · '))}</span>
+                          </button>
+                          <button type="button" onclick="openSessionRecapModal('${sel.id}', '${x.id}')" class="ad-mini-btn">${r ? 'Draft' : 'Notes'}</button>
+                        </div>`; }).join('') : `
+                        <button type="button" onclick="openAddSessionForAthleteModal('${sel.id}')" class="ad-empty-row">
+                          <span class="ad-empty-icon">${uiIcon('calendar', 'w-4 h-4')}</span>
+                          <span><span class="block font-extrabold text-[15px]">Nothing booked</span><span class="block text-[13px] text-[var(--text-muted)]">Book ${esc(firstName)}’s next lesson</span></span>
+                        </button>`}
+                    </div>
+                  </section>
+                  <section>
+                    ${adHead('note', 'Past sessions & notes', `${pubCount} recap${pubCount === 1 ? '' : 's'}${recaps.some(r => r.isDraft) ? ` · ${recaps.filter(r => r.isDraft).length} draft` : ''}${past.filter(x => x.status !== 'Canceled' && !recapBySes.has(x.id)).length ? ` · ${past.filter(x => x.status !== 'Canceled' && !recapBySes.has(x.id)).length} without notes` : ''}`, `<button type="button" onclick="openSessionRecapModal('${sel.id}', null)" class="ad-caption-link">+ Note</button>`)}
+                    <div class="ad-group">
+                      ${timeline.length ? timeline.map(t => t.html).join('') : `
+                        <button type="button" onclick="openSessionRecapModal('${sel.id}', null)" class="ad-empty-row">
+                          <span class="ad-empty-icon">${uiIcon('note', 'w-4 h-4')}</span>
+                          <span><span class="block font-extrabold text-[15px]">No sessions yet</span><span class="block text-[13px] text-[var(--text-muted)]">Past sessions and their notes show here</span></span>
+                        </button>`}
+                    </div>
+                  </section>`;
+              })()}
             </div>
 
             <div class="lg:hidden space-y-5">
@@ -14324,10 +14350,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.63.1';
+    const APP_VERSION = 'v3.63.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T20:40:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T20:50:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.63.2", "date": "2026-11-29", "title": "Sessions + notes together", "items": ["Athlete profile shows Upcoming sessions, then one Past sessions & notes timeline", "Past sessions without a note show Write note"] },
       { "version": "v3.63.1", "date": "2026-11-29", "title": "Simpler athlete header", "items": ["Removed the Notes, Book, Call and Text buttons from the athlete profile header"] },
       { "version": "v3.63.0", "date": "2026-11-29", "title": "Cleaner homework", "items": ["Publishing a note no longer adds a drill to the athlete’s profile", "Profile Homework shows the homework from the latest published recap", "Old auto-added drills and the starter placeholder were cleared; drills Gina adds by hand stay (with a remove button)"] },
       { "version": "v3.62.9", "date": "2026-11-29", "title": "Soft date tiles", "items": ["Date tiles match the Next 7 Days day tiles: soft light gray with dark text"] },
@@ -14595,7 +14622,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Removed quick buttons from athlete header';
+    const APP_RELEASE_NOTES = 'Athlete profile: sessions and notes combined';
 
     function reloadLatestAppVersion() {
       try {
