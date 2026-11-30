@@ -213,6 +213,16 @@
     .od2-btn { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 11px; background: #010101; color: #D5FF5F; font-size: 13.5px; font-weight: 800; text-decoration: none; white-space: nowrap; }
     .od2-items { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
     .od2-item { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border-radius: 9px; background: #010101; color: #D5FF5F; font-size: 12.5px; font-weight: 800; text-decoration: none; }
+    .od2-lab { margin-top: 10px; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+    .od2-opts { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+    .od2-opt { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,0.6); border: 1px solid rgba(1,1,1,0.06); }
+    .od2-opt-ic { font-size: 18px; line-height: 1; }
+    .od2-opt-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+    .od2-opt-txt b { font-size: 14px; font-weight: 800; }
+    .od2-opt-txt span { font-size: 12px; color: var(--muted); }
+    .od2-opt-amt { font-size: 17px; font-weight: 800; }
+    .od2-opts .od2-btn { justify-content: center; height: 42px; margin-top: 2px; }
+    @media (prefers-color-scheme: dark) { .od2-opt { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.08); } }
   </style>
 </head>
 <body>
@@ -334,11 +344,20 @@
         <div class="od2-top">
           <span class="od2-ic">$</span>
           <div class="od2-txt"><b>Payment overdue</b><span>${b.overdue.length === 1 ? '1 session' : `${b.overdue.length} sessions`} · ${sessions}</span></div>
-          <div class="od2-amt">$${esc(b.total)}</div>
         </div>
-        <div class="od2-pay">
-          <span>Pay <b>$${esc(b.total)}</b> cash at your next session${card !== Number(b.total) || oneUrl ? `, or <b>$${esc(card)}</b> by card` : ''}.</span>
-          ${oneUrl ? `<a class="od2-btn" href="${esc(oneUrl)}" target="_blank" rel="noopener noreferrer">Pay online ${ext}</a>` : ''}
+        <div class="od2-lab">Choose one way to pay:</div>
+        <div class="od2-opts">
+          <div class="od2-opt">
+            <span class="od2-opt-ic" aria-hidden="true">💵</span>
+            <span class="od2-opt-txt"><b>Cash</b><span>At your next session</span></span>
+            <span class="od2-opt-amt">$${esc(b.total)}</span>
+          </div>
+          <div class="od2-opt">
+            <span class="od2-opt-ic" aria-hidden="true">💳</span>
+            <span class="od2-opt-txt"><b>Card</b><span>${oneUrl || urls.length ? 'Online with card or Apple Pay' : 'At your next session'}</span></span>
+            <span class="od2-opt-amt">$${esc(card)}</span>
+          </div>
+          ${oneUrl ? `<a class="od2-btn" href="${esc(oneUrl)}" target="_blank" rel="noopener noreferrer">Pay $${esc(card)} by card online ${ext}</a>` : ''}
         </div>
         ${perItem ? `<div class="od2-items">${b.overdue.filter(x => ok(x.payUrl)).map(x => `<a class="od2-item" href="${esc(x.payUrl)}" target="_blank" rel="noopener noreferrer">${esc(x.title)} · ${esc(x.date.replace(/^[A-Za-z]{3},\s*/, '').replace(/,\s*\d{4}$/, ''))} ${ext}</a>`).join('')}</div>` : ''}
       </section>`;
