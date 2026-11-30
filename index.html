@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.66.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.66.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2437,6 +2437,21 @@
     .nl-actions { margin-left: auto; display: inline-flex; gap: 6px; }
     .nl-actions .nl-save { margin-left: 0; }
     .nl-save.is-ghost { background: var(--ad-card, rgba(1,1,1,0.04)); color: inherit; box-shadow: 0 0 0 1px var(--ad-line, rgba(1,1,1,0.12)); }
+    .ptg { display: grid; gap: 10px; padding: 12px; min-width: 0; }
+    .ptg .tg-chips { min-width: 0; }
+    .ptg .tg-chip.is-on { padding: 0 4px 0 0; }
+    .tg-chip button.ptg-name { display: inline-flex; align-items: center; gap: 5px; width: auto; height: auto; margin: 0; border-radius: 999px; background: transparent; padding: 6px 4px 6px 11px; color: inherit; font: inherit; cursor: pointer; }
+    .ptg .tg-chip.is-on { padding-right: 6px; }
+    .mt-list { display: grid; gap: 8px; }
+    .mt-row { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 10px; min-width: 0; border-radius: 16px; background: var(--ad-card, rgba(1,1,1,0.03)); box-shadow: 0 0 0 1px var(--ad-line, rgba(1,1,1,0.12)); }
+    .mt-ic { color: var(--text-muted); flex-shrink: 0; }
+    .mt-input { flex: 1; min-width: 0; width: 0; height: 38px; padding: 0 10px; border-radius: 10px; font-size: 16px; font-weight: 700; background: transparent; }
+    .mt-input:focus { background: var(--card-white-bg, #fff); }
+    .mt-count { font-size: 12px; font-weight: 800; color: var(--text-muted); min-width: 18px; text-align: center; }
+    .mt-save { height: 34px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 800; background: #010101; color: #D5FF5F; cursor: pointer; }
+    .dark .mt-save { background: #D5FF5F; color: #010101; }
+    .mt-del { height: 34px; min-width: 34px; padding: 0 8px; border-radius: 999px; display: inline-grid; place-items: center; color: #b91c1c; font-size: 12.5px; font-weight: 800; cursor: pointer; }
+    .mt-del.is-armed { background: #fee2e2; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -8321,6 +8336,101 @@
       const { ed, tags } = tagEditorState(el);
       tagEditorSet(ed, tags.filter(x => x !== t));
     }
+    function renderProfileTagsSection(a) {
+      const tags = athleteTags(a);
+      const others = getAllAthleteTags().filter(t => !tags.some(x => x.toLowerCase() === t.toLowerCase()));
+      return `${adHead('tag', 'Tags', tags.length ? `${tags.length} tag${tags.length === 1 ? '' : 's'} · tap a filter on Athletes` : 'Group players for quick filtering', getAllAthleteTags().length ? `<button type="button" onclick="openManageTagsSheet()" class="ad-caption-link">Manage</button>` : '')}
+        <div class="ad-group ptg">
+          ${tags.length ? `<div class="tg-chips">${tags.map(t => `<span class="tg-chip is-on"><button type="button" class="ptg-name" onclick="filterRosterByTag(decodeURIComponent('${encodeURIComponent(t)}'))" title="Show everyone tagged ${escTag(t)}">${uiIcon('tag', 'w-3 h-3')}${escTag(t)}</button><button type="button" aria-label="Remove ${escTag(t)}" onclick="profileTagRemove('${a.id}', decodeURIComponent('${encodeURIComponent(t)}'))">${uiIcon('x', 'w-3 h-3')}</button></span>`).join('')}</div>` : ''}
+          <form class="tg-add" onsubmit="event.preventDefault(); profileTagAdd('${a.id}', this.elements.t.value)">
+            <input name="t" type="text" class="tg-input" maxlength="24" placeholder="${tags.length ? 'Add another tag' : 'Add a tag — e.g. Travel, Pitching group'}" autocomplete="off" />
+            <button type="submit" class="tg-add-btn">Add</button>
+          </form>
+          ${others.length ? `<div class="tg-suggest"><span>Tap to add:</span>${others.map(t => `<button type="button" class="tg-chip" onclick="profileTagAdd('${a.id}', decodeURIComponent('${encodeURIComponent(t)}'))">+ ${escTag(t)}</button>`).join('')}</div>` : ''}
+        </div>`;
+    }
+    function saveTagsAndRefresh(msg, focusAthId) {
+      if (typeof saveLocalState === 'function') saveLocalState();
+      if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
+      if (focusAthId) {
+        const box = document.getElementById(`pr-tags-${focusAthId}`);
+        const a = state.athletes.find(x => x.id === focusAthId);
+        if (box && a) { box.innerHTML = renderProfileTagsSection(a); box.querySelector('.tg-input')?.focus(); }
+        else render(false);
+      } else render(false);
+      if (msg) showToast(msg);
+    }
+    function profileTagAdd(athId, val) {
+      const a = state.athletes.find(x => x.id === athId);
+      const t0 = normTag(val);
+      if (!a || !t0) return;
+      const t = getAllAthleteTags().find(x => x.toLowerCase() === t0.toLowerCase()) || t0;
+      const tags = athleteTags(a);
+      if (tags.some(x => x.toLowerCase() === t.toLowerCase())) return;
+      a.tags = [...tags, t]; a._modifiedAt = Date.now();
+      saveTagsAndRefresh(`Added “${t}”`, athId);
+    }
+    function profileTagRemove(athId, t) {
+      const a = state.athletes.find(x => x.id === athId);
+      if (!a) return;
+      a.tags = athleteTags(a).filter(x => x !== t); a._modifiedAt = Date.now();
+      saveTagsAndRefresh(`Removed “${t}” from ${a.firstName || a.name.split(' ')[0]}`, athId);
+    }
+    function filterRosterByTag(t) {
+      state.coachTab = 'athletes'; state.rosterView = 'list'; state.rosterSearch = '';
+      state.rosterFilter = 'tag:' + encodeURIComponent(t);
+      render(false);
+      scrollActiveRosterChipIntoView();
+    }
+    function openManageTagsSheet() {
+      const all = getAllAthleteTags();
+      const cnt = (t) => state.athletes.filter(a => athleteTags(a).some(x => x.toLowerCase() === t.toLowerCase())).length;
+      openSheetModal({
+        eyebrow: 'Manage tags',
+        title: `${all.length} tag${all.length === 1 ? '' : 's'}`,
+        subtitle: 'Rename or delete a tag for every athlete who has it.',
+        bodyHtml: all.length ? `<div class="mt-list">${all.map(t => `
+          <div class="mt-row" data-tag="${escTag(t)}">
+            <span class="mt-ic">${uiIcon('tag', 'w-4 h-4')}</span>
+            <input class="mt-input" value="${escTag(t)}" maxlength="24" aria-label="Tag name" onkeydown="if(event.key==='Enter'){event.preventDefault(); renameTagFromRow(this)}" />
+            <span class="mt-count">${cnt(t)}</span>
+            <button type="button" class="mt-save" onclick="renameTagFromRow(this)">Save</button>
+            <button type="button" class="mt-del" aria-label="Delete ${escTag(t)}" onclick="deleteTagFromRow(this)">${uiIcon('trash', 'w-4 h-4')}</button>
+          </div>`).join('')}</div>` : '<p class="text-sm text-[var(--text-muted)]">No tags yet.</p>',
+        footerHtml: `<button type="button" onclick="closeModal()" class="w-full h-[48px] rounded-2xl surface-soft text-[15px] font-extrabold cursor-pointer">Done</button>`
+      });
+    }
+    function renameTagFromRow(el) {
+      const row = el.closest('.mt-row'); const from = row.dataset.tag;
+      const to = normTag(row.querySelector('.mt-input').value);
+      if (!to || to === from) return;
+      const toExisting = getAllAthleteTags().find(x => x.toLowerCase() === to.toLowerCase() && x !== from);
+      const target = toExisting || to;
+      let n = 0;
+      state.athletes.forEach(a => {
+        const tags = athleteTags(a);
+        if (!tags.some(x => x === from)) return;
+        const next = []; tags.forEach(x => { const v = x === from ? target : x; if (!next.some(y => y.toLowerCase() === v.toLowerCase())) next.push(v); });
+        a.tags = next; a._modifiedAt = Date.now(); n++;
+      });
+      (getRosterSavedFilters() || []).forEach(f => { if (f.rules && f.rules.text && f.rules.text.toLowerCase() === from.toLowerCase()) f.rules.text = target; });
+      if (String(state.rosterFilter) === 'tag:' + encodeURIComponent(from)) state.rosterFilter = 'tag:' + encodeURIComponent(target);
+      saveTagsAndRefresh(toExisting ? `Merged “${from}” into “${target}” (${n})` : `Renamed “${from}” to “${target}” (${n})`);
+      openManageTagsSheet();
+    }
+    function deleteTagFromRow(el) {
+      const row = el.closest('.mt-row'); const t = row.dataset.tag;
+      if (el.dataset.armed !== '1') {
+        el.dataset.armed = '1'; el.classList.add('is-armed'); el.innerHTML = 'Delete?';
+        setTimeout(() => { if (el.isConnected && el.dataset.armed === '1') { el.dataset.armed = ''; el.classList.remove('is-armed'); el.innerHTML = uiIcon('trash', 'w-4 h-4'); } }, 4000);
+        return;
+      }
+      let n = 0;
+      state.athletes.forEach(a => { const tags = athleteTags(a); if (tags.includes(t)) { a.tags = tags.filter(x => x !== t); a._modifiedAt = Date.now(); n++; } });
+      if (String(state.rosterFilter) === 'tag:' + encodeURIComponent(t)) state.rosterFilter = 'all';
+      saveTagsAndRefresh(`Deleted “${t}” from ${n} athlete${n === 1 ? '' : 's'}`);
+      openManageTagsSheet();
+    }
     function toggleRosterSelecting(on) {
       state.rosterSelecting = typeof on === 'boolean' ? on : !state.rosterSelecting;
       if (!state.rosterSelecting) state.rosterSelected = [];
@@ -8372,7 +8482,7 @@
             <button type="submit" class="tg-add-btn">Add</button>
           </div>
           ${all.length ? `<div>
-            <div class="text-[13px] font-bold mb-2">Existing tags <span class="font-semibold text-[var(--text-muted)]">tap to add or remove for everyone selected</span></div>
+            <div class="text-[13px] font-bold mb-2 flex items-center justify-between gap-2"><span>Existing tags <span class="font-semibold text-[var(--text-muted)]">tap to add or remove</span></span><button type="button" onclick="openManageTagsSheet()" class="ad-caption-link">Rename / delete</button></div>
             <div class="tg-chips">${all.map(t => `<button type="button" class="tg-chip ${onAll(t) ? 'is-on' : onSome(t) ? 'is-some' : ''}" onclick="applyBulkTag(decodeURIComponent('${encodeURIComponent(t)}'), ${onAll(t) ? 'false' : 'true'})">${onAll(t) ? uiIcon('check', 'w-3 h-3') : onSome(t) ? '–' : '+'} ${escTag(t)}</button>`).join('')}</div>
           </div>` : ''}`,
         footerHtml: `<button type="button" onclick="closeModal()" class="w-full h-[48px] rounded-2xl surface-soft text-[15px] font-extrabold cursor-pointer">Done</button>`
@@ -10671,8 +10781,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                     sel.position ? ['target', sel.position] : null,
                     batsThrowsLabel(sel.batsThrows) ? ['softball', batsThrowsLabel(sel.batsThrows)] : null,
                     sel.school ? ['book', sel.school] : null,
-                    sel.team ? ['users', sel.team] : null,
-                    ...athleteTags(sel).map(t => ['tag', t])
+                    sel.team ? ['users', sel.team] : null
                   ].filter(Boolean);
                   return chips.length
                     ? `<div class="pr-chips">${chips.map(([ic, t]) => `<span class="pr-chip">${uiIcon(ic, 'w-3.5 h-3.5')}${esc(t)}</span>`).join('')}</div>`
@@ -10715,6 +10824,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                     ['Grad year', sel.gradYear ? String(sel.gradYear) : '']
                   ].map(([l, v]) => `<button type="button" onclick="openEditAthleteModal('${sel.id}')" class="ad-row pr-info-row"><span class="pr-info-l">${l}</span><span class="pr-info-v ${v ? '' : 'is-empty'}">${v ? esc(v) : 'Add'}</span></button>`).join('')}
                 </div>
+              </section>
+
+              <!-- Tags -->
+              <section id="pr-tags-${sel.id}">
+                ${renderProfileTagsSection(sel)}
               </section>
 
               <!-- Coach notes (coach only) -->
@@ -14875,10 +14989,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.66.0';
+    const APP_VERSION = 'v3.66.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-30T00:15:00-05:00';
+    const APP_UPDATED_AT = '2026-11-30T00:10:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.66.1", "date": "2026-11-30", "title": "Tags on the player profile", "items": ["New Tags section on the player profile: add, remove (×), or tap a tag to see everyone with it", "Manage tags: rename a tag for everyone (or merge into another), or delete it everywhere"] },
       { "version": "v3.66.0", "date": "2026-11-30", "title": "Athlete tags", "items": ["Add tags in Edit Profile (type a new one or tap an existing one)", "Tap Select on Athletes, pick several, then Tag to add or remove a tag for all of them", "Tag everyone in a search result with one tap", "Each tag appears as a filter chip (# Travel) and works in search (“tagged travel”, “#travel”)"] },
       { "version": "v3.65.2", "date": "2026-11-30", "title": "Search by letter", "items": ["“starts with the letter B”, “last name starts with S”, “names ending in a”, “named Maddie”"] },
       { "version": "v3.65.1", "date": "2026-11-29", "title": "Smarter last-seen search", "items": ["Understands “last seen less than 4 weeks ago”, “last seen more than 2 months ago”, “seen within 10 days”, “last seen 2 weeks ago”"] },
@@ -15169,7 +15284,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Athlete tags';
+    const APP_RELEASE_NOTES = 'Tags section on player profile; rename and delete tags';
 
     function reloadLatestAppVersion() {
       try {
