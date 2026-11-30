@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.64.5' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.64.6' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2366,6 +2366,7 @@
     .cn-input { width: 100%; min-height: 96px; padding: 10px 12px; border-radius: 14px; font-size: 15px; font-weight: 500; line-height: 1.5; background: transparent !important; border: 0 !important; box-shadow: none !important; resize: vertical; color: var(--text-main); }
     .cn-input:focus { outline: none; background: rgba(1,1,1,0.03) !important; }
     .cn-status { padding: 0 12px 6px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+    .pr2-text.is-danger.is-armed { background: #fee2e2; color: #b91c1c; border-radius: 999px; padding: 6px 12px; font-weight: 700; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -12948,6 +12949,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           let e = state.payments.find(p => p.sessionId === s.id && p.athleteId === a.id && !used.has(p.id));
           if (!e && aths.length === 1) e = state.payments.find(p => p.sessionId === s.id && !p.athleteId && !used.has(p.id));
           if (e) used.add(e.id);
+          if (e && e.status === 'Waived') return;
           let paid, method, amount;
           if (e) { paid = payIsPaidEntry(e); method = paid ? e.method : ''; amount = Number(e.amount || 0); }
           else {
@@ -12968,7 +12970,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         });
       });
       (state.payments || []).forEach(e => {
-        if (used.has(e.id)) return;
+        if (used.has(e.id) || e.status === 'Waived') return;
         const iso = e.dateIso || parseFlexibleDateToIso(e.date) || '';
         const a = e.athleteId ? state.athletes.find(x => x.id === e.athleteId) : null;
         const paid = payIsPaidEntry(e);
@@ -13143,8 +13145,16 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const s = state.sessions.find(x => x.id === sessionId);
       if (!s) return;
       const aths = sessionAthletesList(s);
-      const entries = aths.map(a => state.payments.find(p => p.sessionId === s.id && p.athleteId === a.id)).filter(Boolean);
-      if (!entries.length) return;
+      const all = aths.map(a => state.payments.find(p => p.sessionId === s.id && p.athleteId === a.id)).filter(Boolean);
+      if (!all.length) return;
+      const entries = all.filter(p => p.status !== 'Waived');
+      if (!entries.length) { s.payment = 'No charge'; s._modifiedAt = Date.now(); return; }
+      if (all.length === aths.length && entries.length < all.length) {
+        const allPaid2 = entries.every(payIsPaidEntry);
+        const amt2 = Number(entries[0].amount || s.price || 0);
+        s.payment = allPaid2 ? `${payMethodShort(entries[0].method) || 'Cash'} Paid ($${amt2})` : `Pending ($${amt2})`;
+        s._modifiedAt = Date.now(); return;
+      }
       const allPaid = entries.length === aths.length && entries.every(payIsPaidEntry);
       const amt = Number(entries[0].amount || s.price || 0);
       s.price = amt;
@@ -13219,7 +13229,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <button type="button" id="pr2-save" onclick="pr2Save('${k}')" class="pr2-save"></button>
           <div class="pr2-sub">
             ${one && one.paid ? `<button type="button" onclick="applyPayRows('${k}', false)" class="pr2-text">Mark as unpaid</button>` : `<button type="button" onclick="copyPayReminder('${k}')" class="pr2-text">${uiIcon('message', 'w-4 h-4')} Copy reminder</button>`}
-            ${one && one.key.startsWith('p:') ? `<button type="button" onclick="closeModal(); deletePayment('${one.payId}')" class="pr2-text is-danger">Delete</button>` : ''}
+            ${rows.some(r => !r.paid) ? `<button type="button" id="pr2-del" onclick="removePaymentDue('${k}', this)" class="pr2-text is-danger">${uiIcon('trash', 'w-4 h-4')} ${one ? 'Delete payment due' : `Delete ${rows.length} payments due`}</button>`
+              : one && one.key.startsWith('p:') ? `<button type="button" onclick="closeModal(); deletePayment('${one.payId}')" class="pr2-text is-danger">Delete</button>` : ''}
           </div>
         </div>`
       });
@@ -13282,6 +13293,35 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       showToast(paid
         ? `${rows[0].name.split(' ')[0]}: $${total} paid via ${payMethodShort(method) || method} ✓`
         : `${rows[0].name.split(' ')[0]}: marked unpaid`);
+    }
+    function removePaymentDue(keysCsv, btn) {
+      // Two taps: first arms the button, second removes the charge(s).
+      if (btn && btn.dataset.armed !== '1') {
+        btn.dataset.armed = '1';
+        btn.classList.add('is-armed');
+        btn.innerHTML = `${uiIcon('trash', 'w-4 h-4')} Tap again to delete`;
+        setTimeout(() => { if (btn.isConnected && btn.dataset.armed === '1') { btn.dataset.armed = ''; btn.classList.remove('is-armed'); btn.innerHTML = `${uiIcon('trash', 'w-4 h-4')} Delete payment due`; } }, 5000);
+        return;
+      }
+      const rows = findLedgerRows(keysCsv).filter(r => !r.paid);
+      if (!rows.length) return;
+      const touched = new Set();
+      rows.forEach(r => {
+        if (r.key.startsWith('p:') && !r.sessionId) {
+          // Stand-alone charge: remove it outright (and keep it removed across sync).
+          state.payments = state.payments.filter(x => x.id !== r.payId);
+          try { recordDeletedId('payments', r.payId); } catch (e) {}
+          return;
+        }
+        const e = ensurePayEntry(r);
+        e.status = 'Waived'; e.method = 'No charge'; e.amount = 0; e.paidAt = null; e._modifiedAt = Date.now();
+        if (e.sessionId) touched.add(e.sessionId);
+      });
+      touched.forEach(syncSessionPayString);
+      refreshShareSnapshotsForAthletes(rows.map(r => r.athleteId));
+      closeModal();
+      render(false);
+      showToast(rows.length === 1 ? `Payment due deleted — ${rows[0].name.split(' ')[0]} no longer owes for ${rows[0].title}` : `${rows.length} payments due deleted`);
     }
     function copyPayReminder(keysCsv) {
       const rows = findLedgerRows(keysCsv).filter(r => !r.paid);
@@ -14372,10 +14412,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.64.5';
+    const APP_VERSION = 'v3.64.6';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T22:15:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T21:25:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.64.6", "date": "2026-11-29", "title": "Delete a payment due", "items": ["Open any unpaid payment and tap Delete payment due (tap twice to confirm)", "Works for one session or several at once; the athlete no longer owes it anywhere, including their private link"] },
       { "version": "v3.64.5", "date": "2026-11-29", "title": "Messages cleared + timestamps", "items": ["Deleted messages are marked deleted so sync can’t restore them", "Every message shows when it was sent (Today 9:12 PM, Yesterday, Nov 27, 4:05 PM)"] },
       { "version": "v3.64.4", "date": "2026-11-29", "title": "Which sessions are owed", "items": ["Private link overdue box lists each unpaid session with its date, lesson and price"] },
       { "version": "v3.64.3", "date": "2026-11-29", "title": "Messages cleared", "items": ["All message threads were deleted (one-time cleanup)"] },
@@ -14657,7 +14698,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Messages cleared for good; message timestamps';
+    const APP_RELEASE_NOTES = 'Delete a payment due';
 
     function reloadLatestAppVersion() {
       try {
