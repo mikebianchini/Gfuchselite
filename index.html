@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.64.10' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.65.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2388,6 +2388,20 @@
     .txp-row span span { display: block; font-size: 13px; color: var(--text-muted); font-weight: 600; }
     .txp-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: #D5FF5F; color: #010101; flex-shrink: 0; }
     .txp-go { font-size: 13px; font-weight: 800; padding: 7px 14px; border-radius: 999px; background: #010101; color: #D5FF5F; }
+    .nl-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .nl-lead { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; }
+    .nl-chip { font-size: 12.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #010101; color: #D5FF5F; }
+    .nl-chip.is-text { background: var(--ad-card); color: var(--ad-label); box-shadow: 0 0 0 1px var(--ad-line); }
+    #roster-nl:empty { display: none; }
+    .nl-save { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 800; padding: 6px 12px; border-radius: 999px; background: #D5FF5F; color: #010101; cursor: pointer; }
+    .sg-opt { display: block; cursor: pointer; }
+    .sg-opt > span { display: block; padding: 12px 14px; border-radius: 16px; background: var(--ad-card, rgba(1,1,1,0.03)); box-shadow: 0 0 0 1px var(--ad-line, rgba(1,1,1,0.12)); }
+    .sg-opt b { display: block; font-size: 15px; font-weight: 800; }
+    .sg-opt em { display: block; font-style: normal; font-size: 12.5px; color: var(--text-muted); font-weight: 600; }
+    .sg-opt input:checked + span { box-shadow: 0 0 0 2px #010101; background: rgba(213,255,95,0.18); }
+    .dark .sg-opt input:checked + span { box-shadow: 0 0 0 2px #D5FF5F; }
+    .sg-names { display: flex; flex-wrap: wrap; gap: 6px; }
+    .sg-names span { font-size: 12.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--ad-card, rgba(1,1,1,0.04)); box-shadow: 0 0 0 1px var(--ad-line, rgba(1,1,1,0.12)); }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -8788,10 +8802,11 @@
       }
       if (r.unpaid && !(getAthleteUnpaidInfo(a.id).total > 0)) return false;
       if (r.noWaiver && a.waiverSigned) return false;
+      if (Array.isArray(r.athleteIds) && !r.athleteIds.includes(a.id)) return false;
       if (r.text) {
         const q = String(r.text).trim().toLowerCase();
-        const hay = `${a.name} ${a.firstName || ''} ${a.lastName || ''} ${a.parentName || ''} ${a.position || ''} ${a.ageGroup || ''} ${a.gradYear || ''} ${a.team || ''}`.toLowerCase();
-        if (q && !hay.includes(q)) return false;
+        const hay = `${a.name} ${a.firstName || ''} ${a.lastName || ''} ${a.parentName || ''} ${a.position || ''} ${a.ageGroup || ''} ${a.gradYear || ''} ${a.team || ''} ${a.school || ''}`.toLowerCase();
+        if (q && !hay.includes(q) && !parseRosterQuery(q).every(p => p.test(a))) return false;
       }
       return true;
     }
@@ -8810,7 +8825,8 @@
         hasDraft: Boolean(form.elements.rfDraft?.checked),
         unpaid: Boolean(form.elements.rfUnpaid?.checked),
         noWaiver: Boolean(form.elements.rfWaiver?.checked),
-        text: (form.elements.rfText?.value || '').trim()
+        text: (form.elements.rfText?.value || '').trim(),
+        ...(form.elements.rfIds && form.elements.rfIds.value ? { athleteIds: form.elements.rfIds.value.split(',').filter(Boolean) } : {})
       };
     }
     function updateRosterFilterPreview(form) {
@@ -8859,6 +8875,8 @@
             <label class="block text-[13px] font-bold mb-1.5">Contains text <span class="font-semibold text-[var(--text-muted)]">name, team, position…</span></label>
             <input name="rfText" value="${esc(r.text || '')}" placeholder="Optional" class="w-full px-3.5 text-[16px]" autocomplete="off" />
           </div>
+          ${Array.isArray(r.athleteIds) ? `<input type="hidden" name="rfIds" value="${r.athleteIds.join(',')}" />
+          <div class="rc-row" style="cursor:default"><span class="min-w-0"><span class="block text-[15px] font-bold">Fixed group · ${r.athleteIds.length} athletes</span><span class="block text-[12.5px] text-[var(--text-muted)]">${esc(state.athletes.filter(a => r.athleteIds.includes(a.id)).map(a => a.name).join(', '))}</span></span></div>` : ''}
           <div id="rf-preview-count" class="text-center text-[14px] font-extrabold py-2 rounded-2xl bg-[#D5FF5F]/30 dark:bg-[#D5FF5F]/10"></div>
         `,
         footerHtml: existing
@@ -8907,6 +8925,169 @@
       showToast(f ? `Deleted “${f.name}”` : 'Filter deleted');
     }
 
+    // ---- Natural-language roster search ----
+    // Turns phrases like "owes money", "not seen in 3 weeks", "2027 catchers", "lefty slappers"
+    // into filters. Anything it doesn't recognize is matched against name, parent, school & team.
+    const NL_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, couple: 2, few: 3 };
+    const NL_POS = [
+      [/\b(pitchers?|p)\b/, 'P', 'Pitchers'], [/\b(catchers?|c)\b/, 'C', 'Catchers'],
+      [/\b(first base(?:men|man)?|1b)\b/, '1B', 'First base'], [/\b(second base(?:men|man)?|2b)\b/, '2B', 'Second base'],
+      [/\b(third base(?:men|man)?|3b)\b/, '3B', 'Third base'], [/\b(shortstops?|ss)\b/, 'SS', 'Shortstop'],
+      [/\b(outfielders?|outfield)\b/, 'OF', 'Outfield'], [/\b(infielders?|infield)\b/, 'IF', 'Infield'],
+      [/\b(utility|ut)\b/, 'UT', 'Utility']
+    ];
+    function athleteLessonCount(a) {
+      const t = getTodayIsoEst();
+      const now = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'America/New_York' });
+      return (state.sessions || []).filter(x => x && x.dateIso && !['Canceled', 'No-Show', 'Late Cancel'].includes(x.status)
+        && (x.athleteId === a.id || (Array.isArray(x.athleteIds) && x.athleteIds.includes(a.id)))
+        && (x.dateIso < t || (x.dateIso === t && (parseTime12To24(x.time) || '00:00') <= now))).length;
+    }
+    function nlNum(w) { const n = parseInt(w, 10); return isNaN(n) ? (NL_NUM[String(w || '').toLowerCase()] || 1) : n; }
+    function nlDays(n, unit) { const u = String(unit || 'day').toLowerCase(); return n * (u.startsWith('w') ? 7 : u.startsWith('m') ? 30 : 1); }
+    function parseRosterQuery(raw) {
+      let q = ' ' + String(raw || '').toLowerCase().replace(/[’']/g, "'").replace(/[?,.!]/g, ' ').replace(/\s+/g, ' ') + ' ';
+      const preds = [];
+      const take = (re, fn) => { const m = q.match(re); if (!m) return false; q = q.replace(re, ' '); fn(m); return true; };
+      const add = (label, test) => preds.push({ label, test });
+      const N = '(\\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|couple|few)';
+      const U = '(days?|weeks?|wks?|months?|mos?)';
+      // Money
+      take(new RegExp(`\\b(?:owes?|owing|due|unpaid|balance)\\b[^$\\d]*(?:more than|over|above|at least|>)\\s*\\$?(\\d+)`), m => { const n = +m[1]; add(`Owes over $${n}`, a => getAthleteUnpaidInfo(a.id).total > n); })
+        || take(/\b(?:who )?(?:owes? (?:me )?money|owes?|owing|unpaid|overdue|outstanding|hasn'?t paid|haven'?t paid|not paid|needs? to pay|payments? due|due)\b/, () => add('Owes money', a => getAthleteUnpaidInfo(a.id).total > 0));
+      take(/\b(?:paid up|all paid|fully paid|nothing due|no balance)\b/, () => add('All paid up', a => !(getAthleteUnpaidInfo(a.id).total > 0)));
+      // Last seen
+      const seen = (a) => getAthleteLastSeenInfo(a.id).daysAgo;
+      take(new RegExp(`\\b(?:not seen|haven'?t seen|hasn'?t been(?: in)?|haven'?t been(?: in)?|hasn'?t come(?: in)?|not been in|no sessions?|missing|inactive|absent|away)\\b(?: in| for| since)?(?: the)?(?: last| past)?(?: over| more than)? ${N}? ?${U}\\b`), m => {
+        const d = nlDays(nlNum(m[1] || '1'), m[2]); add(`Not seen in ${m[1] && !/^(a|an|one)$/.test(m[1]) ? m[1] + ' ' : ''}${m[2].replace(/^wks?$/, 'weeks').replace(/^mos?$/, 'months')}`, a => { const x = seen(a); return x === null || x === undefined || x > d; });
+      }) || take(/\b(?:not seen(?: in a while| lately| recently)?|haven'?t seen(?: in a while)?|in a while|lapsed|inactive|missing|at risk|drifting)\b/, () => add('Not seen in 30+ days', a => { const x = seen(a); return x === null || x === undefined || x > 30; }));
+      take(new RegExp(`\\b(?:seen|came in|been in|trained|active)(?: in| within)?(?: the)?(?: last| past)? ${N}? ?${U}\\b`), m => {
+        const d = nlDays(nlNum(m[1] || '1'), m[2]); add(`Seen in last ${nlNum(m[1] || '1')} ${m[2].replace(/s?$/, nlNum(m[1] || '1') > 1 ? 's' : '')}`, a => { const x = seen(a); return x !== null && x !== undefined && x <= d; });
+      }) || take(/\b(?:seen|came in|trained) (?:this|last) week\b/, () => add('Seen in last 7 days', a => { const x = seen(a); return x !== null && x !== undefined && x <= 7; }))
+        || take(/\b(?:seen|came in|trained) (?:this|last) month\b/, () => add('Seen in last 30 days', a => { const x = seen(a); return x !== null && x !== undefined && x <= 30; }))
+        || take(/\b(?:seen today|in today)\b/, () => add('Seen today', a => seen(a) === 0));
+      take(/\b(?:new|never seen|no sessions yet|brand new)\b/, () => add('Never seen', a => { const x = seen(a); return x === null || x === undefined; }));
+      // Booking
+      const nextDiff = (a) => { const nx = getAthleteNextSession(a.id); if (!nx) return null; return Math.round((new Date(nx.session.dateIso + 'T12:00:00') - new Date(getTodayIsoEst() + 'T12:00:00')) / 86400000); };
+      take(/\b(?:not booked|nothing booked|no upcoming(?: sessions?)?|not scheduled|unbooked|needs? (?:a )?(?:session|booking)|no next session)\b/, () => add('Nothing booked', a => nextDiff(a) === null))
+        || take(/\b(?:booked|scheduled|coming in|has a session|upcoming)? ?(?:today)\b/, () => add('Booked today', a => nextDiff(a) === 0))
+        || take(/\b(?:booked|scheduled|coming in|has a session|upcoming)? ?tomorrow\b/, () => add('Booked tomorrow', a => nextDiff(a) === 1))
+        || take(/\b(?:booked|scheduled|coming in|upcoming)? ?(?:this|next) week\b/, () => add('Booked in next 7 days', a => { const d = nextDiff(a); return d !== null && d <= 7; }))
+        || take(/\b(?:booked|scheduled|has upcoming|upcoming)\b/, () => add('Has a session booked', a => nextDiff(a) !== null));
+      // Lesson count (completed sessions)
+      const LS = '(?:lessons?|sessions?|classes|visits?|times)';
+      take(new RegExp(`\\b(?:at least|min(?:imum)?(?: of)?)\\s*${N}\\s*${LS}`), m => { const n = nlNum(m[1]); add(`${n}+ lessons`, a => athleteLessonCount(a) >= n); })
+        || take(new RegExp(`\\b${N}\\s*(?:\\+|or more|plus|or over)\\s*${LS}`), m => { const n = nlNum(m[1]); add(`${n}+ lessons`, a => athleteLessonCount(a) >= n); })
+        || take(new RegExp(`\\b(?:more than|over|above)\\s*${N}\\s*${LS}`), m => { const n = nlNum(m[1]); add(`${n + 1}+ lessons`, a => athleteLessonCount(a) > n); })
+        || take(new RegExp(`\\b(?:fewer than|less than|under|below)\\s*${N}\\s*${LS}`), m => { const n = nlNum(m[1]); add(`Under ${n} lessons`, a => athleteLessonCount(a) < n); })
+        || take(new RegExp(`\\b${N}\\s*(?:or fewer|or less|or under)\\s*${LS}`), m => { const n = nlNum(m[1]); add(`${n} or fewer lessons`, a => athleteLessonCount(a) <= n); })
+        || take(new RegExp(`\\b(?:exactly|only)\\s*${N}\\s*${LS}`), m => { const n = nlNum(m[1]); add(`Exactly ${n} lessons`, a => athleteLessonCount(a) === n); })
+        || take(new RegExp(`\\b(?:no|zero|0)\\s*${LS}(?: yet)?`), () => add('No lessons yet', a => athleteLessonCount(a) === 0))
+        || take(new RegExp(`\\b(\\d+)\\s*${LS}`), m => { const n = +m[1]; add(`${n}+ lessons`, a => athleteLessonCount(a) >= n); });
+      // Grad year
+      const yrs = [];
+      while (take(/\b(?:grad(?:uating)?(?: year)?(?: of| in)?|class of|graduates?(?: in)?) ?(?:'|20)?(\d\d)s?\b/, m => yrs.push('20' + m[1]))
+        || take(/(?:\b20|')(\d\d)s?\b/, m => yrs.push('20' + m[1]))) {}
+      if (yrs.length) add(`Grad ${yrs.join(' or ')}`, a => yrs.includes(String(a.gradYear || '')));
+      // Bats / throws
+      const bt = (a) => parseBatsThrows(a.batsThrows);
+      take(/\b(?:slap(?:pers?|s)?|slap hitters?)\b/, () => add('Slappers', a => bt(a).bats === 'Slap' || /slap/i.test(a.position || '')));
+      take(/\b(?:switch(?: hitters?)?)\b/, () => add('Switch hitters', a => bt(a).bats === 'S'));
+      take(/\b(?:throws? left|left[- ]handed (?:throwers?|pitchers?)|lhp)\b/, () => add('Throws left', a => bt(a).throws === 'L'))
+        || take(/\b(?:throws? right|rhp)\b/, () => add('Throws right', a => bt(a).throws === 'R'));
+      take(/\b(?:lefties|lefty|left[- ]handed|bats? left|lefthanded|lh)\b/, () => add('Bats left', a => bt(a).bats === 'L'))
+        || take(/\b(?:righties|righty|right[- ]handed|bats? right|righthanded|rh)\b/, () => add('Bats right', a => bt(a).bats === 'R'));
+      // Positions
+      const posHits = [];
+      NL_POS.forEach(([re, code, label]) => { if (take(new RegExp('\\b(?:plays? )?' + re.source.slice(2), ''), () => {})) posHits.push([code, label]); });
+      if (posHits.length) {
+        const posOf = (a) => String(a.position || '').toUpperCase();
+        const has = (a, code) => {
+          const p = posOf(a);
+          if (code === 'OF') return /\b(OF|LF|CF|RF|OUTFIELD)/.test(p);
+          if (code === 'IF') return /\b(IF|1B|2B|3B|SS|INFIELD)/.test(p);
+          if (code === 'UT') return /UTIL/.test(p);
+          if (code === 'P') return /(^|[^A-Z])P([^A-Z]|$)|PITCH/.test(p);
+          if (code === 'C') return /(^|[^A-Z])C([^A-Z]|$)|CATCH/.test(p);
+          return new RegExp('(^|[^A-Z0-9])' + code + '([^A-Z0-9]|$)').test(p);
+        };
+        add(posHits.map(x => x[1]).join(' or '), a => posHits.some(([c]) => has(a, c)));
+      }
+      // Admin
+      take(/\b(?:no|missing|unsigned|without(?: a)?|needs?(?: a)?) waivers?\b|\bwaivers? (?:missing|unsigned|not signed)\b/, () => add('Waiver missing', a => !a.waiverSigned));
+      take(/\b(?:drafts?|unpublished|notes? to (?:finish|publish)|draft notes?)\b/, () => { const ids = new Set(state.sessionRecaps.filter(x => x.isDraft).map(x => x.athleteId)); add('Draft notes', a => ids.has(a.id)); });
+      take(/\b(?:no|missing|without(?: a)?) (?:phone|number|contact(?: info)?)\b/, () => add('No phone number', a => !a.parentPhone && !a.playerPhone));
+      take(/\b(?:no|missing|without(?: an?)?) email\b/, () => add('No email', a => !a.parentEmail && !a.playerEmail));
+      take(/\bbirthdays? (?:this|in) month\b|\bbirthdays?\b/, () => { const m = new Date().getMonth(); add('Birthday this month', a => { const iso = String(a.birthday || ''); const mm = iso.match(/^\d{4}-(\d{2})/) || iso.match(/^(\d{1,2})\//); return mm ? (+mm[1] - 1) === m : false; }); });
+      // Leftover words → text match (school, team, names)
+      const STOP = new Set('had taken took done completed money show me find list all athletes athlete players player girls kids who whose that are is has have with and or the a an in on at of for from to my our plays play go goes attends attending school team which any'.split(' '));
+      const words = q.trim().split(' ').filter(w => w && !STOP.has(w));
+      if (words.length) {
+        const label = `“${words.join(' ')}”`;
+        add(label, a => {
+          const hay = `${a.name} ${a.firstName || ''} ${a.lastName || ''} ${a.parentName || ''} ${a.position || ''} ${a.gradYear || ''} ${a.team || ''} ${a.school || ''} ${a.batsThrows || ''}`.toLowerCase();
+          return words.every(w => hay.includes(w));
+        });
+        preds[preds.length - 1].isText = true;
+      }
+      return preds;
+    }
+    function renderRosterNlChips() {
+      const q = (state.rosterSearch || '').trim();
+      if (!q) return '';
+      const preds = parseRosterQuery(q);
+      const smart = preds.filter(p => !p.isText);
+      const n = getFilteredRosterAthletes().length;
+      return `<div class="nl-chips">
+        ${smart.length ? `<span class="nl-lead">${uiIcon('sparkle', 'w-3.5 h-3.5')} Showing</span>${preds.map(p => `<span class="nl-chip ${p.isText ? 'is-text' : ''}">${p.label}</span>`).join('')}` : ''}
+        ${n ? `<button type="button" onclick="openSaveSearchGroup()" class="nl-save">${uiIcon('plus', 'w-3.5 h-3.5')} Save ${n} as group</button>` : ''}
+      </div>`;
+    }
+
+    function openSaveSearchGroup() {
+      const q = (state.rosterSearch || '').trim();
+      const list = getFilteredRosterAthletes();
+      if (!list.length) return;
+      const esc = escRosterFilterName;
+      const smart = parseRosterQuery(q).filter(p => !p.isText).map(p => p.label);
+      const suggested = (smart.length ? smart.join(' · ') : q).slice(0, 28);
+      openSheetModal({
+        eyebrow: 'Save as group',
+        title: `${list.length} athlete${list.length === 1 ? '' : 's'}`,
+        subtitle: `From “${esc(q)}”. The group shows up next to Active and Archived.`,
+        formOnsubmit: 'saveSearchGroup(event)',
+        bodyHtml: `
+          <div>
+            <label class="block text-[13px] font-bold mb-1.5">Group name *</label>
+            <input name="sgName" required maxlength="28" value="${esc(suggested)}" class="w-full px-3.5 text-[16px]" autocomplete="off" />
+          </div>
+          <div class="grid gap-2">
+            <label class="sg-opt"><input type="radio" name="sgMode" value="fixed" checked class="sr-only" /><span><b>Just these ${list.length}</b><em>The group stays the same until you edit it</em></span></label>
+            <label class="sg-opt"><input type="radio" name="sgMode" value="smart" class="sr-only" /><span><b>Keep it updated</b><em>Anyone who matches “${esc(q)}” later is added automatically</em></span></label>
+          </div>
+          <div class="sg-names">${list.map(a => `<span>${esc(a.name)}</span>`).join('')}</div>`,
+        footerHtml: `<button type="submit" class="ap-save">Save group</button>`
+      });
+    }
+    function saveSearchGroup(e) {
+      e.preventDefault();
+      const form = e.target;
+      const name = (form.elements.sgName?.value || '').trim();
+      if (!name) return;
+      const q = (state.rosterSearch || '').trim();
+      const mode = (form.querySelector('input[name="sgMode"]:checked') || {}).value || 'fixed';
+      const rules = mode === 'smart' ? { lastSeen: 'any', text: q } : { lastSeen: 'any', athleteIds: getFilteredRosterAthletes().map(a => a.id), query: q };
+      const id = 'sf-' + Date.now();
+      getRosterSavedFilters().push({ id, name, rules, createdAt: Date.now() });
+      state.rosterFilter = id;
+      state.rosterSearch = '';
+      closeModal();
+      if (typeof saveLocalState === 'function') saveLocalState();
+      if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
+      render(false);
+      scrollActiveRosterChipIntoView();
+      showToast(`Saved “${name}” group`);
+    }
     function getFilteredRosterAthletes() {
       const q = (state.rosterSearch || '').trim().toLowerCase();
       const f = state.rosterFilter || 'all';
@@ -8922,6 +9103,7 @@
       const dir = state.rosterSortDir === 'desc' ? -1 : 1;
 
       const savedFilter = String(f).startsWith('sf-') ? getRosterSavedFilters().find(x => x.id === f) : null;
+      const nlPreds = q ? parseRosterQuery(q) : [];
       return state.athletes
         .filter(a => {
           const isArchived = Boolean(a.archived);
@@ -8938,8 +9120,8 @@
             if (['10U', '12U', '14U', '16U', '18U'].includes(f) && a.ageGroup !== f) return false;
           }
           if (q) {
-            const hay = `${a.name} ${a.firstName || ''} ${a.lastName || ''} ${a.parentName || ''} ${a.position || ''} ${a.ageGroup || ''} ${a.gradYear || ''} ${a.team || ''}`.toLowerCase();
-            if (!hay.includes(q)) return false;
+            const hay = `${a.name} ${a.firstName || ''} ${a.lastName || ''} ${a.parentName || ''} ${a.position || ''} ${a.ageGroup || ''} ${a.gradYear || ''} ${a.team || ''} ${a.school || ''}`.toLowerCase();
+            if (!hay.includes(q) && !nlPreds.every(p => p.test(a))) return false;
           }
           return true;
         })
@@ -9227,6 +9409,8 @@
       const countEl = document.getElementById('roster-match-count');
       if (box) box.innerHTML = renderRosterRowsHtml();
       if (countEl) countEl.textContent = `${getFilteredRosterAthletes().length} of ${state.athletes.length}`;
+      const nl = document.getElementById('roster-nl');
+      if (nl) nl.innerHTML = renderRosterNlChips();
     }
 
     function setRosterFilter(f) {
@@ -10090,7 +10274,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                     type="search"
                     value="${(state.rosterSearch || '').replace(/"/g, '&quot;')}"
                     oninput="updateRosterSearch(this.value)"
-                    placeholder="Search ${state.rosterFilter === 'archived' ? archivedCount + ' archived' : activeCount + ' active'} athletes…"
+                    placeholder="Search or ask: “3 or more lessons”, “owes money”, “2027 catchers”"
                     class="w-full pl-10 pr-4 py-2.5 rounded-2xl card-white text-[16px] sm:text-sm font-medium"
                   />
                 </div>
@@ -10118,6 +10302,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                   </button>
                 </div>
               </div>
+              <div id="roster-nl">${renderRosterNlChips()}</div>
               <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                 ${filters.map(f => {
                   const on = state.rosterFilter === f.id;
@@ -14479,10 +14664,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.64.10';
+    const APP_VERSION = 'v3.65.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T21:35:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T23:55:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.65.0", "date": "2026-11-29", "title": "Ask the Athletes page", "items": ["Search in plain English: “owes money”, “not seen in 3 weeks”, “2027 catchers”, “lefty slappers”, “nothing booked”, “no waiver”, “Haverford school”", "Shows what it understood as chips under the search box", "Count lessons: “3 or more lessons”, “at least 5 sessions”, “no lessons yet”", "Save any search as a group — just those athletes, or keep it updated — and filter by it later"] },
       { "version": "v3.64.10", "date": "2026-11-29", "title": "Subtler Text icon", "items": ["Player profile Text button is now a small glass icon"] },
       { "version": "v3.64.9", "date": "2026-11-29", "title": "Text from the player profile", "items": ["Big Text button next to the player's name opens Messages", "If both parent and player numbers are saved, pick who to text", "No number yet? The button takes you to add one"] },
       { "version": "v3.64.8", "date": "2026-11-29", "title": "Session Recap header tidy-up", "items": ["Session Recap header shows Last updated / Published time; drafts show Last saved", "Session time moved into the box with location and lesson type (app and private link)", "Share, Edit and More on one row; private link status is a small line underneath"] },
@@ -14769,7 +14955,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Subtler Text icon on player profiles';
+    const APP_RELEASE_NOTES = 'Natural language search on Athletes';
 
     function reloadLatestAppVersion() {
       try {
