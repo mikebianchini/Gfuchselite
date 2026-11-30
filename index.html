@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.64.7' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.64.8' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2367,6 +2367,15 @@
     .cn-input:focus { outline: none; background: rgba(1,1,1,0.03) !important; }
     .cn-status { padding: 0 12px 6px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
     .pr2-text.is-danger.is-armed { background: #fee2e2; color: #b91c1c; border-radius: 999px; padding: 6px 12px; font-weight: 700; }
+    .sn-hero-stamp { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 8px; font-size: 12.5px; font-weight: 600; color: rgba(255,255,255,0.72); }
+    .sn-actrow { margin-top: 14px; display: flex; gap: 8px; }
+    .sn-act-share { flex: 1; height: 46px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: #010101; color: #D5FF5F; font-size: 15px; font-weight: 800; cursor: pointer; }
+    .sn-act-ic { height: 46px; padding: 0 14px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 700; color: var(--ad-label); background: var(--ad-card); box-shadow: 0 0 0 1px var(--ad-line); cursor: pointer; }
+    .sn-act-more { width: 46px; padding: 0; flex-shrink: 0; }
+    .sn-act-more span { display: none; }
+    .sn-act-share:active, .sn-act-ic:active { transform: scale(0.97); }
+    .sn-linkline { margin-top: 8px; display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+    .sn-linkline button { color: var(--text-muted); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -11182,7 +11191,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               const timeRange = ses && ses.time ? formatSessionTimeRange(ses.time, ses.duration) : '';
               const dur = ses ? durLabelFor(ses) : '';
               const whoLine = grp.isGroup ? `${esc(grp.name)} · ${grp.count} athletes <button type="button" onclick="openRenameGroupModal('${r.sessionId}')" aria-label="Rename group" class="grp-edit grp-edit-sm">${uiIcon('edit', 'w-3 h-3')}</button>` : esc(sel.name);
-              const infoRows = [ses && ses.location ? ['pin', ses.location] : null, ses && ses.type ? ['users', ses.type] : null].filter(Boolean);
+              const infoRows = [timeRange ? ['clock', `${timeRange}${dur ? ` · ${dur}` : ''}`] : null, ses && ses.location ? ['pin', ses.location] : null, ses && ses.type ? ['users', ses.type] : null].filter(Boolean);
               return `
               <div class="sn-hero">
                 <svg class="sn-hero-mark" viewBox="14 42 168 168" fill="none" aria-hidden="true"><polygon fill="currentColor" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="currentColor" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/></svg>
@@ -11192,8 +11201,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                     ? `<span class="sn-hero-status is-draft">${uiIcon('lock', 'w-3 h-3')} ${r.editingFromPublished ? `Editing · ${esc(firstName)} sees “Coach is updating”` : `Draft · hidden from ${esc(firstName)}`}</span>`
                     : `<span class="sn-hero-status is-live">${uiIcon('eye', 'w-3 h-3')} Published${isRecentlyUpdatedNote(r) ? ' · Updated' : ''}</span>`}
                 </div>
+                ${noteStampLine(r)}
                 <h1 class="sn-hero-title">${dp ? esc(dp.long) : esc(r.date || (r.isDraft ? 'Draft note' : 'Session note'))}</h1>
-                ${timeRange ? `<div class="sn-hero-when">${uiIcon('clock', 'w-4 h-4')}<span>${esc(timeRange)}</span>${dur ? `<em>· ${esc(dur)}</em>` : ''}</div>` : ''}
                 <div class="sn-hero-who">${whoLine}</div>
                 ${opts.pay ? renderNoteProfileLinks(ses ? sessionAthletesList(ses) : [sel], false) : ''}
                 ${!ses ? `<div class="sn-hero-sub">${esc(title)}</div>` : ''}
@@ -11203,6 +11212,26 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               </div>`;
     }
 
+    function noteStampWhen(ts) {
+      const d = new Date(Number(ts));
+      if (!ts || isNaN(d.getTime())) return '';
+      const tz = 'America/New_York';
+      const day = (x) => x.toLocaleDateString('en-US', { timeZone: tz });
+      const now = new Date(); const y = new Date(Date.now() - 864e5);
+      const t = d.toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' });
+      if (day(d) === day(now)) return `today at ${t}`;
+      if (day(d) === day(y)) return `yesterday at ${t}`;
+      return `${d.toLocaleDateString('en-US', { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) })} at ${t}`;
+    }
+    function noteStampLine(r) {
+      if (!r) return '';
+      let label = '', ts = 0;
+      if (r.isDraft) { ts = r._modifiedAt || r.createdAt; label = 'Last saved'; }
+      else if (r.updatedAt) { ts = r.updatedAt; label = 'Last updated'; }
+      else { ts = r.publishedAt; label = 'Published'; }
+      const when = noteStampWhen(ts);
+      return when ? `<div class="sn-hero-stamp">${uiIcon('clock', 'w-3.5 h-3.5')}<span>${label} ${when}</span></div>` : '';
+    }
     function renderSessionNotePage(sel) {
       const r = state.sessionRecaps.find(x => x.id === state.selectedRecapId);
       if (!r || !sel) return '';
@@ -11241,19 +11270,17 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             ${renderNoteHeroHtml(r, sel, firstName, title, { pay: true })}
             ${r.isDraft ? `
               <button type="button" onclick="openPublishShareSheet('${r.id}', 'publish')" class="sn-continue">${uiIcon('send', 'w-4 h-4')} ${wasNotePublished(r) ? 'Re-publish' : 'Publish'} to ${esc(firstName)}</button>
-              <p class="sn-hint">You’ll choose how to share it next — nothing is sent unless you pick an option.</p>` : `
-              <button type="button" onclick="openPublishShareSheet('${r.id}', 'share')" class="sn-continue sn-send">${uiIcon('shareUp', 'w-4 h-4')} Share</button>`}
-            ${!r.isDraft && r.shareToken ? `
-              <div class="sn-linkbar">
-                <span class="inline-flex items-center gap-1.5 min-w-0"><span class="sn-link-dot"></span><span class="truncate">Private link on</span></span>
-                <span class="flex items-center gap-1.5 shrink-0">
-                  <button type="button" onclick="turnOffNoteShareLink('${r.id}')" class="sn-link-btn sn-link-off">Turn off</button>
-                </span>
-              </div>` : ''}
-            <div class="sn-toolbar sn-toolbar-2 sn-toolbar-more">
-              <button type="button" onclick="openNoteInEditor('${r.id}')" class="sn-tool">${uiIcon('edit', 'w-4 h-4')}<span>Edit</span></button>
-              <button type="button" onclick="openNoteMoreMenu('${r.id}')" class="sn-tool sn-tool-more" aria-label="More actions">${'<svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>'}<span>More</span></button>
-            </div>
+              <p class="sn-hint">You’ll choose how to share it next — nothing is sent unless you pick an option.</p>
+              <div class="sn-toolbar sn-toolbar-2 sn-toolbar-more">
+                <button type="button" onclick="openNoteInEditor('${r.id}')" class="sn-tool">${uiIcon('edit', 'w-4 h-4')}<span>Edit</span></button>
+                <button type="button" onclick="openNoteMoreMenu('${r.id}')" class="sn-tool sn-tool-more" aria-label="More actions">${'<svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>'}<span>More</span></button>
+              </div>` : `
+              <div class="sn-actrow">
+                <button type="button" onclick="openPublishShareSheet('${r.id}', 'share')" class="sn-act-share">${uiIcon('shareUp', 'w-4 h-4')} Share</button>
+                <button type="button" onclick="openNoteInEditor('${r.id}')" class="sn-act-ic" aria-label="Edit">${uiIcon('edit', 'w-4 h-4')}<span>Edit</span></button>
+                <button type="button" onclick="openNoteMoreMenu('${r.id}')" class="sn-act-ic sn-act-more" aria-label="More actions">${'<svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>'}<span>More</span></button>
+              </div>
+              ${r.shareToken ? `<div class="sn-linkline"><span class="sn-link-dot"></span>Private link on<span aria-hidden="true">·</span><button type="button" onclick="turnOffNoteShareLink('${r.id}')">Turn off</button></div>` : ''}`}
           </header>
 
           <section class="mt-6">
@@ -14413,10 +14440,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.64.7';
+    const APP_VERSION = 'v3.64.8';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T21:30:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T21:25:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.64.8", "date": "2026-11-29", "title": "Session Recap header tidy-up", "items": ["Session Recap header shows Last updated / Published time; drafts show Last saved", "Session time moved into the box with location and lesson type (app and private link)", "Share, Edit and More on one row; private link status is a small line underneath"] },
       { "version": "v3.64.7", "date": "2026-11-29", "title": "Last-updated time on recap links", "items": ["Private recap links show 'Last updated today at 9:12 PM' (or 'Posted …' if never edited)"] },
       { "version": "v3.64.6", "date": "2026-11-29", "title": "Delete a payment due", "items": ["Open any unpaid payment and tap Delete payment due (tap twice to confirm)", "Works for one session or several at once; the athlete no longer owes it anywhere, including their private link"] },
       { "version": "v3.64.5", "date": "2026-11-29", "title": "Messages cleared + timestamps", "items": ["Deleted messages are marked deleted so sync can’t restore them", "Every message shows when it was sent (Today 9:12 PM, Yesterday, Nov 27, 4:05 PM)"] },
@@ -14700,7 +14728,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Recap links show when they were last updated';
+    const APP_RELEASE_NOTES = 'Session Recap page shows when it was last updated';
 
     function reloadLatestAppVersion() {
       try {
