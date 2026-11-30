@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.65.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.65.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -8958,6 +8958,21 @@
       take(/\b(?:paid up|all paid|fully paid|nothing due|no balance)\b/, () => add('All paid up', a => !(getAthleteUnpaidInfo(a.id).total > 0)));
       // Last seen
       const seen = (a) => getAthleteLastSeenInfo(a.id).daysAgo;
+      const unitLbl = (n, u) => `${n} ${/^w/.test(u) ? 'week' : /^m/.test(u) ? 'month' : 'day'}${n === 1 ? '' : 's'}`;
+      const hasSeen = (a) => { const x = seen(a); return x !== null && x !== undefined; };
+      // "last seen less than 4 weeks ago", "seen within 10 days", "last seen under a month ago"
+      take(new RegExp(`\\b(?:last )?(?:seen|came in|been in|trained|visit(?:ed)?|session)\\s*(?:less than|under|within|fewer than|in the (?:last|past)|<)\\s*${N}?\\s*${U}(?: ago)?`), m => {
+        const n = nlNum(m[1] || '1'); const d = nlDays(n, m[2]); add(`Seen in last ${unitLbl(n, m[2])}`, a => hasSeen(a) && seen(a) < d);
+      })
+      // "last seen more than 2 months ago", "last seen over 3 weeks ago"
+      || take(new RegExp(`\\b(?:last )?(?:seen|came in|been in|trained|visit(?:ed)?|session)\\s*(?:more than|over|longer than|at least|>)\\s*${N}?\\s*${U}(?: ago)?`), m => {
+        const n = nlNum(m[1] || '1'); const d = nlDays(n, m[2]); add(`Not seen in ${unitLbl(n, m[2])}`, a => !hasSeen(a) || seen(a) > d);
+      })
+      // "last seen 2 weeks ago" (about that long ago)
+      || take(new RegExp(`\\blast seen\\s*${N}\\s*${U}\\s*ago`), m => {
+        const n = nlNum(m[1]); const d = nlDays(n, m[2]); const lo = Math.max(0, d - (/^m/.test(m[2]) ? 15 : /^w/.test(m[2]) ? 3 : 0)), hi = d + (/^m/.test(m[2]) ? 15 : /^w/.test(m[2]) ? 3 : 0);
+        add(`Last seen ~${unitLbl(n, m[2])} ago`, a => hasSeen(a) && seen(a) >= lo && seen(a) <= hi);
+      });
       take(new RegExp(`\\b(?:not seen|haven'?t seen|hasn'?t been(?: in)?|haven'?t been(?: in)?|hasn'?t come(?: in)?|not been in|no sessions?|missing|inactive|absent|away)\\b(?: in| for| since)?(?: the)?(?: last| past)?(?: over| more than)? ${N}? ?${U}\\b`), m => {
         const d = nlDays(nlNum(m[1] || '1'), m[2]); add(`Not seen in ${m[1] && !/^(a|an|one)$/.test(m[1]) ? m[1] + ' ' : ''}${m[2].replace(/^wks?$/, 'weeks').replace(/^mos?$/, 'months')}`, a => { const x = seen(a); return x === null || x === undefined || x > d; });
       }) || take(/\b(?:not seen(?: in a while| lately| recently)?|haven'?t seen(?: in a while)?|in a while|lapsed|inactive|missing|at risk|drifting)\b/, () => add('Not seen in 30+ days', a => { const x = seen(a); return x === null || x === undefined || x > 30; }));
@@ -9020,7 +9035,7 @@
       take(/\b(?:no|missing|without(?: an?)?) email\b/, () => add('No email', a => !a.parentEmail && !a.playerEmail));
       take(/\bbirthdays? (?:this|in) month\b|\bbirthdays?\b/, () => { const m = new Date().getMonth(); add('Birthday this month', a => { const iso = String(a.birthday || ''); const mm = iso.match(/^\d{4}-(\d{2})/) || iso.match(/^(\d{1,2})\//); return mm ? (+mm[1] - 1) === m : false; }); });
       // Leftover words → text match (school, team, names)
-      const STOP = new Set('had taken took done completed money show me find list all athletes athlete players player girls kids who whose that are is has have with and or the a an in on at of for from to my our plays play go goes attends attending school team which any'.split(' '));
+      const STOP = new Set('ago last had taken took done completed money show me find list all athletes athlete players player girls kids who whose that are is has have with and or the a an in on at of for from to my our plays play go goes attends attending school team which any'.split(' '));
       const words = q.trim().split(' ').filter(w => w && !STOP.has(w));
       if (words.length) {
         const label = `“${words.join(' ')}”`;
@@ -14664,10 +14679,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.65.0';
+    const APP_VERSION = 'v3.65.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-11-29T23:55:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.65.1", "date": "2026-11-29", "title": "Smarter last-seen search", "items": ["Understands “last seen less than 4 weeks ago”, “last seen more than 2 months ago”, “seen within 10 days”, “last seen 2 weeks ago”"] },
       { "version": "v3.65.0", "date": "2026-11-29", "title": "Ask the Athletes page", "items": ["Search in plain English: “owes money”, “not seen in 3 weeks”, “2027 catchers”, “lefty slappers”, “nothing booked”, “no waiver”, “Haverford school”", "Shows what it understood as chips under the search box", "Count lessons: “3 or more lessons”, “at least 5 sessions”, “no lessons yet”", "Save any search as a group — just those athletes, or keep it updated — and filter by it later"] },
       { "version": "v3.64.10", "date": "2026-11-29", "title": "Subtler Text icon", "items": ["Player profile Text button is now a small glass icon"] },
       { "version": "v3.64.9", "date": "2026-11-29", "title": "Text from the player profile", "items": ["Big Text button next to the player's name opens Messages", "If both parent and player numbers are saved, pick who to text", "No number yet? The button takes you to add one"] },
@@ -14955,7 +14971,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Natural language search on Athletes';
+    const APP_RELEASE_NOTES = 'Search understands “last seen less than 4 weeks ago”';
 
     function reloadLatestAppVersion() {
       try {
