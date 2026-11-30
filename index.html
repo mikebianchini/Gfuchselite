@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.63.5' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.63.6' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -10260,11 +10260,18 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                 </div>
                 </div>
                 <div class="pr-r">
-                <div class="pr-stats">
-                  <div class="pr-stat"><b>${getAthleteSessionCount(sel.id)}</b><span>Sessions</span></div>
-                  <div class="pr-stat"><b>${recaps.filter(r => !r.isDraft).length}</b><span>Recaps</span></div>
-                  <div class="pr-stat"><b>${(() => { const t = getTodayIsoEst(); const now = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'America/New_York' }); return athSessions.filter(x => x.status !== 'Canceled' && ((x.dateIso || '') > t || ((x.dateIso || '') === t && (parseTime12To24(x.time) || '00:00') > now))).length; })()}</b><span>Upcoming</span></div>
-                </div>
+                ${(() => {
+                  const t = getTodayIsoEst();
+                  const now = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'America/New_York' });
+                  const live = athSessions.filter(x => x.status !== 'Canceled');
+                  const isUp = (x) => (x.dateIso || '') > t || ((x.dateIso || '') === t && (parseTime12To24(x.time) || '00:00') > now);
+                  const up = live.filter(isUp).length;
+                  const done = live.filter(x => !isUp(x) && x.status !== 'No-Show' && x.status !== 'Late Cancel').length;
+                  return `<div class="pr-stats" style="grid-template-columns: repeat(2, minmax(0, 1fr))">
+                    <div class="pr-stat"><b>${up}</b><span>Upcoming</span></div>
+                    <div class="pr-stat"><b>${done}</b><span>Completed sessions</span></div>
+                  </div>`;
+                })()}
                 </div>
               </section>
 
@@ -14349,10 +14356,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.63.5';
+    const APP_VERSION = 'v3.63.6';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T21:05:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T21:10:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.63.6", "date": "2026-11-29", "title": "Header stats", "items": ["Athlete header shows Upcoming and Completed sessions; Recaps and Open drills removed"] },
       { "version": "v3.63.5", "date": "2026-11-29", "title": "Grouped profile sections", "items": ["About the athlete together: Player info, Contact, Current focus, Manage", "Sessions together: attendance alert, Upcoming, Past sessions & notes, then Payments"] },
       { "version": "v3.63.4", "date": "2026-11-29", "title": "Leaner athlete profile", "items": ["Removed the Homework section from the coach’s athlete profile", "Header stat Open drills replaced with Upcoming sessions"] },
       { "version": "v3.63.3", "date": "2026-11-29", "title": "Profile columns", "items": ["Desktop profile: player info, focus, homework, contact and manage on the left; upcoming, payments and past sessions on the right"] },
@@ -14624,7 +14632,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Athlete profile sections grouped';
+    const APP_RELEASE_NOTES = 'Athlete header: Upcoming and Completed sessions';
 
     function reloadLatestAppVersion() {
       try {
