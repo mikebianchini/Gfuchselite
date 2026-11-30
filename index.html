@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.66.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.66.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2452,6 +2452,8 @@
     .dark .mt-save { background: #D5FF5F; color: #010101; }
     .mt-del { height: 34px; min-width: 34px; padding: 0 8px; border-radius: 999px; display: inline-grid; place-items: center; color: #b91c1c; font-size: 12.5px; font-weight: 800; cursor: pointer; }
     .mt-del.is-armed { background: #fee2e2; }
+    .pr-chip-tag { background: rgba(213,255,95,0.16); color: #D5FF5F; box-shadow: inset 0 0 0 1px rgba(213,255,95,0.35); cursor: pointer; }
+    .pr-tagrow { margin-top: 6px; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -10783,6 +10785,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                     sel.school ? ['book', sel.school] : null,
                     sel.team ? ['users', sel.team] : null
                   ].filter(Boolean);
+                  const tagChips = athleteTags(sel).map(t => `<button type="button" onclick="filterRosterByTag(decodeURIComponent('${encodeURIComponent(t)}'))" class="pr-chip pr-chip-tag">${uiIcon('tag', 'w-3.5 h-3.5')}${esc(t)}</button>`).join('');
+                  if (tagChips) return `${chips.length ? `<div class="pr-chips">${chips.map(([ic, t]) => `<span class="pr-chip">${uiIcon(ic, 'w-3.5 h-3.5')}${esc(t)}</span>`).join('')}</div>` : ''}<div class="pr-chips pr-tagrow">${tagChips}</div>`;
                   return chips.length
                     ? `<div class="pr-chips">${chips.map(([ic, t]) => `<span class="pr-chip">${uiIcon(ic, 'w-3.5 h-3.5')}${esc(t)}</span>`).join('')}</div>`
                     : `<button type="button" onclick="openEditAthleteModal('${sel.id}')" class="pr-chip pr-chip-add">${uiIcon('plus', 'w-3.5 h-3.5')} Add position, school & team</button>`;
@@ -14989,10 +14993,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.66.1';
+    const APP_VERSION = 'v3.66.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-11-30T00:10:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.66.2", "date": "2026-11-30", "title": "Tags in the player header", "items": ["Player tags show in the profile header (lime chips); tap one to see everyone with that tag"] },
       { "version": "v3.66.1", "date": "2026-11-30", "title": "Tags on the player profile", "items": ["New Tags section on the player profile: add, remove (×), or tap a tag to see everyone with it", "Manage tags: rename a tag for everyone (or merge into another), or delete it everywhere"] },
       { "version": "v3.66.0", "date": "2026-11-30", "title": "Athlete tags", "items": ["Add tags in Edit Profile (type a new one or tap an existing one)", "Tap Select on Athletes, pick several, then Tag to add or remove a tag for all of them", "Tag everyone in a search result with one tap", "Each tag appears as a filter chip (# Travel) and works in search (“tagged travel”, “#travel”)"] },
       { "version": "v3.65.2", "date": "2026-11-30", "title": "Search by letter", "items": ["“starts with the letter B”, “last name starts with S”, “names ending in a”, “named Maddie”"] },
@@ -15284,7 +15289,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Tags section on player profile; rename and delete tags';
+    const APP_RELEASE_NOTES = 'Tags shown in the player header';
 
     function reloadLatestAppVersion() {
       try {
