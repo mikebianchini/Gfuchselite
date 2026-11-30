@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.65.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.65.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -8952,6 +8952,19 @@
       const add = (label, test) => preds.push({ label, test });
       const N = '(\\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|couple|few)';
       const U = '(days?|weeks?|wks?|months?|mos?)';
+      // Names: "start with the letter B", "last name starts with S", "names ending in a"
+      const fn = (a) => String(a.firstName || String(a.name || '').split(' ')[0] || '').toLowerCase();
+      const ln = (a) => String(a.lastName || String(a.name || '').split(' ').slice(1).join(' ') || '').toLowerCase();
+      const cap = (x) => x.length === 1 ? x.toUpperCase() : x[0].toUpperCase() + x.slice(1);
+      const startRe = '(?:starts?|starting|begins?|beginning)(?: off)? with';
+      const endRe = '(?:ends?|ending) (?:with|in)';
+      const letterRe = '(?: the)?(?: letters?)?\\s*["“]?([a-z][a-z]*)["”]?';
+      take(new RegExp(`\\blast ?names?(?: that| which)?\\s*${startRe}${letterRe}`), m => { const x = m[1]; add(`Last name starts with ${cap(x)}`, a => ln(a).startsWith(x)); })
+        || take(new RegExp(`\\bfirst ?names?(?: that| which)?\\s*${startRe}${letterRe}`), m => { const x = m[1]; add(`First name starts with ${cap(x)}`, a => fn(a).startsWith(x)); })
+        || take(new RegExp(`\\b(?:names?|whose name)?(?: that| which)?\\s*${startRe}${letterRe}`), m => { const x = m[1]; add(`Name starts with ${cap(x)}`, a => fn(a).startsWith(x) || ln(a).startsWith(x)); });
+      take(new RegExp(`\\blast ?names?(?: that| which)?\\s*${endRe}${letterRe}`), m => { const x = m[1]; add(`Last name ends with ${x}`, a => ln(a).endsWith(x)); })
+        || take(new RegExp(`\\b(?:first ?names?|names?)?(?: that| which)?\\s*${endRe}${letterRe}`), m => { const x = m[1]; add(`First name ends with ${x}`, a => fn(a).endsWith(x)); });
+      take(/\b(?:named|called)\s+([a-z]+)\b/, m => { const x = m[1]; add(`Named ${x[0].toUpperCase() + x.slice(1)}`, a => fn(a) === x || fn(a).startsWith(x) || ln(a) === x); });
       // Money
       take(new RegExp(`\\b(?:owes?|owing|due|unpaid|balance)\\b[^$\\d]*(?:more than|over|above|at least|>)\\s*\\$?(\\d+)`), m => { const n = +m[1]; add(`Owes over $${n}`, a => getAthleteUnpaidInfo(a.id).total > n); })
         || take(/\b(?:who )?(?:owes? (?:me )?money|owes?|owing|unpaid|overdue|outstanding|hasn'?t paid|haven'?t paid|not paid|needs? to pay|payments? due|due)\b/, () => add('Owes money', a => getAthleteUnpaidInfo(a.id).total > 0));
@@ -14679,10 +14692,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.65.1';
+    const APP_VERSION = 'v3.65.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T23:55:00-05:00';
+    const APP_UPDATED_AT = '2026-11-30T00:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.65.2", "date": "2026-11-30", "title": "Search by letter", "items": ["“starts with the letter B”, “last name starts with S”, “names ending in a”, “named Maddie”"] },
       { "version": "v3.65.1", "date": "2026-11-29", "title": "Smarter last-seen search", "items": ["Understands “last seen less than 4 weeks ago”, “last seen more than 2 months ago”, “seen within 10 days”, “last seen 2 weeks ago”"] },
       { "version": "v3.65.0", "date": "2026-11-29", "title": "Ask the Athletes page", "items": ["Search in plain English: “owes money”, “not seen in 3 weeks”, “2027 catchers”, “lefty slappers”, “nothing booked”, “no waiver”, “Haverford school”", "Shows what it understood as chips under the search box", "Count lessons: “3 or more lessons”, “at least 5 sessions”, “no lessons yet”", "Save any search as a group — just those athletes, or keep it updated — and filter by it later"] },
       { "version": "v3.64.10", "date": "2026-11-29", "title": "Subtler Text icon", "items": ["Player profile Text button is now a small glass icon"] },
@@ -14971,7 +14985,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Search understands “last seen less than 4 weeks ago”';
+    const APP_RELEASE_NOTES = 'Search by first letter of a name';
 
     function reloadLatestAppVersion() {
       try {
