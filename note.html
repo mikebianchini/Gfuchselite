@@ -164,6 +164,8 @@
 
     .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
     .hero .hero-top .hero-upd { margin-bottom: 0; }
+    .hero-stamp { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 12.5px; font-weight: 600; color: rgba(255,255,255,0.72); }
+    .hero-stamp svg { width: 13px; height: 13px; }
     /* overdue */
     .od-list li { align-items: center; }
     .od-what { display: flex; flex-direction: column; min-width: 0; font-weight: 700; }
@@ -339,6 +341,18 @@
               <polygon points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/>
             </g>
       </svg>`;
+    function stampLine(n) {
+      const iso = n.updatedAt || n.publishedAt || '';
+      const d = iso ? new Date(iso) : null;
+      if (!d || isNaN(d.getTime())) return '';
+      const tz = 'America/New_York';
+      const day = (x) => x.toLocaleDateString('en-US', { timeZone: tz });
+      const now = new Date(); const y = new Date(Date.now() - 864e5);
+      const t = d.toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' });
+      const when = day(d) === day(now) ? `today at ${t}` : day(d) === day(y) ? `yesterday at ${t}`
+        : `${d.toLocaleDateString('en-US', { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) })} at ${t}`;
+      return `<div class="hero-stamp"><svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">${ICONS.clock}</svg>${n.updatedAt ? 'Last updated' : 'Posted'} ${when}</div>`;
+    }
     function billingHtml(b) {
       if (!b || !Array.isArray(b.overdue) || !b.overdue.length) return '';
       const ok = (u) => /^https:\/\//i.test(String(u || ''));
@@ -406,6 +420,7 @@
         <header class="hero">
           ${MARK_SVG}
           <div class="hero-top"><span class="eyebrow">Session Recap</span>${n.updatedAt && !n.updating ? '<span class="hero-upd">Updated</span>' : ''}</div>
+          ${stampLine(n)}
           <h1>${esc(n.dateLong || n.date || 'Session')}</h1>
           ${n.session && n.session.time ? `<div class="when"><svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">${ICONS.clock}</svg><span>${esc(n.session.time)}</span>${n.session.duration && !String(n.session.time).includes(n.session.duration) ? `<em>${esc(n.session.duration)}</em>` : ''}</div>` : ''}
           <div class="who">${esc(n.who || 'Athlete')}</div>
