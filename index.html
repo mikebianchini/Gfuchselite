@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.62.9' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.63.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2354,6 +2354,13 @@
     html.dark .rs-date, html.dark .sn-date:not(.is-draft) { background: linear-gradient(180deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.05) 100%) !important; border-color: rgba(255,255,255,0.14) !important; box-shadow: none !important; }
     html.dark .rs-date b, html.dark .sn-date-mon { color: rgba(214,228,240,0.8) !important; }
     html.dark .rs-date i, html.dark .sn-date-day { color: #fff !important; }
+
+    .hw-latest { align-items: flex-start !important; }
+    .hw-cap { display: block; font-size: 11.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px; }
+    .hw-line { display: block; font-size: 15px; font-weight: 700; line-height: 1.35; color: var(--text-main); }
+    .hw-line + .hw-line { margin-top: 3px; }
+    .hw-x { width: 32px; height: 32px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-muted); flex-shrink: 0; cursor: pointer; }
+    .hw-x:hover { background: rgba(239,68,68,0.1); color: #DC2626; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -8144,16 +8151,7 @@
         primaryMetricDelta: 'Baseline eval',
         pitches: [],
         notes: [{ date: 'Today', text: 'Athlete profile created — ready for baseline hitting & defense evaluation!' }],
-        drills: [
-          {
-            id: 'd-' + Date.now(),
-            title: 'Hitter’s Warmup: PVC Swings & 4lb Med Ball',
-            reps: '5 each',
-            focus: 'Pre-session routine',
-            done: false,
-            img: getAthleteCoverImg({ position, batsThrows: f.batsThrows.value })
-          }
-        ]
+        drills: []
       };
 
       state.athletes.push(newAth);
@@ -10160,23 +10158,36 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             <div class="ad-group">${privateRows.join('')}</div>` : ''}
         </section>`;
 
+      const latestHwRecap = recaps.filter(r => !r.isDraft && String(r.homework || '').trim()).sort((a, b) => getRecapSortTimestamp(b) - getRecapSortTimestamp(a))[0];
+      const hwLines = latestHwRecap ? String(latestHwRecap.homework).split('\n').map(l => l.trim().replace(/^[•\-*]\s*/, '')).filter(Boolean) : [];
+      const myDrills = sel.drills || [];
       const homeworkSection = `
         <section>
-          ${adHead('target', 'Homework drills', (sel.drills || []).length ? `${(sel.drills || []).filter(d => !d.done).length} open · ${(sel.drills || []).filter(d => d.done).length} done` : 'Nothing assigned yet', `<button type="button" onclick="openAddDrillModal('${sel.id}')" class="ad-caption-link">+ Add</button>`)}
+          ${adHead('target', 'Homework', latestHwRecap ? `From ${esc(sessionNoteDmy(latestHwRecap) || 'last recap')}` : 'Nothing assigned yet', `<button type="button" onclick="openAddDrillModal('${sel.id}')" class="ad-caption-link">+ Add</button>`)}
           <div class="ad-group">
-            ${(sel.drills || []).length ? sel.drills.map(d => `
+            ${hwLines.length ? `
+              <button type="button" onclick="openSessionNotePage('${latestHwRecap.id}')" class="ad-row ad-row-btn hw-latest">
+                <span class="ad-row-value min-w-0">
+                  <span class="hw-cap">Latest recap</span>
+                  ${hwLines.map(l => `<span class="hw-line">${esc(l)}</span>`).join('')}
+                </span>
+                <span class="ad-chev">${uiIcon('chevronRight', 'w-4 h-4')}</span>
+              </button>` : ''}
+            ${myDrills.map(d => `
               <label class="ad-row ad-row-tall cursor-pointer">
                 <input type="checkbox" ${d.done ? 'checked' : ''} onchange="toggleDrill('${sel.id}','${d.id}')" class="ad-check" />
                 <span class="ad-row-value min-w-0">
                   <span class="block font-bold text-[15px] truncate ${d.done ? 'line-through text-[var(--text-muted)]' : ''}">${esc(d.title)}</span>
-                  ${d.focus ? `<span class="block text-[13px] text-[var(--text-muted)] truncate">${esc(d.focus)}</span>` : ''}
+                  ${d.focus && d.focus !== 'Mechanics' ? `<span class="block text-[13px] text-[var(--text-muted)] truncate">${esc(d.focus)}</span>` : ''}
                 </span>
                 ${d.reps ? `<span class="ad-badge">${esc(d.reps)}</span>` : ''}
-              </label>`).join('') : `
+                <button type="button" onclick="event.preventDefault(); removeAthleteDrill('${sel.id}','${d.id}')" class="hw-x" aria-label="Remove drill">${uiIcon('x', 'w-4 h-4')}</button>
+              </label>`).join('')}
+            ${!hwLines.length && !myDrills.length ? `
               <button type="button" onclick="openAddDrillModal('${sel.id}')" class="ad-empty-row">
                 <span class="ad-empty-icon">${uiIcon('target', 'w-4 h-4')}</span>
-                <span><span class="block font-extrabold text-[15px]">No homework yet</span><span class="block text-[13px] text-[var(--text-muted)]">Assign a drill ${esc(firstName)} can check off at home</span></span>
-              </button>`}
+                <span><span class="block font-extrabold text-[15px]">No homework yet</span><span class="block text-[13px] text-[var(--text-muted)]">Homework from her next recap shows here, or add a drill</span></span>
+              </button>` : ''}
           </div>
         </section>`;
 
@@ -12655,9 +12666,6 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
 
         if (!editedOld) targetAth.notes.unshift({ date: 'Today', text: focus });
         const firstDrillLine = (tee || ft || machine).split('\n').map(l => l.trim().replace(/^[•\-*]\s*/, '')).find(Boolean);
-        if (firstDrillLine && !editedOld) {
-          targetAth.drills.unshift({ id: 'd-' + (Date.now() + idx), title: firstDrillLine, reps: '1 bucket • 2-3x/wk', focus: _recapDraftTags[0] || 'Session Focus', done: false, img: vidImg });
-        }
 
         if (sendNow) {
           const parentKey = targetAth.parentName || targetAth.name;
@@ -13606,6 +13614,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     }
     function notifyWaitlist(id) { state.waitlist.find(x => x.id === id).status = 'Notified'; render(); showToast('Waitlist SMS sent!'); }
     function jumpToAthlete(id) { pushNavHistory(); state.selectedAthleteId = id; state.rosterView = 'detail'; state.coachTab = 'athletes'; render(); }
+    function removeAthleteDrill(a, d) { const ath = state.athletes.find(x => x.id === a); if (!ath) return; ath.drills = (ath.drills || []).filter(x => x.id !== d); render(); showToast('Drill removed'); }
     function toggleDrill(a, d) { const dr = state.athletes.find(x => x.id === a).drills.find(x => x.id === d); dr.done = !dr.done; render(); showToast(dr.done ? 'Drill completed!' : 'Drill unchecked.'); }
     function markVideoReviewed(id) { state.videos.find(x => x.id === id).status = 'Reviewed'; render(); showToast('Marked reviewed & notified parent!'); }
     function addVideoCue(e, id) { e.preventDefault(); state.videos.find(x => x.id === id).cues.push({ time: e.target.time.value, pct: 60, note: e.target.note.value }); render(); showToast('Cue added!'); }
@@ -14322,10 +14331,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.62.9';
+    const APP_VERSION = 'v3.63.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T20:35:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T20:45:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.63.0", "date": "2026-11-29", "title": "Cleaner homework", "items": ["Publishing a note no longer adds a drill to the athlete’s profile", "Profile Homework shows the homework from the latest published recap", "Old auto-added drills and the starter placeholder were cleared; drills Gina adds by hand stay (with a remove button)"] },
       { "version": "v3.62.9", "date": "2026-11-29", "title": "Soft date tiles", "items": ["Date tiles match the Next 7 Days day tiles: soft light gray with dark text"] },
       { "version": "v3.62.8", "date": "2026-11-29", "title": "Homework title fix", "items": ["The Homework section title shows on phones again; New Drill and Edit Drills moved inside the section"] },
       { "version": "v3.62.7", "date": "2026-11-29", "title": "Calendar-style dates", "items": ["Date tiles are white-to-light-gray with a black month and red day number"] },
@@ -14591,7 +14601,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Soft glass date tiles';
+    const APP_RELEASE_NOTES = 'Homework on profiles comes from the latest recap';
 
     function reloadLatestAppVersion() {
       try {
@@ -14878,7 +14888,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
 
     function openWeatherModal() { openModal(`<div class="flex justify-between"><h3 class="font-extrabold text-sm">SMS / Weather Broadcast</h3><button onclick="closeModal()" class="text-[13px]">✕</button></div><form onsubmit="event.preventDefault(); closeModal(); showToast('SMS Broadcast sent!');" class="space-y-3 text-[13px]"><textarea rows="3" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft" placeholder="Message all booked families..." required></textarea><button type="submit" class="w-full py-2.5 rounded-2xl bg-[#D5FF5F] text-[#010101] font-extrabold">Send Broadcast</button></form>`); }
     function openAddMetricModal(id) { openModal(`<div class="flex justify-between"><h3 class="font-extrabold text-sm">Log Performance PR</h3><button onclick="closeModal()" class="text-[13px]">✕</button></div><form onsubmit="event.preventDefault(); state.athletes.find(x=>x.id==='${id}').primaryMetricValue=this.v.value; closeModal(); render(); showToast('PR saved!');" class="space-y-3 text-[13px]"><input name="v" placeholder="e.g., 59.5" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft" required /><button type="submit" class="w-full py-2.5 rounded-2xl bg-[#D5FF5F] text-[#010101] font-extrabold">Save PR</button></form>`); }
-    function openAddDrillModal(id) { openModal(`<div class="flex justify-between"><h3 class="font-extrabold text-sm">Assign Homework Drill</h3><button onclick="closeModal()" class="text-[13px]">✕</button></div><form onsubmit="event.preventDefault(); state.athletes.find(x=>x.id==='${id}').drills.unshift({id:'d'+Date.now(),title:this.t.value,reps:'25 reps',focus:'Mechanics',done:false,img:'assets/images/fastpitch-fielding.jpg'}); closeModal(); render(); showToast('Drill assigned!');" class="space-y-3 text-[13px]"><input name="t" placeholder="Drill title..." class="w-full px-3.5 py-2.5 rounded-2xl surface-soft" required /><button type="submit" class="w-full py-2.5 rounded-2xl bg-[#D5FF5F] text-[#010101] font-extrabold">Assign Drill</button></form>`); }
+    function openAddDrillModal(id) { openModal(`<div class="flex justify-between"><h3 class="font-extrabold text-sm">Assign Homework Drill</h3><button onclick="closeModal()" class="text-[13px]">✕</button></div><form onsubmit="event.preventDefault(); state.athletes.find(x=>x.id==='${id}').drills.unshift({id:'d'+Date.now(),manual:true,title:this.t.value,reps:'',focus:'Mechanics',done:false,img:'assets/images/fastpitch-fielding.jpg'}); closeModal(); render(); showToast('Drill assigned!');" class="space-y-3 text-[13px]"><input name="t" placeholder="Drill title..." class="w-full px-3.5 py-2.5 rounded-2xl surface-soft" required /><button type="submit" class="w-full py-2.5 rounded-2xl bg-[#D5FF5F] text-[#010101] font-extrabold">Assign Drill</button></form>`); }
     function submitLogPayment(e) {
       e.preventDefault();
       const form = e.target;
@@ -16455,6 +16465,10 @@ create policy "Allow media delete" on storage.objects
     function normalizeAthleteStats() {
       (state.athletes || []).forEach(a => {
         if (!a) return;
+        if (Array.isArray(a.drills) && a.drills.length && !a._drillsCleaned) {
+          a.drills = a.drills.filter(d => d && d.reps !== '1 bucket • 2-3x/wk' && d.title !== 'Hitter’s Warmup: PVC Swings & 4lb Med Ball');
+          a._drillsCleaned = true;
+        }
         if (a.streakDays == null || Number.isNaN(Number(a.streakDays))) a.streakDays = 0;
         if (a.weeklyReps == null || Number.isNaN(Number(a.weeklyReps))) a.weeklyReps = 0;
         if (!a.weeklyDuration) a.weeklyDuration = '0 min';
