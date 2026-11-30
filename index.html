@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.66.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.66.3' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2454,6 +2454,7 @@
     .mt-del.is-armed { background: #fee2e2; }
     .pr-chip-tag { background: rgba(213,255,95,0.16); color: #D5FF5F; box-shadow: inset 0 0 0 1px rgba(213,255,95,0.35); cursor: pointer; }
     .pr-tagrow { margin-top: 6px; }
+    .qf-ic-tag { background: #D5FF5F !important; color: #010101 !important; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -7690,7 +7691,17 @@
           <div class="qf-sec"><div class="qf-cap">Quick actions</div><div class="qf-actions">${actions.map(([ic, l, fn]) => `<button type="button" onclick="closeModal(); ${fn}" class="qf-act">${uiIcon(ic, 'w-4 h-4')}<span>${l}</span></button>`).join('')}</div></div>`;
         return;
       }
-      const aths = state.athletes.filter(a => !a.archived && `${a.name} ${a.parentName || ''} ${a.team || ''} ${a.ageGroup || ''}`.toLowerCase().includes(q)).slice(0, 6);
+      const qt = q.replace(/^#/, '');
+      const tagHits = qt ? getAllAthleteTags().filter(t => t.toLowerCase().includes(qt)).map(t => [t, tagCount(t)]).filter(([, n]) => n).slice(0, 5) : [];
+      const tagHtml = tagHits.map(([t, n]) => {
+        const who = state.athletes.filter(a => !a.archived && athleteTags(a).some(x => x.toLowerCase() === t.toLowerCase())).map(a => a.firstName || a.name.split(' ')[0]);
+        return `<button type="button" onclick="closeModal(); filterRosterByTag(decodeURIComponent('${encodeURIComponent(t)}'))" class="qf-item">
+          <span class="qf-ic qf-ic-tag">${uiIcon('tag', 'w-4 h-4')}</span>
+          <span class="qf-main"><b>${esc(t)}</b><span>${n} athlete${n === 1 ? '' : 's'} · ${esc(who.slice(0, 4).join(', '))}${who.length > 4 ? ` +${who.length - 4}` : ''}</span></span>
+          ${uiIcon('chevronRight', 'w-4 h-4 qf-chev')}
+        </button>`;
+      }).join('');
+      const aths = state.athletes.filter(a => !a.archived && `${a.name} ${a.parentName || ''} ${a.team || ''} ${a.ageGroup || ''} ${a.school || ''} ${athleteTags(a).join(' ')}`.toLowerCase().includes(qt || q)).slice(0, 6);
       const notes = (state.sessionRecaps || []).filter(r => {
         const hay = `${r.focus || ''} ${r.sessionNotes || ''} ${r.warmup || ''} ${r.tee || ''} ${r.ft || ''} ${r.machine || ''} ${r.homework || ''} ${r.sessionTitle || ''}`.toLowerCase();
         return hay.includes(q);
@@ -7705,8 +7716,8 @@
           ${r.isDraft ? '<span class="qf-tag">Draft</span>' : ''}
         </button>`;
       }).join('');
-      box.innerHTML = (aths.length || notes.length)
-        ? `${section('Athletes', aths.map(a => ath(a, athSub(a))).join(''))}${section('Session notes', noteHtml)}`
+      box.innerHTML = (aths.length || notes.length || tagHits.length)
+        ? `${section('Tags', tagHtml)}${section('Athletes', aths.map(a => ath(a, athSub(a))).join(''))}${section('Session notes', noteHtml)}`
         : `<div class="qf-empty">No matches for “${esc(val)}”</div>`;
     }
     document.addEventListener('keydown', (e) => {
@@ -14993,10 +15004,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.66.2';
+    const APP_VERSION = 'v3.66.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-30T00:10:00-05:00';
+    const APP_UPDATED_AT = '2026-11-30T00:15:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.66.3", "date": "2026-11-30", "title": "Tags in search", "items": ["Search from the menu bar now shows matching tags first — tap one to see everyone with that tag", "Athletes also match by their tags and school"] },
       { "version": "v3.66.2", "date": "2026-11-30", "title": "Tags in the player header", "items": ["Player tags show in the profile header (lime chips); tap one to see everyone with that tag"] },
       { "version": "v3.66.1", "date": "2026-11-30", "title": "Tags on the player profile", "items": ["New Tags section on the player profile: add, remove (×), or tap a tag to see everyone with it", "Manage tags: rename a tag for everyone (or merge into another), or delete it everywhere"] },
       { "version": "v3.66.0", "date": "2026-11-30", "title": "Athlete tags", "items": ["Add tags in Edit Profile (type a new one or tap an existing one)", "Tap Select on Athletes, pick several, then Tag to add or remove a tag for all of them", "Tag everyone in a search result with one tap", "Each tag appears as a filter chip (# Travel) and works in search (“tagged travel”, “#travel”)"] },
@@ -15289,7 +15301,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Tags shown in the player header';
+    const APP_RELEASE_NOTES = 'Tags in the search menu';
 
     function reloadLatestAppVersion() {
       try {
