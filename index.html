@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.64.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.64.3' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -14372,10 +14372,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.64.2';
+    const APP_VERSION = 'v3.64.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-29T21:55:00-05:00';
+    const APP_UPDATED_AT = '2026-11-29T22:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.64.3", "date": "2026-11-29", "title": "Messages cleared", "items": ["All message threads were deleted (one-time cleanup)"] },
       { "version": "v3.64.2", "date": "2026-11-29", "title": "No note messages", "items": ["Publishing or updating a session note never posts to Messages; the “Send link in the app” option is gone"] },
       { "version": "v3.64.1", "date": "2026-11-29", "title": "Clear cash or card", "items": ["Private link overdue box lists Cash (at next session) and Card (online) with each amount, plus “Pay $X by card online”"] },
       { "version": "v3.64.0", "date": "2026-11-29", "title": "Simpler overdue notice", "items": ["Private links show a compact Payment overdue box: total, which sessions, cash or card amount and one Pay online button"] },
@@ -14654,7 +14655,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Session notes never post to Messages';
+    const APP_RELEASE_NOTES = 'Cleared all messages';
 
     function reloadLatestAppVersion() {
       try {
@@ -16515,7 +16516,13 @@ create policy "Allow media delete" on storage.objects
         _wasWideLayout = w;
       }, 150);
     });
+    function clearAllMessagesOnce() {
+      if (state._messagesCleared20261129) return;
+      state.threads = [];
+      state._messagesCleared20261129 = true;
+    }
     function normalizeAthleteStats() {
+      clearAllMessagesOnce();
       (state.athletes || []).forEach(a => {
         if (!a) return;
         if (Array.isArray(a.drills) && a.drills.length && !a._drillsCleaned) {
