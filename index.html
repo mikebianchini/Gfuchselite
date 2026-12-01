@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.71.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.72.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2776,6 +2776,7 @@
   <!-- Toast -->
   <div id="toast" role="status" aria-live="polite" class="fixed bottom-24 lg:bottom-6 right-4 z-50 hidden max-w-sm px-4 py-3 rounded-2xl bg-[#010101] text-[#D5FF5F] text-[13px] font-bold shadow-2xl"></div>
 
+  <script src="hairline-icons.js?v=3.72.0"></script>
   <script>
     const UI_SVGS = {
       chat: '<path stroke-linecap="round" stroke-linejoin="round" d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>',
@@ -2832,7 +2833,22 @@
       history: '<path stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 103-6.7L3 8m0-5v5h5M12 7v5l3 2"/>',
       lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path stroke-linecap="round" d="M8 11V7a4 4 0 018 0v4"/>'
     };
+    // Hairline Icons (MIT, hairlineui.com): thin outline icons, with a solid version for selected states.
+    const HL_MAP = {"chat": "message-circle", "phone": "phone", "mail": "mail", "message": "message", "sun": "sun", "moon": "moon", "cart": "shopping-cart", "flame": "flame", "sparkle": "sparkle", "note": "notepad-text", "video": "video", "receipt": "receipt", "copy": "copy", "eye": "eye", "edit": "pencil", "cash": "banknote", "card": "credit-card", "pin": "map-pin", "globe": "globe", "link": "link", "list": "list", "calendar": "calendar", "clock": "clock", "repeat": "repeat", "users": "users", "user": "user", "target": "target", "bell": "bell", "download": "download", "check": "check", "tag": "tag", "checkCircle": "circle-check", "alertTriangle": "alert", "book": "book", "ruler": "ruler", "gear": "settings", "shieldCheck": "shield-check", "chevronDown": "chevron-down", "chevronRight": "chevron-right", "plus": "plus", "arrowLeft": "arrow-left", "send": "send", "x": "x", "trash": "trash", "refresh": "refresh", "sliders": "sliders", "dollar": "circle-dollar-sign", "clipboard": "clipboard", "saveDraft": "save", "shareUp": "share", "history": "history", "lock": "lock"};
+    let _hlUid = 0;
+    function hlIcon(hlName, cls = 'w-5 h-5', solid = false) {
+      const d = window.HL_ICONS && window.HL_ICONS[hlName];
+      if (!d) return '';
+      const mm = String(cls).match(/\bw-\[(\d+(?:\.\d+)?)px\]/) || String(cls).match(/\bw-(\d+(?:\.\d+)?)\b/);
+      const size = mm ? (String(cls).includes('w-[') ? Number(mm[1]) : Number(mm[1]) * 4) : 20;
+      const small = size <= 17, grid = small ? 16 : 20;
+      const stroke = small ? 1.5 : size > 20 ? 1.75 * Math.pow(size / 20, -0.4) : 1.75;
+      let body = (solid && d.length > 2) ? (small ? d[3] : d[2]) : (small ? d[1] : d[0]);
+      body = body.replaceAll('__ID__', 'hl' + (++_hlUid) + '-');
+      return `<svg class="${cls} inline-block shrink-0" viewBox="0 0 ${grid} ${grid}" fill="none" stroke="currentColor" stroke-width="${stroke.toFixed(3)}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+    }
     function uiIcon(name, cls = 'w-3.5 h-3.5') {
+      if (HL_MAP[name] && window.HL_ICONS && window.HL_ICONS[HL_MAP[name]]) return hlIcon(HL_MAP[name], cls);
       return `<svg class="${cls} inline-block shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">${UI_SVGS[name] || ''}</svg>`;
     }
     function adHead(icon, title, sub = '', action = '') {
@@ -3255,17 +3271,30 @@
     }
 
     const icons = {
-      calendar: `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>`,
-      athletes: `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
-      video: `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="5" width="15" height="14" rx="2.5"/><path d="m22 7-5 5 5 5V7z"/></svg>`,
-      wallet: `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20"/></svg>`,
-      chat: `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
-      home: `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>`,
-      plus: `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>`,
-      shield: `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>`,
-      sessions: `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/></svg>`,
-      settings: `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+      calendar: hlIcon('calendar', 'w-5 h-5'),
+      athletes: hlIcon('users', 'w-5 h-5'),
+      video: hlIcon('video', 'w-5 h-5'),
+      wallet: hlIcon('wallet', 'w-5 h-5'),
+      chat: hlIcon('message-circle', 'w-5 h-5'),
+      home: hlIcon('home', 'w-5 h-5'),
+      plus: hlIcon('circle-plus', 'w-5 h-5'),
+      shield: hlIcon('shield', 'w-5 h-5'),
+      sessions: hlIcon('rows', 'w-5 h-5'),
+      settings: hlIcon('settings', 'w-5 h-5'),
       arrowBtn: `<span class="glass-pill-hero inline-flex items-center gap-2 pl-3.5 pr-1.5 py-1.5 rounded-full text-[#010101] text-xs font-extrabold">GO <span class="w-6 h-6 rounded-full bg-[#010101] text-[#D5FF5F] inline-flex items-center justify-center text-xs">→</span></span>`
+    };
+    // Selected-tab icons use the filled (solid) Hairline version
+    const iconsOn = {
+      calendar: hlIcon('calendar', 'w-5 h-5', true),
+      athletes: hlIcon('users', 'w-5 h-5', true),
+      video: hlIcon('video', 'w-5 h-5', true),
+      wallet: hlIcon('wallet', 'w-5 h-5', true),
+      chat: hlIcon('message-circle', 'w-5 h-5', true),
+      home: hlIcon('home', 'w-5 h-5', true),
+      plus: hlIcon('circle-plus', 'w-5 h-5', true),
+      shield: hlIcon('shield', 'w-5 h-5', true),
+      sessions: hlIcon('rows', 'w-5 h-5', true),
+      settings: hlIcon('settings', 'w-5 h-5', true),
     };
 
     // Smooth FitStreak-style Volt Area Chart SVG
@@ -3683,20 +3712,20 @@
 
       const navItems = isCoach
         ? [
-            { id: 'today', label: 'Home', fullLabel: 'Home', icon: icons.home },
-            { id: 'schedule', label: 'Schedule', fullLabel: 'Schedule', icon: icons.calendar },
-            { id: 'sessions', label: 'Lessons', fullLabel: 'Lessons', icon: icons.sessions },
-            { id: 'athletes', label: 'Athletes', fullLabel: 'Athletes', icon: icons.athletes },
-            { id: 'payments', label: 'Payments', fullLabel: 'Payments', icon: icons.wallet },
-            { id: 'messaging', label: 'Messages', fullLabel: 'Messages', icon: icons.chat, badge: unread },
-            { id: 'settings', label: 'Settings', fullLabel: 'Settings', icon: icons.settings }
+            { id: 'today', label: 'Home', fullLabel: 'Home', icon: icons.home, iconOn: iconsOn.home },
+            { id: 'schedule', label: 'Schedule', fullLabel: 'Schedule', icon: icons.calendar, iconOn: iconsOn.calendar },
+            { id: 'sessions', label: 'Lessons', fullLabel: 'Lessons', icon: icons.sessions, iconOn: iconsOn.sessions },
+            { id: 'athletes', label: 'Athletes', fullLabel: 'Athletes', icon: icons.athletes, iconOn: iconsOn.athletes },
+            { id: 'payments', label: 'Payments', fullLabel: 'Payments', icon: icons.wallet, iconOn: iconsOn.wallet },
+            { id: 'messaging', label: 'Messages', fullLabel: 'Messages', icon: icons.chat, iconOn: iconsOn.chat, badge: unread },
+            { id: 'settings', label: 'Settings', fullLabel: 'Settings', icon: icons.settings, iconOn: iconsOn.settings }
           ]
         : [
-            { id: 'home', label: 'Train', fullLabel: 'Training Hub', icon: icons.home },
-            { id: 'book', label: 'Book', fullLabel: 'Book Session', icon: icons.plus },
-            { id: 'video', label: 'Recaps', fullLabel: 'Session Recaps', icon: icons.video },
-            { id: 'packages', label: 'Billing', fullLabel: 'Billing & Receipts', icon: icons.wallet },
-            { id: 'waiver', label: 'Waivers', fullLabel: 'Waivers & Safety', icon: icons.shield }
+            { id: 'home', label: 'Train', fullLabel: 'Training Hub', icon: icons.home, iconOn: iconsOn.home },
+            { id: 'book', label: 'Book', fullLabel: 'Book Session', icon: icons.plus, iconOn: iconsOn.plus },
+            { id: 'video', label: 'Recaps', fullLabel: 'Session Recaps', icon: icons.video, iconOn: iconsOn.video },
+            { id: 'packages', label: 'Billing', fullLabel: 'Billing & Receipts', icon: icons.wallet, iconOn: iconsOn.wallet },
+            { id: 'waiver', label: 'Waivers', fullLabel: 'Waivers & Safety', icon: icons.shield, iconOn: iconsOn.shield }
           ];
 
       const activeTab = isCoach ? state.coachTab : state.parentTab;
@@ -3705,7 +3734,7 @@
         const active = item.id === activeTab;
         return `
           <button onclick="setTab('${item.id}')" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm font-bold transition cursor-pointer ${active ? 'bg-[#D5FF5F] text-[#010101]' : 'text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-main)]'}">
-            <span class="flex items-center gap-3">${item.icon}<span>${item.fullLabel}</span></span>
+            <span class="flex items-center gap-3">${active ? item.iconOn : item.icon}<span>${item.fullLabel}</span></span>
             ${item.badge ? `<span class="px-2 py-0.5 rounded-full text-xs font-extrabold bg-[#010101] text-[#D5FF5F]">${item.badge}</span>` : ''}
           </button>
         `;
@@ -3724,7 +3753,7 @@
         return `
           <button onclick="setTab('${item.id}')" ${active ? 'aria-current="page"' : ''} class="relative flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 min-h-[48px] rounded-full transition cursor-pointer ${active ? 'dock-tab-active text-[#010101] dark:text-[#D5FF5F]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'}">
             <span class="relative inline-flex items-center justify-center">
-              ${item.icon}
+              ${active ? item.iconOn : item.icon}
               ${item.badge ? `<span class="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-[#010101] text-[#D5FF5F] text-[10px] font-extrabold flex items-center justify-center">${item.badge}</span>` : ''}
             </span>
             <span class="text-[11px] ${active ? 'font-extrabold' : 'font-semibold'} leading-tight">${item.label}</span>
@@ -15749,21 +15778,22 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.71.0';
+    const APP_VERSION = 'v3.72.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-01T13:15:00-05:00';
+    const APP_UPDATED_AT = '2026-12-01T16:10:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.71.0", "date": "2026-12-01", "title": "Animated avatar", "items": ["Header avatar is alive: it breathes and moves, and tapping it plays a random reaction (wave, thumbs up, victory hand and more)", "Tap the small pencil on the avatar to edit it", "Lists keep still pictures to save battery"] },
-      { "version": "v3.71.0", "date": "2026-12-01", "title": "Avatar background matches container", "items": ["Avatar pictures and the avatar editor no longer have their own background; they sit on whatever card or row they are in"] },
-      { "version": "v3.71.0", "date": "2026-12-01", "title": "Full-head avatar", "items": ["Avatar pictures show the whole head", "Header avatar has no background plate, so it blends into the header"] },
-      { "version": "v3.71.0", "date": "2026-12-01", "title": "Smaller profile avatar", "items": ["Profile header avatar is a little smaller"] },
-      { "version": "v3.71.0", "date": "2026-12-01", "title": "Avatars as profile pictures", "items": ["Avatar is bigger: the head fills the profile tile", "Avatar shows as the athlete picture across the app: roster, payments, search, sibling switcher, header", "Liquid glass avatar background", "Athletes without an avatar still show initials"] },
-      { "version": "v3.71.0", "date": "2026-12-01", "title": "Dashed phone numbers", "items": ["Phone fields format as you type (412-555-1234) and save that way", "Phone numbers show with dashes everywhere: profiles, roster, contacts, receipts, reminders; older saved numbers display dashed too"] },
-      { "version": "v3.71.0", "date": "2026-12-01", "title": "Default avatar look", "items": ["New avatars start as a fair-skinned girl with a long brown ponytail (still fully editable)"] },
-      { "version": "v3.71.0", "date": "2026-12-01", "title": "White avatar background", "items": ["Avatar tiles and the avatar editor now use a white background"] },
-      { "version": "v3.71.0", "date": "2026-12-01", "title": "Avatar hair first", "items": ["Avatar editor now opens on Hairstyle (143 styles) so hair is easy to find; Skin, Eyes, Brows, Facial hair, Eyewear and Headwear follow"] },
-      { "version": "v3.71.0", "date": "2026-12-01", "title": "3D athlete avatars", "items": ["Each athlete can have a customizable 3D avatar (Clayfaces) on their profile and Training home", "Tap the avatar to build or edit it: skin, hair, face, accessories", "Gina and the athlete can both edit it; it syncs with the rest of the profile"] },
-      { "version": "v3.71.0", "date": "2026-12-01", "title": "Reminder preview", "items": ["Editing the default reminder shows a live text-message preview with sample data"] },
+      { "version": "v3.72.0", "date": "2026-12-01", "title": "Hairline icons", "items": ["New thin Hairline icon set (MIT) across buttons, rows and headers", "Selected tabs in the menu and bottom dock show the filled icon"] },
+      { "version": "v3.72.0", "date": "2026-12-01", "title": "Animated avatar", "items": ["Header avatar is alive: it breathes and moves, and tapping it plays a random reaction (wave, thumbs up, victory hand and more)", "Tap the small pencil on the avatar to edit it", "Lists keep still pictures to save battery"] },
+      { "version": "v3.72.0", "date": "2026-12-01", "title": "Avatar background matches container", "items": ["Avatar pictures and the avatar editor no longer have their own background; they sit on whatever card or row they are in"] },
+      { "version": "v3.72.0", "date": "2026-12-01", "title": "Full-head avatar", "items": ["Avatar pictures show the whole head", "Header avatar has no background plate, so it blends into the header"] },
+      { "version": "v3.72.0", "date": "2026-12-01", "title": "Smaller profile avatar", "items": ["Profile header avatar is a little smaller"] },
+      { "version": "v3.72.0", "date": "2026-12-01", "title": "Avatars as profile pictures", "items": ["Avatar is bigger: the head fills the profile tile", "Avatar shows as the athlete picture across the app: roster, payments, search, sibling switcher, header", "Liquid glass avatar background", "Athletes without an avatar still show initials"] },
+      { "version": "v3.72.0", "date": "2026-12-01", "title": "Dashed phone numbers", "items": ["Phone fields format as you type (412-555-1234) and save that way", "Phone numbers show with dashes everywhere: profiles, roster, contacts, receipts, reminders; older saved numbers display dashed too"] },
+      { "version": "v3.72.0", "date": "2026-12-01", "title": "Default avatar look", "items": ["New avatars start as a fair-skinned girl with a long brown ponytail (still fully editable)"] },
+      { "version": "v3.72.0", "date": "2026-12-01", "title": "White avatar background", "items": ["Avatar tiles and the avatar editor now use a white background"] },
+      { "version": "v3.72.0", "date": "2026-12-01", "title": "Avatar hair first", "items": ["Avatar editor now opens on Hairstyle (143 styles) so hair is easy to find; Skin, Eyes, Brows, Facial hair, Eyewear and Headwear follow"] },
+      { "version": "v3.72.0", "date": "2026-12-01", "title": "3D athlete avatars", "items": ["Each athlete can have a customizable 3D avatar (Clayfaces) on their profile and Training home", "Tap the avatar to build or edit it: skin, hair, face, accessories", "Gina and the athlete can both edit it; it syncs with the rest of the profile"] },
+      { "version": "v3.72.0", "date": "2026-12-01", "title": "Reminder preview", "items": ["Editing the default reminder shows a live text-message preview with sample data"] },
       { "version": "v3.68.2", "date": "2026-12-01", "title": "Send reminder", "items": ["“Send reminder” opens an editable message with Text, Share, Email and Copy", "Shows both totals — cash and card (card includes the card fee) — per session and overall", "“Use default message” restores the original text; edit the default in Settings → Payment reminder message"] },
       { "version": "v3.68.1", "date": "2026-12-01", "title": "Dark mode fixes", "items": ["Payments cards, rows, filters, Mark paid sheet and receipt buttons now use dark backgrounds in dark mode (were light with light text)", "Also fixes the same issue on tags, groups and other sheets"] },
       { "version": "v3.68.0", "date": "2026-12-01", "title": "Payments, upgraded", "items": ["Insight cards: outstanding with aging (this week / 8–30 / 30+ days), collected this month vs last with a 6-month chart, coming up next 7 days and cash vs card split", "Who owes: “X days overdue” badges, sort by Most owed or Oldest, one-tap Text reminder to the parent, Mark all paid shows the total", "Paid / All / History filter by This month, last month or All time", "Receipt button on every paid payment"] },
@@ -16074,7 +16104,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Animated header avatar: tap to react';
+    const APP_RELEASE_NOTES = 'New Hairline icon set';
 
     function reloadLatestAppVersion() {
       try {
