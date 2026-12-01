@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.69.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.69.4' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3111,7 +3111,7 @@
       name: 'New Athlete',
       familyId: 'guest',
       parentName: 'Parent / Guardian',
-      parentPhone: '(412) 555-0100',
+      parentPhone: '412-555-0100',
       ageGroup: '14U',
       gradYear: 2030,
       position: 'Hitter / Utility',
@@ -4209,7 +4209,7 @@
       const focusNote = e.target.notes.value.trim();
       const parentName = e.target.parentName.value;
       const email = e.target.email.value;
-      const phone = e.target.phone.value;
+      const phone = fmtPhone(e.target.phone.value);
       const isCash = state.cal.checkoutMethod === 'cash';
       const { activeTotal } = calCartTotals();
       const confirmedItems = [];
@@ -4337,7 +4337,7 @@
             <div class="w-16 h-16 rounded-full bg-[#D5FF5F] text-[#010101] mx-auto flex items-center justify-center text-2xl font-extrabold shadow-lg">✓</div>
             <div class="space-y-1">
               <h1 class="text-2xl font-extrabold tracking-tight">${b.items.length === 1 ? 'Session Scheduled!' : `${b.items.length} Sessions Scheduled!`}</h1>
-              <p class="text-sm text-[var(--text-muted)]">Confirmation &amp; 24-hour SMS reminders sent to <strong>${b.phone}</strong> &amp; <strong>${b.email}</strong>.</p>
+              <p class="text-sm text-[var(--text-muted)]">Confirmation &amp; 24-hour SMS reminders sent to <strong>${fmtPhone(b.phone)}</strong> &amp; <strong>${b.email}</strong>.</p>
             </div>
             <div class="space-y-2 text-left">
               ${b.items.map(item => `
@@ -4415,7 +4415,7 @@
               </div>
               <div>
                 <label class="block text-[var(--text-muted)] font-bold mb-1">Mobile Phone (24h SMS Reminders) *</label>
-                <input name="phone" value="${ath.parentPhone}" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold" required />
+                <input name="phone" type="tel" inputmode="tel" value="${fmtPhone(ath.parentPhone)}" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold" required />
               </div>
               <div>
                 <label class="block text-[var(--text-muted)] font-bold mb-1">Focus Notes for Coach Gina (Optional)</label>
@@ -4845,7 +4845,7 @@
             <div class="grid grid-cols-2 gap-2.5">
               <div>
                 <label class="block text-[var(--text-muted)] font-bold mb-1">Player Phone</label>
-                <input name="playerPhone" type="tel" value="${esc(ath.playerPhone || '')}" placeholder="(412) 555-0144" class="w-full px-3 py-2 rounded-2xl surface-soft" />
+                <input name="playerPhone" type="tel" value="${esc(fmtPhone(ath.playerPhone || ''))}" placeholder="412-555-0144" inputmode="tel" autocomplete="off" class="w-full px-3 py-2 rounded-2xl surface-soft" />
               </div>
               <div>
                 <label class="block text-[var(--text-muted)] font-bold mb-1">Player Email</label>
@@ -4867,7 +4867,7 @@
               </div>
               <div>
                 <label class="block text-[var(--text-muted)] font-bold mb-1">Parent Phone</label>
-                <input name="parentPhone" type="tel" value="${esc(ath.parentPhone || '')}" placeholder="(412) 555-0199" class="w-full px-3 py-2 rounded-2xl surface-soft" />
+                <input name="parentPhone" type="tel" value="${esc(fmtPhone(ath.parentPhone || ''))}" placeholder="412-555-0199" inputmode="tel" autocomplete="off" class="w-full px-3 py-2 rounded-2xl surface-soft" />
               </div>
             </div>
             <div>
@@ -4906,10 +4906,10 @@
       ath.batsThrows = f.batsThrows.value.trim();
       ath.position = f.position.value.trim();
       ath.birthday = (f.birthday?.value || '').trim();
-      ath.playerPhone = f.playerPhone.value.trim();
+      ath.playerPhone = fmtPhone(f.playerPhone.value);
       ath.playerEmail = f.playerEmail.value.trim();
       ath.parentName = f.parentName.value.trim();
-      ath.parentPhone = f.parentPhone.value.trim();
+      ath.parentPhone = fmtPhone(f.parentPhone.value);
       ath.parentEmail = f.parentEmail.value.trim();
       ath._modifiedAt = Date.now();
       closeModal();
@@ -4980,14 +4980,14 @@
               <span class="font-extrabold text-[var(--text-muted)]">Player Contact</span>
               <button type="button" onclick="openEditBioModal('${ath.id}')" class="text-[13px] font-extrabold text-[#4E6075] dark:text-[#9AC0D6] hover:underline cursor-pointer">Edit</button>
             </div>
-            <div><span class="text-[var(--text-muted)]">Phone:</span> ${ath.playerPhone ? `<a href="tel:${ath.playerPhone}" class="font-bold hover:underline">${ath.playerPhone}</a>` : `<span class="text-[var(--text-muted)]">Not set</span>`}</div>
+            <div><span class="text-[var(--text-muted)]">Phone:</span> ${ath.playerPhone ? `<a href="tel:${ath.playerPhone}" class="font-bold hover:underline">${fmtPhone(ath.playerPhone)}</a>` : `<span class="text-[var(--text-muted)]">Not set</span>`}</div>
             <div><span class="text-[var(--text-muted)]">Email:</span> ${ath.playerEmail ? `<a href="mailto:${ath.playerEmail}" class="font-bold hover:underline">${ath.playerEmail}</a>` : `<span class="text-[var(--text-muted)]">Not set</span>`}</div>
             <div><span class="text-[var(--text-muted)]">Birthday:</span> ${ath.birthday ? `<span class="font-bold">${formatAthleteBirthday(ath.birthday)}</span>` : `<span class="text-[var(--text-muted)]">Not set</span>`}</div>
           </div>
           <div class="space-y-1.5 sm:border-l sm:border-[var(--border-subtle)] sm:pl-4">
             <div class="font-extrabold text-[var(--text-muted)]">Parent / Guardian Contact</div>
             <div><span class="text-[var(--text-muted)]">Parent:</span> <strong>${ath.parentName || 'Not set'}</strong></div>
-            <div><span class="text-[var(--text-muted)]">Phone:</span> ${ath.parentPhone ? `<a href="tel:${ath.parentPhone}" class="font-bold hover:underline">${ath.parentPhone}</a>` : `<span class="text-[var(--text-muted)]">Not set</span>`}</div>
+            <div><span class="text-[var(--text-muted)]">Phone:</span> ${ath.parentPhone ? `<a href="tel:${ath.parentPhone}" class="font-bold hover:underline">${fmtPhone(ath.parentPhone)}</a>` : `<span class="text-[var(--text-muted)]">Not set</span>`}</div>
             <div><span class="text-[var(--text-muted)]">Email:</span> ${ath.parentEmail ? `<a href="mailto:${ath.parentEmail}" class="font-bold hover:underline">${ath.parentEmail}</a>` : `<span class="text-[var(--text-muted)]">Not set</span>`}</div>
           </div>
         </div>
@@ -5802,13 +5802,34 @@
       });
       return out.filter(t => t.at).sort((x, y) => y.at - x.at);
     }
+    // Phone numbers: show/store as 412-555-1234 (10-digit US). Anything else (extensions, intl) is left alone.
+    function fmtPhone(v) {
+      const raw = String(v == null ? '' : v).trim();
+      if (!raw || !/^[\d\s().+\-]+$/.test(raw)) return raw;
+      let d = raw.replace(/\D/g, '');
+      if (d.length === 11 && d[0] === '1') d = d.slice(1);
+      return d.length === 10 ? `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : raw;
+    }
+    document.addEventListener('input', (e) => {
+      const el = e.target;
+      if (!el || el.tagName !== 'INPUT' || el.type !== 'tel' || e.isComposing) return;
+      const v = el.value;
+      if (!/^[\d\s().+\-]*$/.test(v)) return; // letters (e.g. "x123") — leave as typed
+      let d = v.replace(/\D/g, '');
+      if (d.length > 10 && !(d.length === 11 && d[0] === '1')) return;
+      if (d.length === 11) d = d.slice(1);
+      const out = d.length <= 3 ? d : d.length <= 6 ? `${d.slice(0, 3)}-${d.slice(3)}` : `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
+      // Backspacing over a dash: don't re-add it
+      if (e.inputType === 'deleteContentBackward' && out.length >= v.length) return;
+      if (out !== v) el.value = out;
+    });
     function getBusinessInfo() {
       const b = state.cal.business || {};
       return {
         name: b.name || 'Gina Fuchs Elite',
         tagline: b.tagline || 'Fastpitch Softball Instruction',
         owner: b.owner || 'Gina Fuchs',
-        email: b.email || '', phone: b.phone || '', address: b.address || '', website: b.website || ''
+        email: b.email || '', phone: fmtPhone(b.phone || ''), address: b.address || '', website: b.website || ''
       };
     }
     function money(n) { return '$' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -5837,7 +5858,7 @@
         issued: new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'long', day: 'numeric', year: 'numeric' }),
         to: (a && a.parentName) || first.family || (a && a.name) || '',
         athletes: [...new Set(lines.map(l => l.athlete).filter(Boolean))],
-        phone: a ? (a.parentPhone || a.playerPhone || '') : '',
+        phone: fmtPhone(a ? (a.parentPhone || a.playerPhone || '') : ''),
         email: a ? (a.parentEmail || a.playerEmail || '') : '',
         lines, total: lines.reduce((n, l) => n + l.amount, 0), method: methods.join(', ') || 'Cash'
       };
@@ -6003,14 +6024,14 @@
       openSheetModal({
         eyebrow: 'Receipts', title: 'Business details', subtitle: 'Shown on every receipt you send.',
         formOnsubmit: 'saveBusinessInfo(event)',
-        bodyHtml: `${f('name', 'Business name', b.name, 'Gina Fuchs Elite')}${f('tagline', 'Tagline', b.tagline, 'Fastpitch Softball Instruction')}${f('phone', 'Phone', b.phone, '(412) 555-0100', 'tel')}${f('email', 'Email', b.email, 'gina@example.com', 'email')}${f('address', 'Address or city', b.address, 'Pittsburgh, PA')}${f('website', 'Website', b.website, 'ginafuchselite.com')}`,
+        bodyHtml: `${f('name', 'Business name', b.name, 'Gina Fuchs Elite')}${f('tagline', 'Tagline', b.tagline, 'Fastpitch Softball Instruction')}${f('phone', 'Phone', fmtPhone(b.phone), '412-555-0100', 'tel')}${f('email', 'Email', b.email, 'gina@example.com', 'email')}${f('address', 'Address or city', b.address, 'Pittsburgh, PA')}${f('website', 'Website', b.website, 'ginafuchselite.com')}`,
         footerHtml: `<button type="submit" class="ap-save">Save</button>`
       });
     }
     function saveBusinessInfo(e) {
       e.preventDefault();
       const f = e.target.elements;
-      state.cal.business = ['name', 'tagline', 'phone', 'email', 'address', 'website'].reduce((o, k) => { o[k] = (f[k]?.value || '').trim(); return o; }, {});
+      state.cal.business = ['name', 'tagline', 'phone', 'email', 'address', 'website'].reduce((o, k) => { o[k] = k === 'phone' ? fmtPhone(f[k]?.value || '') : (f[k]?.value || '').trim(); return o; }, {});
       if (typeof saveLocalState === 'function') saveLocalState();
       if (typeof pushStateToSupabase === 'function') pushStateToSupabase(true);
       closeModal(); render(false); showToast('Receipt details saved');
@@ -8641,7 +8662,7 @@
             <div class="grid grid-cols-2 gap-2.5">
               <div>
                 <label class="block font-bold text-[var(--text-muted)] mb-1">Player Phone</label>
-                <input name="playerPhone" type="tel" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft" placeholder="(412) 555-0144" />
+                <input name="playerPhone" type="tel" inputmode="tel" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft" placeholder="412-555-0144" />
               </div>
               <div>
                 <label class="block font-bold text-[var(--text-muted)] mb-1">Player Email</label>
@@ -8663,7 +8684,7 @@
               </div>
               <div>
                 <label class="block font-bold text-[var(--text-muted)] mb-1">Parent Phone *</label>
-                <input name="parentPhone" type="tel" value="${isParentFlow ? '(555) 234-8910' : ''}" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft" placeholder="(412) 555-0199" required />
+                <input name="parentPhone" type="tel" value="${isParentFlow ? '555-234-8910' : ''}" inputmode="tel" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft" placeholder="412-555-0199" required />
               </div>
             </div>
             <div>
@@ -8700,10 +8721,10 @@
         name,
         familyId: familyId || ('fam-' + Date.now()),
         birthday: (f.birthday?.value || '').trim(),
-        playerPhone: (f.playerPhone?.value || '').trim(),
+        playerPhone: fmtPhone(f.playerPhone?.value || ''),
         playerEmail: (f.playerEmail?.value || '').trim(),
         parentName: f.parentName.value.trim(),
-        parentPhone: f.parentPhone.value.trim(),
+        parentPhone: fmtPhone(f.parentPhone.value),
         parentEmail: (f.parentEmail?.value || '').trim(),
         ageGroup: f.ageGroup ? f.ageGroup.value : '',
         gradYear: Number(f.gradYear.value) || 2030,
@@ -8717,7 +8738,7 @@
         weeklyDuration: '0:00 hours',
         waiverSigned: false,
         waiverDate: null,
-        emergencyContact: `${f.parentName.value.trim()} — ${f.parentPhone.value.trim()}`,
+        emergencyContact: `${f.parentName.value.trim()} — ${fmtPhone(f.parentPhone.value)}`,
         medicalNotes: (f.medicalNotes?.value || '').trim(),
         primaryMetricLabel: isCatcher ? 'Pop Time PR' : isSlapper ? 'Home-to-1st' : 'Exit Velo PR',
         primaryMetricValue: isCatcher ? '1.95' : isSlapper ? '3.05' : '60.0',
@@ -9050,7 +9071,7 @@
 
         <div class="ap-caption">Player Contact</div>
         <div class="ap-group">
-          ${row('Phone', input('playerPhone', ath.playerPhone || '', 'type="tel" inputmode="tel" autocomplete="off" placeholder="(412) 555-0144"'), phoneActions)}
+          ${row('Phone', input('playerPhone', fmtPhone(ath.playerPhone || ''), 'type="tel" inputmode="tel" autocomplete="off" placeholder="412-555-0144"'), phoneActions)}
           ${row('Email', input('playerEmail', ath.playerEmail || '', 'type="email" inputmode="email" autocomplete="off" autocapitalize="off" placeholder="player@email.com"'), mailActions)}
           ${row('Birthday', input('birthday', ath.birthday || '', 'type="date"'))}
         </div>
@@ -9058,7 +9079,7 @@
         <div class="ap-caption">Parent / Guardian</div>
         <div class="ap-group">
           ${row('Name', input('parentName', ath.parentName || '', 'autocomplete="off" autocapitalize="words" placeholder="Full name"'))}
-          ${row('Phone', input('parentPhone', ath.parentPhone || '', 'type="tel" inputmode="tel" autocomplete="off" placeholder="(412) 555-0199"'), phoneActions)}
+          ${row('Phone', input('parentPhone', fmtPhone(ath.parentPhone || ''), 'type="tel" inputmode="tel" autocomplete="off" placeholder="412-555-0199"'), phoneActions)}
           ${row('Email', input('parentEmail', ath.parentEmail || '', 'type="email" inputmode="email" autocomplete="off" autocapitalize="off" placeholder="Optional"'), mailActions)}
         </div>
 
@@ -9158,10 +9179,10 @@
         ath.tags = list;
       }
       ath.birthday = (f.birthday?.value || '').trim();
-      ath.playerPhone = (f.playerPhone?.value || '').trim();
+      ath.playerPhone = fmtPhone(f.playerPhone?.value || '');
       ath.playerEmail = (f.playerEmail?.value || '').trim();
       ath.parentName = f.parentName.value.trim();
-      ath.parentPhone = f.parentPhone.value.trim();
+      ath.parentPhone = fmtPhone(f.parentPhone.value);
       ath.parentEmail = f.parentEmail.value.trim();
       if (f.emergencyContact) ath.emergencyContact = f.emergencyContact.value.trim();
       if (f.medicalNotes) ath.medicalNotes = f.medicalNotes.value.trim();
@@ -9309,7 +9330,7 @@
         <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 cursor-pointer">
           <div>
             <div class="text-[13px] font-extrabold text-slate-900 dark:text-white">Notify ${ath.parentName || ath.name}</div>
-            <div class="text-[13px] text-slate-500 dark:text-slate-400">Logs session confirmation${ath.parentPhone ? ` for ${ath.parentPhone}` : ' in Coach Messages'}</div>
+            <div class="text-[13px] text-slate-500 dark:text-slate-400">Logs session confirmation${ath.parentPhone ? ` for ${fmtPhone(ath.parentPhone)}` : ' in Coach Messages'}</div>
           </div>
           <input type="checkbox" name="notify" class="w-5 h-5 accent-[#010101]" />
         </label>
@@ -10052,7 +10073,7 @@
                       ${on('position') ? `<td class="py-3 px-2 whitespace-nowrap font-semibold">${a.position ? esc(a.position) : dash}</td>` : ''}
                       ${on('team') ? `<td class="py-3 px-2"><div class="font-semibold truncate max-w-[160px]">${a.team ? esc(a.team) : dash}</div></td>` : ''}
                       ${on('parent') ? `<td class="py-3 px-2"><div class="font-semibold truncate max-w-[140px]">${a.parentName ? esc(a.parentName) : dash}</div></td>` : ''}
-                      ${on('phone') ? `<td class="py-3 px-2 whitespace-nowrap tabular-nums" onclick="event.stopPropagation()">${a.parentPhone ? `<a href="tel:${esc(String(a.parentPhone).replace(/[^\d+]/g, ''))}" class="font-semibold hover:underline">${esc(a.parentPhone)}</a>` : dash}</td>` : ''}
+                      ${on('phone') ? `<td class="py-3 px-2 whitespace-nowrap tabular-nums" onclick="event.stopPropagation()">${a.parentPhone ? `<a href="tel:${esc(String(a.parentPhone).replace(/[^\d+]/g, ''))}" class="font-semibold hover:underline">${esc(fmtPhone(a.parentPhone))}</a>` : dash}</td>` : ''}
                       ${on('actions') ? `
                       <td class="py-3 pl-2 pr-4 text-right whitespace-nowrap" onclick="event.stopPropagation()">
                         <div class="inline-flex items-center gap-1.5">
@@ -11141,9 +11162,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
 
       const contactRows = [
         sel.parentName ? adRow('Parent', esc(sel.parentName)) : '',
-        sel.parentPhone ? adRow('Parent phone', esc(sel.parentPhone), phoneBtns(sel.parentPhone)) : '',
+        sel.parentPhone ? adRow('Parent phone', esc(fmtPhone(sel.parentPhone)), phoneBtns(sel.parentPhone)) : '',
         sel.parentEmail ? adRow('Parent email', esc(sel.parentEmail), mailBtn(sel.parentEmail)) : '',
-        sel.playerPhone ? adRow('Player phone', esc(sel.playerPhone), phoneBtns(sel.playerPhone)) : '',
+        sel.playerPhone ? adRow('Player phone', esc(fmtPhone(sel.playerPhone)), phoneBtns(sel.playerPhone)) : '',
         sel.playerEmail ? adRow('Player email', esc(sel.playerEmail), mailBtn(sel.playerEmail)) : '',
         sel.birthday ? adRow('Birthday', esc(formatAthleteBirthday(sel.birthday))) : ''
       ].filter(Boolean);
@@ -12280,7 +12301,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         subtitle: 'Opens your Messages app',
         bodyHtml: `<div class="grid gap-2">${opts.map(([name, role, ph]) => `<a href="sms:${String(ph).replace(/[^\d+]/g, '')}" onclick="setTimeout(closeModal, 300)" class="txp-row">
             <span class="txp-ic">${uiIcon('message', 'w-5 h-5')}</span>
-            <span class="min-w-0 flex-1"><b>${esc(name)}</b><span>${role} · ${esc(ph)}</span></span>
+            <span class="min-w-0 flex-1"><b>${esc(name)}</b><span>${role} · ${esc(fmtPhone(ph))}</span></span>
             <span class="txp-go">Text</span>
           </a>`).join('')}</div>`,
         footerHtml: `<button type="button" onclick="closeModal()" class="w-full h-[48px] rounded-2xl surface-soft text-[15px] font-extrabold cursor-pointer">Cancel</button>`
@@ -15703,15 +15724,16 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.69.3';
+    const APP_VERSION = 'v3.69.4';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-01T10:05:00-05:00';
+    const APP_UPDATED_AT = '2026-12-01T10:40:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.69.3", "date": "2026-12-01", "title": "Default avatar look", "items": ["New avatars start as a fair-skinned girl with a long brown ponytail (still fully editable)"] },
-      { "version": "v3.69.3", "date": "2026-12-01", "title": "White avatar background", "items": ["Avatar tiles and the avatar editor now use a white background"] },
-      { "version": "v3.69.3", "date": "2026-12-01", "title": "Avatar hair first", "items": ["Avatar editor now opens on Hairstyle (143 styles) so hair is easy to find; Skin, Eyes, Brows, Facial hair, Eyewear and Headwear follow"] },
-      { "version": "v3.69.3", "date": "2026-12-01", "title": "3D athlete avatars", "items": ["Each athlete can have a customizable 3D avatar (Clayfaces) on their profile and Training home", "Tap the avatar to build or edit it: skin, hair, face, accessories", "Gina and the athlete can both edit it; it syncs with the rest of the profile"] },
-      { "version": "v3.69.3", "date": "2026-12-01", "title": "Reminder preview", "items": ["Editing the default reminder shows a live text-message preview with sample data"] },
+      { "version": "v3.69.4", "date": "2026-12-01", "title": "Dashed phone numbers", "items": ["Phone fields format as you type (412-555-1234) and save that way", "Phone numbers show with dashes everywhere: profiles, roster, contacts, receipts, reminders; older saved numbers display dashed too"] },
+      { "version": "v3.69.4", "date": "2026-12-01", "title": "Default avatar look", "items": ["New avatars start as a fair-skinned girl with a long brown ponytail (still fully editable)"] },
+      { "version": "v3.69.4", "date": "2026-12-01", "title": "White avatar background", "items": ["Avatar tiles and the avatar editor now use a white background"] },
+      { "version": "v3.69.4", "date": "2026-12-01", "title": "Avatar hair first", "items": ["Avatar editor now opens on Hairstyle (143 styles) so hair is easy to find; Skin, Eyes, Brows, Facial hair, Eyewear and Headwear follow"] },
+      { "version": "v3.69.4", "date": "2026-12-01", "title": "3D athlete avatars", "items": ["Each athlete can have a customizable 3D avatar (Clayfaces) on their profile and Training home", "Tap the avatar to build or edit it: skin, hair, face, accessories", "Gina and the athlete can both edit it; it syncs with the rest of the profile"] },
+      { "version": "v3.69.4", "date": "2026-12-01", "title": "Reminder preview", "items": ["Editing the default reminder shows a live text-message preview with sample data"] },
       { "version": "v3.68.2", "date": "2026-12-01", "title": "Send reminder", "items": ["“Send reminder” opens an editable message with Text, Share, Email and Copy", "Shows both totals — cash and card (card includes the card fee) — per session and overall", "“Use default message” restores the original text; edit the default in Settings → Payment reminder message"] },
       { "version": "v3.68.1", "date": "2026-12-01", "title": "Dark mode fixes", "items": ["Payments cards, rows, filters, Mark paid sheet and receipt buttons now use dark backgrounds in dark mode (were light with light text)", "Also fixes the same issue on tags, groups and other sheets"] },
       { "version": "v3.68.0", "date": "2026-12-01", "title": "Payments, upgraded", "items": ["Insight cards: outstanding with aging (this week / 8–30 / 30+ days), collected this month vs last with a 6-month chart, coming up next 7 days and cash vs card split", "Who owes: “X days overdue” badges, sort by Most owed or Oldest, one-tap Text reminder to the parent, Mark all paid shows the total", "Paid / All / History filter by This month, last month or All time", "Receipt button on every paid payment"] },
@@ -16022,7 +16044,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'New avatars start with a brown ponytail';
+    const APP_RELEASE_NOTES = 'Phone numbers use dashes (412-555-1234)';
 
     function reloadLatestAppVersion() {
       try {
