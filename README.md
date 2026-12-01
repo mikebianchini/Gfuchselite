@@ -7,7 +7,8 @@ app for Gina Fuchs Elite fast pitchh
 git clone https://github.com/mikebianchini/Gfuchselite.git   # first time only
 cd Gfuchselite
 ./serve-local.sh            # http://localhost:8000, checks GitHub every 20 seconds
-./serve-local.sh 8080 10    # optional: custom port and check interval (seconds)
+./serve-local.sh 5173       # optional: pick the port (second number = check interval in seconds)
+./serve-local.sh --sync-only   # already running your own local server? Only keep the folder up to date
 ```
 
 Whenever a new commit lands on `main`, the script pulls it into your folder. The app then notices
