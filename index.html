@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.72.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.73.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2985,6 +2985,7 @@
             id: 'loc-1',
             name: 'Gina Fuchs Elite Facility • Cage 1',
             address: 'Pittsburgh, PA',
+            hourlyFee: 40,
             notes: 'Main indoor hitting cage & turf'
           }
         ],
@@ -15635,6 +15636,14 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       }
     }
 
+    // Facility fee Gina pays per hour for a location (defaults to $40/hr when not set)
+    const DEFAULT_FACILITY_FEE_PER_HOUR = 40;
+    function locationHourlyFee(loc) {
+      const n = Number(loc && loc.hourlyFee);
+      return loc && loc.hourlyFee !== undefined && loc.hourlyFee !== null && loc.hourlyFee !== '' && Number.isFinite(n) && n >= 0 ? n : DEFAULT_FACILITY_FEE_PER_HOUR;
+    }
+    function fmtFacilityFee(n) { return '$' + (Number.isInteger(n) ? n : n.toFixed(2)) + '/hr'; }
+
     function openLocationModal(editId = null) {
       if (!Array.isArray(state.cal.locations)) state.cal.locations = [];
       const existing = editId ? state.cal.locations.find(l => l.id === editId) : null;
@@ -15657,6 +15666,15 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
             <input name="address" value="${esc(existing?.address || '')}" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft text-sm" placeholder="e.g., 123 Main St, Pittsburgh, PA 15222" />
           </div>
           <div>
+            <label class="block font-bold text-[var(--text-muted)] mb-1">Facility fee per hour</label>
+            <div class="flex items-center gap-2">
+              <span class="font-extrabold text-sm text-[var(--text-muted)]">$</span>
+              <input name="hourlyFee" type="number" inputmode="decimal" min="0" step="0.01" value="${existing && existing.hourlyFee !== undefined && existing.hourlyFee !== null ? esc(existing.hourlyFee) : ''}" class="w-32 px-3.5 py-2.5 rounded-2xl surface-soft font-semibold text-sm" placeholder="${DEFAULT_FACILITY_FEE_PER_HOUR}" />
+              <span class="text-[var(--text-muted)] font-semibold">per hour</span>
+            </div>
+            <p class="text-[12px] text-[var(--text-muted)] mt-1">What Gina pays this facility. Leave blank to use $${DEFAULT_FACILITY_FEE_PER_HOUR}/hr.</p>
+          </div>
+          <div>
             <label class="block font-bold text-[var(--text-muted)] mb-1">Parking / Cage / Entry Notes (Optional)</label>
             <textarea name="notes" rows="2" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft" placeholder="e.g., Enter through side turf door, cleats not allowed indoors">${esc(existing?.notes || '')}</textarea>
           </div>
@@ -15677,6 +15695,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const payload = {
         name: f.name.value.trim(),
         address: f.address.value.trim(),
+        hourlyFee: f.hourlyFee.value === '' ? null : Math.max(0, Number(f.hourlyFee.value) || 0),
         notes: f.notes.value.trim()
       };
       if (!payload.name) return;
@@ -15811,23 +15830,24 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.72.1';
+    const APP_VERSION = 'v3.73.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-01T16:50:00-05:00';
+    const APP_UPDATED_AT = '2026-12-01T17:20:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.72.1", "date": "2026-12-01", "title": "Tab icon fade", "items": ["Selected tab icon smoothly fades from outline to filled (instant with reduced motion)"] },
-      { "version": "v3.72.1", "date": "2026-12-01", "title": "Hairline icons", "items": ["New thin Hairline icon set (MIT) across buttons, rows and headers", "Selected tabs in the menu and bottom dock show the filled icon"] },
-      { "version": "v3.72.1", "date": "2026-12-01", "title": "Animated avatar", "items": ["Header avatar is alive: it breathes and moves, and tapping it plays a random reaction (wave, thumbs up, victory hand and more)", "Tap the small pencil on the avatar to edit it", "Lists keep still pictures to save battery"] },
-      { "version": "v3.72.1", "date": "2026-12-01", "title": "Avatar background matches container", "items": ["Avatar pictures and the avatar editor no longer have their own background; they sit on whatever card or row they are in"] },
-      { "version": "v3.72.1", "date": "2026-12-01", "title": "Full-head avatar", "items": ["Avatar pictures show the whole head", "Header avatar has no background plate, so it blends into the header"] },
-      { "version": "v3.72.1", "date": "2026-12-01", "title": "Smaller profile avatar", "items": ["Profile header avatar is a little smaller"] },
-      { "version": "v3.72.1", "date": "2026-12-01", "title": "Avatars as profile pictures", "items": ["Avatar is bigger: the head fills the profile tile", "Avatar shows as the athlete picture across the app: roster, payments, search, sibling switcher, header", "Liquid glass avatar background", "Athletes without an avatar still show initials"] },
-      { "version": "v3.72.1", "date": "2026-12-01", "title": "Dashed phone numbers", "items": ["Phone fields format as you type (412-555-1234) and save that way", "Phone numbers show with dashes everywhere: profiles, roster, contacts, receipts, reminders; older saved numbers display dashed too"] },
-      { "version": "v3.72.1", "date": "2026-12-01", "title": "Default avatar look", "items": ["New avatars start as a fair-skinned girl with a long brown ponytail (still fully editable)"] },
-      { "version": "v3.72.1", "date": "2026-12-01", "title": "White avatar background", "items": ["Avatar tiles and the avatar editor now use a white background"] },
-      { "version": "v3.72.1", "date": "2026-12-01", "title": "Avatar hair first", "items": ["Avatar editor now opens on Hairstyle (143 styles) so hair is easy to find; Skin, Eyes, Brows, Facial hair, Eyewear and Headwear follow"] },
-      { "version": "v3.72.1", "date": "2026-12-01", "title": "3D athlete avatars", "items": ["Each athlete can have a customizable 3D avatar (Clayfaces) on their profile and Training home", "Tap the avatar to build or edit it: skin, hair, face, accessories", "Gina and the athlete can both edit it; it syncs with the rest of the profile"] },
-      { "version": "v3.72.1", "date": "2026-12-01", "title": "Reminder preview", "items": ["Editing the default reminder shows a live text-message preview with sample data"] },
+      { "version": "v3.73.0", "date": "2026-12-01", "title": "Facility fee per hour", "items": ["Each facility location now has a fee per hour (Gina pays $40/hr by default)", "Shown on each location in Settings; edit it in Edit Facility Location"] },
+      { "version": "v3.73.0", "date": "2026-12-01", "title": "Tab icon fade", "items": ["Selected tab icon smoothly fades from outline to filled (instant with reduced motion)"] },
+      { "version": "v3.73.0", "date": "2026-12-01", "title": "Hairline icons", "items": ["New thin Hairline icon set (MIT) across buttons, rows and headers", "Selected tabs in the menu and bottom dock show the filled icon"] },
+      { "version": "v3.73.0", "date": "2026-12-01", "title": "Animated avatar", "items": ["Header avatar is alive: it breathes and moves, and tapping it plays a random reaction (wave, thumbs up, victory hand and more)", "Tap the small pencil on the avatar to edit it", "Lists keep still pictures to save battery"] },
+      { "version": "v3.73.0", "date": "2026-12-01", "title": "Avatar background matches container", "items": ["Avatar pictures and the avatar editor no longer have their own background; they sit on whatever card or row they are in"] },
+      { "version": "v3.73.0", "date": "2026-12-01", "title": "Full-head avatar", "items": ["Avatar pictures show the whole head", "Header avatar has no background plate, so it blends into the header"] },
+      { "version": "v3.73.0", "date": "2026-12-01", "title": "Smaller profile avatar", "items": ["Profile header avatar is a little smaller"] },
+      { "version": "v3.73.0", "date": "2026-12-01", "title": "Avatars as profile pictures", "items": ["Avatar is bigger: the head fills the profile tile", "Avatar shows as the athlete picture across the app: roster, payments, search, sibling switcher, header", "Liquid glass avatar background", "Athletes without an avatar still show initials"] },
+      { "version": "v3.73.0", "date": "2026-12-01", "title": "Dashed phone numbers", "items": ["Phone fields format as you type (412-555-1234) and save that way", "Phone numbers show with dashes everywhere: profiles, roster, contacts, receipts, reminders; older saved numbers display dashed too"] },
+      { "version": "v3.73.0", "date": "2026-12-01", "title": "Default avatar look", "items": ["New avatars start as a fair-skinned girl with a long brown ponytail (still fully editable)"] },
+      { "version": "v3.73.0", "date": "2026-12-01", "title": "White avatar background", "items": ["Avatar tiles and the avatar editor now use a white background"] },
+      { "version": "v3.73.0", "date": "2026-12-01", "title": "Avatar hair first", "items": ["Avatar editor now opens on Hairstyle (143 styles) so hair is easy to find; Skin, Eyes, Brows, Facial hair, Eyewear and Headwear follow"] },
+      { "version": "v3.73.0", "date": "2026-12-01", "title": "3D athlete avatars", "items": ["Each athlete can have a customizable 3D avatar (Clayfaces) on their profile and Training home", "Tap the avatar to build or edit it: skin, hair, face, accessories", "Gina and the athlete can both edit it; it syncs with the rest of the profile"] },
+      { "version": "v3.73.0", "date": "2026-12-01", "title": "Reminder preview", "items": ["Editing the default reminder shows a live text-message preview with sample data"] },
       { "version": "v3.68.2", "date": "2026-12-01", "title": "Send reminder", "items": ["“Send reminder” opens an editable message with Text, Share, Email and Copy", "Shows both totals — cash and card (card includes the card fee) — per session and overall", "“Use default message” restores the original text; edit the default in Settings → Payment reminder message"] },
       { "version": "v3.68.1", "date": "2026-12-01", "title": "Dark mode fixes", "items": ["Payments cards, rows, filters, Mark paid sheet and receipt buttons now use dark backgrounds in dark mode (were light with light text)", "Also fixes the same issue on tags, groups and other sheets"] },
       { "version": "v3.68.0", "date": "2026-12-01", "title": "Payments, upgraded", "items": ["Insight cards: outstanding with aging (this week / 8–30 / 30+ days), collected this month vs last with a 6-month chart, coming up next 7 days and cash vs card split", "Who owes: “X days overdue” badges, sort by Most owed or Oldest, one-tap Text reminder to the parent, Mark all paid shows the total", "Paid / All / History filter by This month, last month or All time", "Receipt button on every paid payment"] },
@@ -16138,7 +16158,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Tab icons fade to filled';
+    const APP_RELEASE_NOTES = 'Facility fee per hour ($40 default)';
 
     function reloadLatestAppVersion() {
       try {
@@ -16195,6 +16215,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
                     <div class="surface-soft rounded-2xl p-4 flex items-start justify-between gap-3">
                       <div class="min-w-0 space-y-0.5">
                         <div class="font-extrabold text-sm truncate">${l.name}</div>
+                        <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#010101] text-[#D5FF5F] text-[12px] font-extrabold tabular-nums">${uiIcon('dollar', 'w-3 h-3')}${fmtFacilityFee(locationHourlyFee(l))} facility fee</div>
                         ${l.address ? `<div class="text-[13px] text-[var(--text-muted)] font-semibold">${l.address}</div>` : ''}
                         ${l.notes ? `<div class="text-[13px] text-[var(--text-muted)] pt-0.5">${l.notes}</div>` : ''}
                       </div>
