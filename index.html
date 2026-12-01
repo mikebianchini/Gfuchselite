@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.68.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.69.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2583,6 +2583,27 @@
     .pay-owe-card { display: block; font-size: 12px; font-weight: 700; color: var(--text-muted); }
     .rt-preview { padding: 14px; border-radius: 18px; background: var(--ad-card); box-shadow: 0 0 0 1px var(--ad-line); }
     .rt-bubble { max-width: 88%; margin-left: auto; padding: 10px 13px; border-radius: 18px 18px 6px 18px; background: #0a84ff; color: #fff; font-size: 14.5px; font-weight: 500; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+    /* 3D avatar tile (Clayfaces) */
+    .av-tile { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #D5FF5F; color: #010101; font-weight: 800; cursor: pointer; border: 0; padding: 0; flex-shrink: 0; box-shadow: 0 6px 16px rgba(1,1,1,.25); }
+    .av-tile.av-lg { width: 64px; height: 64px; border-radius: 24px; font-size: 20px; }
+    @media (min-width: 640px) { .av-tile.av-lg { width: 80px; height: 80px; font-size: 24px; } }
+    .av-tile.av-pr { width: 60px; height: 60px; border-radius: 18px; font-size: 21px; box-shadow: none; }
+    .av-tile.av-sm { position: absolute; top: 14px; right: 14px; width: 60px; height: 60px; border-radius: 22px; font-size: 18px; z-index: 2; }
+    .ath-hero.has-av .hh-date, .ath-hero.has-av .ath-title, .ath-hero.has-av .ath-sub { padding-right: 68px; }
+    .av-tile .av-canvas { position: absolute; inset: 0; }
+    .av-tile.av-ready .av-ini { display: none; }
+    .av-badge { position: absolute; right: 3px; bottom: 3px; width: 18px; height: 18px; border-radius: 9px; background: #010101; color: #D5FF5F; display: flex; align-items: center; justify-content: center; z-index: 3; }
+    .av-badge svg { width: 10px; height: 10px; }
+    .av-stage { height: 260px; border-radius: 22px; overflow: hidden; background: radial-gradient(circle at 50% 40%, #E9FFB0 0%, #D5FF5F 70%); position: relative; }
+    html.dark .av-stage { background: radial-gradient(circle at 50% 40%, #3b4a14 0%, #1d2608 80%); }
+    .av-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; font-weight: 700; color: #010101; }
+    html.dark .av-loading { color: #D5FF5F; }
+    .av-msg { font-size: 12px; font-weight: 600; color: var(--text-muted); text-align: center; }
+    .av-fields h4 { margin: 14px 0 4px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+    .av-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 0; font-weight: 700; }
+    .av-row > span { flex: 1; min-width: 0; }
+    .av-row select { max-width: 55%; }
+    .av-row input[type=range] { width: 50%; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -3274,6 +3295,7 @@
     }
 
     function closeModal() {
+      if (typeof disposeAvatarEditor === 'function') disposeAvatarEditor();
       const m = document.getElementById('modal-root');
       m.classList.add('hidden');
       m.classList.remove('flex');
@@ -3731,7 +3753,8 @@
       const m = nx ? String(nx.time || '').match(/^(\d{1,2}:\d{2})\s*(AM|PM)?/i) : null;
       const updating = getUpdatingNotesForAthlete(ath.id).length;
       return `
-        <section class="ath-hero">
+        <section class="ath-hero has-av">
+          ${avatarTileHtml(ath, 'av-sm')}
           <svg class="hm-mark" viewBox="14 42 168 168" fill="none" aria-hidden="true"><polygon fill="currentColor" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="currentColor" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/></svg>
           <div class="hh-date">${esc(dateLabel)}</div>
           <h1 class="ath-title">${homeGreeting()}, ${esc(first)}</h1>
@@ -4919,9 +4942,7 @@
           <div class="relative p-6 sm:p-8 text-white space-y-6">
             <div class="flex flex-wrap items-start justify-between gap-4">
               <div class="flex items-center gap-4">
-                <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-[24px] bg-[#D5FF5F] text-[#010101] font-extrabold text-xl sm:text-2xl flex items-center justify-center shadow-lg shrink-0">
-                  ${ath.initials}
-                </div>
+                ${avatarTileHtml(ath, 'av-lg')}
                 <div class="space-y-1">
                   <div class="flex flex-wrap items-center gap-2">
                     ${classOf(ath) ? `<span class="px-2.5 py-0.5 rounded-full bg-[#D5FF5F] text-[#010101] text-xs font-extrabold">${classOf(ath)}</span>` : ''}
@@ -11222,7 +11243,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                 <svg class="sn-hero-mark" viewBox="14 42 168 168" fill="none" aria-hidden="true"><polygon fill="currentColor" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="currentColor" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/></svg>
                 <div class="pr-l">
                 <div class="pr-top">
-                  <span class="pr-avatar">${esc(initials)}</span>
+                  ${avatarTileHtml(sel, 'av-pr')}
                   <div class="min-w-0 flex-1">
                     <div class="pr-eyebrow">Athlete${sel.archived ? ' · Archived' : ''}</div>
                     <h1 class="pr-name">${esc(sel.name)}</h1>
@@ -15684,11 +15705,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.68.3';
+    const APP_VERSION = 'v3.69.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-01T00:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-01T08:55:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.68.3", "date": "2026-12-01", "title": "Reminder preview", "items": ["Editing the default reminder shows a live text-message preview with sample data"] },
+      { "version": "v3.69.0", "date": "2026-12-01", "title": "3D athlete avatars", "items": ["Each athlete can have a customizable 3D avatar (Clayfaces) on their profile and Training home", "Tap the avatar to build or edit it: skin, hair, face, accessories", "Gina and the athlete can both edit it; it syncs with the rest of the profile"] },
+      { "version": "v3.69.0", "date": "2026-12-01", "title": "Reminder preview", "items": ["Editing the default reminder shows a live text-message preview with sample data"] },
       { "version": "v3.68.2", "date": "2026-12-01", "title": "Send reminder", "items": ["“Send reminder” opens an editable message with Text, Share, Email and Copy", "Shows both totals — cash and card (card includes the card fee) — per session and overall", "“Use default message” restores the original text; edit the default in Settings → Payment reminder message"] },
       { "version": "v3.68.1", "date": "2026-12-01", "title": "Dark mode fixes", "items": ["Payments cards, rows, filters, Mark paid sheet and receipt buttons now use dark backgrounds in dark mode (were light with light text)", "Also fixes the same issue on tags, groups and other sheets"] },
       { "version": "v3.68.0", "date": "2026-12-01", "title": "Payments, upgraded", "items": ["Insight cards: outstanding with aging (this week / 8–30 / 30+ days), collected this month vs last with a 6-month chart, coming up next 7 days and cash vs card split", "Who owes: “X days overdue” badges, sort by Most owed or Oldest, one-tap Text reminder to the parent, Mark all paid shows the total", "Paid / All / History filter by This month, last month or All time", "Receipt button on every paid payment"] },
@@ -15999,7 +16021,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Send reminder with editable message';
+    const APP_RELEASE_NOTES = '3D avatars for athletes';
 
     function reloadLatestAppVersion() {
       try {
@@ -17931,6 +17953,169 @@ create policy "Allow media delete" on storage.objects
         if (!a.weeklyDuration) a.weeklyDuration = '0 min';
       });
     }
+    // ---------- 3D avatars (Clayfaces, MIT) — files live in ./clayfaces ----------
+    // Recipe JSON is stored on the athlete (ath.avatar) so it syncs with the rest of the profile.
+    let _cfModule = null;
+    function loadClayfaces() {
+      if (!_cfModule) _cfModule = import('./clayfaces/Web/character.js').catch(e => { _cfModule = null; throw e; });
+      return _cfModule;
+    }
+    function avatarSupported() {
+      try { return typeof DecompressionStream !== 'undefined' && !!document.createElement('canvas').getContext('webgl2'); } catch (e) { return false; }
+    }
+    let _avCache = null; // { key, kit, wrap } — one live avatar reused across re-renders
+    let _avLoading = '';
+    function avatarTileHtml(ath, cls = '') {
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const has = !!ath.avatar;
+      const badge = has
+        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>'
+        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+      return `<button type="button" onclick="openAvatarEditor('${ath.id}')" data-avatar-ath="${ath.id}" aria-label="${has ? 'Edit' : 'Create'} avatar for ${esc(ath.name)}" class="av-tile ${cls}"><span class="av-ini">${esc(ath.initials || String(ath.name || '').split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase())}</span><span class="av-badge">${badge}</span></button>`;
+    }
+    async function mountAvatars() {
+      const root = document.getElementById('app-root');
+      const host = root && root.querySelector('[data-avatar-ath]');
+      if (!host) return;
+      const ath = state.athletes.find(a => a.id === host.dataset.avatarAth);
+      if (!ath || !ath.avatar || !avatarSupported()) return;
+      const key = ath.id + ':' + JSON.stringify(ath.avatar);
+      if (_avCache && _avCache.key === key) { host.appendChild(_avCache.wrap); host.classList.add('av-ready'); return; }
+      if (_avLoading === key) return;
+      _avLoading = key;
+      try {
+        const { createClayfaces } = await loadClayfaces();
+        const wrap = document.createElement('div');
+        wrap.className = 'av-canvas';
+        const place = document.createElement('div');
+        place.style.cssText = 'position:fixed;left:-9999px;top:0;width:240px;height:240px';
+        document.body.appendChild(place); place.appendChild(wrap);
+        const kit = await createClayfaces(wrap, { appearance: ath.avatar });
+        place.remove();
+        if (_avCache) { try { _avCache.kit.dispose(); } catch (e) {} }
+        _avCache = { key, kit, wrap };
+        const cur = document.getElementById('app-root')?.querySelector('[data-avatar-ath]');
+        if (cur && cur.dataset.avatarAth === ath.id) { cur.appendChild(wrap); cur.classList.add('av-ready'); }
+      } catch (e) { console.warn('Avatar failed to load', e); }
+      finally { if (_avLoading === key) _avLoading = ''; }
+    }
+    let _avEd = null; // { kit, recipe, athId, serial }
+    function disposeAvatarEditor() {
+      if (_avEd && _avEd.kit) { try { _avEd.kit.dispose(); } catch (e) {} }
+      _avEd = null;
+    }
+    async function openAvatarEditor(athId) {
+      const ath = state.athletes.find(a => a.id === athId);
+      if (!ath) return;
+      if (!avatarSupported()) { showToast('Avatars need a newer browser (WebGL 2).'); return; }
+      disposeAvatarEditor();
+      openSheetModal({
+        eyebrow: 'Avatar',
+        title: ath.name,
+        bodyHtml: `
+          <div id="av-stage" class="av-stage"><div class="av-loading">Loading avatar…</div></div>
+          <div id="av-msg" class="av-msg" aria-live="polite">Drag to turn the head. Double-tap to face front.</div>
+          <select id="av-cat" class="w-full px-3 py-2.5 rounded-2xl surface-soft font-bold cursor-pointer" aria-label="Section"></select>
+          <div id="av-fields" class="av-fields"></div>`,
+        footerHtml: `<div class="flex gap-2">
+          <button type="button" onclick="closeModal()" class="px-4 py-3 rounded-2xl surface-soft font-extrabold text-[14px] cursor-pointer">Cancel</button>
+          ${ath.avatar ? `<button type="button" onclick="removeAvatar('${ath.id}')" class="px-4 py-3 rounded-2xl surface-soft font-extrabold text-[14px] cursor-pointer text-red-600">Remove</button>` : ''}
+          <button type="button" id="av-save" onclick="saveAvatarEditor()" class="ap-save flex-1" disabled>Save avatar</button>
+        </div>`
+      });
+      const ed = _avEd = { kit: null, recipe: null, athId, serial: 0 };
+      try {
+        const { createClayfaces } = await loadClayfaces();
+        const stage = document.getElementById('av-stage');
+        if (_avEd !== ed || !stage) return;
+        stage.innerHTML = '';
+        const kit = await createClayfaces(stage, ath.avatar ? { appearance: ath.avatar } : {});
+        if (_avEd !== ed) { kit.dispose(); return; }
+        ed.kit = kit; ed.recipe = kit.getAppearance();
+        const cats = [...new Set(kit.fields.map(f => f.category))];
+        const sel = document.getElementById('av-cat');
+        sel.innerHTML = cats.map(c => `<option>${c}</option>`).join('');
+        sel.onchange = () => avatarEditorFields();
+        stage.addEventListener('dblclick', () => kit.resetCamera());
+        avatarEditorFields();
+        document.getElementById('av-save').disabled = false;
+      } catch (e) {
+        console.warn(e);
+        const st = document.getElementById('av-stage');
+        if (st) st.innerHTML = '<div class="av-loading">Could not load the avatar. Check your connection and try again.</div>';
+      }
+    }
+    async function avatarEditorRender(value) {
+      const ed = _avEd; if (!ed || !ed.kit) return;
+      const token = ++ed.serial;
+      const msg = document.getElementById('av-msg');
+      if (msg) msg.textContent = 'Updating…';
+      try {
+        const result = await ed.kit.setAppearance(value);
+        if (_avEd !== ed || token !== ed.serial || !result) return;
+        ed.recipe = result;
+        if (msg) msg.textContent = 'Drag to turn the head. Double-tap to face front.';
+      } catch (e) {
+        if (_avEd !== ed || token !== ed.serial) return;
+        ed.recipe = ed.kit.getAppearance();
+        avatarEditorFields();
+        if (msg) msg.textContent = 'That combination is not available.';
+      }
+    }
+    function avatarEditorFields() {
+      const ed = _avEd; if (!ed || !ed.kit) return;
+      const kit = ed.kit, parent = document.getElementById('av-fields');
+      const cat = document.getElementById('av-cat').value;
+      parent.replaceChildren();
+      const row = (title, control) => {
+        const l = document.createElement('label'); l.className = 'av-row';
+        const s = document.createElement('span'); s.textContent = title;
+        l.append(s, control); parent.append(l);
+      };
+      const mkSelect = (opts, val, cb) => {
+        const c = document.createElement('select');
+        c.className = 'px-3 py-2 rounded-xl surface-soft font-semibold text-[13px]';
+        opts.forEach(o => c.add(new Option(o.name, String(o.value))));
+        c.value = String(val); c.onchange = () => cb(Number(c.value)); return c;
+      };
+      const mkRange = (val, cb) => {
+        const c = document.createElement('input'); Object.assign(c, { type: 'range', min: -1, max: 1, step: 0.01, value: val });
+        c.onchange = () => cb(Number(c.value)); return c;
+      };
+      if (cat === 'Skin') {
+        row('Skin tone', mkSelect(kit.palette.skinNames.map((n, i) => ({ name: n, value: i })), ed.recipe.skin, v => avatarEditorRender({ ...ed.recipe, skin: v })));
+        row('Skin shade', mkRange(ed.recipe.shade, v => avatarEditorRender({ ...ed.recipe, shade: v })));
+      }
+      let section;
+      for (const f of kit.fields.filter(x => x.category === cat)) {
+        if (section !== f.section) { const h = document.createElement('h4'); h.textContent = section = f.section; parent.append(h); }
+        const cur = ed.recipe.values[f.id] ?? f.initial;
+        const set = (v) => avatarEditorRender({ ...ed.recipe, values: { ...ed.recipe.values, [f.id]: v } });
+        let c;
+        if (f.kind === 'Float') c = mkRange(cur, set);
+        else if (f.kind === 'Bool') { c = document.createElement('input'); c.type = 'checkbox'; c.checked = !!cur; c.onchange = () => set(c.checked ? 1 : 0); }
+        else c = mkSelect(f.options, cur, set);
+        row(f.name, c);
+      }
+    }
+    function saveAvatarEditor() {
+      const ed = _avEd; if (!ed || !ed.kit) return;
+      const ath = state.athletes.find(a => a.id === ed.athId); if (!ath) return;
+      ath.avatar = ed.kit.getAppearance();
+      ath._modifiedAt = Date.now();
+      closeModal();
+      render();
+      showToast('Avatar saved!');
+    }
+    function removeAvatar(athId) {
+      const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
+      delete ath.avatar;
+      ath._modifiedAt = Date.now();
+      closeModal();
+      render();
+      showToast('Avatar removed');
+    }
+
     function render(shouldSync = true) {
       normalizeAthleteStats();
       renderChrome();
@@ -17960,6 +18145,7 @@ create policy "Allow media delete" on storage.objects
       const dvn = document.getElementById('drawer-version-num'); if (dvn) dvn.textContent = APP_VERSION;
       const dvs = document.getElementById('drawer-version-sub'); if (dvs) { const ud = new Date(APP_UPDATED_AT); dvs.textContent = Number.isNaN(ud.getTime()) ? `Updated ${APP_BUILD_DATE}` : `Updated ${ud.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${ud.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`; }
       applyDesktopPageHero(root);
+      mountAvatars();
       // Pinned compact bar must live outside #app-root (its view animation uses transform)
       document.getElementById('hcb-live')?.remove();
       const freshBar = root && root.querySelector('#home-compact-bar');
