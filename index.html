@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.75.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.75.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2660,6 +2660,8 @@
     .sp-num i { display: inline-block; font-style: normal; font-size: 11px; font-weight: 800; margin-top: 2px; padding: 1px 7px; border-radius: 999px; background: rgba(245, 158, 11, .18); color: #b45309; }
     html.dark .sp-num i { color: #fbbf24; }
     .sp-note { font-size: 12px; font-weight: 600; color: var(--text-muted); margin: 10px 4px 0; }
+    .sp-num .sp-margin { font-weight: 800; color: #15803d; } html.dark .sp-num .sp-margin { color: #86efac; }
+    .sp-num .sp-margin.is-neg { color: #dc2626; } html.dark .sp-num .sp-margin.is-neg { color: #f87171; }
     .sp-best { font-size: 12.5px; font-weight: 700; color: var(--text-muted); margin: 10px 2px 0; }
     .sp-day { margin-top: 14px; }
     .sp-dayhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 6px 6px; }
@@ -14338,7 +14340,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           sessionId: sid, iso: rows[0].iso, time: sess.time || '', title: rows[0].title, flag: rows[0].flag, location: String(sess.location || '').trim(),
           names: rows.map(r => String(r.name || '').split(' ')[0]).filter(Boolean),
           minutes: fac.minutes, rate: fac.rate, defaultRate: fac.defaultRate,
-          facility: fac.cost, collected, owed, net: Math.round((collected - fac.cost) * 100) / 100
+          facility: fac.cost, collected, owed, net: Math.round((collected - fac.cost) * 100) / 100,
+          margin: collected > 0 ? Math.round((collected - fac.cost) / collected * 100) : null
         });
       });
       out.sort((a, b) => (b.iso + b.time).localeCompare(a.iso + a.time));
@@ -14366,7 +14369,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const dayHtml = days.slice(0, 60).map(d => `
         <section class="sp-day">
           <div class="sp-dayhead">
-            <div><b>${esc(payDateLabel(d.iso, true))}</b><span>${d.items.length} ${d.items.length === 1 ? 'session' : 'sessions'} · ${Math.round(d.hours * 100) / 100} hr · ${money(d.collected)} in − ${money(d.facility)} facility${d.owed ? ` · ${money(d.owed)} unpaid` : ''}</span></div>
+            <div><b>${esc(payDateLabel(d.iso, true))}</b><span>${d.items.length} ${d.items.length === 1 ? 'session' : 'sessions'} · ${Math.round(d.hours * 100) / 100} hr · ${money(d.collected)} in − ${money(d.facility)} facility${d.collected ? ` · ${Math.round(d.net / d.collected * 100)}% margin` : ''}${d.owed ? ` · ${money(d.owed)} unpaid` : ''}</span></div>
             <strong class="${d.net < 0 ? 'is-neg' : ''}">${money(d.net)}</strong>
           </div>
           <div class="sp-list">${d.items.map(x => `
@@ -14378,6 +14381,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               <div class="sp-num">
                 <b class="${x.net < 0 ? 'is-neg' : ''}">${money(x.net)}</b>
                 <span>${money(x.collected)} − ${money(x.facility)} facility</span>
+                ${x.margin !== null ? `<span class="sp-margin ${x.margin < 0 ? 'is-neg' : ''}">${x.margin}% margin</span>` : ''}
                 ${x.owed ? `<i>${money(x.owed)} unpaid</i>` : ''}
               </div>
             </div>`).join('')}</div>
@@ -14389,6 +14393,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             <div><b>${money(inTotal)}</b><span>Brought in</span></div>
             <div><b>${money(-facTotal)}</b><span>Facility fees</span></div>
             <div><b>${money(Math.round(avgDay * 100) / 100)}</b><span>Avg net per day</span></div>
+            <div><b>${(() => { const m = list.filter(x => x.margin !== null); return m.length ? Math.round(m.reduce((n, x) => n + x.margin, 0) / m.length) + '%' : '–'; })()}</b><span>Avg margin / session</span></div>
             <div><b>${money(owedTotal)}</b><span>Still owed</span></div>
           </div>
           ${days.length > 1 ? `<p class="sp-best">Best day: ${esc(payDateLabel(bestDay.iso, true))} · ${money(bestDay.net)}</p>` : ''}
@@ -14439,6 +14444,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const deltaPct = P && P.net ? Math.round((T.net - P.net) / Math.abs(P.net) * 100) : null;
       const margin = T.collected ? Math.round(T.net / T.collected * 100) : 0;
       const perHr = T.hours ? T.net / T.hours : 0;
+      const mList = econ.filter(x => x.margin !== null);
+      const avgMargin = mList.length ? Math.round(mList.reduce((n, x) => n + x.margin, 0) / mList.length) : null;
+      const worst = mList.length ? mList.reduce((m, x) => (x.margin < m.margin ? x : m), mList[0]) : null;
       // ---- trend buckets ----
       const weekStart = (iso) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toLocaleDateString('en-CA'); };
       const keyOf = (iso) => R.gran === 'day' ? iso : R.gran === 'week' ? weekStart(iso) : iso.slice(0, 7);
@@ -14467,8 +14475,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       // ---- by lesson ----
       const lessonMap = new Map();
       econ.forEach(x => { const k = x.title || 'Session'; const o = lessonMap.get(k) || { t: k, n: 0, c: 0, f: 0, m: 0 }; o.n++; o.c += x.collected; o.f += x.facility; o.m += x.minutes; lessonMap.set(k, o); });
-      const lessons = [...lessonMap.values()].map(o => ({ ...o, net: o.c - o.f, hr: o.m ? (o.c - o.f) / (o.m / 60) : 0 })).sort((a, b) => b.net - a.net);
-      const lessonHtml = lessons.slice(0, 6).map(o => `<div class="bz-row"><div><b>${esc(o.t)}</b><span>${o.n} ${o.n === 1 ? 'session' : 'sessions'} · ${money(o.c)} in − ${money(o.f)} facility</span></div><div class="bz-r"><strong class="${o.net < 0 ? 'is-neg' : ''}">${money(o.net)}</strong><span>${money(o.hr)}/hr</span></div></div>`).join('');
+      const lessons = [...lessonMap.values()].map(o => ({ ...o, net: o.c - o.f, hr: o.m ? (o.c - o.f) / (o.m / 60) : 0, mg: o.c ? Math.round((o.c - o.f) / o.c * 100) : null })).sort((a, b) => b.net - a.net);
+      const lessonHtml = lessons.slice(0, 6).map(o => `<div class="bz-row"><div><b>${esc(o.t)}</b><span>${o.n} ${o.n === 1 ? 'session' : 'sessions'} · ${money(o.c)} in − ${money(o.f)} facility</span></div><div class="bz-r"><strong class="${o.net < 0 ? 'is-neg' : ''}">${money(o.net)}</strong><span>${o.mg !== null ? o.mg + '% margin · ' : ''}${money(o.hr)}/hr</span></div></div>`).join('');
       // ---- weekday ----
       const wd = [0, 1, 2, 3, 4, 5, 6].map(() => ({ net: 0, n: 0 }));
       econ.forEach(x => { const g = new Date(x.iso + 'T12:00:00').getDay(); wd[g].net += x.net; wd[g].n++; });
@@ -14507,6 +14515,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             <div><b>${num(Math.round(T.hours * 100) / 100)}</b><span>Hours coached</span></div>
             <div><b>${money(T.net / T.sessions)}</b><span>Avg net / session</span></div>
             <div><b>${money(T.net / Math.max(T.days, 1))}</b><span>Avg net / day</span></div>
+            <div><b>${avgMargin !== null ? avgMargin + '%' : '–'}</b><span>Avg margin / session</span></div>
+            <div><b>${worst ? worst.margin + '%' : '–'}</b><span>Lowest session margin</span></div>
           </div>
           ${T.owed ? `<button type="button" onclick="state.payView='due'; setTab('payments')" class="bz-owed">${money(T.owed)} still owed for these sessions <span>See who owes ›</span></button>` : ''}
         </section>
@@ -16132,26 +16142,27 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.75.0';
+    const APP_VERSION = 'v3.75.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-01T19:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-01T19:40:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.75.0", "date": "2026-12-01", "title": "Business dashboard", "items": ["New Business page: net profit after facility fees with change vs the previous period", "Trend chart, best days of the week, profit by lesson, top athletes, cash vs card and facility fees by location", "Pick This month, last month, 90 days, the year or all time"] },
-      { "version": "v3.75.0", "date": "2026-12-01", "title": "Profit per session", "items": ["Payments → Profit: for each past session, what was brought in, the facility fee (session length × the location hourly fee) and what Gina keeps", "Totals for the period: kept after facility fees, average per session, per hour and still owed"] },
-      { "version": "v3.75.0", "date": "2026-12-01", "title": "Facility fee per hour", "items": ["Each facility location now has a fee per hour (Gina pays $40/hr by default)", "Shown on each location in Settings; edit it in Edit Facility Location"] },
-      { "version": "v3.75.0", "date": "2026-12-01", "title": "Tab icon fade", "items": ["Selected tab icon smoothly fades from outline to filled (instant with reduced motion)"] },
-      { "version": "v3.75.0", "date": "2026-12-01", "title": "Hairline icons", "items": ["New thin Hairline icon set (MIT) across buttons, rows and headers", "Selected tabs in the menu and bottom dock show the filled icon"] },
-      { "version": "v3.75.0", "date": "2026-12-01", "title": "Animated avatar", "items": ["Header avatar is alive: it breathes and moves, and tapping it plays a random reaction (wave, thumbs up, victory hand and more)", "Tap the small pencil on the avatar to edit it", "Lists keep still pictures to save battery"] },
-      { "version": "v3.75.0", "date": "2026-12-01", "title": "Avatar background matches container", "items": ["Avatar pictures and the avatar editor no longer have their own background; they sit on whatever card or row they are in"] },
-      { "version": "v3.75.0", "date": "2026-12-01", "title": "Full-head avatar", "items": ["Avatar pictures show the whole head", "Header avatar has no background plate, so it blends into the header"] },
-      { "version": "v3.75.0", "date": "2026-12-01", "title": "Smaller profile avatar", "items": ["Profile header avatar is a little smaller"] },
-      { "version": "v3.75.0", "date": "2026-12-01", "title": "Avatars as profile pictures", "items": ["Avatar is bigger: the head fills the profile tile", "Avatar shows as the athlete picture across the app: roster, payments, search, sibling switcher, header", "Liquid glass avatar background", "Athletes without an avatar still show initials"] },
-      { "version": "v3.75.0", "date": "2026-12-01", "title": "Dashed phone numbers", "items": ["Phone fields format as you type (412-555-1234) and save that way", "Phone numbers show with dashes everywhere: profiles, roster, contacts, receipts, reminders; older saved numbers display dashed too"] },
-      { "version": "v3.75.0", "date": "2026-12-01", "title": "Default avatar look", "items": ["New avatars start as a fair-skinned girl with a long brown ponytail (still fully editable)"] },
-      { "version": "v3.75.0", "date": "2026-12-01", "title": "White avatar background", "items": ["Avatar tiles and the avatar editor now use a white background"] },
-      { "version": "v3.75.0", "date": "2026-12-01", "title": "Avatar hair first", "items": ["Avatar editor now opens on Hairstyle (143 styles) so hair is easy to find; Skin, Eyes, Brows, Facial hair, Eyewear and Headwear follow"] },
-      { "version": "v3.75.0", "date": "2026-12-01", "title": "3D athlete avatars", "items": ["Each athlete can have a customizable 3D avatar (Clayfaces) on their profile and Training home", "Tap the avatar to build or edit it: skin, hair, face, accessories", "Gina and the athlete can both edit it; it syncs with the rest of the profile"] },
-      { "version": "v3.75.0", "date": "2026-12-01", "title": "Reminder preview", "items": ["Editing the default reminder shows a live text-message preview with sample data"] },
+      { "version": "v3.75.1", "date": "2026-12-01", "title": "Margin per session", "items": ["Every session shows its margin (share of the money kept after the facility fee)", "Business page: average and lowest session margin, plus margin for each lesson type"] },
+      { "version": "v3.75.1", "date": "2026-12-01", "title": "Business dashboard", "items": ["New Business page: net profit after facility fees with change vs the previous period", "Trend chart, best days of the week, profit by lesson, top athletes, cash vs card and facility fees by location", "Pick This month, last month, 90 days, the year or all time"] },
+      { "version": "v3.75.1", "date": "2026-12-01", "title": "Profit per session", "items": ["Payments → Profit: for each past session, what was brought in, the facility fee (session length × the location hourly fee) and what Gina keeps", "Totals for the period: kept after facility fees, average per session, per hour and still owed"] },
+      { "version": "v3.75.1", "date": "2026-12-01", "title": "Facility fee per hour", "items": ["Each facility location now has a fee per hour (Gina pays $40/hr by default)", "Shown on each location in Settings; edit it in Edit Facility Location"] },
+      { "version": "v3.75.1", "date": "2026-12-01", "title": "Tab icon fade", "items": ["Selected tab icon smoothly fades from outline to filled (instant with reduced motion)"] },
+      { "version": "v3.75.1", "date": "2026-12-01", "title": "Hairline icons", "items": ["New thin Hairline icon set (MIT) across buttons, rows and headers", "Selected tabs in the menu and bottom dock show the filled icon"] },
+      { "version": "v3.75.1", "date": "2026-12-01", "title": "Animated avatar", "items": ["Header avatar is alive: it breathes and moves, and tapping it plays a random reaction (wave, thumbs up, victory hand and more)", "Tap the small pencil on the avatar to edit it", "Lists keep still pictures to save battery"] },
+      { "version": "v3.75.1", "date": "2026-12-01", "title": "Avatar background matches container", "items": ["Avatar pictures and the avatar editor no longer have their own background; they sit on whatever card or row they are in"] },
+      { "version": "v3.75.1", "date": "2026-12-01", "title": "Full-head avatar", "items": ["Avatar pictures show the whole head", "Header avatar has no background plate, so it blends into the header"] },
+      { "version": "v3.75.1", "date": "2026-12-01", "title": "Smaller profile avatar", "items": ["Profile header avatar is a little smaller"] },
+      { "version": "v3.75.1", "date": "2026-12-01", "title": "Avatars as profile pictures", "items": ["Avatar is bigger: the head fills the profile tile", "Avatar shows as the athlete picture across the app: roster, payments, search, sibling switcher, header", "Liquid glass avatar background", "Athletes without an avatar still show initials"] },
+      { "version": "v3.75.1", "date": "2026-12-01", "title": "Dashed phone numbers", "items": ["Phone fields format as you type (412-555-1234) and save that way", "Phone numbers show with dashes everywhere: profiles, roster, contacts, receipts, reminders; older saved numbers display dashed too"] },
+      { "version": "v3.75.1", "date": "2026-12-01", "title": "Default avatar look", "items": ["New avatars start as a fair-skinned girl with a long brown ponytail (still fully editable)"] },
+      { "version": "v3.75.1", "date": "2026-12-01", "title": "White avatar background", "items": ["Avatar tiles and the avatar editor now use a white background"] },
+      { "version": "v3.75.1", "date": "2026-12-01", "title": "Avatar hair first", "items": ["Avatar editor now opens on Hairstyle (143 styles) so hair is easy to find; Skin, Eyes, Brows, Facial hair, Eyewear and Headwear follow"] },
+      { "version": "v3.75.1", "date": "2026-12-01", "title": "3D athlete avatars", "items": ["Each athlete can have a customizable 3D avatar (Clayfaces) on their profile and Training home", "Tap the avatar to build or edit it: skin, hair, face, accessories", "Gina and the athlete can both edit it; it syncs with the rest of the profile"] },
+      { "version": "v3.75.1", "date": "2026-12-01", "title": "Reminder preview", "items": ["Editing the default reminder shows a live text-message preview with sample data"] },
       { "version": "v3.68.2", "date": "2026-12-01", "title": "Send reminder", "items": ["“Send reminder” opens an editable message with Text, Share, Email and Copy", "Shows both totals — cash and card (card includes the card fee) — per session and overall", "“Use default message” restores the original text; edit the default in Settings → Payment reminder message"] },
       { "version": "v3.68.1", "date": "2026-12-01", "title": "Dark mode fixes", "items": ["Payments cards, rows, filters, Mark paid sheet and receipt buttons now use dark backgrounds in dark mode (were light with light text)", "Also fixes the same issue on tags, groups and other sheets"] },
       { "version": "v3.68.0", "date": "2026-12-01", "title": "Payments, upgraded", "items": ["Insight cards: outstanding with aging (this week / 8–30 / 30+ days), collected this month vs last with a 6-month chart, coming up next 7 days and cash vs card split", "Who owes: “X days overdue” badges, sort by Most owed or Oldest, one-tap Text reminder to the parent, Mark all paid shows the total", "Paid / All / History filter by This month, last month or All time", "Receipt button on every paid payment"] },
@@ -16462,7 +16473,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'New Business dashboard';
+    const APP_RELEASE_NOTES = 'Margin per session';
 
     function reloadLatestAppVersion() {
       try {
