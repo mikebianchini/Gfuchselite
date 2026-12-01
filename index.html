@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.68.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.68.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2573,6 +2573,14 @@
     html.dark .ph-ic.is-paid { background: #D5FF5F; color: #010101; }
     html.dark .ph-ic.is-waived { background: rgba(220,38,38,0.22); color: #fca5a5; }
     html.dark .pay-tab-n { background: rgba(255,255,255,0.12); }
+    .sr-amts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .sr-amts > div { padding: 12px 14px; border-radius: 16px; background: var(--ad-card); box-shadow: 0 0 0 1px var(--ad-line); }
+    .sr-amts span { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 800; color: var(--text-muted); }
+    .sr-amts b { display: block; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+    .sr-text { width: 100%; padding: 12px 14px; border-radius: 16px; font-size: 15px; font-weight: 500; line-height: 1.45; resize: vertical; min-height: 180px; }
+    .sr-hint { margin-top: 6px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+    .pay-owe-total { text-align: right; }
+    .pay-owe-card { display: block; font-size: 12px; font-weight: 700; color: var(--text-muted); }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -6099,7 +6107,7 @@
           ${!rows.length ? '<p class="text-[14px] text-[var(--text-muted)]">No sessions or payments yet.</p>' : ''}
         </div>`,
         footerHtml: `<div class="w-full space-y-2">
-          ${due.length ? `<div class="grid ${due.length > 1 ? 'grid-cols-2' : 'grid-cols-1'} gap-2"><button type="button" onclick="copyPayReminder('${due.map(r => r.key).join(',')}')" class="pay-btn is-ghost" style="height:44px">${uiIcon('message', 'w-4 h-4')} Copy reminder</button>${due.length > 1 ? `<button type="button" onclick="openPayRowSheet('${due.map(r => r.key).join(',')}')" class="pay-btn" style="height:44px">Mark all paid</button>` : ''}</div>` : ''}
+          ${due.length ? `<div class="grid ${due.length > 1 ? 'grid-cols-2' : 'grid-cols-1'} gap-2"><button type="button" onclick="openSendReminderSheet('${due.map(r => r.key).join(',')}')" class="pay-btn is-ghost" style="height:44px">${uiIcon('message', 'w-4 h-4')} Send reminder</button>${due.length > 1 ? `<button type="button" onclick="openPayRowSheet('${due.map(r => r.key).join(',')}')" class="pay-btn" style="height:44px">Mark all paid</button>` : ''}</div>` : ''}
           <button type="button" onclick="closeModal(); openManualPaymentModal()" class="w-full h-[40px] text-[13.5px] font-extrabold text-[var(--text-muted)] cursor-pointer inline-flex items-center justify-center gap-1">${uiIcon('plus', 'w-4 h-4')} Payment not tied to a session</button>
         </div>`
       });
@@ -11887,7 +11895,10 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     }
     function getSessionLesson(s) {
       if (!s) return null;
-      return (state.cal.eventTypes || []).find(t => t.id === s.lessonId) || (state.cal.eventTypes || []).find(t => t.title && t.title === s.lessonTitle) || null;
+      const types = state.cal.eventTypes || [];
+      const norm = (v) => String(v || '').trim().toLowerCase();
+      const names = [s.lessonTitle, s.focus, s.type].map(norm).filter(Boolean);
+      return types.find(t => t.id === s.lessonId) || types.find(t => t.title && names.includes(norm(t.title))) || null;
     }
     function getSessionPayUrl(s) {
       if (!s) return getDefaultPayUrl();
@@ -11911,7 +11922,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const urls = [...new Set(rows.map(x => x.payUrl).filter(Boolean))];
       const cardFor = (x) => {
         const les = x.sessionId ? getSessionLesson(state.sessions.find(y => y.id === x.sessionId)) : null;
-        const diff = les ? Math.max(0, Number(getCardPrice(les)) - Number(getCashPrice(les))) : 0;
+        const diff = les ? Math.max(0, Number(getCardPrice(les)) - Number(getCashPrice(les))) : defaultCardFee();
         return Number(x.amount || 0) + diff;
       };
       return {
@@ -14165,7 +14176,6 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         body = (gl.length > 1 ? `<div class="pay-period pay-sort"><span>Sort</span>${[['amount', 'Most owed'], ['oldest', 'Oldest first']].map(([id, l]) => `<button type="button" onclick="state.payOweSort='${id}'; render(false)" class="${oweSort === id ? 'is-on' : ''}">${l}</button>`).join('')}</div>` : '') + (gl.length ? gl.map(g => {
           const keys = g.items.map(x => x.key).join(',');
           const oldDays = dayDiff(g.items[0].iso);
-          const sms = payReminderSmsHref(g.items);
           return `<section class="pay-owe">
             <div class="pay-owe-head">
               <span class="pay-av">${esc(g.r.initials)}</span>
@@ -14174,12 +14184,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                 <div class="pay-owe-sub">${g.items.length} ${g.items.length === 1 ? 'session' : 'sessions'} unpaid${g.r.family ? ` · ${esc(g.r.family)}` : ''}</div>
                 <span class="pay-age ${oldDays > 30 ? 'is-a2' : oldDays > 7 ? 'is-a1' : 'is-a0'}">${oldDays === 0 ? 'Due today' : `${oldDays} day${oldDays === 1 ? '' : 's'} overdue`}</span>
               </div>
-              <div class="pay-owe-total">$${sum(g.items).toLocaleString()}</div>
+              <div class="pay-owe-total">$${g.items.reduce((n, r) => n + payRowPrices(r).cash, 0).toLocaleString()}${(() => { const c = g.items.reduce((n, r) => n + payRowPrices(r).card, 0), k = g.items.reduce((n, r) => n + payRowPrices(r).cash, 0); return c !== k ? `<span class="pay-owe-card">$${c.toLocaleString()} card</span>` : ''; })()}</div>
             </div>
             <div class="pay-owe-rows">${g.items.map(r => renderPayRow(r, { compact: true })).join('')}</div>
             <div class="pay-owe-foot">
-              ${sms ? `<a href="${sms}" class="pay-btn is-ghost">${uiIcon('message', 'w-4 h-4')} Text reminder</a>` : ''}
-              <button type="button" onclick="copyPayReminder('${keys}')" class="pay-btn is-ghost">${uiIcon('copy', 'w-4 h-4')} ${sms ? 'Copy' : 'Copy reminder'}</button>
+              <button type="button" onclick="openSendReminderSheet('${keys}')" class="pay-btn is-ghost">${uiIcon('message', 'w-4 h-4')} Send reminder</button>
               ${g.items.length > 1 ? `<button type="button" onclick="openPayRowSheet('${keys}')" class="pay-btn">Mark all paid · $${sum(g.items).toLocaleString()}</button>` : ''}
             </div>
           </section>`;
@@ -14280,10 +14289,15 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       s.payment = allPaid ? `${payMethodShort(entries[0].method) || 'Cash'} Paid ($${amt})` : `Pending ($${amt})`;
       s._modifiedAt = Date.now();
     }
+    // When a session isn't linked to a lesson, use the card fee all your lessons share (e.g. +$5), if they agree.
+    function defaultCardFee() {
+      const fees = [...new Set((state.cal.eventTypes || []).map(t => Math.max(0, Number(getCardPrice(t)) - Number(getCashPrice(t)))).filter(f => f > 0))];
+      return fees.length === 1 ? fees[0] : 0;
+    }
     function payRowPrices(r) {
       const s = r.sessionId ? state.sessions.find(x => x.id === r.sessionId) : null;
       const les = s ? getSessionLesson(s) : null;
-      const diff = les ? Math.max(0, Number(getCardPrice(les)) - Number(getCashPrice(les))) : 0;
+      const diff = les ? Math.max(0, Number(getCardPrice(les)) - Number(getCashPrice(les))) : defaultCardFee();
       const amt = Number(r.amount || 0);
       if (r.paid && /card|clover/i.test(r.method || '')) return { cash: Math.max(0, amt - diff), card: amt };
       return { cash: amt, card: amt + diff };
@@ -14348,7 +14362,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <button type="button" id="pr2-save" onclick="pr2Save('${k}')" class="pr2-save"></button>
           <div class="pr2-sub">
             ${one && one.paid && one.payId ? `<button type="button" onclick="openReceiptSheet('${one.payId}')" class="pr2-text">${uiIcon('receipt', 'w-4 h-4')} Receipt</button>` : ''}
-            ${one && one.paid ? `<button type="button" onclick="applyPayRows('${k}', false)" class="pr2-text">Mark as unpaid</button>` : `<button type="button" onclick="copyPayReminder('${k}')" class="pr2-text">${uiIcon('message', 'w-4 h-4')} Copy reminder</button>`}
+            ${one && one.paid ? `<button type="button" onclick="applyPayRows('${k}', false)" class="pr2-text">Mark as unpaid</button>` : `<button type="button" onclick="openSendReminderSheet('${k}')" class="pr2-text">${uiIcon('message', 'w-4 h-4')} Send reminder</button>`}
             ${rows.some(r => !r.paid) ? `<button type="button" id="pr2-del" onclick="removePaymentDue('${k}', this)" class="pr2-text is-danger">${uiIcon('trash', 'w-4 h-4')} ${one ? 'Delete payment due' : `Delete ${rows.length} payments due`}</button>`
               : one && one.key.startsWith('p:') ? `<button type="button" onclick="closeModal(); deletePayment('${one.payId}')" class="pr2-text is-danger">Delete</button>` : ''}
           </div>
@@ -14448,18 +14462,123 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       render(false);
       showToast(rows.length === 1 ? `Payment due deleted — ${rows[0].name.split(' ')[0]} no longer owes for ${rows[0].title}` : `${rows.length} payments due deleted`);
     }
-    function payReminderText(rows) {
-      const total = rows.reduce((n, r) => n + Number(r.amount || 0), 0);
-      const first = String(rows[0].name).split(' ')[0];
+    const DEFAULT_REMINDER_TEMPLATE = `Hi {family}! Friendly reminder that {athlete} has {count} unpaid:
+{sessions}
+
+Total due: {cashTotal} cash or {cardTotal} by card.
+{payLink}
+Cash at the next lesson or card both work. Thanks! – Coach Gina`;
+    function getReminderTemplate() { return (state.cal.reminderTemplate || '').trim() || DEFAULT_REMINDER_TEMPLATE; }
+    function payReminderParts(rows) {
+      const prices = rows.map(r => payRowPrices(r));
+      const cash = prices.reduce((n, p) => n + p.cash, 0), card = prices.reduce((n, p) => n + p.card, 0);
       const urls = [...new Set(rows.map(r => r.payUrl).filter(Boolean))];
-      const lines = rows.map(r => `• ${r.title} on ${payDateLabel(r.iso, true)} — $${r.amount}${urls.length > 1 && r.payUrl ? `\n  Pay: ${r.payUrl}` : ''}`).join('\n');
-            return `Hi ${rows[0].family || 'there'}! Friendly reminder that ${rows.length === 1 ? 'this session is' : 'these sessions are'} still open for ${first}:\n${lines}\nTotal: $${total}.${urls.length === 1 ? ` Pay online: ${urls[0]}\n` : ' '}Cash at the next lesson or card both work. Thanks! – Coach Gina`;
+      const sessions = rows.map((r, i) => {
+        const p = prices[i];
+        const amt = p.card !== p.cash ? `$${p.cash} cash / $${p.card} card` : `$${p.cash}`;
+        return `• ${r.title} on ${payDateLabel(r.iso, true)} — ${amt}${urls.length > 1 && r.payUrl ? `\n  Pay online: ${r.payUrl}` : ''}`;
+      }).join('\n');
+      return {
+        family: rows[0].family || 'there', athlete: String(rows[0].name).split(' ')[0],
+        count: rows.length === 1 ? '1 session' : `${rows.length} sessions`, sessions,
+        cashTotal: `$${cash}`, cardTotal: `$${card}`, cash, card,
+        payLink: urls.length === 1 ? `Pay by card online: ${urls[0]}` : ''
+      };
+    }
+    function payReminderText(rows, template) {
+      const parts = payReminderParts(rows);
+      let t = (template || getReminderTemplate()).replace(/\{(\w+)\}/g, (m, k) => (k in parts ? String(parts[k]) : m));
+      if (parts.cash === parts.card) t = t.replace(new RegExp(`\\$${parts.cash} cash or \\$${parts.card} by card`, 'g'), `$${parts.cash}`);
+      return t.replace(/\n{3,}/g, '\n\n').replace(/^\s*\n/gm, (m, off, str) => m).trim();
     }
     function payReminderSmsHref(rows) {
       if (!rows.length) return '';
       const a = state.athletes.find(x => x.id === rows[0].athleteId);
       const ph = a ? (a.parentPhone || a.playerPhone || '') : '';
       return ph ? `sms:${String(ph).replace(/[^\d+]/g, '')}?&body=${encodeURIComponent(payReminderText(rows))}` : '';
+    }
+    function openSendReminderSheet(keysCsv) {
+      const rows = findLedgerRows(keysCsv).filter(r => !r.paid);
+      if (!rows.length) { showToast('Nothing owed here'); return; }
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const parts = payReminderParts(rows);
+      const a = state.athletes.find(x => x.id === rows[0].athleteId);
+      const phone = a ? (a.parentPhone || a.playerPhone || '') : '';
+      const email = a ? (a.parentEmail || a.playerEmail || '') : '';
+      state._reminder = { keys: keysCsv, phone, email, name: a ? a.name : rows[0].name };
+      openSheetModal({
+        eyebrow: 'Send reminder',
+        title: `${esc(rows[0].name)}`,
+        subtitle: `${parts.count} unpaid · ${parts.cash !== parts.card ? `$${parts.cash} cash or $${parts.card} card` : `$${parts.cash}`}`,
+        bodyHtml: `
+          <div class="sr-amts">
+            <div><span>${uiIcon('cash', 'w-4 h-4')} Cash</span><b>$${parts.cash}</b></div>
+            <div><span>${uiIcon('card', 'w-4 h-4')} Card</span><b>$${parts.card}</b></div>
+          </div>
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <label for="sr-text" class="text-[13px] font-bold">Message</label>
+              <button type="button" onclick="resetReminderText()" class="ad-caption-link">${uiIcon('history', 'w-3.5 h-3.5')} Use default message</button>
+            </div>
+            <textarea id="sr-text" rows="9" class="sr-text">${esc(payReminderText(rows))}</textarea>
+            <div class="sr-hint">Edit anything before sending. <button type="button" onclick="openReminderTemplateSheet()" class="underline font-bold">Change the default message</button></div>
+          </div>
+          <p class="text-[12.5px] font-semibold text-[var(--text-muted)] text-center">Nothing is sent until you choose an option below.</p>`,
+        footerHtml: `<div class="rc-actions2">
+          ${phone ? `<button type="button" onclick="sendReminderVia('sms')" class="pay-btn rc-share">${uiIcon('message', 'w-4 h-4')} Text to ${esc((a.parentName || a.name || '').split(' ')[0] || 'parent')}</button>` : `<button type="button" onclick="sendReminderVia('share')" class="pay-btn rc-share">${uiIcon('shareUp', 'w-4 h-4')} Share reminder</button>`}
+          <div class="rc-row2">
+            ${phone ? `<button type="button" onclick="sendReminderVia('share')" class="pay-btn is-ghost">${uiIcon('shareUp', 'w-4 h-4')} Share</button>` : ''}
+            <button type="button" onclick="sendReminderVia('email')" class="pay-btn is-ghost">${uiIcon('mail', 'w-4 h-4')} Email</button>
+            <button type="button" onclick="sendReminderVia('copy')" class="pay-btn is-ghost">${uiIcon('copy', 'w-4 h-4')} Copy</button>
+          </div>
+        </div>`
+      });
+    }
+    function resetReminderText() {
+      const r = state._reminder; const ta = document.getElementById('sr-text');
+      if (!r || !ta) return;
+      ta.value = payReminderText(findLedgerRows(r.keys).filter(x => !x.paid));
+      showToast('Default message restored');
+    }
+    async function sendReminderVia(how) {
+      const r = state._reminder; const ta = document.getElementById('sr-text');
+      if (!r || !ta) return;
+      const msg = ta.value.trim();
+      if (!msg) { showToast('Message is empty'); return; }
+      if (how === 'sms') { window.location.href = `sms:${String(r.phone).replace(/[^\d+]/g, '')}?&body=${encodeURIComponent(msg)}`; return; }
+      if (how === 'email') { window.location.href = `mailto:${encodeURIComponent(r.email || '')}?subject=${encodeURIComponent(`Payment reminder — ${r.name}`)}&body=${encodeURIComponent(msg)}`; return; }
+      if (how === 'share' && navigator.share) { try { await navigator.share({ title: 'Payment reminder', text: msg }); } catch (e) {} return; }
+      const done = () => showToast('Reminder copied');
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(msg).then(done, () => window.prompt('Copy the reminder:', msg)); else window.prompt('Copy the reminder:', msg);
+    }
+    function openReminderTemplateSheet() {
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const tags = [['{family}', 'Family name'], ['{athlete}', 'Athlete first name'], ['{count}', '“2 sessions”'], ['{sessions}', 'List of sessions with prices'], ['{cashTotal}', 'Cash total'], ['{cardTotal}', 'Card total'], ['{payLink}', 'Online pay link line']];
+      openSheetModal({
+        eyebrow: 'Settings', title: 'Default reminder message', subtitle: 'Used every time you tap Send reminder. You can still edit each one before sending.',
+        bodyHtml: `
+          <textarea id="rt-text" rows="10" class="sr-text">${esc(getReminderTemplate())}</textarea>
+          <div><div class="text-[13px] font-bold mb-1.5">Tap to insert</div>
+            <div class="tg-chips">${tags.map(([t, l]) => `<button type="button" class="tg-chip" title="${l}" onclick="insertReminderTag('${t}')">${t}</button>`).join('')}</div>
+            <p class="text-[12px] font-semibold text-[var(--text-muted)] mt-2">${tags.map(([t, l]) => `${t} = ${l}`).join(' · ')}</p>
+          </div>`,
+        footerHtml: `<div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="document.getElementById('rt-text').value = DEFAULT_REMINDER_TEMPLATE" class="pay-btn is-ghost" style="height:48px">Reset to original</button>
+          <button type="button" onclick="saveReminderTemplate()" class="pay-btn" style="height:48px">Save</button>
+        </div>`
+      });
+    }
+    function insertReminderTag(t) {
+      const ta = document.getElementById('rt-text'); if (!ta) return;
+      const a = ta.selectionStart ?? ta.value.length, b = ta.selectionEnd ?? a;
+      ta.value = ta.value.slice(0, a) + t + ta.value.slice(b); ta.focus(); ta.selectionStart = ta.selectionEnd = a + t.length;
+    }
+    function saveReminderTemplate() {
+      const v = (document.getElementById('rt-text')?.value || '').trim();
+      state.cal.reminderTemplate = v === DEFAULT_REMINDER_TEMPLATE.trim() ? '' : v;
+      if (typeof saveLocalState === 'function') saveLocalState();
+      if (typeof pushStateToSupabase === 'function') pushStateToSupabase(true);
+      closeModal(); render(false); showToast('Default reminder saved');
     }
     function copyPayReminder(keysCsv) {
       const rows = findLedgerRows(keysCsv).filter(r => !r.paid);
@@ -15548,10 +15667,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.68.1';
+    const APP_VERSION = 'v3.68.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-01T00:20:00-05:00';
+    const APP_UPDATED_AT = '2026-12-01T00:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.68.2", "date": "2026-12-01", "title": "Send reminder", "items": ["“Send reminder” opens an editable message with Text, Share, Email and Copy", "Shows both totals — cash and card (card includes the card fee) — per session and overall", "“Use default message” restores the original text; edit the default in Settings → Payment reminder message"] },
       { "version": "v3.68.1", "date": "2026-12-01", "title": "Dark mode fixes", "items": ["Payments cards, rows, filters, Mark paid sheet and receipt buttons now use dark backgrounds in dark mode (were light with light text)", "Also fixes the same issue on tags, groups and other sheets"] },
       { "version": "v3.68.0", "date": "2026-12-01", "title": "Payments, upgraded", "items": ["Insight cards: outstanding with aging (this week / 8–30 / 30+ days), collected this month vs last with a 6-month chart, coming up next 7 days and cash vs card split", "Who owes: “X days overdue” badges, sort by Most owed or Oldest, one-tap Text reminder to the parent, Mark all paid shows the total", "Paid / All / History filter by This month, last month or All time", "Receipt button on every paid payment"] },
       { "version": "v3.67.1", "date": "2026-12-01", "title": "Official receipts", "items": ["New receipt layout: logo, receipt #, From / Billed to, payment date & method, line items, totals, Balance due $0.00", "Share receipt sends a real PDF to Messages, Mail, etc.; plus Text, Email, PDF download and Copy", "Settings → Receipt details: add your phone, email, address and website"] },
@@ -15861,7 +15981,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Payments fixed in dark mode';
+    const APP_RELEASE_NOTES = 'Send reminder with editable message';
 
     function reloadLatestAppVersion() {
       try {
@@ -15985,6 +16105,16 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                 <div class="text-[var(--text-muted)] font-semibold">${[getBusinessInfo().phone, getBusinessInfo().email, getBusinessInfo().address].filter(Boolean).join(' · ') || 'No phone or email yet'}</div>
               </div>
               <button onclick="openBusinessInfoSheet()" class="w-full py-2.5 px-4 rounded-2xl bg-[#010101] text-[#D5FF5F] text-[13px] font-extrabold cursor-pointer hover:opacity-90 transition">Edit receipt details</button>
+            </div>
+
+            <!-- Reminder message -->
+            <div class="card-white rounded-[28px] p-5 sm:p-6 space-y-3">
+              <div>
+                <h2 class="text-base font-extrabold">Payment reminder message</h2>
+                <p class="text-sm text-[var(--text-muted)] mt-0.5">The default text used when you tap Send reminder</p>
+              </div>
+              <div class="surface-soft rounded-2xl p-3 text-[13px] font-semibold text-[var(--text-muted)] whitespace-pre-line line-clamp-4">${getReminderTemplate().replace(/&/g, '&amp;').replace(/</g, '&lt;')}</div>
+              <button onclick="openReminderTemplateSheet()" class="w-full py-2.5 px-4 rounded-2xl bg-[#010101] text-[#D5FF5F] text-[13px] font-extrabold cursor-pointer hover:opacity-90 transition">Edit reminder message</button>
             </div>
 
             <!-- Calendar Sync Card -->
@@ -16380,6 +16510,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           eventTypes: state.cal.eventTypes,
           rosterFilters: Array.isArray(state.cal.rosterFilters) ? state.cal.rosterFilters : [],
           business: state.cal.business || null,
+          reminderTemplate: state.cal.reminderTemplate || '',
           groupNames: Array.isArray(state.cal.groupNames) ? state.cal.groupNames : [],
           customCues: state.cal.customCues || null
         }
@@ -16554,6 +16685,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           state.cal.homeSectionOrder = cloudData.cal.homeSectionOrder;
         }
         if (cloudData.cal.business && (preferCloud || !state.cal.business)) state.cal.business = cloudData.cal.business;
+        if (typeof cloudData.cal.reminderTemplate === 'string' && (preferCloud || !state.cal.reminderTemplate)) state.cal.reminderTemplate = cloudData.cal.reminderTemplate;
         if (Array.isArray(cloudData.cal.rosterFilters) && (preferCloud || !Array.isArray(state.cal.rosterFilters) || !state.cal.rosterFilters.length)) {
           state.cal.rosterFilters = cloudData.cal.rosterFilters;
         }
