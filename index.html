@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.69.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.69.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -15705,12 +15705,13 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.69.0';
+    const APP_VERSION = 'v3.69.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-01T08:55:00-05:00';
+    const APP_UPDATED_AT = '2026-12-01T09:20:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.69.0", "date": "2026-12-01", "title": "3D athlete avatars", "items": ["Each athlete can have a customizable 3D avatar (Clayfaces) on their profile and Training home", "Tap the avatar to build or edit it: skin, hair, face, accessories", "Gina and the athlete can both edit it; it syncs with the rest of the profile"] },
-      { "version": "v3.69.0", "date": "2026-12-01", "title": "Reminder preview", "items": ["Editing the default reminder shows a live text-message preview with sample data"] },
+      { "version": "v3.69.1", "date": "2026-12-01", "title": "Avatar hair first", "items": ["Avatar editor now opens on Hairstyle (143 styles) so hair is easy to find; Skin, Eyes, Brows, Facial hair, Eyewear and Headwear follow"] },
+      { "version": "v3.69.1", "date": "2026-12-01", "title": "3D athlete avatars", "items": ["Each athlete can have a customizable 3D avatar (Clayfaces) on their profile and Training home", "Tap the avatar to build or edit it: skin, hair, face, accessories", "Gina and the athlete can both edit it; it syncs with the rest of the profile"] },
+      { "version": "v3.69.1", "date": "2026-12-01", "title": "Reminder preview", "items": ["Editing the default reminder shows a live text-message preview with sample data"] },
       { "version": "v3.68.2", "date": "2026-12-01", "title": "Send reminder", "items": ["“Send reminder” opens an editable message with Text, Share, Email and Copy", "Shows both totals — cash and card (card includes the card fee) — per session and overall", "“Use default message” restores the original text; edit the default in Settings → Payment reminder message"] },
       { "version": "v3.68.1", "date": "2026-12-01", "title": "Dark mode fixes", "items": ["Payments cards, rows, filters, Mark paid sheet and receipt buttons now use dark backgrounds in dark mode (were light with light text)", "Also fixes the same issue on tags, groups and other sheets"] },
       { "version": "v3.68.0", "date": "2026-12-01", "title": "Payments, upgraded", "items": ["Insight cards: outstanding with aging (this week / 8–30 / 30+ days), collected this month vs last with a 6-month chart, coming up next 7 days and cash vs card split", "Who owes: “X days overdue” badges, sort by Most owed or Oldest, one-tap Text reminder to the parent, Mark all paid shows the total", "Paid / All / History filter by This month, last month or All time", "Receipt button on every paid payment"] },
@@ -16021,7 +16022,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = '3D avatars for athletes';
+    const APP_RELEASE_NOTES = 'Avatar editor opens on Hairstyle';
 
     function reloadLatestAppVersion() {
       try {
@@ -18032,7 +18033,11 @@ create policy "Allow media delete" on storage.objects
         const kit = await createClayfaces(stage, ath.avatar ? { appearance: ath.avatar } : {});
         if (_avEd !== ed) { kit.dispose(); return; }
         ed.kit = kit; ed.recipe = kit.getAppearance();
-        const cats = [...new Set(kit.fields.map(f => f.category))];
+        const order = ['Hairstyle', 'Skin', 'Eyes', 'Brows', 'Facial Hair', 'Eyewear', 'Headwear'];
+        const cats = [...new Set(kit.fields.map(f => f.category))].sort((a, b) => {
+          const ia = order.indexOf(a), ib = order.indexOf(b);
+          return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+        });
         const sel = document.getElementById('av-cat');
         sel.innerHTML = cats.map(c => `<option>${c}</option>`).join('');
         sel.onchange = () => avatarEditorFields();
