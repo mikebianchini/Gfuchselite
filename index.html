@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.66.14' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.66.15' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5613,6 +5613,15 @@
       if (_ledgerCache.sig !== sig) _ledgerCache = { sig, rows: buildPaymentLedger() };
       return _ledgerCache.rows;
     }
+    // Day a payment was collected, in Eastern time (not UTC), so late-evening payments land in the right month.
+    function payPaidIsoEst(r) {
+      const v = r && r.paidAt;
+      if (v) {
+        const d = new Date(typeof v === 'number' || /^\d+$/.test(String(v)) ? Number(v) : v);
+        if (!isNaN(d.getTime())) return d.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+      }
+      return (r && r.iso) || '';
+    }
     function sessionLedgerRows(sessionId) { return getPaymentLedgerCached().filter(r => r.sessionId === sessionId && r.key.startsWith('s:')); }
     function sessionPayPillHtml(s) {
       const rows = sessionLedgerRows(s.id);
@@ -7430,7 +7439,7 @@
         const due = dueRows.reduce((n, r) => n + Number(r.amount || 0), 0);
         const people = new Set(dueRows.map(r => r.athleteId || r.name)).size;
         const mon = getTodayIsoEst().slice(0, 7);
-        const coll = led.filter(r => r.paid && ((r.paidAt ? new Date(Number(r.paidAt)).toISOString().slice(0, 10) : r.iso) || '').startsWith(mon)).reduce((n, r) => n + Number(r.amount || 0), 0);
+        const coll = led.filter(r => r.paid && (payPaidIsoEst(r) || '').startsWith(mon)).reduce((n, r) => n + Number(r.amount || 0), 0);
         stats = [[`$${due}`, 'Outstanding'], [people, people === 1 ? 'Athlete owes' : 'Athletes owe'], [`$${coll}`, 'Collected this month']];
       } else if (tab === 'messaging') {
         const unread = state.threads.reduce((n, t) => n + (Number(t.unread) || 0), 0);
@@ -13664,7 +13673,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const paid = all.filter(r => r.state === 'paid');
       const sum = (list) => list.reduce((n, r) => n + Number(r.amount || 0), 0);
       const paidMonth = paid.filter(r => {
-        const pIso = r.paidAt ? new Date(Number(r.paidAt)).toISOString().slice(0, 10) : r.iso;
+        const pIso = payPaidIsoEst(r);
         return (pIso || '').startsWith(month);
       });
       const owers = new Set(due.map(r => r.athleteId || r.name)).size;
@@ -15050,10 +15059,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.66.14';
+    const APP_VERSION = 'v3.66.15';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-30T23:45:00-05:00';
+    const APP_UPDATED_AT = '2026-11-30T23:50:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.66.15", "date": "2026-11-30", "title": "Collected this month fix", "items": ["Payments marked paid in the evening now count toward the right month (uses Eastern time, not UTC)"] },
       { "version": "v3.66.14", "date": "2026-11-30", "title": "Athletes header", "items": ["Header stats are now Active · Booked · Unpaid (athletes who owe money)"] },
       { "version": "v3.66.13", "date": "2026-11-30", "title": "Athletes header", "items": ["Header stats are now Active · Booked · Not booked (Drafts removed)"] },
       { "version": "v3.66.12", "date": "2026-11-30", "title": "Simpler Athletes list", "items": ["Removed the DRAFT badge and Drafts filter from Athletes — session note status lives with the notes"] },
@@ -15358,7 +15368,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'No draft status on Athletes';
+    const APP_RELEASE_NOTES = 'Collected this month counts evening payments correctly';
 
     function reloadLatestAppVersion() {
       try {
