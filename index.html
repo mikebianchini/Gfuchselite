@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.76.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.77.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2723,6 +2723,20 @@
     .bz-tax-due b { display: block; font-size: 14px; font-weight: 800; }
     .bz-tax-due span { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); }
     .bz-tax-due .bz-btn { height: 36px; }
+    .bz-sum { border-radius: 24px; padding: 16px; margin-top: 12px; background: var(--card-white-bg, #fff); border: 1px solid var(--ad-line, rgba(15,23,42,.08)); border-left: 5px solid #D5FF5F; }
+    .bz-sum-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .bz-sum p { font-size: 14.5px; line-height: 1.5; font-weight: 500; margin: 8px 0 0; }
+    .bz-sum p b { font-weight: 800; }
+    .bz-verdict { font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; }
+    .bz-verdict.is-good { background: rgba(34,197,94,.16); color: #15803d; } html.dark .bz-verdict.is-good { color: #86efac; }
+    .bz-verdict.is-bad { background: rgba(220,38,38,.14); color: #b91c1c; } html.dark .bz-verdict.is-bad { color: #fca5a5; }
+    .bz-verdict.is-quiet { background: rgba(100,116,139,.18); color: var(--text-muted); }
+    .bz-cap { font-size: 13px; font-weight: 600; line-height: 1.45; color: var(--text-muted); margin: 10px 2px 8px; }
+    .bz-card .bz-cap { margin: 0 0 10px; }
+    .bz-watch { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--ad-line, rgba(15,23,42,.08)); font-size: 13.5px; font-weight: 700; }
+    .bz-watch:first-of-type { border-top: 0; padding-top: 0; }
+    .bz-watch .bz-btn { height: 36px; flex-shrink: 0; }
+    .bz-tabs .pay-tab { padding: 0 7px !important; font-size: 13px; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -8065,7 +8079,7 @@
       schedule: { title: 'Schedule', icon: 'calendar', sub: 'Book sessions, set your hours and see your week' },
       sessions: { title: 'Lessons', icon: 'sessions', sub: 'Set up the lessons you offer, with prices and pay links', action: ['Lesson', 'openClassTypeModal(null)'] },
       athletes: { title: 'Athletes', icon: 'athletes', sub: 'Find, filter, tag and group your players', action: ['Athlete', 'openAddAthleteModal(null)'] },
-      business: { title: 'Business', icon: 'business', sub: 'Revenue, facility fees and net profit, at a glance' },
+      business: { title: 'Business', icon: 'business', sub: 'How your business is doing, in plain English' },
       payments: { title: 'Payments', icon: 'wallet', sub: 'Track who owes, mark payments paid and send reminders', action: ['Log Payment', 'openLogPaymentModal()'] },
       messaging: { title: 'Messages', icon: 'chat', sub: 'Read and send messages with your families', action: ['New Message', 'openNewMessageModal()'] },
       settings: { title: 'Settings', icon: 'settings', sub: 'Manage locations, payment links, sync and backups' },
@@ -14628,13 +14642,16 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const P = R.prev ? tot(econAll.filter(x => inR(x, R.prev[0], R.prev[1])), exIn(R.prev[0], R.prev[1])) : null;
       const chips = [['month', 'This month'], ['last', new Date(lastMs + 'T12:00:00').toLocaleDateString('en-US', { month: 'short' })], ['90', '90 days'], ['year', String(yr)], ['all', 'All']];
       const chipHtml = `<div class="pay-period">${chips.map(([id, l]) => `<button type="button" onclick="state.bizPeriod='${id}'; render(false);" class="pay-chip ${period === id ? 'is-on' : ''}">${esc(l)}</button>`).join('')}</div>`;
+      const tab = ['overview', 'profit', 'expenses', 'taxes', 'schedule'].includes(state.bizTab) ? state.bizTab : 'overview';
+      const tabsDef = [['overview', 'Overview'], ['profit', 'Profit'], ['expenses', 'Expenses'], ['taxes', 'Taxes'], ['schedule', 'Schedule']];
+      const tabBar = `<div class="pay-toolbar mt-3"><div class="pay-tabs bz-tabs" role="tablist">${tabsDef.map(([id, l]) => `<button type="button" role="tab" aria-selected="${tab === id}" onclick="state.bizTab='${id}'; render(false); window.scrollTo({ top: 0 });" class="pay-tab ${tab === id ? 'is-on' : ''}">${l}</button>`).join('')}</div></div>`;
       const head = `
         <h1 class="pg-h1 text-2xl font-extrabold tracking-tight">${pageIconTile('business')}<span>Business</span></h1>
-        <p class="text-sm font-semibold text-[var(--text-muted)] mt-1">What you really keep: money collected minus facility fees and expenses</p>
-        ${chipHtml}`;
-      if (!T.sessions && !exR.length) {
-        return `${head}<div class="pay-empty"><div class="pay-empty-ic">${uiIcon('dollar', 'w-5 h-5')}</div><div class="text-[15px] font-extrabold">No past sessions in this period</div><p>Numbers show up once sessions have happened and been marked paid.</p><div class="flex gap-2 justify-center mt-3"><button type="button" onclick="openExpenseSheet(null,'expense')" class="bz-btn">Add expense</button></div></div>`;
-      }
+        <p class="text-sm font-semibold text-[var(--text-muted)] mt-1">How your business is doing, in plain English</p>
+        ${tabBar}
+        ${tab === 'taxes' ? '' : `<div class="mt-3">${chipHtml}</div>`}`;
+      const hasData = !!(T.sessions || exR.length);
+      const emptyMsg = `<div class="pay-empty"><div class="pay-empty-ic">${uiIcon('dollar', 'w-5 h-5')}</div><div class="text-[15px] font-extrabold">Nothing to show for this period yet</div><p>Numbers appear once sessions have happened and been marked paid. Try a longer period above.</p></div>`;
       const deltaPct = P && P.net ? Math.round((T.net - P.net) / Math.abs(P.net) * 100) : null;
       const margin = T.collected ? Math.round(T.net / T.collected * 100) : 0;
       const perHr = T.hours ? T.net / T.hours : 0;
@@ -14716,11 +14733,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const flagRate = T.sessions ? Math.round(flagged.length / T.sessions * 100) : 0;
       const flagCard = `
         <section class="bz-card">
-          <div class="bz-h">No-shows & late cancels</div>
+          <div class="bz-h">No-shows &amp; late cancels</div>
           ${flagged.length ? `<div class="sp-grid">
             <div><b>${flagged.length}</b><span>${nsN} no-show · ${lcN} late cancel</span></div>
             <div><b>${flagRate}%</b><span>Of past sessions</span></div>
-            <div><b>${money(-Math.round(wasted * 100) / 100)}</b><span>Facility paid, empty slot</span></div>
+            <div><b>${money(-Math.round(wasted * 100) / 100)}</b><span>Facility paid for empty time</span></div>
             <div><b>${money(Math.round(lost * 100) / 100)}</b><span>Unpaid / lost income</span></div>
           </div>` : '<p class="bz-muted">No no-shows or late cancels in this period.</p>'}
         </section>`;
@@ -14740,11 +14757,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const needSessions = (T.exp > 0 && avgNetSess > 0) ? Math.ceil(T.exp / avgNetSess) : null;
       const utilCard = `
         <section class="bz-card">
-          <div class="bz-h">Utilization & break-even</div>
+          <div class="bz-h">How full your open hours are</div>
           <div class="sp-grid">
-            <div><b>${util !== null ? util + '%' : '–'}</b><span>Of open hours coached</span></div>
+            <div><b>${util !== null ? util + '%' : '–'}</b><span>Of your open hours booked</span></div>
             <div><b>${availH ? money(T.collected / availH) : '–'}</b><span>Income per open hour</span></div>
-            <div><b>${needSessions !== null ? needSessions : '–'}</b><span>Sessions to cover expenses</span></div>
+            <div><b>${needSessions !== null ? needSessions : '–'}</b><span>Sessions to cover your costs</span></div>
             <div><b>${T.sessions}</b><span>Sessions done</span></div>
           </div>
           <p class="bz-muted mt-2">${availH ? `${num(Math.round(T.hours * 100) / 100)} hr coached of ${num(Math.round(availH * 100) / 100)} hr open, using your current weekly hours. ` : 'Set weekly hours in Schedule to see utilization. '}${needSessions !== null ? `Expenses of ${money(T.exp)} are covered after about ${needSessions} average sessions.` : ''}</p>
@@ -14796,45 +14813,111 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       econ.forEach(x => { const k = x.location || 'No location set'; const o = locMap.get(k) || { name: k, cost: 0, hrs: 0, n: 0, rate: x.rate }; o.cost += x.facility; o.hrs += x.minutes / 60; o.n++; locMap.set(k, o); });
       const locs = [...locMap.values()].sort((a, b) => b.cost - a.cost);
       const locHtml = locs.map(o => `<div class="bz-row"><div><b>${esc(o.name)}</b><span>${num(Math.round(o.hrs * 100) / 100)} hr · ${o.n} ${o.n === 1 ? 'session' : 'sessions'} · ${money(o.rate)}/hr</span></div><div class="bz-r"><strong>${money(o.cost)}</strong><span>${T.facility ? Math.round(o.cost / T.facility * 100) : 0}% of fees</span></div></div>`).join('');
-      return `
-        ${head}
+      // ================= Plain-language summary (always "today", independent of the period chips) =================
+      const bold = (t) => `<b>${t}</b>`;
+      const Mt = tot(econAll.filter(x => inR(x, monthStart(today), today)), exIn(monthStart(today), today));
+      const LMt = tot(econAll.filter(x => inR(x, lastMs, monthEnd(lastMs))), exIn(lastMs, monthEnd(lastMs)));
+      const Tall = tot(econAll, allEx);
+      const monthName = new Date(today + 'T12:00:00').toLocaleDateString('en-US', { month: 'long' });
+      const lastName = new Date(lastMs + 'T12:00:00').toLocaleDateString('en-US', { month: 'long' });
+      const flag30 = econAll.filter(x => x.flag && x.iso >= addDays(today, -29));
+      const flag30Cost = flag30.reduce((n, x) => n + x.facility, 0);
+      const sumLines = [];
+      if (Mt.sessions) {
+        sumLines.push(`So far in ${monthName} you've brought in ${bold(money(Mt.collected))} from ${Mt.sessions} ${Mt.sessions === 1 ? 'session' : 'sessions'}. After the facility (${money(Mt.facility)})${Mt.exp ? ` and your other costs (${money(Mt.exp)})` : ''}, ${Mt.net >= 0 ? `you keep ${bold(money(Mt.net))}` : `you're ${bold(money(-Mt.net))} in the red`}.${LMt.sessions ? ` ${LMt.net >= 0 ? `Last month you kept ${money(LMt.net)}` : `Last month you finished ${money(-LMt.net)} in the red`}${Mt.net > LMt.net ? ', and you are already ahead of that.' : Mt.net === LMt.net ? ', and you have matched that.' : `, so you're ${money(LMt.net - Mt.net)} behind that so far.`}` : ''}`);
+      } else {
+        sumLines.push(`No sessions have been completed yet in ${monthName}.${LMt.sessions ? ` Last month ${LMt.net >= 0 ? `you kept ${bold(money(LMt.net))}` : `you finished ${bold(money(-LMt.net))} in the red`} from ${LMt.sessions} ${LMt.sessions === 1 ? 'session' : 'sessions'}.` : ''}`);
+      }
+      if (Y.sessions) {
+        sumLines.push(Y.net >= 0
+          ? `In ${yr} you've kept ${bold(money(Y.net))} so far, about ${money(Y.net / Y.sessions)} per session. Out of every $100 you collect, about $${Y.collected > 0 ? Math.round(Y.net / Y.collected * 100) : 0} stays with you.`
+          : `In ${yr} you're ${bold(money(-Y.net))} in the red so far across ${Y.sessions} ${Y.sessions === 1 ? 'session' : 'sessions'}.`);
+      }
+      sumLines.push(Tall.owed > 0 ? `Families still owe you ${bold(money(Tall.owed))}.` : `Everyone is paid up. Nothing is owed to you.`);
+      sumLines.push(upBy.size ? `${upBy.size} ${upBy.size === 1 ? 'session is' : 'sessions are'} booked over the next 30 days, worth about ${bold(money(Math.round((upBilled - upFac) * 100) / 100))} after the facility.` : `Nothing is booked in the next 30 days yet.`);
+      sumLines.push(Y.net > 0 ? `Set aside about ${bold(money(Math.round(setAside * 100) / 100))} for taxes. The next payment is due ${bold(dueLabel)}, ${due.days === 0 ? 'today' : due.days === 1 ? 'tomorrow' : 'in ' + due.days + ' days'}.` : `No tax to set aside yet, since there's no profit so far this year.`);
+      const verdict = !Mt.sessions ? ['Quiet so far', 'is-quiet'] : Mt.net >= 0 ? ['Profitable this month', 'is-good'] : ['In the red this month', 'is-bad'];
+      const todayNice = new Date(today + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+      const summaryCard = `
+        <section class="bz-sum">
+          <div class="bz-sum-top"><div class="bz-h" style="margin:0">Where your business stands · ${esc(todayNice)}</div><span class="bz-verdict ${verdict[1]}">${verdict[0]}</span></div>
+          ${sumLines.map(t => `<p>${t}</p>`).join('')}
+        </section>`;
+      // ---- things to watch ----
+      const watch = [];
+      if (Tall.owed > 0) watch.push([`${money(Tall.owed)} is waiting to be paid`, 'See who owes', `state.payView='due'; setTab('payments')`]);
+      if (!allEx.length) watch.push([`Add your costs so your profit is accurate`, 'Add expense', `openExpenseSheet(null,'expense')`]);
+      if (Y.net > 0 && due.days <= 45) watch.push([`An estimated tax payment is due in ${due.days} ${due.days === 1 ? 'day' : 'days'}`, 'Open taxes', `state.bizTab='taxes'; render(false); window.scrollTo({ top: 0 });`]);
+      if (flag30.length) watch.push([`${flag30.length} missed ${flag30.length === 1 ? 'session' : 'sessions'} in the last 30 days`, 'See schedule', `state.bizTab='schedule'; render(false); window.scrollTo({ top: 0 });`]);
+      if (T.sessions >= 3 && avgMargin !== null && avgMargin < 30) watch.push([`Sessions keep only ${avgMargin}% after the facility fee. Check your prices.`, 'See lessons', `state.bizTab='profit'; render(false); window.scrollTo({ top: 0 });`]);
+      const watchCard = `
+        <section class="bz-card">
+          <div class="bz-h">Things to watch</div>
+          ${watch.length ? watch.slice(0, 4).map(([t, l, fn]) => `<div class="bz-watch"><span>${esc(t)}</span><button type="button" onclick="${fn}" class="bz-btn is-ghost">${esc(l)}</button></div>`).join('') : '<p class="bz-muted">Nothing needs your attention right now.</p>'}
+        </section>`;
+      // ---- simple hero for the chosen period ----
+      const simpleHero = hasData ? `
         <section class="bz-hero">
-          <div class="bz-hero-lab">Net profit · ${esc(R.label)}</div>
+          <div class="bz-hero-lab">What you keep · ${esc(R.label)}</div>
+          <div class="bz-hero-num ${T.net < 0 ? 'is-neg' : ''}">${money(T.net)}</div>
+          <div class="bz-hero-sub">${deltaPct !== null ? `<em class="${deltaPct >= 0 ? 'is-up' : 'is-down'}">${deltaPct >= 0 ? '▲' : '▼'} ${Math.abs(deltaPct)}%</em> vs ${esc(R.prevLabel)} (${money(P.net)})` : `From ${T.sessions} ${T.sessions === 1 ? 'session' : 'sessions'} on ${T.days} ${T.days === 1 ? 'day' : 'days'}`}</div>
+          <p class="bz-hero-foot" style="margin-top:6px">Money you collected, minus the facility and your other costs.</p>
+          <div class="bz-kpis">
+            <div><b>${money(T.collected)}</b><span>Money in</span></div>
+            <div><b>${money(-T.facility)}</b><span>Facility cost</span></div>
+            <div><b>${money(-T.exp)}</b><span>Other costs</span></div>
+            <div><b>${money(T.owed)}</b><span>Still owed to you</span></div>
+          </div>
+        </section>` : emptyMsg;
+      // ---- detailed hero (Profit tab) ----
+      const detailHero = hasData ? `
+        <section class="bz-hero">
+          <div class="bz-hero-lab">What you keep · ${esc(R.label)}</div>
           <div class="bz-hero-num ${T.net < 0 ? 'is-neg' : ''}">${money(T.net)}</div>
           <div class="bz-hero-sub">${deltaPct !== null ? `<em class="${deltaPct >= 0 ? 'is-up' : 'is-down'}">${deltaPct >= 0 ? '▲' : '▼'} ${Math.abs(deltaPct)}%</em> vs ${esc(R.prevLabel)} (${money(P.net)})` : `${T.days} ${T.days === 1 ? 'day' : 'days'} worked`} · after facility fees &amp; expenses</div>
           <div class="bz-kpis">
-            <div><b>${money(T.collected)}</b><span>Brought in</span></div>
+            <div><b>${money(T.collected)}</b><span>Money in</span></div>
             <div><b>${money(-T.facility)}</b><span>Facility fees</span></div>
             <div><b>${money(-T.exp)}</b><span>Expenses &amp; mileage</span></div>
-            <div><b>${pctS(margin)}</b><span>Margin kept</span></div>
-            <div><b>${money(perHr)}</b><span>Net per hour</span></div>
+            <div><b>${pctS(margin)}</b><span>Share you keep</span></div>
+            <div><b>${money(perHr)}</b><span>Kept per hour coached</span></div>
             <div><b>${T.sessions}</b><span>${T.sessions === 1 ? 'Session' : 'Sessions'}</span></div>
             <div><b>${num(Math.round(T.hours * 100) / 100)}</b><span>Hours coached</span></div>
             <div><b>${collectRate !== null ? collectRate + '%' : '–'}</b><span>Collected of billed</span></div>
             <div><b>${T.sessions ? money(T.sessNet / T.sessions) : '–'}</b><span>Avg / session*</span></div>
             <div><b>${T.days ? money(T.sessNet / T.days) : '–'}</b><span>Avg / day*</span></div>
-            <div><b>${avgMargin !== null ? pctS(avgMargin) : '–'}</b><span>Avg margin / session*</span></div>
-            <div><b>${worst ? pctS(worst.margin) : '–'}</b><span>Lowest session margin*</span></div>
+            <div><b>${avgMargin !== null ? pctS(avgMargin) : '–'}</b><span>Avg share kept / session*</span></div>
+            <div><b>${worst ? pctS(worst.margin) : '–'}</b><span>Lowest session share*</span></div>
           </div>
-          <p class="bz-hero-foot">* after facility fees, before expenses</p>
+          <p class="bz-hero-foot">* after facility fees, before other costs</p>
           ${T.owed ? `<button type="button" onclick="state.payView='due'; setTab('payments')" class="bz-owed">${money(T.owed)} still owed for these sessions <span>See who owes ›</span></button>` : ''}
-        </section>
-        ${trend}
-        ${taxCard}
-        ${exCard}
-        ${flagCard}
-        ${utilCard}
-        ${nextCard}
-        <section class="bz-card"><div class="bz-h">Best days of the week</div><div class="bz-wds">${wdHtml}</div></section>
-        <section class="bz-card"><div class="bz-h">Profit by lesson</div>${lessonHtml || '<p class="bz-muted">No sessions in this period.</p>'}</section>
+        </section>` : emptyMsg;
+      const cap = (t) => `<p class="bz-cap">${t}</p>`;
+      let body;
+      if (tab === 'overview') {
+        body = `${summaryCard}${simpleHero}${hasData ? watchCard : ''}${trend}
+          <p class="bz-cap" style="margin-top:12px">Want more detail? Use the tabs above: <b>Profit</b> for lessons and athletes, <b>Expenses</b> for costs and mileage, <b>Taxes</b> for what to set aside, <b>Schedule</b> for no-shows and open hours.</p>`;
+      } else if (tab === 'profit') {
+        body = `${cap('Where your money comes from and how much of it you keep.')}${detailHero}${hasData ? `
+        <section class="bz-card">${cap('Which days of the week earn you the most.')}<div class="bz-h">Best days of the week</div><div class="bz-wds">${wdHtml}</div></section>
+        <section class="bz-card">${cap('Which kinds of lessons are worth the most to you.')}<div class="bz-h">Profit by lesson</div>${lessonHtml || '<p class="bz-muted">No sessions in this period.</p>'}</section>
         ${athHtml ? `<section class="bz-card"><div class="bz-h">Top athletes by money paid</div>${athHtml}${concentration !== null ? `<p class="bz-muted mt-2">Your top 5 athletes are ${concentration}% of money collected.</p>` : ''}</section>` : ''}
         <section class="bz-card"><div class="bz-h">Cash vs card</div>${splitHtml}</section>
         <section class="bz-card"><div class="bz-h">Facility fees by location</div>${locHtml || '<p class="bz-muted">No sessions in this period.</p>'}</section>
-        <p class="sp-note">Net profit = money actually collected minus facility fees (session length × the location's hourly fee) minus the expenses and mileage you log. Card processing fees count only if you log them. Cash and card income are both taxable.</p>
+        <p class="sp-note">What you keep = money actually collected minus facility fees (session length × the location's hourly fee) minus the expenses and mileage you log. Card processing fees count only if you log them. Cash and card income are both taxable.</p>
         <div class="flex gap-2 mt-3 flex-wrap">
           <button type="button" onclick="state.payView='profit'; state.payPeriod='month'; setTab('payments')" class="bz-btn is-ghost flex-1">Profit day by day</button>
           <button type="button" onclick="exportBusinessCsv()" class="bz-btn is-ghost flex-1">Export for tax preparer</button>
-        </div>`;
+        </div>` : ''}`;
+      } else if (tab === 'expenses') {
+        body = `${cap('Money you spend to run the business: equipment, insurance, software, miles driven. Logging these gives you a true profit number and helps at tax time.')}${exCard}
+          <div class="flex gap-2 mt-3 flex-wrap"><button type="button" onclick="exportBusinessCsv()" class="bz-btn is-ghost flex-1">Export for tax preparer</button></div>`;
+      } else if (tab === 'taxes') {
+        body = `${cap('As a self-employed coach, nobody takes taxes out of what you earn. This helps you save some as you go so there are no surprises.')}${taxCard}`;
+      } else {
+        body = `${cap('How full your calendar is and what missed sessions cost you.')}${hasData ? `${flagCard}${utilCard}` : emptyMsg}${nextCard}`;
+      }
+      return `${head}${body}`;
     }
 
     function renderCoachPayments() {
@@ -16449,29 +16532,30 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.76.0';
+    const APP_VERSION = 'v3.77.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-01T21:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-01T22:30:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.76.0", "date": "2026-12-01", "title": "Taxes, expenses and utilization", "items": ["Business: tax set-aside (your percentage of net profit), amount paid so far and the next IRS estimated-payment date", "Expense and mileage log (IRS 2026 mileage rates built in); net profit now subtracts them", "No-show and late-cancel cost, utilization of open hours, expenses break-even and next 30 days booked", "Collection rate and top-5 athlete concentration; Export for tax preparer (CSV)"] },
-      { "version": "v3.76.0", "date": "2026-12-01", "title": "Business opens on All time", "items": ["The Business page now opens on the All time view by default"] },
-      { "version": "v3.76.0", "date": "2026-12-01", "title": "Margin per session", "items": ["Every session shows its margin (share of the money kept after the facility fee)", "Business page: average and lowest session margin, plus margin for each lesson type"] },
-      { "version": "v3.76.0", "date": "2026-12-01", "title": "Business dashboard", "items": ["New Business page: net profit after facility fees with change vs the previous period", "Trend chart, best days of the week, profit by lesson, top athletes, cash vs card and facility fees by location", "Pick This month, last month, 90 days, the year or all time"] },
-      { "version": "v3.76.0", "date": "2026-12-01", "title": "Profit per session", "items": ["Payments → Profit: for each past session, what was brought in, the facility fee (session length × the location hourly fee) and what Gina keeps", "Totals for the period: kept after facility fees, average per session, per hour and still owed"] },
-      { "version": "v3.76.0", "date": "2026-12-01", "title": "Facility fee per hour", "items": ["Each facility location now has a fee per hour (Gina pays $40/hr by default)", "Shown on each location in Settings; edit it in Edit Facility Location"] },
-      { "version": "v3.76.0", "date": "2026-12-01", "title": "Tab icon fade", "items": ["Selected tab icon smoothly fades from outline to filled (instant with reduced motion)"] },
-      { "version": "v3.76.0", "date": "2026-12-01", "title": "Hairline icons", "items": ["New thin Hairline icon set (MIT) across buttons, rows and headers", "Selected tabs in the menu and bottom dock show the filled icon"] },
-      { "version": "v3.76.0", "date": "2026-12-01", "title": "Animated avatar", "items": ["Header avatar is alive: it breathes and moves, and tapping it plays a random reaction (wave, thumbs up, victory hand and more)", "Tap the small pencil on the avatar to edit it", "Lists keep still pictures to save battery"] },
-      { "version": "v3.76.0", "date": "2026-12-01", "title": "Avatar background matches container", "items": ["Avatar pictures and the avatar editor no longer have their own background; they sit on whatever card or row they are in"] },
-      { "version": "v3.76.0", "date": "2026-12-01", "title": "Full-head avatar", "items": ["Avatar pictures show the whole head", "Header avatar has no background plate, so it blends into the header"] },
-      { "version": "v3.76.0", "date": "2026-12-01", "title": "Smaller profile avatar", "items": ["Profile header avatar is a little smaller"] },
-      { "version": "v3.76.0", "date": "2026-12-01", "title": "Avatars as profile pictures", "items": ["Avatar is bigger: the head fills the profile tile", "Avatar shows as the athlete picture across the app: roster, payments, search, sibling switcher, header", "Liquid glass avatar background", "Athletes without an avatar still show initials"] },
-      { "version": "v3.76.0", "date": "2026-12-01", "title": "Dashed phone numbers", "items": ["Phone fields format as you type (412-555-1234) and save that way", "Phone numbers show with dashes everywhere: profiles, roster, contacts, receipts, reminders; older saved numbers display dashed too"] },
-      { "version": "v3.76.0", "date": "2026-12-01", "title": "Default avatar look", "items": ["New avatars start as a fair-skinned girl with a long brown ponytail (still fully editable)"] },
-      { "version": "v3.76.0", "date": "2026-12-01", "title": "White avatar background", "items": ["Avatar tiles and the avatar editor now use a white background"] },
-      { "version": "v3.76.0", "date": "2026-12-01", "title": "Avatar hair first", "items": ["Avatar editor now opens on Hairstyle (143 styles) so hair is easy to find; Skin, Eyes, Brows, Facial hair, Eyewear and Headwear follow"] },
-      { "version": "v3.76.0", "date": "2026-12-01", "title": "3D athlete avatars", "items": ["Each athlete can have a customizable 3D avatar (Clayfaces) on their profile and Training home", "Tap the avatar to build or edit it: skin, hair, face, accessories", "Gina and the athlete can both edit it; it syncs with the rest of the profile"] },
-      { "version": "v3.76.0", "date": "2026-12-01", "title": "Reminder preview", "items": ["Editing the default reminder shows a live text-message preview with sample data"] },
+      { "version": "v3.77.0", "date": "2026-12-01", "title": "Simpler Business page", "items": ["Business opens on a plain-English summary of where the business stands today, a few simple numbers and things to watch", "Details moved into tabs: Profit, Expenses, Taxes and Schedule; nothing was removed", "Friendlier wording: what you keep, share you keep, how full your open hours are"] },
+      { "version": "v3.77.0", "date": "2026-12-01", "title": "Taxes, expenses and utilization", "items": ["Business: tax set-aside (your percentage of net profit), amount paid so far and the next IRS estimated-payment date", "Expense and mileage log (IRS 2026 mileage rates built in); net profit now subtracts them", "No-show and late-cancel cost, utilization of open hours, expenses break-even and next 30 days booked", "Collection rate and top-5 athlete concentration; Export for tax preparer (CSV)"] },
+      { "version": "v3.77.0", "date": "2026-12-01", "title": "Business opens on All time", "items": ["The Business page now opens on the All time view by default"] },
+      { "version": "v3.77.0", "date": "2026-12-01", "title": "Margin per session", "items": ["Every session shows its margin (share of the money kept after the facility fee)", "Business page: average and lowest session margin, plus margin for each lesson type"] },
+      { "version": "v3.77.0", "date": "2026-12-01", "title": "Business dashboard", "items": ["New Business page: net profit after facility fees with change vs the previous period", "Trend chart, best days of the week, profit by lesson, top athletes, cash vs card and facility fees by location", "Pick This month, last month, 90 days, the year or all time"] },
+      { "version": "v3.77.0", "date": "2026-12-01", "title": "Profit per session", "items": ["Payments → Profit: for each past session, what was brought in, the facility fee (session length × the location hourly fee) and what Gina keeps", "Totals for the period: kept after facility fees, average per session, per hour and still owed"] },
+      { "version": "v3.77.0", "date": "2026-12-01", "title": "Facility fee per hour", "items": ["Each facility location now has a fee per hour (Gina pays $40/hr by default)", "Shown on each location in Settings; edit it in Edit Facility Location"] },
+      { "version": "v3.77.0", "date": "2026-12-01", "title": "Tab icon fade", "items": ["Selected tab icon smoothly fades from outline to filled (instant with reduced motion)"] },
+      { "version": "v3.77.0", "date": "2026-12-01", "title": "Hairline icons", "items": ["New thin Hairline icon set (MIT) across buttons, rows and headers", "Selected tabs in the menu and bottom dock show the filled icon"] },
+      { "version": "v3.77.0", "date": "2026-12-01", "title": "Animated avatar", "items": ["Header avatar is alive: it breathes and moves, and tapping it plays a random reaction (wave, thumbs up, victory hand and more)", "Tap the small pencil on the avatar to edit it", "Lists keep still pictures to save battery"] },
+      { "version": "v3.77.0", "date": "2026-12-01", "title": "Avatar background matches container", "items": ["Avatar pictures and the avatar editor no longer have their own background; they sit on whatever card or row they are in"] },
+      { "version": "v3.77.0", "date": "2026-12-01", "title": "Full-head avatar", "items": ["Avatar pictures show the whole head", "Header avatar has no background plate, so it blends into the header"] },
+      { "version": "v3.77.0", "date": "2026-12-01", "title": "Smaller profile avatar", "items": ["Profile header avatar is a little smaller"] },
+      { "version": "v3.77.0", "date": "2026-12-01", "title": "Avatars as profile pictures", "items": ["Avatar is bigger: the head fills the profile tile", "Avatar shows as the athlete picture across the app: roster, payments, search, sibling switcher, header", "Liquid glass avatar background", "Athletes without an avatar still show initials"] },
+      { "version": "v3.77.0", "date": "2026-12-01", "title": "Dashed phone numbers", "items": ["Phone fields format as you type (412-555-1234) and save that way", "Phone numbers show with dashes everywhere: profiles, roster, contacts, receipts, reminders; older saved numbers display dashed too"] },
+      { "version": "v3.77.0", "date": "2026-12-01", "title": "Default avatar look", "items": ["New avatars start as a fair-skinned girl with a long brown ponytail (still fully editable)"] },
+      { "version": "v3.77.0", "date": "2026-12-01", "title": "White avatar background", "items": ["Avatar tiles and the avatar editor now use a white background"] },
+      { "version": "v3.77.0", "date": "2026-12-01", "title": "Avatar hair first", "items": ["Avatar editor now opens on Hairstyle (143 styles) so hair is easy to find; Skin, Eyes, Brows, Facial hair, Eyewear and Headwear follow"] },
+      { "version": "v3.77.0", "date": "2026-12-01", "title": "3D athlete avatars", "items": ["Each athlete can have a customizable 3D avatar (Clayfaces) on their profile and Training home", "Tap the avatar to build or edit it: skin, hair, face, accessories", "Gina and the athlete can both edit it; it syncs with the rest of the profile"] },
+      { "version": "v3.77.0", "date": "2026-12-01", "title": "Reminder preview", "items": ["Editing the default reminder shows a live text-message preview with sample data"] },
       { "version": "v3.68.2", "date": "2026-12-01", "title": "Send reminder", "items": ["“Send reminder” opens an editable message with Text, Share, Email and Copy", "Shows both totals — cash and card (card includes the card fee) — per session and overall", "“Use default message” restores the original text; edit the default in Settings → Payment reminder message"] },
       { "version": "v3.68.1", "date": "2026-12-01", "title": "Dark mode fixes", "items": ["Payments cards, rows, filters, Mark paid sheet and receipt buttons now use dark backgrounds in dark mode (were light with light text)", "Also fixes the same issue on tags, groups and other sheets"] },
       { "version": "v3.68.0", "date": "2026-12-01", "title": "Payments, upgraded", "items": ["Insight cards: outstanding with aging (this week / 8–30 / 30+ days), collected this month vs last with a 6-month chart, coming up next 7 days and cash vs card split", "Who owes: “X days overdue” badges, sort by Most owed or Oldest, one-tap Text reminder to the parent, Mark all paid shows the total", "Paid / All / History filter by This month, last month or All time", "Receipt button on every paid payment"] },
@@ -16782,7 +16866,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Taxes, expenses, mileage, no-shows, utilization';
+    const APP_RELEASE_NOTES = 'Simpler Business page with plain-English summary';
 
     function reloadLatestAppVersion() {
       try {
