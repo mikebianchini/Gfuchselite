@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.66.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.66.4' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2455,6 +2455,9 @@
     .pr-chip-tag { background: rgba(213,255,95,0.16); color: #D5FF5F; box-shadow: inset 0 0 0 1px rgba(213,255,95,0.35); cursor: pointer; }
     .pr-tagrow { margin-top: 6px; }
     .qf-ic-tag { background: #D5FF5F !important; color: #010101 !important; }
+    .wk-past { width: 100%; display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 11px 14px; border-radius: 18px; font-size: 14px; font-weight: 800; background: var(--card-white-bg, rgba(255,255,255,0.7)); box-shadow: 0 0 0 1px var(--ad-line, rgba(1,1,1,0.1)); cursor: pointer; }
+    .wk-past em { margin-left: auto; font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--text-muted); }
+    @media (max-width: 767px) { .wk-is-past { opacity: .72; } }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -15004,10 +15007,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.66.3';
+    const APP_VERSION = 'v3.66.4';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-30T00:15:00-05:00';
+    const APP_UPDATED_AT = '2026-11-30T23:15:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.66.4", "date": "2026-11-30", "title": "Week view starts on today", "items": ["On phones, Schedule → Week opens on today; earlier days this week are tucked behind “Show earlier this week”"] },
       { "version": "v3.66.3", "date": "2026-11-30", "title": "Tags in search", "items": ["Search from the menu bar now shows matching tags first — tap one to see everyone with that tag", "Athletes also match by their tags and school"] },
       { "version": "v3.66.2", "date": "2026-11-30", "title": "Tags in the player header", "items": ["Player tags show in the profile header (lime chips); tap one to see everyone with that tag"] },
       { "version": "v3.66.1", "date": "2026-11-30", "title": "Tags on the player profile", "items": ["New Tags section on the player profile: add, remove (×), or tap a tag to see everyone with it", "Manage tags: rename a tag for everyone (or merge into another), or delete it everywhere"] },
@@ -15301,7 +15305,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Tags in the search menu';
+    const APP_RELEASE_NOTES = 'Week view starts on today';
 
     function reloadLatestAppVersion() {
       try {
@@ -16954,10 +16958,19 @@ create policy "Allow media delete" on storage.objects
             sessions: getSessionsForIso(iso)
           });
         }
+        // On phones the week stacks into one column, so start at today and tuck earlier days behind a toggle.
+        const pastDays = weekDays.filter(d => d.iso < todayIso);
+        const hidePast = pastDays.length && pastDays.length < 7 && !state.schedule.showPastWeekDays;
+        const pastCount = pastDays.reduce((n, d) => n + d.sessions.length, 0);
         bodyHtml = `
+          ${pastDays.length && pastDays.length < 7 ? `<button type="button" onclick="state.schedule.showPastWeekDays=!state.schedule.showPastWeekDays; render(false)" class="wk-past md:hidden">
+            ${uiIcon('chevronDown', hidePast ? 'w-4 h-4' : 'w-4 h-4 rotate-180')}
+            <span>${hidePast ? 'Show' : 'Hide'} earlier this week</span>
+            <em>${pastDays[0].dow}${pastDays.length > 1 ? `–${pastDays[pastDays.length - 1].dow}` : ''} · ${pastCount} lesson${pastCount === 1 ? '' : 's'}</em>
+          </button>` : ''}
           <div class="grid grid-cols-1 md:grid-cols-7 gap-3">
             ${weekDays.map(d => `
-              <div class="card-white rounded-[24px] p-3.5 flex flex-col justify-between gap-3 ${d.isToday ? 'ring-2 ring-[#010101] dark:ring-[#D5FF5F]' : ''}">
+              <div class="card-white rounded-[24px] p-3.5 ${hidePast && d.iso < todayIso ? 'hidden md:flex' : 'flex'} flex-col justify-between gap-3 ${d.isToday ? 'ring-2 ring-[#010101] dark:ring-[#D5FF5F]' : ''} ${d.iso < todayIso ? 'wk-is-past' : ''}">
                 <div class="space-y-2.5">
                   <div class="flex items-center justify-between gap-1">
                     <button onclick="scheduleSelectDate('${d.iso}', 'day')" class="text-left cursor-pointer group">
