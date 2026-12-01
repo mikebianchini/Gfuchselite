@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.66.8' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.66.9' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -11506,6 +11506,48 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         (state.sessionRecaps || []).forEach(r => { if (r.shareToken && !r.isDraft) refreshNoteShareSnapshot(r); });
       } catch (e) {}
     }
+    // One-time (repeatable) fix: media was copied to Cloudflare R2, but older links still pointed at
+    // Supabase Storage. Swap each Supabase media link for its R2 copy — only when R2 has that exact file.
+    const SB_MEDIA_PREFIX = 'https://tetrgebzdhwvgxpdzwkf.supabase.co/storage/v1/object/public/gfuchs-media/';
+    async function rewriteSupabaseMediaToR2() {
+      try {
+        if (state.role !== 'coach') return;
+        const cols = ['athletes', 'sessions', 'sessionRecaps', 'videos', 'payments', 'threads'];
+        const raw = JSON.stringify(cols.map(c => state[c] || []));
+        if (!raw.includes(SB_MEDIA_PREFIX)) return;
+        const res = await fetch(`${MEDIA_WORKER_URL}/list?prefix=`);
+        if (!res.ok) return;
+        const j = await res.json();
+        const have = new Set((Array.isArray(j) ? j : (j.objects || [])).map(o => o.name || o.key));
+        if (!have.size) return;
+        const encPath = (k) => k.split('/').map(encodeURIComponent).join('/');
+        let swapped = 0;
+        const fix = (v) => {
+          if (typeof v === 'string') {
+            if (!v.startsWith(SB_MEDIA_PREFIX)) return v;
+            const rest = v.slice(SB_MEDIA_PREFIX.length).split(/[?#]/)[0];
+            let path; try { path = decodeURIComponent(rest); } catch (e) { path = rest; }
+            if (!have.has(path)) return v;
+            swapped++;
+            return `${MEDIA_WORKER_URL}/${encPath(path)}`;
+          }
+          if (Array.isArray(v)) return v.map(fix);
+          if (v && typeof v === 'object') { for (const k of Object.keys(v)) v[k] = fix(v[k]); return v; }
+          return v;
+        };
+        cols.forEach(c => (state[c] || []).forEach(item => {
+          const before = swapped;
+          fix(item);
+          if (swapped > before && item && typeof item === 'object') item._modifiedAt = Date.now();
+        }));
+        if (!swapped) return;
+        if (typeof saveLocalState === 'function') saveLocalState();
+        if (typeof pushStateToSupabase === 'function') pushStateToSupabase(true);
+        console.log(`[media] switched ${swapped} links from Supabase to R2`);
+        render(false);
+      } catch (e) { console.warn('[media] R2 link switch skipped', e); }
+    }
+    setTimeout(rewriteSupabaseMediaToR2, 8000);
     setTimeout(dailyShareSnapshotRefresh, 20000);
     function buildNoteShareSnapshot(r) {
       const ath = state.athletes.find(a => a.id === r.athleteId) || {};
@@ -15010,10 +15052,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.66.8';
+    const APP_VERSION = 'v3.66.9';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-30T23:20:00-05:00';
+    const APP_UPDATED_AT = '2026-11-30T23:40:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.66.9", "date": "2026-11-30", "title": "Videos play from Cloudflare", "items": ["Old video links that still pointed at Supabase now point at the Cloudflare R2 copies (only when the exact file is there)", "Cuts Supabase data use"] },
       { "version": "v3.66.8", "date": "2026-11-30", "title": "+ button on Home", "items": ["Today’s Schedule now has a simple round + button to book a session"] },
       { "version": "v3.66.7", "date": "2026-11-30", "title": "Clearer button on Home", "items": ["“+ Add Today” on Today’s Schedule is now “+ Book session”"] },
       { "version": "v3.66.6", "date": "2026-11-30", "title": "Clearer page descriptions", "items": ["Every page header now says what you can do there"] },
@@ -15312,7 +15355,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Simple + button on Today’s Schedule';
+    const APP_RELEASE_NOTES = 'Videos now play from Cloudflare R2';
 
     function reloadLatestAppVersion() {
       try {
