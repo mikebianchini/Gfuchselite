@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.68.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.68.3' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2581,6 +2581,8 @@
     .sr-hint { margin-top: 6px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
     .pay-owe-total { text-align: right; }
     .pay-owe-card { display: block; font-size: 12px; font-weight: 700; color: var(--text-muted); }
+    .rt-preview { padding: 14px; border-radius: 18px; background: var(--ad-card); box-shadow: 0 0 0 1px var(--ad-line); }
+    .rt-bubble { max-width: 88%; margin-left: auto; padding: 10px 13px; border-radius: 18px 18px 6px 18px; background: #0a84ff; color: #fff; font-size: 14.5px; font-weight: 500; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -14295,6 +14297,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       return fees.length === 1 ? fees[0] : 0;
     }
     function payRowPrices(r) {
+      if (r && r._cash !== undefined) return { cash: r._cash, card: r._card }; // sample rows for previews
       const s = r.sessionId ? state.sessions.find(x => x.id === r.sessionId) : null;
       const les = s ? getSessionLesson(s) : null;
       const diff = les ? Math.max(0, Number(getCardPrice(les)) - Number(getCashPrice(les))) : defaultCardFee();
@@ -14557,21 +14560,35 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       openSheetModal({
         eyebrow: 'Settings', title: 'Default reminder message', subtitle: 'Used every time you tap Send reminder. You can still edit each one before sending.',
         bodyHtml: `
-          <textarea id="rt-text" rows="10" class="sr-text">${esc(getReminderTemplate())}</textarea>
+          <textarea id="rt-text" rows="10" class="sr-text" oninput="updateReminderPreview()">${esc(getReminderTemplate())}</textarea>
           <div><div class="text-[13px] font-bold mb-1.5">Tap to insert</div>
             <div class="tg-chips">${tags.map(([t, l]) => `<button type="button" class="tg-chip" title="${l}" onclick="insertReminderTag('${t}')">${t}</button>`).join('')}</div>
             <p class="text-[12px] font-semibold text-[var(--text-muted)] mt-2">${tags.map(([t, l]) => `${t} = ${l}`).join(' · ')}</p>
+          </div>
+          <div>
+            <div class="text-[13px] font-bold mb-1.5 flex items-center gap-1.5">${uiIcon('eye', 'w-4 h-4')} Preview <span class="font-semibold text-[var(--text-muted)]">with sample data</span></div>
+            <div class="rt-preview"><div id="rt-preview" class="rt-bubble"></div></div>
           </div>`,
         footerHtml: `<div class="grid grid-cols-2 gap-2">
-          <button type="button" onclick="document.getElementById('rt-text').value = DEFAULT_REMINDER_TEMPLATE" class="pay-btn is-ghost" style="height:48px">Reset to original</button>
+          <button type="button" onclick="document.getElementById('rt-text').value = DEFAULT_REMINDER_TEMPLATE; updateReminderPreview()" class="pay-btn is-ghost" style="height:48px">Reset to original</button>
           <button type="button" onclick="saveReminderTemplate()" class="pay-btn" style="height:48px">Save</button>
         </div>`
       });
+      setTimeout(updateReminderPreview, 0);
+    }
+    const REMINDER_DEMO_ROWS = [
+      { title: 'Hitting Lesson', iso: '2026-11-18', amount: 60, payUrl: 'https://link.clover.com/demo', family: 'Johnson Family', name: 'Emma Johnson', _cash: 60, _card: 65 },
+      { title: 'Hitting Lesson', iso: '2026-11-25', amount: 60, payUrl: 'https://link.clover.com/demo', family: 'Johnson Family', name: 'Emma Johnson', _cash: 60, _card: 65 }
+    ];
+    function updateReminderPreview() {
+      const ta = document.getElementById('rt-text'), out = document.getElementById('rt-preview');
+      if (!ta || !out) return;
+      out.textContent = payReminderText(REMINDER_DEMO_ROWS, ta.value || ' ') || ' ';
     }
     function insertReminderTag(t) {
       const ta = document.getElementById('rt-text'); if (!ta) return;
       const a = ta.selectionStart ?? ta.value.length, b = ta.selectionEnd ?? a;
-      ta.value = ta.value.slice(0, a) + t + ta.value.slice(b); ta.focus(); ta.selectionStart = ta.selectionEnd = a + t.length;
+      ta.value = ta.value.slice(0, a) + t + ta.value.slice(b); ta.focus(); ta.selectionStart = ta.selectionEnd = a + t.length; updateReminderPreview();
     }
     function saveReminderTemplate() {
       const v = (document.getElementById('rt-text')?.value || '').trim();
@@ -15667,10 +15684,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.68.2';
+    const APP_VERSION = 'v3.68.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-01T00:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.68.3", "date": "2026-12-01", "title": "Reminder preview", "items": ["Editing the default reminder shows a live text-message preview with sample data"] },
       { "version": "v3.68.2", "date": "2026-12-01", "title": "Send reminder", "items": ["“Send reminder” opens an editable message with Text, Share, Email and Copy", "Shows both totals — cash and card (card includes the card fee) — per session and overall", "“Use default message” restores the original text; edit the default in Settings → Payment reminder message"] },
       { "version": "v3.68.1", "date": "2026-12-01", "title": "Dark mode fixes", "items": ["Payments cards, rows, filters, Mark paid sheet and receipt buttons now use dark backgrounds in dark mode (were light with light text)", "Also fixes the same issue on tags, groups and other sheets"] },
       { "version": "v3.68.0", "date": "2026-12-01", "title": "Payments, upgraded", "items": ["Insight cards: outstanding with aging (this week / 8–30 / 30+ days), collected this month vs last with a 6-month chart, coming up next 7 days and cash vs card split", "Who owes: “X days overdue” badges, sort by Most owed or Oldest, one-tap Text reminder to the parent, Mark all paid shows the total", "Paid / All / History filter by This month, last month or All time", "Receipt button on every paid payment"] },
