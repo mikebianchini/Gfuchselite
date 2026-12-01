@@ -59,6 +59,7 @@ Coaching web app for Gina Fuchs, a fastpitch softball instructor. Owner/develope
   `node -e "const s=require('fs').readFileSync('index.html','utf8');for(const x of s.matchAll(/<script>([\s\S]*?)<\/script>/g)){try{new Function(x[1])}catch(e){console.log('ERR',e.message)}}"`
 - For UI changes, load a local copy in Playwright on phone (402×874) and desktop (1366×900) sizes, seed sample data, and screenshot. Check light **and** dark mode. Serve the file over `http://localhost` (not `file://`) so the logo and PDF features work.
 - The app is used mostly on an iPhone. Check phone layout first.
+- Mike's local copy: `./serve-local.sh` serves http://localhost:8000 and auto-pulls new commits from `main` (see README). A stale localhost version is not a failed deploy.
 
 ## Open items (as of Dec 1, 2026)
 
