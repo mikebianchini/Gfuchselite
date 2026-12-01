@@ -1,0 +1,67 @@
+# Gina Fuchs Elite (GFE) coaching app
+
+Coaching web app for Gina Fuchs, a fastpitch softball instructor. Owner/developer: Mike (Gina's twin brother).
+
+- Live site: https://mikebianchini.github.io/Gfuchselite/ (GitHub Pages, deploys from `main`)
+- Repo: `mikebianchini/Gfuchselite`
+- Private recap links for families: `https://recap.gfelite.workers.dev/<code>` (Cloudflare worker in `cloudflare/recap/`)
+
+## How Mike wants changes shipped
+
+- **Just make changes live. Don't ask first.** For each change:
+  1. `git checkout -b <short-branch-name>` from an up-to-date `main`
+  2. Edit, then syntax-check (see Testing)
+  3. Commit, then `git push origin <branch>`
+  4. `git checkout main && git merge --ff-only <branch> && git push origin main`
+  5. Wait about a minute, then confirm the deploy with `gh run list --limit 1` (it should say `completed success`)
+- **Every release updates the changelog** in `index.html`:
+  - Bump `APP_VERSION` (e.g. `v3.68.3` → `v3.68.4`; minor bump for big features). Replace the string `const APP_VERSION = 'vX'` everywhere. It also appears in the build-marker comment on line 4, which must stay first.
+  - Set `APP_UPDATED_AT` (ISO time, Eastern) and `APP_RELEASE_NOTES` (one short line).
+  - Prepend an entry right after `    const APP_CHANGELOG = [` like `{ "version": "...", "date": "YYYY-MM-DD", "title": "...", "items": ["..."] },`
+- **Nothing should ever send automatically.** Messages, reminders, receipts and recap links only go out when Gina taps a send/share button. Auto-messages on note updates were removed on purpose.
+- Mike likes direct, concise answers. When a reply contains facts or numbers, end with a short `Verified: X/Y …` line, label anything unchecked `[UNVERIFIED]`, and offer a verification table.
+
+## Business rules
+
+- Gina accepts **cash or card only** (Clover). Venmo/Zelle were removed entirely. Don't add them back.
+- Each lesson has a **cash price** and a **card price** (card = cash + card fee, often +$5). Show both wherever money is owed. `payRowPrices(r)` returns `{cash, card}`. If a session isn't linked to a lesson, `defaultCardFee()` uses the fee all lessons share.
+- Payment links: session's own link → lesson's link → main Clover link (`getSessionPayUrl`).
+- Payment statuses `Pending`, `Pending Cash`, `Unpaid`, `Due` and `Scheduled` count as **unpaid**. `Waived` means the payment due was deleted (no longer owed).
+- Use **"Grad year"** (`Grad year 2028`), never "age group" or "Class of".
+- Time zone is **America/New_York**. Use `getTodayIsoEst()` and `payPaidIsoEst(r)`, never `toISOString()` for dates. UTC put evening payments in the wrong month once.
+
+## How the app is built
+
+- `index.html` is the whole app: one large file (~18.6k lines) with Tailwind via CDN and Plus Jakarta Sans. App CSS is appended just before the closing `</style>`.
+- `note.html` is the family-facing private recap page. It renders a snapshot JSON (`buildNoteShareSnapshot`), including billing/overdue info.
+- `render(shouldSync)` redraws. `normalizeAthleteStats()` runs on every render and does one-time cleanups.
+- **Supabase** (project `tetrgebzdhwvgxpdzwkf`) stores app data as JSON rows in `gfuchs_state` (`main_v2` and a backup row).
+  - Sync merge: `mergeCloudIntoLocal` → `mergeArraysById(local, cloud, state.deletedIds.<coll>, preferCloud)`.
+  - **Deleting anything must call `recordDeletedId(collection, id)`.** Otherwise the cloud merge brings it back. This bit us with messages.
+  - Settings-like data lives in `state.cal` (e.g. `business`, `reminderTemplate`, `rosterFilters`). New `state.cal` fields must be added to the payload builder *and* to the merge, or they won't sync.
+- **Videos and photos live on Cloudflare R2** via the worker `gf-elite-media` (`MEDIA_WORKER_URL`, code in `cloudflare/src/worker.js`). Supabase Storage (`gfuchs-media` bucket) should hold only `calendar/schedule.ics`.
+  - The Supabase free plan is 1 GB storage / 5 GB egress. Don't put media in Supabase.
+  - `rewriteSupabaseMediaToR2()` swaps any old Supabase media links for R2 copies on load.
+- Payments:
+  - `buildPaymentLedger()` builds rows with keys `s:<sessionId>:<athleteId>` or `p:<payId>`, state `paid` / `due` / `upcoming`.
+  - Mark paid sheet: `openPayRowSheet` → `applyPayRows(keys, paid, method, useCard)`.
+  - Receipts: `openReceiptSheet(payIds)`, with a PDF via jsPDF loaded on demand. Every change is logged to `payment.history` (`logPayEvent`) and shown on Payments → History.
+  - Reminders: `openSendReminderSheet(keys)` uses the template in Settings (`state.cal.reminderTemplate`, placeholders `{family} {athlete} {count} {sessions} {cashTotal} {cardTotal} {payLink}`).
+- Athletes:
+  - Tags (`athlete.tags`), saved groups (`rosterFilters`), and natural-language search (`parseRosterQuery`, e.g. "3+ lessons", "owes money", "last seen less than 4 weeks ago", "starts with B").
+- Page headers: `PAGE_HERO_META` (icons match the nav icons, descriptions say what each page does).
+  - `renderPageHeroDesktop` / `renderPageHeroMobile`.
+- Dark mode: use the theme variables (`--ad-card`, `--ad-line`, `--ad-label`, `--card-white-bg`, `--text-muted`), which are defined for light and dark. Don't hard-code white card backgrounds.
+
+## Testing
+
+- Syntax check after every edit:
+  `node -e "const s=require('fs').readFileSync('index.html','utf8');for(const x of s.matchAll(/<script>([\s\S]*?)<\/script>/g)){try{new Function(x[1])}catch(e){console.log('ERR',e.message)}}"`
+- For UI changes, load a local copy in Playwright on phone (402×874) and desktop (1366×900) sizes, seed sample data, and screenshot. Check light **and** dark mode. Serve the file over `http://localhost` (not `file://`) so the logo and PDF features work.
+- The app is used mostly on an iPhone. Check phone layout first.
+
+## Open items (as of Dec 1, 2026)
+
+- In the Supabase dashboard → Storage → Policies → `gfuchs-media`, delete the **"Allow media delete"** policy. The public key can currently delete files. Keep read/upload/update; the app uses them for the calendar file.
+- Supabase went over its free-plan limits in November. The grace period ends Dec 2, 2026. The duplicate videos were deleted (7.9 GB) and all videos now load from R2. Check the Usage page to confirm storage and egress drop back under the limits.
+- Settings → Receipt details: Gina's business phone/email aren't filled in yet, so receipts show no contact info.
