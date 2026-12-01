@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.66.10' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.66.11' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5622,13 +5622,15 @@
       if (rows.length === 1) {
         const r = rows[0];
         if (r.paid) return `<button type="button" onclick="${click}" class="sc-pay sc-pay-paid">${uiIcon('check', 'w-3.5 h-3.5')} Paid${r.method ? ' · ' + esc(r.method) : ''}</button>`;
-        if (r.state === 'due') return `<button type="button" onclick="${click}" class="sc-pay sc-pay-due">${uiIcon('alertTriangle', 'w-3.5 h-3.5')} $${r.amount} due</button>`;
-        return `<button type="button" onclick="${click}" class="sc-pay">${uiIcon('dollar', 'w-3.5 h-3.5')} $${r.amount} · Unpaid</button>`;
+        if (r.state === 'due') return `<button type="button" onclick="${click}" class="sc-pay sc-pay-due">${uiIcon('dollar', 'w-3.5 h-3.5')} $${r.amount} due</button>`;
+        return `<button type="button" onclick="${click}" class="sc-pay">${uiIcon('dollar', 'w-3.5 h-3.5')} $${r.amount} unpaid</button>`;
       }
       const paidN = rows.filter(r => r.paid).length;
       const anyDue = rows.some(r => r.state === 'due');
       const cls = paidN === rows.length ? 'sc-pay-paid' : anyDue ? 'sc-pay-due' : '';
-      return `<button type="button" onclick="${click}" class="sc-pay ${cls}">${paidN === rows.length ? uiIcon('check', 'w-3.5 h-3.5') : uiIcon('dollar', 'w-3.5 h-3.5')} ${paidN === rows.length ? 'All paid' : `${paidN}/${rows.length} paid`}</button>`;
+      if (paidN === rows.length) return `<button type="button" onclick="${click}" class="sc-pay sc-pay-paid">${uiIcon('check', 'w-3.5 h-3.5')} All paid</button>`;
+      const owed = rows.filter(r => !r.paid).reduce((n, r) => n + (Number(r.amount) || 0), 0);
+      return `<button type="button" onclick="${click}" class="sc-pay ${cls}">${uiIcon('dollar', 'w-3.5 h-3.5')} $${owed} ${anyDue ? 'due' : 'unpaid'} · ${paidN}/${rows.length} paid</button>`;
     }
     function openSessionPaySheet(sessionId) {
       const rows = sessionLedgerRows(sessionId);
@@ -5896,7 +5898,7 @@
         return `<details class="cm-pay cm-pay-group">
           <summary class="cm-pay-sum">
             <span class="cm-pay-who">Payments · ${rows.length} athletes</span>
-            <span class="cm-pay-badge ${due ? 'is-due' : 'is-paid'}">${due ? `${uiIcon('alertTriangle', 'w-3 h-3')}${due} unpaid` : `${uiIcon('check', 'w-3 h-3')}All paid`}</span>
+            <span class="cm-pay-badge ${due ? 'is-due' : 'is-paid'}">${due ? `${uiIcon('dollar', 'w-3 h-3')}${due} unpaid` : `${uiIcon('check', 'w-3 h-3')}All paid`}</span>
             <span class="cm-pay-chev">${uiIcon('chevronDown', 'w-4 h-4')}</span>
           </summary>
           <div class="cm-pay-rows">${rowHtml}</div>
@@ -15052,10 +15054,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.66.10';
+    const APP_VERSION = 'v3.66.11';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-11-30T23:40:00-05:00';
+    const APP_UPDATED_AT = '2026-11-30T23:45:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.66.11", "date": "2026-11-30", "title": "Consistent unpaid pills", "items": ["Unpaid sessions all use the $ icon and show the amount: “$60 due”, group “$180 due · 1/4 paid”", "Paid stays a green check"] },
       { "version": "v3.66.10", "date": "2026-11-30", "title": "Cleaner dollar icon", "items": ["The $ icon is now a balanced coin-style icon everywhere (payment pills, Payments, Book)"] },
       { "version": "v3.66.9", "date": "2026-11-30", "title": "Videos play from Cloudflare", "items": ["Old video links that still pointed at Supabase now point at the Cloudflare R2 copies (only when the exact file is there)", "Cuts Supabase data use"] },
       { "version": "v3.66.8", "date": "2026-11-30", "title": "+ button on Home", "items": ["Today’s Schedule now has a simple round + button to book a session"] },
@@ -15356,7 +15359,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Cleaner dollar icon';
+    const APP_RELEASE_NOTES = 'Consistent unpaid pills';
 
     function reloadLatestAppVersion() {
       try {
