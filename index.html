@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.75.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.76.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2715,6 +2715,14 @@
     .bz-track { height: 8px; border-radius: 999px; background: var(--ad-card, rgba(15,23,42,.06)); margin-top: 5px; overflow: hidden; }
     .bz-track i { display: block; height: 100%; border-radius: 999px; background: #010101; } html.dark .bz-track i { background: #D5FF5F; }
     .bz-muted { font-size: 13px; font-weight: 600; color: var(--text-muted); }
+    .bz-btn { height: 44px; padding: 0 16px; border-radius: 14px; border: 0; cursor: pointer; font-size: 14px; font-weight: 800; background: #D5FF5F; color: #010101; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .bz-btn.is-ghost { background: var(--ad-card, rgba(15,23,42,.06)); color: inherit; }
+    .bz-btn:active { transform: scale(.98); }
+    .bz-hero-foot { font-size: 11.5px; font-weight: 600; color: rgba(214,228,240,.7); margin-top: 8px; }
+    .bz-tax-due { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: 16px; background: var(--ad-card, rgba(15,23,42,.05)); }
+    .bz-tax-due b { display: block; font-size: 14px; font-weight: 800; }
+    .bz-tax-due span { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+    .bz-tax-due .bz-btn { height: 36px; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -3063,6 +3071,8 @@
             ]
           }
         },
+        expenses: [],
+        finance: { taxPct: 25, taxPaid: 0, _modifiedAt: 0 },
         locations: [
           {
             id: 'loc-1',
@@ -3252,6 +3262,7 @@
         threads: [],
         waitlist: [],
         locations: [],
+        expenses: [],
         eventTypes: []
       }
     };
@@ -14381,7 +14392,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               <div class="sp-num">
                 <b class="${x.net < 0 ? 'is-neg' : ''}">${money(x.net)}</b>
                 <span>${money(x.collected)} − ${money(x.facility)} facility</span>
-                ${x.margin !== null ? `<span class="sp-margin ${x.margin < 0 ? 'is-neg' : ''}">${x.margin}% margin</span>` : ''}
+                ${x.margin !== null ? `<span class="sp-margin ${x.margin < 0 ? 'is-neg' : ''}">${x.margin < 0 ? '−' : ''}${Math.abs(x.margin)}% margin</span>` : ''}
                 ${x.owed ? `<i>${money(x.owed)} unpaid</i>` : ''}
               </div>
             </div>`).join('')}</div>
@@ -14403,11 +14414,187 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         <p class="sp-note">Brought in = money actually collected (paid). Facility fee = session length × the location's hourly fee${usedDefault ? ` (sessions without a matching location use $${DEFAULT_FACILITY_FEE_PER_HOUR}/hr)` : ''}. Card processing fees aren't subtracted.</p>`;
     }
 
+    // ---------- Expenses, mileage and tax set-aside ----------
+    const EXPENSE_CATEGORIES = ['Equipment & supplies', 'Insurance', 'Software & subscriptions', 'Marketing & advertising', 'Education & certifications', 'Phone & internet', 'Processing fees (Clover)', 'Professional fees', 'Uniforms & apparel', 'Other'];
+    // IRS standard business mileage rates (dollars per mile). Other years: enter the rate by hand.
+    const MILEAGE_RATES = { '2026': [['2026-01-01', 0.725], ['2026-07-01', 0.76]] };
+    function mileageRateFor(iso) {
+      const t = MILEAGE_RATES[String(iso || '').slice(0, 4)];
+      if (!t) return null;
+      let r = null;
+      t.forEach(([d, v]) => { if (iso >= d) r = v; });
+      return r;
+    }
+    function ensureFinance() {
+      if (!Array.isArray(state.cal.expenses)) state.cal.expenses = [];
+      if (!state.cal.finance || typeof state.cal.finance !== 'object') state.cal.finance = { taxPct: 25, taxPaid: 0, _modifiedAt: 0 };
+      if (!Number.isFinite(Number(state.cal.finance.taxPct))) state.cal.finance.taxPct = 25;
+      if (!Number.isFinite(Number(state.cal.finance.taxPaid))) state.cal.finance.taxPaid = 0;
+    }
+    function expenseAmount(e) {
+      if (!e) return 0;
+      return e.kind === 'mileage' ? Math.round((Number(e.miles) || 0) * (Number(e.rate) || 0) * 100) / 100 : Math.round((Number(e.amount) || 0) * 100) / 100;
+    }
+    // Next IRS estimated-tax due date (Apr 15, Jun 15, Sep 15, Jan 15). Weekend dates move to Monday; holidays aren't modelled.
+    function nextEstimatedTaxDue(todayIso) {
+      const y = Number(todayIso.slice(0, 4));
+      const shift = (iso) => { const d = new Date(iso + 'T12:00:00'); const dow = d.getDay(); if (dow === 6) d.setDate(d.getDate() + 2); else if (dow === 0) d.setDate(d.getDate() + 1); return d.toLocaleDateString('en-CA'); };
+      const cands = [[`${y}-01-15`, `Q4 ${y - 1}`], [`${y}-04-15`, `Q1 ${y}`], [`${y}-06-15`, `Q2 ${y}`], [`${y}-09-15`, `Q3 ${y}`], [`${y + 1}-01-15`, `Q4 ${y}`]].map(([d, l]) => [shift(d), l]);
+      const hit = cands.find(([d]) => d >= todayIso) || cands[cands.length - 1];
+      const days = Math.round((new Date(hit[0] + 'T12:00:00') - new Date(todayIso + 'T12:00:00')) / 86400000);
+      return { iso: hit[0], label: hit[1], days };
+    }
+    function openExpenseSheet(id = null, kind = 'expense') {
+      ensureFinance();
+      const ex = id ? state.cal.expenses.find(e => e.id === id) : null;
+      const k = ex ? (ex.kind || 'expense') : kind;
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const date = ex ? ex.dateIso : getTodayIsoEst();
+      const lbl = 'block font-bold text-[var(--text-muted)] mb-1';
+      const inp = 'w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold text-sm';
+      let fields;
+      if (k === 'mileage') {
+        const rate = ex ? ex.rate : (mileageRateFor(date) ?? 0.725);
+        fields = `
+          <div><label class="${lbl}">Date</label><input type="date" name="dateIso" value="${esc(date)}" max="${getTodayIsoEst()}" onchange="mileageSyncRate(this.form)" class="${inp}" required /></div>
+          <div><label class="${lbl}">Miles driven (all trips that day)</label><input name="miles" type="number" inputmode="decimal" step="0.1" min="0" value="${ex ? esc(ex.miles) : ''}" oninput="mileagePreview(this.form)" class="${inp}" placeholder="e.g., 24" required /></div>
+          <div><label class="${lbl}">Rate per mile ($)</label><input name="rate" type="number" inputmode="decimal" step="0.001" min="0" value="${esc(rate)}" oninput="mileagePreview(this.form)" class="${inp}" required />
+            <p class="text-[12px] text-[var(--text-muted)] mt-1">IRS 2026 business rate: 72.5¢ through June, 76¢ from July 1. For other years, check the IRS rate.</p></div>
+          <div><label class="${lbl}">Where / why</label><input name="note" value="${ex ? esc(ex.note || '') : ''}" class="${inp}" placeholder="e.g., Drive to D-BAT for lessons" /></div>
+          <div id="mi-preview" class="rounded-2xl surface-soft px-3.5 py-2.5 font-extrabold text-sm"></div>`;
+      } else {
+        fields = `
+          <div><label class="${lbl}">Date</label><input type="date" name="dateIso" value="${esc(date)}" max="${getTodayIsoEst()}" class="${inp}" required /></div>
+          <div><label class="${lbl}">Category</label><select name="category" class="${inp}">${EXPENSE_CATEGORIES.map(c => `<option ${ex && ex.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
+          <div><label class="${lbl}">Amount ($)</label><input name="amount" type="number" inputmode="decimal" step="0.01" min="0" value="${ex ? esc(ex.amount) : ''}" class="${inp}" placeholder="0.00" required /></div>
+          <div><label class="${lbl}">Vendor / what it was for</label><input name="note" value="${ex ? esc(ex.note || '') : ''}" class="${inp}" placeholder="e.g., Amazon — batting tee" /></div>`;
+      }
+      openSheetModal({
+        eyebrow: k === 'mileage' ? 'Mileage' : 'Expense',
+        title: ex ? (k === 'mileage' ? 'Edit mileage' : 'Edit expense') : (k === 'mileage' ? 'Log miles' : 'Add expense'),
+        bodyHtml: `<div class="space-y-3 text-[13px]">${fields}</div>`,
+        formOnsubmit: `saveExpense(event, '${ex ? ex.id : ''}', '${k}')`,
+        footerHtml: `<div class="flex gap-2">${ex ? `<button type="button" onclick="deleteExpense('${ex.id}')" class="px-4 py-3 rounded-2xl surface-soft font-extrabold text-[14px] cursor-pointer text-red-600">Delete</button>` : ''}<button type="submit" class="ap-save flex-1">${ex ? 'Save' : 'Add'}</button></div>`
+      });
+      if (k === 'mileage') mileagePreview(document.querySelector('#modal-root form'));
+    }
+    function mileagePreview(form) {
+      const el = document.getElementById('mi-preview');
+      if (!el || !form) return;
+      const v = Math.round((Number(form.miles.value) || 0) * (Number(form.rate.value) || 0) * 100) / 100;
+      el.textContent = `Deduction: $${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+    function mileageSyncRate(form) {
+      const r = mileageRateFor(form.dateIso.value);
+      if (r !== null) form.rate.value = r;
+      mileagePreview(form);
+    }
+    function saveExpense(e, id, kind) {
+      e.preventDefault();
+      ensureFinance();
+      const f = e.target;
+      const base = { dateIso: f.dateIso.value, kind, note: (f.note.value || '').trim(), _modifiedAt: Date.now() };
+      let rec;
+      if (kind === 'mileage') {
+        rec = { ...base, category: 'Mileage', miles: Math.max(0, Number(f.miles.value) || 0), rate: Math.max(0, Number(f.rate.value) || 0) };
+        if (!rec.miles) { showToast('Enter the miles driven.'); return; }
+      } else {
+        rec = { ...base, category: f.category.value, amount: Math.max(0, Number(f.amount.value) || 0) };
+        if (!rec.amount) { showToast('Enter an amount.'); return; }
+      }
+      if (id) {
+        const idx = state.cal.expenses.findIndex(x => x.id === id);
+        if (idx >= 0) state.cal.expenses[idx] = { ...state.cal.expenses[idx], ...rec };
+      } else {
+        state.cal.expenses.push({ id: 'exp-' + Date.now() + Math.floor(Math.random() * 100), ...rec });
+      }
+      closeModal();
+      render();
+      showToast(id ? 'Saved.' : (kind === 'mileage' ? 'Miles logged.' : 'Expense added.'));
+    }
+    function deleteExpense(id) {
+      ensureFinance();
+      recordDeletedId('expenses', id);
+      state.cal.expenses = state.cal.expenses.filter(x => x.id !== id);
+      closeModal();
+      render();
+      showToast('Deleted.');
+    }
+    function openExpenseList() {
+      ensureFinance();
+      const R = window._bizR || { s: '0000-01-01', e: '9999-12-31', label: 'All time' };
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const money = (n) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const list = state.cal.expenses.filter(x => x.dateIso >= R.s && x.dateIso <= R.e).sort((a, b) => b.dateIso.localeCompare(a.dateIso));
+      const total = list.reduce((n, x) => n + expenseAmount(x), 0);
+      const rows = list.map(x => `<button type="button" onclick="openExpenseSheet('${x.id}')" class="sp-row w-full text-left cursor-pointer"><div class="sp-main"><b>${esc(x.kind === 'mileage' ? 'Mileage · ' + x.miles + ' mi' : x.category)}</b><span>${esc(payDateLabel(x.dateIso, true))}${x.note ? ' · ' + esc(x.note) : ''}</span></div><div class="sp-num"><b>${money(expenseAmount(x))}</b></div></button>`).join('');
+      openSheetModal({
+        eyebrow: esc(R.label),
+        title: `Expenses & mileage · ${money(total)}`,
+        bodyHtml: list.length ? `<div class="sp-list">${rows}</div>` : '<p class="bz-muted">Nothing logged in this period yet.</p>',
+        footerHtml: `<div class="flex gap-2"><button type="button" onclick="openExpenseSheet(null,'mileage')" class="bz-btn is-ghost flex-1">Log miles</button><button type="button" onclick="openExpenseSheet(null,'expense')" class="bz-btn flex-1">Add expense</button></div>`
+      });
+    }
+    function openTaxSheet() {
+      ensureFinance();
+      const f = state.cal.finance;
+      const lbl = 'block font-bold text-[var(--text-muted)] mb-1';
+      const inp = 'w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold text-sm';
+      openSheetModal({
+        eyebrow: 'Taxes',
+        title: 'Tax set-aside',
+        subtitle: 'A planning estimate, not tax advice',
+        bodyHtml: `<div class="space-y-3 text-[13px]">
+          <div><label class="${lbl}">Percent of net profit to set aside</label><input name="taxPct" type="number" inputmode="decimal" step="0.5" min="0" max="70" value="${Number(f.taxPct)}" class="${inp}" required />
+            <p class="text-[12px] text-[var(--text-muted)] mt-1">Covers self-employment tax (15.3% on 92.35% of net earnings) plus income tax. Ask your tax preparer for the right percentage for you.</p></div>
+          <div><label class="${lbl}">Estimated tax already paid this year ($)</label><input name="taxPaid" type="number" inputmode="decimal" step="0.01" min="0" value="${Number(f.taxPaid)}" class="${inp}" required />
+            <p class="text-[12px] text-[var(--text-muted)] mt-1">Add up your quarterly payments to the IRS (and state) so far.</p></div>
+        </div>`,
+        formOnsubmit: 'saveTaxSettings(event)',
+        footerHtml: '<button type="submit" class="ap-save">Save</button>'
+      });
+    }
+    function saveTaxSettings(e) {
+      e.preventDefault();
+      ensureFinance();
+      const f = e.target;
+      state.cal.finance = { ...state.cal.finance, taxPct: Math.min(70, Math.max(0, Number(f.taxPct.value) || 0)), taxPaid: Math.max(0, Number(f.taxPaid.value) || 0), _modifiedAt: Date.now() };
+      closeModal();
+      render();
+      showToast('Tax set-aside saved.');
+    }
+    // CSV for the tax preparer: income, facility fees, expenses and mileage for the period shown on the Business page
+    function exportBusinessCsv() {
+      ensureFinance();
+      const R = window._bizR || { s: '0000-01-01', e: '9999-12-31', label: 'All time' };
+      const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const rows = [['Section', 'Date', 'Description', 'Detail', 'Amount']];
+      const ledger = buildPaymentLedger();
+      const econ = buildSessionEconomics(ledger).filter(x => x.iso >= R.s && x.iso <= R.e);
+      const ids = new Set(econ.map(x => x.sessionId));
+      ledger.filter(r => r.paid && ids.has(r.sessionId)).sort((a, b) => a.iso.localeCompare(b.iso)).forEach(r => rows.push(['Income', r.iso, `${r.name} — ${r.title}`, r.method || '', Number(r.amount || 0).toFixed(2)]));
+      econ.slice().sort((a, b) => a.iso.localeCompare(b.iso)).forEach(x => rows.push(['Facility fee', x.iso, x.title, `${x.location || 'No location'} · ${x.minutes} min @ $${x.rate}/hr`, '-' + x.facility.toFixed(2)]));
+      state.cal.expenses.filter(x => x.dateIso >= R.s && x.dateIso <= R.e).sort((a, b) => a.dateIso.localeCompare(b.dateIso)).forEach(x => rows.push([x.kind === 'mileage' ? 'Mileage' : 'Expense', x.dateIso, x.kind === 'mileage' ? `${x.miles} mi @ $${x.rate}/mi` : x.category, x.note || '', '-' + expenseAmount(x).toFixed(2)]));
+      const csv = rows.map(r => r.map(q).join(',')).join('\n');
+      try {
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `gfe-business-${String(R.label).toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${getTodayIsoEst()}.csv`;
+        document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Business CSV downloaded!');
+      } catch (_) { showToast('Unable to export CSV on this browser.'); }
+    }
+
     // ---------- Business dashboard ----------
     function renderCoachBusiness() {
+      ensureFinance();
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const num = (n) => Number.isInteger(n) ? n : Number(n.toFixed(2));
       const money = (n) => { const v = Math.abs(Math.round(n * 100) / 100); return (n < 0 && v ? '−' : '') + '$' + v.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }); };
+      const pctS = (v) => (v < 0 ? '−' : '') + Math.abs(v) + '%';
       const today = getTodayIsoEst();
       const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
       const monthStart = (iso) => iso.slice(0, 7) + '-01';
@@ -14422,24 +14609,31 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         year: { s: yr + '-01-01', e: today, prev: [(yr - 1) + '-01-01', (yr - 1) + '-12-31'], prevLabel: String(yr - 1), gran: 'month', label: String(yr) },
         all: { s: '0000-01-01', e: '9999-12-31', prev: null, prevLabel: '', gran: 'month', label: 'All time' }
       }[period];
+      window._bizR = R;
       const ledger = buildPaymentLedger();
       const econAll = buildSessionEconomics(ledger);
       const inR = (x, a, b) => x.iso >= a && x.iso <= b;
       const econ = econAll.filter(x => inR(x, R.s, R.e));
-      const tot = (list) => {
+      const allEx = state.cal.expenses || [];
+      const exIn = (a, b) => allEx.filter(e => e.dateIso >= a && e.dateIso <= b);
+      const exSplit = (list) => ({ other: list.filter(e => e.kind !== 'mileage').reduce((n, e) => n + expenseAmount(e), 0), miles: list.filter(e => e.kind === 'mileage').reduce((n, e) => n + expenseAmount(e), 0) });
+      const tot = (list, exList) => {
         const collected = list.reduce((n, x) => n + x.collected, 0), facility = list.reduce((n, x) => n + x.facility, 0);
-        return { collected, facility, net: Math.round((collected - facility) * 100) / 100, owed: list.reduce((n, x) => n + x.owed, 0), sessions: list.length, hours: list.reduce((n, x) => n + x.minutes / 60, 0), days: new Set(list.map(x => x.iso)).size };
+        const ex = exSplit(exList);
+        const sessNet = Math.round((collected - facility) * 100) / 100;
+        return { collected, facility, sessNet, other: ex.other, miles: ex.miles, exp: ex.other + ex.miles, net: Math.round((sessNet - ex.other - ex.miles) * 100) / 100, owed: list.reduce((n, x) => n + x.owed, 0), sessions: list.length, hours: list.reduce((n, x) => n + x.minutes / 60, 0), days: new Set(list.map(x => x.iso)).size };
       };
-      const T = tot(econ);
-      const P = R.prev ? tot(econAll.filter(x => inR(x, R.prev[0], R.prev[1]))) : null;
+      const exR = exIn(R.s, R.e);
+      const T = tot(econ, exR);
+      const P = R.prev ? tot(econAll.filter(x => inR(x, R.prev[0], R.prev[1])), exIn(R.prev[0], R.prev[1])) : null;
       const chips = [['month', 'This month'], ['last', new Date(lastMs + 'T12:00:00').toLocaleDateString('en-US', { month: 'short' })], ['90', '90 days'], ['year', String(yr)], ['all', 'All']];
       const chipHtml = `<div class="pay-period">${chips.map(([id, l]) => `<button type="button" onclick="state.bizPeriod='${id}'; render(false);" class="pay-chip ${period === id ? 'is-on' : ''}">${esc(l)}</button>`).join('')}</div>`;
       const head = `
         <h1 class="pg-h1 text-2xl font-extrabold tracking-tight">${pageIconTile('business')}<span>Business</span></h1>
-        <p class="text-sm font-semibold text-[var(--text-muted)] mt-1">What you really keep: money collected minus facility fees</p>
+        <p class="text-sm font-semibold text-[var(--text-muted)] mt-1">What you really keep: money collected minus facility fees and expenses</p>
         ${chipHtml}`;
-      if (!T.sessions) {
-        return `${head}<div class="pay-empty"><div class="pay-empty-ic">${uiIcon('dollar', 'w-5 h-5')}</div><div class="text-[15px] font-extrabold">No past sessions in this period</div><p>Numbers show up once sessions have happened and been marked paid.</p></div>`;
+      if (!T.sessions && !exR.length) {
+        return `${head}<div class="pay-empty"><div class="pay-empty-ic">${uiIcon('dollar', 'w-5 h-5')}</div><div class="text-[15px] font-extrabold">No past sessions in this period</div><p>Numbers show up once sessions have happened and been marked paid.</p><div class="flex gap-2 justify-center mt-3"><button type="button" onclick="openExpenseSheet(null,'expense')" class="bz-btn">Add expense</button></div></div>`;
       }
       const deltaPct = P && P.net ? Math.round((T.net - P.net) / Math.abs(P.net) * 100) : null;
       const margin = T.collected ? Math.round(T.net / T.collected * 100) : 0;
@@ -14447,11 +14641,14 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const mList = econ.filter(x => x.margin !== null);
       const avgMargin = mList.length ? Math.round(mList.reduce((n, x) => n + x.margin, 0) / mList.length) : null;
       const worst = mList.length ? mList.reduce((m, x) => (x.margin < m.margin ? x : m), mList[0]) : null;
-      // ---- trend buckets ----
+      const billed = T.collected + T.owed;
+      const collectRate = billed ? Math.round(T.collected / billed * 100) : null;
+      // ---- trend buckets (session profit minus expenses, by date) ----
       const weekStart = (iso) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toLocaleDateString('en-CA'); };
       const keyOf = (iso) => R.gran === 'day' ? iso : R.gran === 'week' ? weekStart(iso) : iso.slice(0, 7);
       const bmap = new Map();
       econ.forEach(x => { const k = keyOf(x.iso); bmap.set(k, (bmap.get(k) || 0) + x.net); });
+      exR.forEach(e => { const k = keyOf(e.dateIso); bmap.set(k, (bmap.get(k) || 0) - expenseAmount(e)); });
       const keys = [...bmap.keys()].sort();
       const nextKey = (k) => R.gran === 'month' ? (() => { const d = new Date(k + '-01T12:00:00'); d.setMonth(d.getMonth() + 1); return d.toLocaleDateString('en-CA').slice(0, 7); })() : addDays(k, R.gran === 'week' ? 7 : 1);
       const series = [];
@@ -14472,23 +14669,122 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           </svg>
           <div class="bz-axis"><span>${esc(sl(series[0][0]))}</span><span>${esc(sl(series[series.length - 1][0]))}</span></div>
         </section>` : '';
+      // ---- tax set-aside (always calendar year to date) ----
+      const ytdS = yr + '-01-01';
+      const Y = tot(econAll.filter(x => inR(x, ytdS, today)), exIn(ytdS, today));
+      const fin = state.cal.finance;
+      const taxPct = Number(fin.taxPct) || 0, taxPaid = Number(fin.taxPaid) || 0;
+      const setAside = Math.max(0, Y.net) * taxPct / 100;
+      const stillHold = Math.max(0, setAside - taxPaid);
+      const due = nextEstimatedTaxDue(today);
+      const dueLabel = new Date(due.iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      const taxCard = `
+        <section class="bz-card">
+          <div class="bz-h">Taxes · ${yr} so far</div>
+          <div class="sp-grid">
+            <div><b>${money(Y.net)}</b><span>Net profit so far</span></div>
+            <div><b>${money(Math.round(setAside * 100) / 100)}</b><span>Set aside (${num(taxPct)}%)</span></div>
+            <div><b>${money(taxPaid)}</b><span>Paid to IRS so far</span></div>
+            <div><b>${money(Math.round(stillHold * 100) / 100)}</b><span>Still to hold back</span></div>
+          </div>
+          <div class="bz-tax-due"><div><b>Next estimated payment · ${esc(due.label)}</b><span>${esc(dueLabel)} · ${due.days === 0 ? 'due today' : due.days === 1 ? 'tomorrow' : 'in ' + due.days + ' days'}</span></div><button type="button" onclick="openTaxSheet()" class="bz-btn is-ghost">Edit</button></div>
+          <p class="bz-muted mt-2">A planning estimate, not tax advice. IRS estimated payments for 2026 are due Apr 15, Jun 15, Sep 15 and Jan 15; weekend dates move to Monday. Ask your tax preparer for the right percentage.</p>
+        </section>`;
+      // ---- expenses ----
+      const catMap = new Map();
+      exR.forEach(e => { const k = e.kind === 'mileage' ? 'Mileage' : (e.category || 'Other'); catMap.set(k, (catMap.get(k) || 0) + expenseAmount(e)); });
+      const cats = [...catMap.entries()].sort((a, b) => b[1] - a[1]);
+      const cMax = Math.max(1, ...cats.map(c => c[1]));
+      const catHtml = cats.map(([k, v]) => `<div class="bz-bar-row"><div class="bz-bar-top"><b>${esc(k)}</b><span>${money(v)}</span></div><div class="bz-track"><i style="width:${Math.round(v / cMax * 100)}%"></i></div></div>`).join('');
+      const recent = exR.slice().sort((a, b) => b.dateIso.localeCompare(a.dateIso) || String(b.id).localeCompare(String(a.id))).slice(0, 4);
+      const recentHtml = recent.map(e => `<button type="button" onclick="openExpenseSheet('${e.id}')" class="bz-row w-full text-left cursor-pointer"><div><b>${esc(e.kind === 'mileage' ? e.miles + ' miles' : e.category)}</b><span>${esc(payDateLabel(e.dateIso))}${e.note ? ' · ' + esc(e.note) : ''}</span></div><div class="bz-r"><strong>${money(expenseAmount(e))}</strong></div></button>`).join('');
+      const exCard = `
+        <section class="bz-card">
+          <div class="bz-h">Expenses & mileage · ${money(T.exp)}</div>
+          ${catHtml || '<p class="bz-muted">No expenses logged in this period. Add equipment, insurance, software, processing fees and miles so profit is accurate.</p>'}
+          ${recentHtml ? `<div class="mt-2">${recentHtml}</div>` : ''}
+          <div class="flex gap-2 mt-3 flex-wrap">
+            <button type="button" onclick="openExpenseSheet(null,'expense')" class="bz-btn">+ Add expense</button>
+            <button type="button" onclick="openExpenseSheet(null,'mileage')" class="bz-btn is-ghost">Log miles</button>
+            ${exR.length ? `<button type="button" onclick="openExpenseList()" class="bz-btn is-ghost">See all</button>` : ''}
+          </div>
+        </section>`;
+      // ---- cancellations & no-shows ----
+      const flagged = econ.filter(x => x.flag);
+      const nsN = flagged.filter(x => x.flag === 'No-Show').length, lcN = flagged.filter(x => x.flag === 'Late Cancel').length;
+      const wasted = flagged.reduce((n, x) => n + x.facility, 0), lost = flagged.reduce((n, x) => n + x.owed, 0);
+      const flagRate = T.sessions ? Math.round(flagged.length / T.sessions * 100) : 0;
+      const flagCard = `
+        <section class="bz-card">
+          <div class="bz-h">No-shows & late cancels</div>
+          ${flagged.length ? `<div class="sp-grid">
+            <div><b>${flagged.length}</b><span>${nsN} no-show · ${lcN} late cancel</span></div>
+            <div><b>${flagRate}%</b><span>Of past sessions</span></div>
+            <div><b>${money(-Math.round(wasted * 100) / 100)}</b><span>Facility paid, empty slot</span></div>
+            <div><b>${money(Math.round(lost * 100) / 100)}</b><span>Unpaid / lost income</span></div>
+          </div>` : '<p class="bz-muted">No no-shows or late cancels in this period.</p>'}
+        </section>`;
+      // ---- utilization & break-even ----
+      const av = state.cal.availability || {}, wb = av.weeklyBlocks || {}, ov = av.dateOverrides || {}, avDays = av.days || [];
+      const blockHrs = (blocks) => (blocks || []).reduce((n, x) => { const [sh, sm] = String(x.start || '0:0').split(':').map(Number), [eh, em] = String(x.end || '0:0').split(':').map(Number); return n + Math.max(0, (eh * 60 + em) - (sh * 60 + sm)) / 60; }, 0);
+      const firstIso = econAll.length ? econAll[econAll.length - 1].iso : today;
+      const uS = period === 'all' ? firstIso : R.s, uE = R.e > today ? today : R.e;
+      let availH = 0;
+      for (let d = uS, g = 0; d <= uE && g < 1500; d = addDays(d, 1), g++) {
+        const o = ov[d];
+        if (o) { if (!o.off) availH += blockHrs(o.blocks); continue; }
+        if (avDays.includes(new Date(d + 'T12:00:00').getDay())) availH += blockHrs(wb[new Date(d + 'T12:00:00').getDay()]);
+      }
+      const util = availH ? Math.min(999, Math.round(T.hours / availH * 100)) : null;
+      const avgNetSess = T.sessions ? T.sessNet / T.sessions : 0;
+      const needSessions = (T.exp > 0 && avgNetSess > 0) ? Math.ceil(T.exp / avgNetSess) : null;
+      const utilCard = `
+        <section class="bz-card">
+          <div class="bz-h">Utilization & break-even</div>
+          <div class="sp-grid">
+            <div><b>${util !== null ? util + '%' : '–'}</b><span>Of open hours coached</span></div>
+            <div><b>${availH ? money(T.collected / availH) : '–'}</b><span>Income per open hour</span></div>
+            <div><b>${needSessions !== null ? needSessions : '–'}</b><span>Sessions to cover expenses</span></div>
+            <div><b>${T.sessions}</b><span>Sessions done</span></div>
+          </div>
+          <p class="bz-muted mt-2">${availH ? `${num(Math.round(T.hours * 100) / 100)} hr coached of ${num(Math.round(availH * 100) / 100)} hr open, using your current weekly hours. ` : 'Set weekly hours in Schedule to see utilization. '}${needSessions !== null ? `Expenses of ${money(T.exp)} are covered after about ${needSessions} average sessions.` : ''}</p>
+        </section>`;
+      // ---- next 30 days (booked) ----
+      const in30 = addDays(today, 30);
+      const upBy = new Map();
+      ledger.filter(r => r.state === 'upcoming' && r.sessionId && r.iso >= today && r.iso <= in30).forEach(r => { if (!upBy.has(r.sessionId)) upBy.set(r.sessionId, []); upBy.get(r.sessionId).push(r); });
+      let upBilled = 0, upFac = 0;
+      upBy.forEach((rows, sid) => { const sess = (state.sessions || []).find(x => x.id === sid); if (!sess || sess.status === 'Canceled') return; upBilled += rows.reduce((n, r) => n + Number(r.amount || 0), 0); upFac += sessionFacilityInfo(sess).cost; });
+      const nextCard = upBy.size ? `
+        <section class="bz-card">
+          <div class="bz-h">Next 30 days · already booked</div>
+          <div class="sp-grid">
+            <div><b>${upBy.size}</b><span>Sessions booked</span></div>
+            <div><b>${money(upBilled)}</b><span>Expected income</span></div>
+            <div><b>${money(-Math.round(upFac * 100) / 100)}</b><span>Facility fees</span></div>
+            <div><b>${money(Math.round((upBilled - upFac) * 100) / 100)}</b><span>Expected after facility</span></div>
+          </div>
+        </section>` : '';
       // ---- by lesson ----
       const lessonMap = new Map();
       econ.forEach(x => { const k = x.title || 'Session'; const o = lessonMap.get(k) || { t: k, n: 0, c: 0, f: 0, m: 0 }; o.n++; o.c += x.collected; o.f += x.facility; o.m += x.minutes; lessonMap.set(k, o); });
       const lessons = [...lessonMap.values()].map(o => ({ ...o, net: o.c - o.f, hr: o.m ? (o.c - o.f) / (o.m / 60) : 0, mg: o.c ? Math.round((o.c - o.f) / o.c * 100) : null })).sort((a, b) => b.net - a.net);
-      const lessonHtml = lessons.slice(0, 6).map(o => `<div class="bz-row"><div><b>${esc(o.t)}</b><span>${o.n} ${o.n === 1 ? 'session' : 'sessions'} · ${money(o.c)} in − ${money(o.f)} facility</span></div><div class="bz-r"><strong class="${o.net < 0 ? 'is-neg' : ''}">${money(o.net)}</strong><span>${o.mg !== null ? o.mg + '% margin · ' : ''}${money(o.hr)}/hr</span></div></div>`).join('');
+      const lessonHtml = lessons.slice(0, 6).map(o => `<div class="bz-row"><div><b>${esc(o.t)}</b><span>${o.n} ${o.n === 1 ? 'session' : 'sessions'} · ${money(o.c)} in − ${money(o.f)} facility</span></div><div class="bz-r"><strong class="${o.net < 0 ? 'is-neg' : ''}">${money(o.net)}</strong><span>${o.mg !== null ? pctS(o.mg) + ' margin · ' : ''}${money(o.hr)}/hr</span></div></div>`).join('');
       // ---- weekday ----
       const wd = [0, 1, 2, 3, 4, 5, 6].map(() => ({ net: 0, n: 0 }));
       econ.forEach(x => { const g = new Date(x.iso + 'T12:00:00').getDay(); wd[g].net += x.net; wd[g].n++; });
       const wdOrder = [1, 2, 3, 4, 5, 6, 0], wdName = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
       const wdMax = Math.max(1, ...wd.map(x => Math.abs(x.net))), wdBest = wdOrder.reduce((m, i) => (wd[i].net > wd[m].net ? i : m), wdOrder[0]);
       const wdHtml = wdOrder.map(i => `<div class="bz-wd ${i === wdBest && wd[i].n ? 'is-best' : ''}"><div class="bz-wd-bar"><i class="${wd[i].net < 0 ? 'is-neg' : ''}" style="height:${Math.max(wd[i].n ? 6 : 0, Math.round(Math.abs(wd[i].net) / wdMax * 100))}%"></i></div><b>${wdName[i]}</b><span>${wd[i].n ? money(wd[i].net) : '–'}</span></div>`).join('');
-      // ---- athletes (money collected in the period) ----
+      // ---- athletes (money collected in the period) + concentration ----
       const sIds = new Set(econ.map(x => x.sessionId));
       const aMap = new Map();
       ledger.filter(r => r.paid && sIds.has(r.sessionId)).forEach(r => { const k = r.athleteId || r.name; const o = aMap.get(k) || { name: r.name, amt: 0, n: 0 }; o.amt += Number(r.amount || 0); o.n++; aMap.set(k, o); });
-      const aths = [...aMap.values()].sort((a, b) => b.amt - a.amt).slice(0, 5);
+      const aAll = [...aMap.values()].sort((a, b) => b.amt - a.amt);
+      const aths = aAll.slice(0, 5);
       const aMax = Math.max(1, ...aths.map(a => a.amt));
+      const top5 = aths.reduce((n, a) => n + a.amt, 0);
+      const concentration = T.collected && aAll.length > 5 ? Math.round(top5 / T.collected * 100) : null;
       const athHtml = aths.map(a => `<div class="bz-bar-row"><div class="bz-bar-top"><b>${esc(a.name)}</b><span>${money(a.amt)} · ${a.n} ${a.n === 1 ? 'session' : 'sessions'}</span></div><div class="bz-track"><i style="width:${Math.round(a.amt / aMax * 100)}%"></i></div></div>`).join('');
       // ---- cash vs card ----
       const kind = (m) => /card|clover/i.test(m || '') ? 'Card' : /cash/i.test(m || '') ? 'Cash' : 'Other';
@@ -14505,29 +14801,40 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         <section class="bz-hero">
           <div class="bz-hero-lab">Net profit · ${esc(R.label)}</div>
           <div class="bz-hero-num ${T.net < 0 ? 'is-neg' : ''}">${money(T.net)}</div>
-          <div class="bz-hero-sub">${deltaPct !== null ? `<em class="${deltaPct >= 0 ? 'is-up' : 'is-down'}">${deltaPct >= 0 ? '▲' : '▼'} ${Math.abs(deltaPct)}%</em> vs ${esc(R.prevLabel)} (${money(P.net)})` : `${T.days} ${T.days === 1 ? 'day' : 'days'} worked`}</div>
+          <div class="bz-hero-sub">${deltaPct !== null ? `<em class="${deltaPct >= 0 ? 'is-up' : 'is-down'}">${deltaPct >= 0 ? '▲' : '▼'} ${Math.abs(deltaPct)}%</em> vs ${esc(R.prevLabel)} (${money(P.net)})` : `${T.days} ${T.days === 1 ? 'day' : 'days'} worked`} · after facility fees &amp; expenses</div>
           <div class="bz-kpis">
             <div><b>${money(T.collected)}</b><span>Brought in</span></div>
             <div><b>${money(-T.facility)}</b><span>Facility fees</span></div>
-            <div><b>${margin}%</b><span>Margin kept</span></div>
+            <div><b>${money(-T.exp)}</b><span>Expenses &amp; mileage</span></div>
+            <div><b>${pctS(margin)}</b><span>Margin kept</span></div>
             <div><b>${money(perHr)}</b><span>Net per hour</span></div>
             <div><b>${T.sessions}</b><span>${T.sessions === 1 ? 'Session' : 'Sessions'}</span></div>
             <div><b>${num(Math.round(T.hours * 100) / 100)}</b><span>Hours coached</span></div>
-            <div><b>${money(T.net / T.sessions)}</b><span>Avg net / session</span></div>
-            <div><b>${money(T.net / Math.max(T.days, 1))}</b><span>Avg net / day</span></div>
-            <div><b>${avgMargin !== null ? avgMargin + '%' : '–'}</b><span>Avg margin / session</span></div>
-            <div><b>${worst ? worst.margin + '%' : '–'}</b><span>Lowest session margin</span></div>
+            <div><b>${collectRate !== null ? collectRate + '%' : '–'}</b><span>Collected of billed</span></div>
+            <div><b>${T.sessions ? money(T.sessNet / T.sessions) : '–'}</b><span>Avg / session*</span></div>
+            <div><b>${T.days ? money(T.sessNet / T.days) : '–'}</b><span>Avg / day*</span></div>
+            <div><b>${avgMargin !== null ? pctS(avgMargin) : '–'}</b><span>Avg margin / session*</span></div>
+            <div><b>${worst ? pctS(worst.margin) : '–'}</b><span>Lowest session margin*</span></div>
           </div>
+          <p class="bz-hero-foot">* after facility fees, before expenses</p>
           ${T.owed ? `<button type="button" onclick="state.payView='due'; setTab('payments')" class="bz-owed">${money(T.owed)} still owed for these sessions <span>See who owes ›</span></button>` : ''}
         </section>
         ${trend}
+        ${taxCard}
+        ${exCard}
+        ${flagCard}
+        ${utilCard}
+        ${nextCard}
         <section class="bz-card"><div class="bz-h">Best days of the week</div><div class="bz-wds">${wdHtml}</div></section>
-        <section class="bz-card"><div class="bz-h">Profit by lesson</div>${lessonHtml}</section>
-        ${athHtml ? `<section class="bz-card"><div class="bz-h">Top athletes by money paid</div>${athHtml}</section>` : ''}
+        <section class="bz-card"><div class="bz-h">Profit by lesson</div>${lessonHtml || '<p class="bz-muted">No sessions in this period.</p>'}</section>
+        ${athHtml ? `<section class="bz-card"><div class="bz-h">Top athletes by money paid</div>${athHtml}${concentration !== null ? `<p class="bz-muted mt-2">Your top 5 athletes are ${concentration}% of money collected.</p>` : ''}</section>` : ''}
         <section class="bz-card"><div class="bz-h">Cash vs card</div>${splitHtml}</section>
-        <section class="bz-card"><div class="bz-h">Facility fees by location</div>${locHtml}</section>
-        <p class="sp-note">Net profit = money actually collected minus facility fees (session length × the location's hourly fee). Card processing fees, travel and equipment aren't included.</p>
-        <button type="button" onclick="state.payView='profit'; state.payPeriod='month'; setTab('payments')" class="pay-btn is-ghost w-full mt-3" style="height:46px">See profit day by day</button>`;
+        <section class="bz-card"><div class="bz-h">Facility fees by location</div>${locHtml || '<p class="bz-muted">No sessions in this period.</p>'}</section>
+        <p class="sp-note">Net profit = money actually collected minus facility fees (session length × the location's hourly fee) minus the expenses and mileage you log. Card processing fees count only if you log them. Cash and card income are both taxable.</p>
+        <div class="flex gap-2 mt-3 flex-wrap">
+          <button type="button" onclick="state.payView='profit'; state.payPeriod='month'; setTab('payments')" class="bz-btn is-ghost flex-1">Profit day by day</button>
+          <button type="button" onclick="exportBusinessCsv()" class="bz-btn is-ghost flex-1">Export for tax preparer</button>
+        </div>`;
     }
 
     function renderCoachPayments() {
@@ -16142,28 +16449,29 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.75.2';
+    const APP_VERSION = 'v3.76.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-01T20:10:00-05:00';
+    const APP_UPDATED_AT = '2026-12-01T21:30:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.75.2", "date": "2026-12-01", "title": "Business opens on All time", "items": ["The Business page now opens on the All time view by default"] },
-      { "version": "v3.75.2", "date": "2026-12-01", "title": "Margin per session", "items": ["Every session shows its margin (share of the money kept after the facility fee)", "Business page: average and lowest session margin, plus margin for each lesson type"] },
-      { "version": "v3.75.2", "date": "2026-12-01", "title": "Business dashboard", "items": ["New Business page: net profit after facility fees with change vs the previous period", "Trend chart, best days of the week, profit by lesson, top athletes, cash vs card and facility fees by location", "Pick This month, last month, 90 days, the year or all time"] },
-      { "version": "v3.75.2", "date": "2026-12-01", "title": "Profit per session", "items": ["Payments → Profit: for each past session, what was brought in, the facility fee (session length × the location hourly fee) and what Gina keeps", "Totals for the period: kept after facility fees, average per session, per hour and still owed"] },
-      { "version": "v3.75.2", "date": "2026-12-01", "title": "Facility fee per hour", "items": ["Each facility location now has a fee per hour (Gina pays $40/hr by default)", "Shown on each location in Settings; edit it in Edit Facility Location"] },
-      { "version": "v3.75.2", "date": "2026-12-01", "title": "Tab icon fade", "items": ["Selected tab icon smoothly fades from outline to filled (instant with reduced motion)"] },
-      { "version": "v3.75.2", "date": "2026-12-01", "title": "Hairline icons", "items": ["New thin Hairline icon set (MIT) across buttons, rows and headers", "Selected tabs in the menu and bottom dock show the filled icon"] },
-      { "version": "v3.75.2", "date": "2026-12-01", "title": "Animated avatar", "items": ["Header avatar is alive: it breathes and moves, and tapping it plays a random reaction (wave, thumbs up, victory hand and more)", "Tap the small pencil on the avatar to edit it", "Lists keep still pictures to save battery"] },
-      { "version": "v3.75.2", "date": "2026-12-01", "title": "Avatar background matches container", "items": ["Avatar pictures and the avatar editor no longer have their own background; they sit on whatever card or row they are in"] },
-      { "version": "v3.75.2", "date": "2026-12-01", "title": "Full-head avatar", "items": ["Avatar pictures show the whole head", "Header avatar has no background plate, so it blends into the header"] },
-      { "version": "v3.75.2", "date": "2026-12-01", "title": "Smaller profile avatar", "items": ["Profile header avatar is a little smaller"] },
-      { "version": "v3.75.2", "date": "2026-12-01", "title": "Avatars as profile pictures", "items": ["Avatar is bigger: the head fills the profile tile", "Avatar shows as the athlete picture across the app: roster, payments, search, sibling switcher, header", "Liquid glass avatar background", "Athletes without an avatar still show initials"] },
-      { "version": "v3.75.2", "date": "2026-12-01", "title": "Dashed phone numbers", "items": ["Phone fields format as you type (412-555-1234) and save that way", "Phone numbers show with dashes everywhere: profiles, roster, contacts, receipts, reminders; older saved numbers display dashed too"] },
-      { "version": "v3.75.2", "date": "2026-12-01", "title": "Default avatar look", "items": ["New avatars start as a fair-skinned girl with a long brown ponytail (still fully editable)"] },
-      { "version": "v3.75.2", "date": "2026-12-01", "title": "White avatar background", "items": ["Avatar tiles and the avatar editor now use a white background"] },
-      { "version": "v3.75.2", "date": "2026-12-01", "title": "Avatar hair first", "items": ["Avatar editor now opens on Hairstyle (143 styles) so hair is easy to find; Skin, Eyes, Brows, Facial hair, Eyewear and Headwear follow"] },
-      { "version": "v3.75.2", "date": "2026-12-01", "title": "3D athlete avatars", "items": ["Each athlete can have a customizable 3D avatar (Clayfaces) on their profile and Training home", "Tap the avatar to build or edit it: skin, hair, face, accessories", "Gina and the athlete can both edit it; it syncs with the rest of the profile"] },
-      { "version": "v3.75.2", "date": "2026-12-01", "title": "Reminder preview", "items": ["Editing the default reminder shows a live text-message preview with sample data"] },
+      { "version": "v3.76.0", "date": "2026-12-01", "title": "Taxes, expenses and utilization", "items": ["Business: tax set-aside (your percentage of net profit), amount paid so far and the next IRS estimated-payment date", "Expense and mileage log (IRS 2026 mileage rates built in); net profit now subtracts them", "No-show and late-cancel cost, utilization of open hours, expenses break-even and next 30 days booked", "Collection rate and top-5 athlete concentration; Export for tax preparer (CSV)"] },
+      { "version": "v3.76.0", "date": "2026-12-01", "title": "Business opens on All time", "items": ["The Business page now opens on the All time view by default"] },
+      { "version": "v3.76.0", "date": "2026-12-01", "title": "Margin per session", "items": ["Every session shows its margin (share of the money kept after the facility fee)", "Business page: average and lowest session margin, plus margin for each lesson type"] },
+      { "version": "v3.76.0", "date": "2026-12-01", "title": "Business dashboard", "items": ["New Business page: net profit after facility fees with change vs the previous period", "Trend chart, best days of the week, profit by lesson, top athletes, cash vs card and facility fees by location", "Pick This month, last month, 90 days, the year or all time"] },
+      { "version": "v3.76.0", "date": "2026-12-01", "title": "Profit per session", "items": ["Payments → Profit: for each past session, what was brought in, the facility fee (session length × the location hourly fee) and what Gina keeps", "Totals for the period: kept after facility fees, average per session, per hour and still owed"] },
+      { "version": "v3.76.0", "date": "2026-12-01", "title": "Facility fee per hour", "items": ["Each facility location now has a fee per hour (Gina pays $40/hr by default)", "Shown on each location in Settings; edit it in Edit Facility Location"] },
+      { "version": "v3.76.0", "date": "2026-12-01", "title": "Tab icon fade", "items": ["Selected tab icon smoothly fades from outline to filled (instant with reduced motion)"] },
+      { "version": "v3.76.0", "date": "2026-12-01", "title": "Hairline icons", "items": ["New thin Hairline icon set (MIT) across buttons, rows and headers", "Selected tabs in the menu and bottom dock show the filled icon"] },
+      { "version": "v3.76.0", "date": "2026-12-01", "title": "Animated avatar", "items": ["Header avatar is alive: it breathes and moves, and tapping it plays a random reaction (wave, thumbs up, victory hand and more)", "Tap the small pencil on the avatar to edit it", "Lists keep still pictures to save battery"] },
+      { "version": "v3.76.0", "date": "2026-12-01", "title": "Avatar background matches container", "items": ["Avatar pictures and the avatar editor no longer have their own background; they sit on whatever card or row they are in"] },
+      { "version": "v3.76.0", "date": "2026-12-01", "title": "Full-head avatar", "items": ["Avatar pictures show the whole head", "Header avatar has no background plate, so it blends into the header"] },
+      { "version": "v3.76.0", "date": "2026-12-01", "title": "Smaller profile avatar", "items": ["Profile header avatar is a little smaller"] },
+      { "version": "v3.76.0", "date": "2026-12-01", "title": "Avatars as profile pictures", "items": ["Avatar is bigger: the head fills the profile tile", "Avatar shows as the athlete picture across the app: roster, payments, search, sibling switcher, header", "Liquid glass avatar background", "Athletes without an avatar still show initials"] },
+      { "version": "v3.76.0", "date": "2026-12-01", "title": "Dashed phone numbers", "items": ["Phone fields format as you type (412-555-1234) and save that way", "Phone numbers show with dashes everywhere: profiles, roster, contacts, receipts, reminders; older saved numbers display dashed too"] },
+      { "version": "v3.76.0", "date": "2026-12-01", "title": "Default avatar look", "items": ["New avatars start as a fair-skinned girl with a long brown ponytail (still fully editable)"] },
+      { "version": "v3.76.0", "date": "2026-12-01", "title": "White avatar background", "items": ["Avatar tiles and the avatar editor now use a white background"] },
+      { "version": "v3.76.0", "date": "2026-12-01", "title": "Avatar hair first", "items": ["Avatar editor now opens on Hairstyle (143 styles) so hair is easy to find; Skin, Eyes, Brows, Facial hair, Eyewear and Headwear follow"] },
+      { "version": "v3.76.0", "date": "2026-12-01", "title": "3D athlete avatars", "items": ["Each athlete can have a customizable 3D avatar (Clayfaces) on their profile and Training home", "Tap the avatar to build or edit it: skin, hair, face, accessories", "Gina and the athlete can both edit it; it syncs with the rest of the profile"] },
+      { "version": "v3.76.0", "date": "2026-12-01", "title": "Reminder preview", "items": ["Editing the default reminder shows a live text-message preview with sample data"] },
       { "version": "v3.68.2", "date": "2026-12-01", "title": "Send reminder", "items": ["“Send reminder” opens an editable message with Text, Share, Email and Copy", "Shows both totals — cash and card (card includes the card fee) — per session and overall", "“Use default message” restores the original text; edit the default in Settings → Payment reminder message"] },
       { "version": "v3.68.1", "date": "2026-12-01", "title": "Dark mode fixes", "items": ["Payments cards, rows, filters, Mark paid sheet and receipt buttons now use dark backgrounds in dark mode (were light with light text)", "Also fixes the same issue on tags, groups and other sheets"] },
       { "version": "v3.68.0", "date": "2026-12-01", "title": "Payments, upgraded", "items": ["Insight cards: outstanding with aging (this week / 8–30 / 30+ days), collected this month vs last with a 6-month chart, coming up next 7 days and cash vs card split", "Who owes: “X days overdue” badges, sort by Most owed or Oldest, one-tap Text reminder to the parent, Mark all paid shows the total", "Paid / All / History filter by This month, last month or All time", "Receipt button on every paid payment"] },
@@ -16474,7 +16782,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Business page opens on All time';
+    const APP_RELEASE_NOTES = 'Taxes, expenses, mileage, no-shows, utilization';
 
     function reloadLatestAppVersion() {
       try {
@@ -16901,7 +17209,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const BACKUP_ROW_ID = 'backup_athletes';
     const LOCAL_STATE_KEY = 'gfuchs_elite_state_v2';
     const CLIENT_SESSION_ID = 'dev-' + Math.random().toString(36).slice(2, 10);
-    const SYNC_COLLECTIONS = ['athletes', 'sessions', 'sessionRecaps', 'videos', 'payments', 'threads', 'waitlist', 'locations', 'eventTypes'];
+    const SYNC_COLLECTIONS = ['athletes', 'sessions', 'sessionRecaps', 'videos', 'payments', 'threads', 'waitlist', 'locations', 'expenses', 'eventTypes'];
 
     let _sbClient = null;
     let _sbPushTimer = null;
@@ -16998,6 +17306,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           bookedSlots: state.cal.bookedSlots,
           availability: state.cal.availability,
           locations: state.cal.locations,
+          expenses: state.cal.expenses,
+          finance: state.cal.finance,
           clover: state.cal.clover,
           calendarSync: state.cal.calendarSync,
           homeSectionOrder: getHomeSectionOrder(),
@@ -17063,6 +17373,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         if (Array.isArray(data.cal.bookedSlots)) state.cal.bookedSlots = data.cal.bookedSlots;
         if (data.cal.availability) state.cal.availability = data.cal.availability;
         if (Array.isArray(data.cal.locations)) state.cal.locations = data.cal.locations;
+        if (Array.isArray(data.cal.expenses)) state.cal.expenses = data.cal.expenses;
+        if (data.cal.finance) state.cal.finance = { ...state.cal.finance, ...data.cal.finance };
         if (data.cal.clover) state.cal.clover = { ...state.cal.clover, ...data.cal.clover };
         if (data.cal.calendarSync) state.cal.calendarSync = { ...state.cal.calendarSync, ...data.cal.calendarSync };
         if (Array.isArray(data.cal.homeSectionOrder) && data.cal.homeSectionOrder.length) state.cal.homeSectionOrder = data.cal.homeSectionOrder;
@@ -17165,6 +17477,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         state.cal.bookedSlots = Array.from(new Set([...(cloudData.cal.bookedSlots || []), ...(state.cal.bookedSlots || [])]));
         if (Array.isArray(cloudData.cal.locations)) {
           state.cal.locations = mergeArraysById(state.cal.locations, cloudData.cal.locations, state.deletedIds.locations, preferCloud);
+        }
+        if (Array.isArray(cloudData.cal.expenses)) {
+          state.cal.expenses = mergeArraysById(state.cal.expenses || [], cloudData.cal.expenses, state.deletedIds.expenses, preferCloud);
+        }
+        if (cloudData.cal.finance && (Number(cloudData.cal.finance._modifiedAt) || 0) > (Number(state.cal.finance && state.cal.finance._modifiedAt) || 0)) {
+          state.cal.finance = { ...(state.cal.finance || {}), ...cloudData.cal.finance };
         }
         if (Array.isArray(cloudData.cal.eventTypes) && cloudData.cal.eventTypes.length) {
           state.cal.eventTypes = mergeArraysById(state.cal.eventTypes, cloudData.cal.eventTypes, state.deletedIds.eventTypes, preferCloud);
