@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.66.11' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.66.12' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -9166,7 +9166,6 @@
             <div class="ap-chips">${seen.map(([v, l]) => chip('radio', 'rfSeen', v, l, (r.lastSeen || 'any') === v)).join('')}</div>
           </div>
           <div class="rc-group">
-            ${sw('rfDraft', 'Has draft notes', 'Unpublished notes waiting', r.hasDraft)}
             ${sw('rfUnpaid', 'Balance due', 'Unpaid sessions', r.unpaid)}
             ${sw('rfWaiver', 'Missing waiver', 'Waiver not signed yet', r.noWaiver)}
           </div>
@@ -9451,7 +9450,7 @@
             if (isArchived) return false;
             if (f === 'today' && !(todayIds.has(a.id) || todayNames.has(a.name))) return false;
             if (f === 'waiver' && a.waiverSigned) return false;
-            if (f === 'drafts' && !draftIds.has(a.id)) return false;
+            if (f === 'drafts') { state.rosterFilter = 'all'; }
             if (String(f).startsWith('tag:')) { const k = decodeURIComponent(String(f).slice(4)).toLowerCase(); if (!athleteTags(a).some(t => t.toLowerCase() === k)) return false; }
             if (['10U', '12U', '14U', '16U', '18U'].includes(f) && a.ageGroup !== f) return false;
           }
@@ -9578,7 +9577,6 @@
                             <div class="flex items-center gap-1.5 flex-wrap">
                               <span class="font-extrabold text-sm truncate">${a.name}</span>
                               ${isArchived ? `<span class="px-1.5 py-0.5 rounded surface-soft text-[var(--text-muted)] text-[11px] font-extrabold shrink-0">ARCHIVED</span>` : ''}
-                              ${hasDraft ? `<span class="px-1.5 py-0.5 rounded bg-[#D5FF5F] text-[#010101] text-[11px] font-extrabold shrink-0">DRAFT</span>` : ''}
                               ${unpaid.total > 0 && !isArchived ? `<span class="px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-800 dark:text-amber-300 text-[11px] font-extrabold shrink-0">$${unpaid.total} due</span>` : ''}
                             </div>
                             ${athleteTags(a).length ? `<div class="rs-tags">${athleteTags(a).map(t => `<span>#${escTag(t)}</span>`).join('')}</div>` : ''}
@@ -10577,12 +10575,10 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       if (state.rosterView !== 'detail') {
         const activeCount = state.athletes.filter(a => !a.archived).length;
         const archivedCount = state.athletes.filter(a => a.archived).length;
-        const draftCount = new Set(state.sessionRecaps.filter(r => r.isDraft).map(r => r.athleteId)).size;
         const todayCount = countRosterFilter('today');
         const filters = [
           { id: 'all', label: `Active (${activeCount})` },
           { id: 'today', label: `Today (${todayCount})` },
-          ...(draftCount ? [{ id: 'drafts', label: `Drafts (${draftCount})` }] : []),
           ...getRosterSavedFilters().map(sf => ({ id: sf.id, label: `${escRosterFilterName(sf.name)} (${countRosterFilter(sf.id)})`, saved: true })),
           ...getAllAthleteTags().filter(t => tagCount(t)).map(t => ({ id: 'tag:' + encodeURIComponent(t), label: `# ${escTag(t)} (${tagCount(t)})`, isTag: true })),
           { id: 'archived', label: `Archived (${archivedCount})` }
@@ -15054,10 +15050,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
     }
 
-    const APP_VERSION = 'v3.66.11';
+    const APP_VERSION = 'v3.66.12';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-11-30T23:45:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.66.12", "date": "2026-11-30", "title": "Simpler Athletes list", "items": ["Removed the DRAFT badge and Drafts filter from Athletes — session note status lives with the notes"] },
       { "version": "v3.66.11", "date": "2026-11-30", "title": "Consistent unpaid pills", "items": ["Unpaid sessions all use the $ icon and show the amount: “$60 due”, group “$180 due · 1/4 paid”", "Paid stays a green check"] },
       { "version": "v3.66.10", "date": "2026-11-30", "title": "Cleaner dollar icon", "items": ["The $ icon is now a balanced coin-style icon everywhere (payment pills, Payments, Book)"] },
       { "version": "v3.66.9", "date": "2026-11-30", "title": "Videos play from Cloudflare", "items": ["Old video links that still pointed at Supabase now point at the Cloudflare R2 copies (only when the exact file is there)", "Cuts Supabase data use"] },
@@ -15359,7 +15356,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Consistent unpaid pills';
+    const APP_RELEASE_NOTES = 'No draft status on Athletes';
 
     function reloadLatestAppVersion() {
       try {
