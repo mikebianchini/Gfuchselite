@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.81.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.82.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2762,6 +2762,12 @@
     .msg-av { position: relative; overflow: hidden; width: 30px; height: 30px; border-radius: 999px; flex-shrink: 0; background: #010101; color: #D5FF5F; font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
     .av-quick .bz-btn.is-ghost { background: rgba(15,23,42,.08); }
     html.dark .av-quick .bz-btn.is-ghost { background: rgba(255,255,255,.12); }
+    .ap-pic-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
+    .ap-pic-row .ap-avatar-btn { margin-top: 0; }
+    .ap-seg { display: inline-flex; padding: 3px; border-radius: 999px; margin-top: 8px; background: var(--ap-card, rgba(15,23,42,.06)); box-shadow: 0 0 0 1px var(--ap-line, rgba(15,23,42,.12)); }
+    .ap-seg button { padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 800; border: 0; cursor: pointer; background: none; color: inherit; }
+    .ap-seg button.is-on { background: #010101; color: #D5FF5F; }
+    html.dark .ap-seg button.is-on { background: #D5FF5F; color: #010101; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -9267,7 +9273,12 @@
           <div class="ap-avatar" id="ap-avatar" data-ath="${ath.id}" role="button" tabindex="0" aria-label="${ath.avatar ? 'Edit' : 'Create'} avatar" onclick="apOpenAvatar('${ath.id}')">${avInner(ath, esc(initials))}</div>
           <div class="ap-hero-name" id="ap-hero-name">${esc(ath.name)}</div>
           <div class="ap-hero-meta" id="ap-hero-meta"></div>
-          <button type="button" class="ap-avatar-btn" onclick="apOpenAvatar('${ath.id}')">${ath.avatar ? 'Edit avatar' : 'Create avatar'}</button>
+          <div class="ap-pic-row">
+            <button type="button" class="ap-avatar-btn" onclick="apOpenAvatar('${ath.id}')">${ath.avatar ? 'Edit avatar' : 'Create avatar'}</button>
+            <button type="button" class="ap-avatar-btn" onclick="apPhoto('${ath.id}')">${ath.photoUrl ? 'Change photo' : 'Upload photo'}</button>
+            ${ath.photoUrl ? `<button type="button" class="ap-avatar-btn" onclick="apPhotoRemove('${ath.id}')">Remove photo</button>` : ''}
+          </div>
+          ${ath.photoUrl && ath.avatar ? `<div class="ap-seg" role="group" aria-label="Profile picture"><button type="button" class="${ath.picMode === 'avatar' ? '' : 'is-on'}" onclick="apPicMode('${ath.id}','photo')">Show photo</button><button type="button" class="${ath.picMode === 'avatar' ? 'is-on' : ''}" onclick="apPicMode('${ath.id}','avatar')">Show avatar</button></div>` : ''}
         </div>
 
         <div class="ap-caption">Name</div>
@@ -9353,7 +9364,7 @@
       const el = document.getElementById('ap-avatar');
       if (!el || !el.dataset.ath) return;
       const ath = state.athletes.find(a => a.id === el.dataset.ath);
-      if (ath && ath.avatar && avatarImgFor(ath)) el.innerHTML = avInner(ath, '');
+      if (ath && (hasPhotoPic(ath) || (ath.avatar && avatarImgFor(ath)))) el.innerHTML = avInner(ath, '');
     }
 
     function apLiveUpdate(form) {
@@ -15781,7 +15792,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
                 <div class="p-4 sm:p-5 space-y-3 max-h-[50dvh] overflow-y-auto flex-1">
                   ${thread.messages.map(m => `
                     <div class="flex flex-col ${m.from === 'coach' ? 'items-end' : 'items-start'}">
-                      ${(() => { const bub = `<div class="max-w-[85%] sm:max-w-md px-4 py-3 rounded-2xl text-sm whitespace-pre-line leading-relaxed ${m.from === 'coach' ? 'bg-[#D5FF5F] text-[#010101] font-semibold rounded-br-sm' : 'surface-soft rounded-bl-sm'}">${esc(m.text)}</div>`; return m.from === 'coach' && coachProfile().avatar ? `<div class="flex items-end justify-end gap-2 w-full">${bub}<span class="msg-av" aria-hidden="true">${coachAvInner('GF')}</span></div>` : bub; })()}
+                      ${(() => { const bub = `<div class="max-w-[85%] sm:max-w-md px-4 py-3 rounded-2xl text-sm whitespace-pre-line leading-relaxed ${m.from === 'coach' ? 'bg-[#D5FF5F] text-[#010101] font-semibold rounded-br-sm' : 'surface-soft rounded-bl-sm'}">${esc(m.text)}</div>`; return m.from === 'coach' && coachHasPic() ? `<div class="flex items-end justify-end gap-2 w-full">${bub}<span class="msg-av" aria-hidden="true">${coachAvInner('GF')}</span></div>` : bub; })()}
                       ${(m.at || m.time) ? `<span class="text-xs text-[var(--text-muted)] mt-1 px-1">${m.from === 'coach' ? 'Coach Gina • ' : ''}${esc(msgStamp(m))}</span>` : ''}
                     </div>
                   `).join('')}
@@ -16582,10 +16593,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.81.0';
+    const APP_VERSION = 'v3.82.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-01T19:21:00-05:00';
+    const APP_UPDATED_AT = '2026-12-01T19:24:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.82.0", "date": "2026-12-01", "title": "Profile photos", "items": ["Upload a photo as the profile picture for athletes (Edit Details) and for Gina (Settings), or from Use a photo instead in the avatar builder", "Photos are resized on the phone and stored on the media server, not in Supabase", "Switch between Show photo and Show avatar, or remove the photo"] },
       { "version": "v3.81.0", "date": "2026-12-01", "title": "Simpler avatar builder", "items": ["Removed Match from a photo", "Avatar builder shows fewer, bigger choices: 11 hair styles, 9 natural hair colors, 5 eye colors, 3 glasses, 2 hats", "Everything else is still under More options"] },
       { "version": "v3.80.2", "date": "2026-12-01", "title": "Photo match finds the face", "items": ["Photo match now finds the face itself, so skin tone no longer depends on lining the photo up (it was reading hair, neck and clothing)", "Reads the lit skin and corrects for photos looking darker; also finds blond and red hair", "Tested with the face framed six different ways: results stay within about one step"] },
       { "version": "v3.80.1", "date": "2026-12-01", "title": "Photo match: lighter skin fix", "items": ["Photo match now reads the lit part of the face, so skin no longer comes out too dark from shadows and dim photos", "Shows the color it read next to the closest tone, with Lighter / Darker buttons to nudge it", "The avatar preview un-pins while you line up a photo"] },
@@ -16922,7 +16934,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Photo match removed; simpler avatar builder';
+    const APP_RELEASE_NOTES = 'Upload a photo as the profile picture';
 
     function reloadLatestAppVersion() {
       try {
@@ -16953,15 +16965,20 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <!-- Coach avatar -->
-            <div class="lg:col-span-2 card-white rounded-[28px] p-5 sm:p-6 flex items-center justify-between gap-4">
+            <div class="lg:col-span-2 card-white rounded-[28px] p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
               <div class="flex items-center gap-3 min-w-0">
                 <span class="relative overflow-hidden w-16 h-16 rounded-[22px] bg-[#010101] text-[#D5FF5F] font-extrabold text-xl flex items-center justify-center shrink-0">${coachAvInner('GF')}</span>
                 <div class="min-w-0">
                   <div class="text-base font-extrabold">Your avatar</div>
-                  <div class="text-sm text-[var(--text-muted)]">${coachProfile().avatar ? 'Shows in your menu and messages, and athletes see it when booking' : 'Make a cartoon of yourself for the menu, messages and more'}</div>
+                  <div class="text-sm text-[var(--text-muted)]">${coachHasPic() ? 'Shows in your menu and messages, and athletes see it when booking' : 'Make a cartoon of yourself, or use a photo, for the menu, messages and more'}</div>
                 </div>
               </div>
-              <button type="button" onclick="openAvatarEditor('coach')" class="bz-btn ${coachProfile().avatar ? 'is-ghost' : ''} shrink-0">${coachProfile().avatar ? 'Edit' : 'Create'}</button>
+              <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                <button type="button" onclick="openAvatarEditor('coach')" class="bz-btn ${coachProfile().avatar ? 'is-ghost' : ''}">${coachProfile().avatar ? 'Edit avatar' : 'Create avatar'}</button>
+                <button type="button" onclick="pickProfilePhoto('coach')" class="bz-btn is-ghost">${coachProfile().photoUrl ? 'Change photo' : 'Upload photo'}</button>
+                ${coachProfile().photoUrl ? `<button type="button" onclick="removeProfilePhoto('coach')" class="bz-btn is-ghost">Remove photo</button>` : ''}
+                ${coachProfile().photoUrl && coachProfile().avatar ? `<div class="ap-seg" role="group" aria-label="Profile picture"><button type="button" class="${coachProfile().picMode === 'avatar' ? '' : 'is-on'}" onclick="setPicMode('coach','photo')">Photo</button><button type="button" class="${coachProfile().picMode === 'avatar' ? 'is-on' : ''}" onclick="setPicMode('coach','avatar')">Avatar</button></div>` : ''}
+              </div>
             </div>
             <!-- Saved Group Names -->
             <button type="button" onclick="openSavedNamesManager()" class="lg:col-span-2 card-white rounded-[28px] p-5 sm:p-6 flex items-center justify-between gap-3 text-left cursor-pointer">
@@ -18945,15 +18962,17 @@ create policy "Allow media delete" on storage.objects
       apRefreshAvatar();
     }
     // Avatar picture (glass background) or the given fallback (initials) — drop into any avatar circle/square
+    function hasPhotoPic(ath) { return !!(ath && ath.photoUrl && ath.picMode !== 'avatar'); }
     function avInner(ath, fallback) {
+      if (hasPhotoPic(ath)) return `<span class="av-fill av-glass"><img class="av-img" src="${String(ath.photoUrl).replace(/"/g, '&quot;')}" alt="" decoding="async"></span>`;
       const src = avatarImgFor(ath);
       return src ? `<span class="av-fill av-glass"><img class="av-img" src="${src}" alt=""></span>` : fallback;
     }
     function avInnerById(athId, fallback) { return avInner(state.athletes.find(a => a.id === athId), fallback); }
     function avatarTileHtml(ath, cls = '') {
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      const has = !!ath.avatar;
-      const live = has && avatarSupported();
+      const has = !!(ath.avatar || hasPhotoPic(ath));
+      const live = !!ath.avatar && !hasPhotoPic(ath) && avatarSupported();
       const ini = esc(ath.initials || String(ath.name || '').split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase());
       const badge = has
         ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>'
@@ -18974,7 +18993,7 @@ create policy "Allow media delete" on storage.objects
       const root = document.getElementById('app-root');
       const host = root && root.querySelector('.av-tile[data-avatar-ath]');
       const ath = host && state.athletes.find(a => a.id === host.dataset.avatarAth);
-      if (!host || !ath || !ath.avatar || !avatarSupported()) { disposeAvatarLive(); return; }
+      if (!host || !ath || !ath.avatar || hasPhotoPic(ath) || !avatarSupported()) { disposeAvatarLive(); return; }
       const key = ath.id + ':' + JSON.stringify(ath.avatar);
       if (_avLive && _avLive.key === key) { host.appendChild(_avLive.wrap); host.classList.add('av-live'); return; }
       if (_avLiveLoading === key) return;
@@ -18991,7 +19010,8 @@ create policy "Allow media delete" on storage.objects
         place.remove();
         _avLive = { key, kit, wrap };
         const cur = document.getElementById('app-root')?.querySelector('.av-tile[data-avatar-ath]');
-        if (cur && cur.dataset.avatarAth === ath.id) { cur.appendChild(wrap); cur.classList.add('av-live'); }
+        const fresh = state.athletes.find(a => a.id === ath.id); // the picture may have been switched to a photo while this loaded
+        if (cur && cur.dataset.avatarAth === ath.id && fresh && fresh.avatar && !hasPhotoPic(fresh)) { cur.appendChild(wrap); cur.classList.add('av-live'); }
         else disposeAvatarLive();
       } catch (e) { console.warn('Live avatar failed', e); }
       finally { if (_avLiveLoading === key) _avLiveLoading = ''; }
@@ -19007,13 +19027,81 @@ create policy "Allow media delete" on storage.objects
       _avLastReaction = id;
       try { await live.kit.play(id); } catch (e) { console.warn('Avatar performance failed', e); }
     }
+    // ---------- Profile photo (an uploaded picture used instead of the avatar) ----------
+    // Resized on the phone, saved to Cloudflare R2 through the media worker (never Supabase); the athlete/coach record keeps only the URL.
+    function picSubject(id) { return id === 'coach' ? coachProfile() : state.athletes.find(a => a.id === id); }
+    async function profilePhotoBlob(file) {
+      let bmp;
+      try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { bmp = await createImageBitmap(file); }
+      const S = 400, side = Math.min(bmp.width, bmp.height);
+      const sx = (bmp.width - side) / 2, sy = (bmp.height - side) * (bmp.height > bmp.width ? 0.2 : 0.5); // portrait photos: keep the head
+      const c = document.createElement('canvas'); c.width = c.height = S;
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, S, S);
+      x.drawImage(bmp, sx, sy, side, side, 0, 0, S, S);
+      if (bmp.close) bmp.close();
+      return await new Promise(res => c.toBlob(res, 'image/jpeg', 0.85));
+    }
+    async function uploadProfilePhoto(id, blob) {
+      const key = `profile/${String(id).replace(/[^A-Za-z0-9_-]/g, '')}-${Date.now().toString(36)}.jpg`;
+      const res = await fetch(`${MEDIA_WORKER_URL}/${key}`, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
+      if (!res.ok) throw new Error('upload failed ' + res.status);
+      return `${MEDIA_WORKER_URL}/${key}`;
+    }
+    function dropOldProfilePhoto(url) { if (url && String(url).startsWith(MEDIA_WORKER_URL + '/profile/')) fetch(url, { method: 'DELETE' }).catch(() => {}); }
+    async function setProfilePhoto(id, file, done) {
+      if (!file) return;
+      showToast('Uploading photo…');
+      try {
+        const blob = await profilePhotoBlob(file);
+        if (!blob) throw new Error('could not read photo');
+        const url = await uploadProfilePhoto(id, blob);
+        const sub = picSubject(id); if (!sub) return;
+        const old = sub.photoUrl;
+        sub.photoUrl = url; sub.picMode = 'photo'; sub._modifiedAt = Date.now();
+        dropOldProfilePhoto(old);
+        render();
+        showToast('Photo saved!');
+        if (done) done();
+      } catch (e) {
+        console.warn('Profile photo failed', e);
+        showToast('Couldn’t save the photo. Check your connection and try again.');
+      }
+    }
+    function pickProfilePhoto(id, done) {
+      const inp = document.createElement('input');
+      inp.type = 'file'; inp.accept = 'image/*'; inp.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      inp.onchange = () => { const f = inp.files && inp.files[0]; inp.remove(); if (f) setProfilePhoto(id, f, done); };
+      document.body.appendChild(inp);
+      inp.click();
+    }
+    function removeProfilePhoto(id, done) {
+      const sub = picSubject(id); if (!sub) return;
+      dropOldProfilePhoto(sub.photoUrl);
+      delete sub.photoUrl; delete sub.picMode; sub._modifiedAt = Date.now();
+      render();
+      showToast('Photo removed');
+      if (done) done();
+    }
+    function setPicMode(id, mode, done) {
+      const sub = picSubject(id); if (!sub) return;
+      sub.picMode = mode; sub._modifiedAt = Date.now();
+      render();
+      if (done) done();
+    }
+    // Edit Details sheet helpers: keep what was typed, then reopen with the new picture
+    function apDraft() { const form = document.querySelector('#modal-root form'); return form ? Object.fromEntries([...new FormData(form).entries()].map(([k, v]) => [k, String(v)])) : null; }
+    function apPhoto(id) { const draft = apDraft(); pickProfilePhoto(id, () => openEditAthleteModal(id, draft)); }
+    function apPhotoRemove(id) { const draft = apDraft(); removeProfilePhoto(id, () => openEditAthleteModal(id, draft)); }
+    function apPicMode(id, mode) { const draft = apDraft(); setPicMode(id, mode, () => openEditAthleteModal(id, draft)); }
+    function avatarUsePhoto() { const ed = _avEd; if (!ed) return; pickProfilePhoto(ed.athId, () => closeModal()); }
     // The coach's own avatar lives in state.cal.coachProfile (synced); it is shown wherever Gina appears
     function coachProfile() {
       if (!state.cal.coachProfile || typeof state.cal.coachProfile !== 'object') state.cal.coachProfile = { avatar: null, _modifiedAt: 0 };
       return state.cal.coachProfile;
     }
-    function coachAvatarSubject() { return { id: 'coach', name: 'Coach Gina', initials: 'GF', avatar: coachProfile().avatar || null }; }
-    function coachAvInner(fallback) { const sub = coachAvatarSubject(); return sub.avatar ? avInner(sub, fallback) : fallback; }
+    function coachAvatarSubject() { const cp = coachProfile(); return { id: 'coach', name: 'Coach Gina', initials: 'GF', avatar: cp.avatar || null, photoUrl: cp.photoUrl || null, picMode: cp.picMode }; }
+    function coachHasPic() { const sub = coachAvatarSubject(); return !!(sub.avatar || hasPhotoPic(sub)); }
+    function coachAvInner(fallback) { const sub = coachAvatarSubject(); return (sub.avatar || hasPhotoPic(sub)) ? avInner(sub, fallback) : fallback; }
     // Starting look for new avatars: fair skin, long brown ponytail
     const AVATAR_DEFAULT = { skin: 6, shade: 0, values: { 'Hairstyle/Style': 27, 'Hairstyle/Base color': 5 } };
     let _avEd = null; // { kit, recipe, athId, serial }
@@ -19118,6 +19206,7 @@ create policy "Allow media delete" on storage.objects
       const sect = (title, inner) => `<div class="av-q"><div class="av-q-h">${title}</div><div class="av-q-row">${inner}</div></div>`;
       return `
         <button type="button" onclick="avatarQuickRandom()" class="bz-btn w-full">${uiIcon('sparkle', 'w-4 h-4')} Surprise me</button>
+        <button type="button" onclick="avatarUsePhoto()" class="bz-btn is-ghost w-full">Use a photo instead</button>
         ${sect('Skin tone', skins.map(i => sw('__skin', i, rgb(mid(i)), kit.palette.skinNames[i])).join(''))}
         ${sect('Hair style', AV_STYLES.map(([v, l]) => chip('Hairstyle/Style', v, l)).join(''))}
         ${sect('Hair color', AV_HAIR_COLORS.map(v => sw('Hairstyle/Base color', v, swColor('Hairstyle/Base color', v), optName('Hairstyle/Base color', v))).join(''))}
