@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.88.6' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.88.7' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2911,6 +2911,12 @@
     .ah-hero .ah-logo { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; color: #D5FF5F; z-index: 2; filter: drop-shadow(0 0 10px rgba(213,255,95,.35)); }
     .ah-id { padding-right: 52px; }
     @media (min-width: 1024px) { .ah-hero .ah-logo { display: none; } .ah-id { padding-right: 0; } .ah-hero .hh-brief { margin-top: 12px; } .ah-hero .ah-agenda { max-width: 560px; } .ah-hero .ah-nudge { max-width: 560px; } }
+    .ah-up-list { display: grid; gap: 8px; margin-top: 8px; }
+    .ah-up-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: var(--ad-card, rgba(1,1,1,.04)); border: 1px solid var(--ad-line, rgba(1,1,1,.08)); }
+    .ah-up-row.is-today { border-color: #D5FF5F; }
+    .ah-up-day { font-size: 14.5px; font-weight: 800; }
+    .ah-up-what { font-size: 13px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ah-up-ic { margin-left: auto; width: 36px; height: 36px; flex-shrink: 0; border-radius: 12px; display: grid; place-items: center; background: #010101; color: #D5FF5F; border: 0; cursor: pointer; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -4458,6 +4464,23 @@
         ${bookCard}`;
     }
 
+    function renderAthleteHomeUpcoming(ath) {
+      const today = getTodayIsoEst();
+      const list = ahSessions(ath).filter(x => !ahIsDone(x)).sort((a, b) => (a.dateIso + (parseTime12To24(a.time) || '')).localeCompare(b.dateIso + (parseTime12To24(b.time) || '')));
+      const shown = list.slice(0, 6);
+      const lab = (x) => { const diff = Math.round((new Date(x.dateIso + 'T12:00:00') - new Date(today + 'T12:00:00')) / 86400000); return diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : new Date(x.dateIso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
+      return `
+        <section class="ah-card">
+          <div class="ah-eyebrow">Upcoming sessions${list.length > 1 ? ` <span class="ah-new">${list.length}</span>` : ''}</div>
+          ${shown.length ? `<div class="ah-up-list">${shown.map(x => `
+            <div class="ah-up-row${x.dateIso === today ? ' is-today' : ''}">
+              <div class="min-w-0"><div class="ah-up-day">${ahEsc(lab(x))} · ${ahEsc(x.time || '')}</div><div class="ah-up-what">${ahEsc([x.lessonTitle || x.focus || x.type || 'Session', x.location].filter(Boolean).join(' · '))}</div></div>
+              <button type="button" onclick="ahDownloadIcs('${x.id}')" class="ah-up-ic" aria-label="Add to calendar">${uiIcon('calendar', 'w-4 h-4')}</button>
+            </div>`).join('')}</div>${list.length > shown.length ? `<div class="ah-goal-sub">+ ${list.length - shown.length} more booked</div>` : ''}`
+          : `<p class="ah-empty">Nothing booked yet. Tap Book a session to pick a time.</p>`}
+        </section>`;
+    }
+
     function renderAthleteRebook(ath, rb, hasNext) {
       if (!rb) return `<button type="button" onclick="setTab('book')" class="ah-book">${uiIcon('plus', 'w-4 h-4')} Book a session</button>`;
       if (rb.none) return `
@@ -4582,6 +4605,7 @@
         ${renderAthleteHero(ath)}
         <div class="ah-stack">
           ${renderAthleteHomeNext(ath, rb)}
+          ${renderAthleteHomeUpcoming(ath)}
           ${renderAthleteHomeLast(ath)}
           ${renderAthleteHomeTodo(ath)}
         </div>
@@ -17351,10 +17375,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.88.6';
+    const APP_VERSION = 'v3.88.7';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-02T10:52:00-05:00';
+    const APP_UPDATED_AT = '2026-12-02T11:04:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.88.7", "date": "2026-12-02", "title": "Upcoming sessions on home", "items": ["New Upcoming sessions list on the athlete home with add-to-calendar for each"] },
       { "version": "v3.88.6", "date": "2026-12-02", "title": "Simpler athlete home", "items": ["Removed the name/Profile and Book Session bar from the athlete home", "Hid the Goals & badges card on the athlete home"] },
       { "version": "v3.88.5", "date": "2026-12-02", "title": "Athlete hero matches coach hero", "items": ["Athlete hero uses the coach hero layout and background: greeting, stat chips and a Next up card with Add to calendar"] },
       { "version": "v3.88.4", "date": "2026-12-02", "title": "Hero background matches coach", "items": ["Athlete hero now uses the same background, border and shadow as the coach hero"] },
@@ -17710,7 +17735,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Athlete home: removed name bar and goals card';
+    const APP_RELEASE_NOTES = 'Upcoming sessions section on athlete home';
 
     function reloadLatestAppVersion() {
       try {
