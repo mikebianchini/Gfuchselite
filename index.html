@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.86.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.86.4' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -10980,22 +10980,37 @@
       const T = importNameTokens(entry.athleteName).map(importNormName).filter(Boolean);
       if (T.length < 2) return null;
       const hits = state.athletes.filter(a => { const x = importAthleteFL(a); return x && x[0] === T[0] && (x[1] === T[1] || x[1] === T[T.length - 1]); });
-      return hits.length === 1 ? hits[0] : null;
+      if (hits.length === 1) return hits[0];
+      if (hits.length > 1) return null;
+      // last name is right, first name is a little off: match when only one athlete has that last name and the first names look alike
+      const L = T[T.length - 1];
+      const byLast = state.athletes.filter(a => { const x = importAthleteFL(a); return x && x[1] === L; });
+      return byLast.length === 1 && importSimilarFirst(T[0], importAthleteFL(byLast[0])[0]) ? byLast[0] : null;
+    }
+    function importSimilarFirst(a, b) {
+      if (!a || !b) return false;
+      if (a[0] === b[0] || a.startsWith(b) || b.startsWith(a)) return true;
+      const d = []; // edit distance of 2 or less catches typos like Mia / Nia
+      for (let i = 0; i <= a.length; i++) { d[i] = [i]; }
+      for (let j = 1; j <= b.length; j++) d[0][j] = j;
+      for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      return d[a.length][b.length] <= 2;
     }
     function importFindAthlete(entry) {
       if (entry.mapTo) { const m = state.athletes.find(x => x.id === entry.mapTo); if (m) return m; }
       return importExactAthlete(entry);
     }
-    function importSuggestAthletes(entry) { // same first name and a similar last name, e.g. "Ava S." for "Ava Smith"
-      const t = importNormName(entry.athleteName).split(' ').filter(Boolean);
+    function importSuggestAthletes(entry) { // same last name (first name may be wrong), or same first name with a similar last name
+      const t = importNameTokens(entry.athleteName).map(importNormName).filter(Boolean);
       if (!t.length) return [];
-      return state.athletes.filter(a => {
-        const u = importNormName(a.name).split(' ').filter(Boolean);
-        if (!u.length || u[0] !== t[0]) return false;
-        if (t.length === 1 || u.length === 1) return true;
-        const tl = t[t.length - 1], ul = u[u.length - 1];
-        return ul.startsWith(tl) || tl.startsWith(ul);
-      }).slice(0, 4);
+      const first = t[0], last = t.length > 1 ? t[t.length - 1] : '';
+      const score = a => {
+        const x = importAthleteFL(a); if (!x) return 0;
+        if (last && x[1] === last) return importSimilarFirst(first, x[0]) ? 3 : 2;
+        if (x[0] === first && (!last || x[1].startsWith(last) || last.startsWith(x[1]))) return 1;
+        return 0;
+      };
+      return state.athletes.map(a => [a, score(a)]).filter(x => x[1]).sort((m, n) => n[1] - m[1]).map(x => x[0]).slice(0, 4);
     }
     function importNoteKey(n) { return sanitizeUnicodeText(n.date || '', 160) + '|' + sanitizeUnicodeText(n.focus || '', 12000).trim(); }
     function importNoteExists(ath, n) {
@@ -11017,9 +11032,9 @@
           else { f++; seen.add(key); }
         });
         fresh += f; have += h;
-        return { e, ath, exact: importExactAthlete(e), f, h };
+        return { e, ath, exact: importExactAthlete(e), f, h, idx: _importPreviewData.indexOf(e) };
       });
-      return { rows, fresh, have, newAth: newNames.size, videosToCheck };
+      return { rows, fresh, have, newAth: newNames.size, videosToCheck, check: rows.filter(r => !r.ath && !r.exact && importSuggestAthletes(r.e).length).length };
     }
     function setImportMap(i, id) {
       if (_importPreviewData[i]) _importPreviewData[i].mapTo = id || '';
@@ -11038,7 +11053,7 @@
         return;
       }
       const an = importAnalyze();
-      const summary = [`${an.fresh} new`, `${an.have} already in the app`].concat(an.newAth ? [`${an.newAth} new ${an.newAth === 1 ? 'athlete' : 'athletes'}`] : []).join(' • ');
+      const summary = [`${an.fresh} new`, `${an.have} already in the app`].concat(an.check ? [`${an.check} ${an.check === 1 ? 'name' : 'names'} to check`] : []).concat(an.newAth ? [`${an.newAth} new ${an.newAth === 1 ? 'athlete' : 'athletes'}`] : []).join(' • ');
       box.innerHTML = reportHtml + `
         <div class="pb-2 border-b border-[var(--border-subtle)]">
           <div class="font-extrabold text-[13px] text-[#010101] dark:text-[#D5FF5F]">${an.fresh ? '✓ Ready to import' : 'Nothing new to import'}</div>
@@ -11046,7 +11061,8 @@
           <div class="text-[12px] text-[var(--text-muted)] mt-1">Notes already in the app are skipped, so it is safe to import the same file again.</div>
         </div>
         <div class="max-h-60 overflow-y-auto space-y-1.5 pt-2">
-          ${an.rows.map((r, i) => {
+          ${an.rows.slice().sort((x, y) => (!y.ath && importSuggestAthletes(y.e).length ? 1 : 0) - (!x.ath && importSuggestAthletes(x.e).length ? 1 : 0)).map((r) => {
+            const i = r.idx;
             const sug = r.exact ? [] : importSuggestAthletes(r.e);
             const pick = (!r.exact && sug.length) || r.e.mapTo;
             return `
@@ -16912,10 +16928,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.86.3';
+    const APP_VERSION = 'v3.86.4';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-01T20:52:00-05:00';
+    const APP_UPDATED_AT = '2026-12-01T20:57:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.86.4", "date": "2026-12-01", "title": "Import handles wrong first names", "items": ["If the last name matches one athlete and the first name looks alike (Kate/Katie), the import matches them automatically", "If the first name is different, the preview lists athletes with that last name to pick from, and shows how many names need a check"] },
       { "version": "v3.86.3", "date": "2026-12-01", "title": "Import keeps first and last name only", "items": ["Folder names like Sophia Crowley 2029 match the athlete Sophia Crowley; the year or other words after the name are ignored", "New athletes created by an import are saved with first and last name only"] },
       { "version": "v3.86.2", "date": "2026-12-01", "title": "Import matches by first and last name", "items": ["Apple Notes import now matches an athlete when the first and last name match, even with a middle name, suffix, or Last, First order", "The preview shows which athlete a differently written name matched"] },
       { "version": "v3.86.1", "date": "2026-12-01", "title": "Folder import report", "items": ["Apple Notes folder import now shows how many note files were read and which files were left out (for example .rtf or .pdf), so missing notes are easy to spot"] },
@@ -17260,7 +17277,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Import keeps only first and last name';
+    const APP_RELEASE_NOTES = 'Import handles wrong first names';
 
     function reloadLatestAppVersion() {
       try {
