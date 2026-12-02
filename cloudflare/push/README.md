@@ -11,6 +11,7 @@ node scripts/gen-vapid.mjs                     # prints ONE line (private key). 
 npx wrangler secret put VAPID_JWK              # paste that line
 npx wrangler deploy
 ```
+If wrangler asks which account, use the **GF Elite** one (set `CLOUDFLARE_ACCOUNT_ID=3fa75c40b9e6c110c4d8591aa2cf7ebe`).
 The URL should be `https://gf-elite-push.gfelite.workers.dev`. If wrangler prints a different one, change `PUSH_WORKER_URL` in `index.html` and `PUSH_URL` in `sw.js`.
 
 ## Check it
