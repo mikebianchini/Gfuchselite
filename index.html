@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.94.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.95.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3045,6 +3045,37 @@
       html.dark { --ad-line: rgba(255,255,255,0.45); --ad-muted: #D3DCE8; --text-muted: #D3DCE8; }
       .card-white, .ntf-sw-row, .ntf-row { border-color: var(--ad-line) !important; }
     }
+
+    /* ---- Athlete profile (HIG pass) ---- */
+    .pf-hero { position: relative; overflow: hidden; border-radius: 28px; color: #fff; background: linear-gradient(150deg, #0b1b2b 0%, #12304a 100%); border: 1px solid rgba(255,255,255,.14); }
+    .pf-cover { position: relative; height: 128px; background: #0b1b2b; }
+    .pf-cover img { width: 100%; height: 100%; object-fit: cover; object-position: center 22%; display: block; }
+    .pf-cover::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11,27,43,.25) 0%, rgba(11,27,43,0) 30%, #0b1b2b 100%); }
+    .pf-edit { position: absolute; top: 12px; right: 12px; z-index: 2; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 16px; border-radius: 999px; background: rgba(11,27,43,.72); border: 1px solid rgba(255,255,255,.3); color: #fff; font-size: 14px; font-weight: 800; cursor: pointer; }
+    .pf-body { position: relative; display: grid; gap: 14px; padding: 0 16px 16px; margin-top: -36px; }
+    .pf-id { display: flex; align-items: flex-end; gap: 14px; }
+    .pf-hero .av-tile { box-shadow: 0 0 0 3px #0b1b2b; flex-shrink: 0; }
+    .pf-name { font-size: 26px; line-height: 1.1; font-weight: 800; letter-spacing: -.03em; overflow-wrap: anywhere; }
+    .pf-meta { margin-top: 3px; font-size: 14px; line-height: 1.35; color: rgba(226,236,246,.92); }
+    .pf-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .pf-stat { padding: 10px 12px; border-radius: 16px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); }
+    .pf-stat b { display: block; font-size: 22px; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .pf-stat b.is-volt { color: #D5FF5F; }
+    .pf-stat span { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 600; color: rgba(226,236,246,.88); }
+    @media (min-width: 900px) { .pf-cover { height: 190px; } .pf-body { padding: 0 28px 24px; } .pf-name { font-size: 32px; } .pf-stats { max-width: 520px; } }
+    .pf-gt { margin: 0 0 6px 2px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ad-label, var(--text-muted)); opacity: .75; }
+    .pf-list { border: 1px solid var(--ad-line, rgba(100,116,139,.25)); border-radius: 16px; overflow: hidden; }
+    .pf-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 48px; padding: 10px 14px; text-align: left; background: transparent; color: inherit; font-size: 15px; border: 0; cursor: default; text-decoration: none; }
+    .pf-row + .pf-row { border-top: 1px solid var(--ad-line, rgba(100,116,139,.2)); }
+    a.pf-row, button.pf-row { cursor: pointer; }
+    .pf-k { color: var(--text-muted); flex-shrink: 0; }
+    .pf-v { font-weight: 700; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+    a.pf-row .pf-v { color: #234563; text-decoration: underline; text-underline-offset: 2px; }
+    html.dark a.pf-row .pf-v { color: #D5FF5F; }
+    .pf-add { font-weight: 800; color: #234563; }
+    html.dark .pf-add { color: #D5FF5F; }
+    .pf-link { min-height: 44px; padding: 0 4px 0 14px; font-size: 15px; font-weight: 800; color: #234563; background: none; border: 0; cursor: pointer; }
+    html.dark .pf-link { color: #D5FF5F; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -6053,6 +6084,13 @@
       return 'assets/images/fastpitch-hitter.jpg';
     }
 
+    // one row of the Details list: value, a tap-to-call/email link, or "Add" when empty
+    function pfRow(athId, label, value, href) {
+      const v = value == null ? '' : String(value).trim();
+      if (!v) return `<button type="button" class="pf-row" onclick="openEditBioModal('${athId}')"><span class="pf-k">${label}</span><span class="pf-add">Add</span></button>`;
+      const t = href ? 'a' : 'div';
+      return `<${t} class="pf-row"${href ? ` href="${ahEsc(href)}"` : ''}><span class="pf-k">${label}</span><span class="pf-v">${ahEsc(v)}</span></${t}>`;
+    }
     function renderAthleteProfile() {
       const ath = ensureAthleteProfileExtras(getActiveAthlete());
       const recaps = getSortedRecapsForAthlete(ath.id, false);
@@ -6061,71 +6099,32 @@
       return `
         ${renderSiblingBar()}
 
-        <!-- Editorial Athlete Profile Hero Card -->
-        <div class="relative rounded-[32px] overflow-hidden shadow-xl">
-          <img src="${coverImg}" alt="${ath.name}" class="absolute inset-0 w-full h-full object-cover object-center" / loading="lazy" decoding="async">
-          <div class="absolute inset-0 bg-gradient-to-r from-[#010101]/88 via-[#010101]/60 to-[#010101]/35"></div>
-          <div class="relative p-6 sm:p-8 text-white space-y-6">
-            <div class="flex flex-wrap items-start justify-between gap-4">
-              <div class="flex items-center gap-4">
-                ${avatarTileHtml(ath, 'av-lg')}
-                <div class="space-y-1">
-                  <div class="flex flex-wrap items-center gap-2">
-                    ${classOf(ath) ? `<span class="px-2.5 py-0.5 rounded-full bg-[#D5FF5F] text-[#010101] text-xs font-extrabold">${classOf(ath)}</span>` : ''}
-                    <span class="px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur text-xs font-bold">Grad year ${ath.gradYear}</span>
-                  </div>
-                  <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">${ath.name}</h1>
-                  <p class="text-sm text-[#D6DFE2] font-medium">${[ath.position, batsThrowsLabel(ath.batsThrows), ath.height, ath.school, ath.team].filter(Boolean).join(' • ')}</p>
-                </div>
-              </div>
-              <button onclick="openEditBioModal('${ath.id}')" class="glass-pill-hero px-4 py-2 rounded-full text-[#010101] text-[13px] font-extrabold cursor-pointer">
-                Edit Profile
-              </button>
-            </div>
-
-            <!-- Hero Quick Stats Bar -->
-            <div class="grid grid-cols-3 gap-2 sm:gap-2.5">
-              <div class="p-3 sm:p-3.5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15">
-                <div class="text-xs text-[#D6DFE2] font-semibold">Training Streak</div>
-                <div class="text-base sm:text-xl font-extrabold text-[#D5FF5F] tabular-nums mt-0.5">${ath.streakDays} Days</div>
-              </div>
-              <div class="p-3 sm:p-3.5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15">
-                <div class="text-xs text-[#D6DFE2] font-semibold">Weekly Reps</div>
-                <div class="text-base sm:text-xl font-extrabold tabular-nums mt-0.5">${ath.weeklyReps}</div>
-              </div>
-              <div class="p-3 sm:p-3.5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15">
-                <div class="text-xs text-[#D6DFE2] font-semibold">Session Recaps</div>
-                <div class="text-base sm:text-xl font-extrabold tabular-nums mt-0.5">${recaps.length} Logged</div>
+        <!-- Athlete profile hero -->
+        <section class="pf-hero">
+          <div class="pf-cover"><img src="${coverImg}" alt="" loading="lazy" decoding="async"></div>
+          <button type="button" onclick="openEditBioModal('${ath.id}')" class="pf-edit">${uiIcon('edit', 'w-4 h-4')} Edit Profile</button>
+          <div class="pf-body">
+            <div class="pf-id">
+              ${avatarTileHtml(ath, 'av-lg')}
+              <div class="min-w-0">
+                <h1 class="pf-name">${ahEsc(ath.name)}</h1>
+                <p class="pf-meta">${ahEsc([classOf(ath), ath.position, ath.team].filter(Boolean).join(' · '))}</p>
               </div>
             </div>
-          </div>
-        </div>
-
-        <!-- Player & Parent Contact Info -->
-        <div class="card-white rounded-[28px] p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between">
-              <span class="font-extrabold text-[var(--text-muted)]">Player Contact</span>
-              <button type="button" onclick="openEditBioModal('${ath.id}')" class="text-[13px] font-extrabold text-[#4E6075] dark:text-[#9AC0D6] hover:underline cursor-pointer">Edit</button>
+            <div class="pf-stats">
+              <div class="pf-stat"><b class="is-volt">${Number(ath.streakDays) || 0}</b><span>${Number(ath.streakDays) === 1 ? 'Day streak' : 'Day streak'}</span></div>
+              <div class="pf-stat"><b>${Number(ath.weeklyReps) || 0}</b><span>Reps this week</span></div>
+              <div class="pf-stat"><b>${recaps.length}</b><span>${recaps.length === 1 ? 'Recap' : 'Recaps'}</span></div>
             </div>
-            <div><span class="text-[var(--text-muted)]">Phone:</span> ${ath.playerPhone ? `<a href="tel:${ath.playerPhone}" class="font-bold hover:underline">${fmtPhone(ath.playerPhone)}</a>` : `<span class="text-[var(--text-muted)]">Not set</span>`}</div>
-            <div><span class="text-[var(--text-muted)]">Email:</span> ${ath.playerEmail ? `<a href="mailto:${ath.playerEmail}" class="font-bold hover:underline">${ath.playerEmail}</a>` : `<span class="text-[var(--text-muted)]">Not set</span>`}</div>
-            <div><span class="text-[var(--text-muted)]">Birthday:</span> ${ath.birthday ? `<span class="font-bold">${formatAthleteBirthday(ath.birthday)}</span>` : `<span class="text-[var(--text-muted)]">Not set</span>`}</div>
           </div>
-          <div class="space-y-1.5 sm:border-l sm:border-[var(--border-subtle)] sm:pl-4">
-            <div class="font-extrabold text-[var(--text-muted)]">Parent / Guardian Contact</div>
-            <div><span class="text-[var(--text-muted)]">Parent:</span> <strong>${ath.parentName || 'Not set'}</strong></div>
-            <div><span class="text-[var(--text-muted)]">Phone:</span> ${ath.parentPhone ? `<a href="tel:${ath.parentPhone}" class="font-bold hover:underline">${fmtPhone(ath.parentPhone)}</a>` : `<span class="text-[var(--text-muted)]">Not set</span>`}</div>
-            <div><span class="text-[var(--text-muted)]">Email:</span> ${ath.parentEmail ? `<a href="mailto:${ath.parentEmail}" class="font-bold hover:underline">${ath.parentEmail}</a>` : `<span class="text-[var(--text-muted)]">Not set</span>`}</div>
-          </div>
-        </div>
+        </section>
 
         <!-- Training Activity & Skill Arsenal Row -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <!-- Weekly Training Activity -->
           <div class="lg:col-span-6 card-mist rounded-[28px] p-6 space-y-4">
             <div class="flex items-center justify-between">
-              <h2 class="text-base font-extrabold tracking-tight">Training Consistency</h2>
+              <h2 class="text-[15px] font-extrabold">Training Consistency</h2>
               <span class="px-2.5 py-1 rounded-full bg-[#010101] text-[#D5FF5F] text-xs font-extrabold">${(ath.weeklyDuration || 'ACTIVE').toUpperCase()}</span>
             </div>
             <div class="grid grid-cols-2 gap-3">
@@ -6144,7 +6143,7 @@
           <!-- Skill Ratings + Season Goals -->
           <div class="lg:col-span-6 space-y-5">
             <div class="card-white rounded-[28px] p-5 space-y-3.5">
-              <h2 class="text-sm font-extrabold">${false ? 'Skill Ratings' : 'Skill Ratings'}</h2>
+              <h2 class="text-[15px] font-extrabold">Skill Ratings</h2>
               <div class="space-y-3">
                 ${ath.skills.map(sk => `
                   <div class="space-y-1">
@@ -6162,18 +6161,18 @@
 
             <!-- Interactive Season Goals -->
             <div class="card-white rounded-[28px] p-5 space-y-3">
-              <h2 class="text-sm font-extrabold">Season Goals with Coach Gina</h2>
+              <h2 class="text-[15px] font-extrabold">Season goals</h2>
               <div class="space-y-2">
                 ${ath.goals.map(g => `
                   <label class="surface-soft rounded-2xl p-3 flex items-center gap-3 text-sm cursor-pointer">
-                    <input type="checkbox" ${g.done ? 'checked' : ''} onchange="toggleAthleteGoal('${ath.id}','${g.id}')" class="w-4 h-4 accent-[#010101]" />
+                    <input type="checkbox" ${g.done ? 'checked' : ''} onchange="toggleAthleteGoal('${ath.id}','${g.id}')" class="w-[22px] h-[22px] accent-[#010101] shrink-0" />
                     <span class="font-bold ${g.done ? 'line-through text-[var(--text-muted)]' : ''}">${g.text}</span>
                   </label>
                 `).join('')}
               </div>
               <form onsubmit="addAthleteGoal(event, '${ath.id}')" class="flex gap-2 pt-1">
-                <input name="goal" class="flex-1 px-3.5 py-2 rounded-2xl surface-soft text-sm" placeholder="Add a new season goal..." required />
-                <button type="submit" class="px-4 py-2 rounded-2xl bg-[#010101] text-[#D5FF5F] text-[13px] font-extrabold cursor-pointer">+ Add</button>
+                <input name="goal" class="flex-1 px-3.5 min-h-[44px] rounded-2xl surface-soft text-sm" placeholder="Add a goal" required />
+                <button type="submit" class="px-4 min-h-[44px] rounded-2xl bg-[#010101] text-[#D5FF5F] text-[13px] font-extrabold cursor-pointer">Add</button>
               </form>
             </div>
           </div>
@@ -6183,7 +6182,7 @@
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div class="lg:col-span-6 card-white rounded-[28px] p-5 space-y-3">
             <div class="flex items-center justify-between">
-              <h2 class="text-sm font-extrabold">Session Recap &amp; Video Locker</h2>
+              <h2 class="text-[15px] font-extrabold">Recent recaps</h2>
               <button onclick="setTab('video')" class="text-[13px] font-extrabold text-[#4E6075] dark:text-[#9AC0D6] cursor-pointer">See All →</button>
             </div>
             <div class="space-y-2.5">
@@ -6203,16 +6202,36 @@
             </div>
           </div>
 
-          <div class="lg:col-span-6 card-white rounded-[28px] p-5 space-y-3.5">
+          <div class="lg:col-span-6 card-white rounded-[28px] p-5 space-y-4">
             <div class="flex items-center justify-between">
-              <h2 class="font-extrabold text-sm">Player Bio &amp; Team Info</h2>
-              <button onclick="openEditBioModal('${ath.id}')" class="text-[13px] font-extrabold text-[#4E6075] dark:text-[#9AC0D6] cursor-pointer">Edit →</button>
+              <h2 class="text-[15px] font-extrabold">Details</h2>
+              <button type="button" onclick="openEditBioModal('${ath.id}')" class="pf-link">Edit</button>
             </div>
-            <div class="grid grid-cols-2 gap-2.5 text-[13px]">
-              <div class="surface-soft rounded-2xl p-3"><div class="text-[13px] text-[var(--text-muted)]">Travel / School Team</div><div class="font-extrabold mt-0.5">${ath.team}</div></div>
-              <div class="surface-soft rounded-2xl p-3"><div class="text-[13px] text-[var(--text-muted)]">Grad Year</div><div class="font-extrabold mt-0.5">Grad year ${ath.gradYear}</div></div>
-              <div class="surface-soft rounded-2xl p-3"><div class="text-[13px] text-[var(--text-muted)]">Height &amp; B/T</div><div class="font-extrabold mt-0.5">${ath.height} • ${ath.batsThrows}</div></div>
-              <div class="surface-soft rounded-2xl p-3"><div class="text-[13px] text-[var(--text-muted)]">Positions</div><div class="font-extrabold mt-0.5">${ath.position || '—'}</div></div>
+            <div>
+              <div class="pf-gt">About</div>
+              <div class="pf-list">
+                ${pfRow(ath.id, 'Team', ath.team)}
+                ${pfRow(ath.id, 'Grad year', ath.gradYear ? String(ath.gradYear) : '')}
+                ${pfRow(ath.id, 'Position', ath.position)}
+                ${pfRow(ath.id, 'Height', ath.height)}
+                ${pfRow(ath.id, 'Bats / throws', ath.batsThrows)}
+                ${pfRow(ath.id, 'Birthday', ath.birthday ? formatAthleteBirthday(ath.birthday) : '')}
+              </div>
+            </div>
+            <div>
+              <div class="pf-gt">Athlete contact</div>
+              <div class="pf-list">
+                ${pfRow(ath.id, 'Phone', ath.playerPhone ? fmtPhone(ath.playerPhone) : '', ath.playerPhone ? 'tel:' + ath.playerPhone : '')}
+                ${pfRow(ath.id, 'Email', ath.playerEmail, ath.playerEmail ? 'mailto:' + ath.playerEmail : '')}
+              </div>
+            </div>
+            <div>
+              <div class="pf-gt">Parent / guardian</div>
+              <div class="pf-list">
+                ${pfRow(ath.id, 'Name', ath.parentName)}
+                ${pfRow(ath.id, 'Phone', ath.parentPhone ? fmtPhone(ath.parentPhone) : '', ath.parentPhone ? 'tel:' + ath.parentPhone : '')}
+                ${pfRow(ath.id, 'Email', ath.parentEmail, ath.parentEmail ? 'mailto:' + ath.parentEmail : '')}
+              </div>
             </div>
           </div>
         </div>
@@ -17890,10 +17909,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.94.1';
+    const APP_VERSION = 'v3.95.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-02T16:02:00-05:00';
+    const APP_UPDATED_AT = '2026-12-02T16:12:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.95.0", "date": "2026-12-02", "title": "Cleaner athlete profile", "items": ["New profile header: photo on top, avatar and name on a solid panel so they are easy to read, Edit Profile on the photo", "Short stat labels (Day streak, Reps this week, Recaps)", "One Details list replaces the contact and bio cards. Tap a phone or email to call or write, or tap Add to fill in a missing item", "Grad year shows once; bigger goal checkboxes and buttons"] },
       { "version": "v3.94.1", "date": "2026-12-02", "title": "Availability starts off", "items": ["All days start off. Gina turns on the days she works and sets her hours", "Her previous weekly schedule is saved as a backup in the app data"] },
       { "version": "v3.94.0", "date": "2026-12-02", "title": "Apple design pass", "items": ["Bigger tap areas on small buttons and links", "Light and dark now follow your phone setting (the manual switch is gone)", "Content cards are solid instead of frosted; the dock and sheets keep the glass look", "Reduce Motion, Reduce Transparency and Increase Contrast are respected", "Calmer Hub: outlined Set up button, no zero-stat chips for new athletes", "Pinch-zoom is allowed again; smallest text is now 11 px"] },
       { "version": "v3.93.0", "date": "2026-12-02", "title": "Push notifications", "items": ["Families can turn on Push from the bell; Gina can turn it on in Settings > Notifications", "Pushes go out for new recaps, moved or canceled sessions, and athlete bookings and cancels", "The sent log shows whether a push reached a device. Needs the push Worker deployed (cloudflare/push)"] },
@@ -18275,7 +18295,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Availability starts off; Gina picks her days';
+    const APP_RELEASE_NOTES = 'Cleaner athlete profile';
 
     function reloadLatestAppVersion() {
       try {
