@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.83.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.84.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2769,6 +2769,30 @@
     .ap-seg button.is-on { background: #010101; color: #D5FF5F; }
     html.dark .ap-seg button.is-on { background: #D5FF5F; color: #010101; }
     #crop-canvas { display: block; width: min(100%, 300px); aspect-ratio: 1; margin: 4px auto 12px; border-radius: 22px; touch-action: none; cursor: grab; background: #fff; box-shadow: 0 0 0 1px rgba(15,23,42,.12); }
+    .pf-top { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+    .pf-pic { position: relative; overflow: hidden; width: 88px; height: 88px; border-radius: 30px; flex-shrink: 0; background: #010101; color: #D5FF5F; font-size: 28px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+    .pf-id { min-width: 0; }
+    .pf-name { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+    .pf-title { font-size: 14px; font-weight: 700; color: var(--text-muted); margin-top: 2px; }
+    .pf-tag { font-size: 13px; font-weight: 600; color: var(--text-muted); margin-top: 2px; }
+    .pf-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .pf-meter { height: 8px; border-radius: 999px; background: rgba(15,23,42,.08); margin-top: 10px; overflow: hidden; }
+    html.dark .pf-meter { background: rgba(255,255,255,.12); }
+    .pf-meter i { display: block; height: 100%; border-radius: 999px; background: #010101; } html.dark .pf-meter i { background: #D5FF5F; }
+    .pf-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+    .pf-text { font-size: 14.5px; line-height: 1.55; font-weight: 500; white-space: pre-line; margin: 0; }
+    .pf-sub { font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--text-muted); margin: 14px 0 6px; }
+    .pf-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--ad-line, rgba(15,23,42,.08)); font-size: 14px; }
+    .pf-row > span { font-weight: 600; color: var(--text-muted); flex-shrink: 0; }
+    .pf-val { font-weight: 800; text-align: right; word-break: break-word; }
+    a.pf-val { text-decoration: underline; text-underline-offset: 3px; }
+    .pf-none { font-style: normal; font-weight: 600; color: var(--text-muted); opacity: .7; }
+    .pf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pf-chip { padding: 5px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; background: rgba(15,23,42,.08); }
+    html.dark .pf-chip { background: rgba(255,255,255,.12); }
+    .pf-list { margin: 0; padding-left: 18px; font-size: 14px; font-weight: 600; line-height: 1.6; }
+    .pf-empty { font-size: 13.5px; font-weight: 600; color: var(--text-muted); margin: 0; }
+    .pf-link { font-weight: 800; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; background: none; border: 0; padding: 0; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -3728,7 +3752,7 @@
         if (prev.role === 'coach') {
           if (prev.coachTab === 'athletes' && prev.rosterView === 'detail') return 'Profile';
           if (prev.coachTab === 'athletes' && prev.rosterView === 'note') return 'Note';
-          const map = { today: 'Home', schedule: 'Schedule', athletes: 'Athletes', messaging: 'Messages', payments: 'Payments', business: 'Business', settings: 'Settings', recap: 'Notes' };
+          const map = { today: 'Home', schedule: 'Schedule', athletes: 'Athletes', messaging: 'Messages', payments: 'Payments', business: 'Business', profile: 'Profile', settings: 'Settings', recap: 'Notes' };
           return map[prev.coachTab] || 'Back';
         } else {
           const map = { home: 'Home', schedule: 'Schedule', profile: 'Profile', payments: 'Payments', messages: 'Messages' };
@@ -3823,7 +3847,7 @@
       pushNavHistory();
       if (athId) state.activeSiblingId = athId;
       if (state.role === 'coach') {
-        state.coachTab = 'athletes';
+        state.coachTab = athId ? 'athletes' : 'profile'; // the menu card opens Gina's own profile
       } else {
         state.parentTab = 'profile';
       }
@@ -3850,8 +3874,8 @@
       });
 
       const ath = getActiveAthlete();
-      const dispName = isCoach ? 'Gina Fuchs' : ath.name;
-      const dispSub = isCoach ? 'Head Coach • Elite Fastpitch' : `${classOf(ath) ? classOf(ath) + ' • ' : ''}View Profile`;
+      const dispName = isCoach ? coachDisplayName() : ath.name;
+      const dispSub = isCoach ? coachTitle() + ' • Elite Fastpitch' : `${classOf(ath) ? classOf(ath) + ' • ' : ''}View Profile`;
       const dispAv = isCoach ? 'GF' : (ath.initials || 'EF');
       const isProfileActive = !isCoach && state.parentTab === 'profile';
 
@@ -8114,6 +8138,7 @@
       sessions: { title: 'Lessons', icon: 'sessions', sub: 'Set up the lessons you offer, with prices and pay links', action: ['Lesson', 'openClassTypeModal(null)'] },
       athletes: { title: 'Athletes', icon: 'athletes', sub: 'Find, filter, tag and group your players', action: ['Athlete', 'openAddAthleteModal(null)'] },
       business: { title: 'Business', icon: 'business', sub: 'How your business is doing, in plain English' },
+      profile: { title: 'Your profile', icon: 'user', sub: 'About you, your credentials and contact details' },
       payments: { title: 'Payments', icon: 'wallet', sub: 'Track who owes, mark payments paid and send reminders', action: ['Log Payment', 'openLogPaymentModal()'] },
       messaging: { title: 'Messages', icon: 'chat', sub: 'Read and send messages with your families', action: ['New Message', 'openNewMessageModal()'] },
       settings: { title: 'Settings', icon: 'settings', sub: 'Manage locations, payment links, sync and backups' },
@@ -14665,6 +14690,167 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       } catch (_) { showToast('Unable to export CSV on this browser.'); }
     }
 
+    // ---------- Coach profile page (Gina's own information; contact details are shared with receipts) ----------
+    function cpLines(v) { return String(v || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean); }
+    function cpCsv(v) { return String(v || '').split(/[,\n]/).map(x => x.trim()).filter(Boolean); }
+    function coachDisplayName() { return (coachProfile().name || '').trim() || 'Gina Fuchs'; }
+    function coachTitle() { return (coachProfile().title || '').trim() || 'Head Coach'; }
+    function renderCoachProfile() {
+      const cp = coachProfile(), b = getBusinessInfo();
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const personalEmail = cp.personalEmail || '', personalPhone = fmtPhone(cp.personalPhone || '');
+      const spec = Array.isArray(cp.specialties) ? cp.specialties : [], certs = Array.isArray(cp.certifications) ? cp.certifications : [], ach = Array.isArray(cp.achievements) ? cp.achievements : [];
+      const checks = [
+        ['Photo or avatar', coachHasPic()], ['About you', !!(cp.bio || '').trim()], ['Years coaching', !!cp.yearsCoaching],
+        ['Specialties', spec.length > 0], ['Certifications', certs.length > 0], ['Business phone', !!b.phone], ['Business email', !!b.email], ['Address', !!b.address]
+      ];
+      const done = checks.filter(c => c[1]).length;
+      const missing = checks.filter(c => !c[1]).map(c => c[0]);
+      const edit = (fn, label = 'Edit') => `<button type="button" onclick="${fn}" class="bz-btn is-ghost" style="height:36px">${label}</button>`;
+      const empty = (t, fn) => `<p class="pf-empty">${t} <button type="button" onclick="${fn}" class="pf-link">Add</button></p>`;
+      const row = (label, val, href) => `<div class="pf-row"><span>${label}</span>${val ? (href ? `<a href="${esc(href)}" class="pf-val">${esc(val)}</a>` : `<b class="pf-val">${esc(val)}</b>`) : `<em class="pf-none">Not added</em>`}</div>`;
+      const tel = (v) => v ? 'tel:' + String(v).replace(/[^\d+]/g, '') : '';
+      const site = (v) => v ? (/^https?:\/\//i.test(v) ? v : 'https://' + v) : '';
+      const handle = (v, base) => v ? (/^https?:\/\//i.test(v) ? v : base + String(v).replace(/^@/, '')) : '';
+      return `
+        <h1 class="pg-h1 text-2xl font-extrabold tracking-tight">${pageIconTile('user')}<span>Your profile</span></h1>
+        <p class="text-sm font-semibold text-[var(--text-muted)] mt-1">About you, your credentials and contact details</p>
+
+        <section class="bz-card pf-top">
+          <div class="pf-pic">${coachAvInner('GF')}</div>
+          <div class="pf-id">
+            <div class="pf-name">${esc(coachDisplayName())}</div>
+            <div class="pf-title">${esc(coachTitle())}</div>
+            <div class="pf-tag">${esc(b.tagline)}</div>
+          </div>
+        </section>
+        <div class="pf-actions">
+          ${edit('openCoachIdentitySheet()', 'Edit name')}
+          ${edit("openAvatarEditor('coach')", coachProfile().avatar ? 'Edit avatar' : 'Create avatar')}
+          ${edit("pickProfilePhoto('coach')", cp.photoUrl ? 'Change photo' : 'Upload photo')}
+          ${cp.photoUrl ? edit("removeProfilePhoto('coach')", 'Remove photo') : ''}
+        </div>
+        ${cp.photoUrl && cp.avatar ? `<div class="ap-seg" role="group" aria-label="Profile picture"><button type="button" class="${cp.picMode === 'avatar' ? '' : 'is-on'}" onclick="setPicMode('coach','photo')">Show photo</button><button type="button" class="${cp.picMode === 'avatar' ? 'is-on' : ''}" onclick="setPicMode('coach','avatar')">Show avatar</button></div>` : ''}
+
+        <section class="bz-card">
+          <div class="pf-meter-top"><div class="bz-h" style="margin:0">Profile ${done} of ${checks.length} complete</div></div>
+          <div class="pf-meter"><i style="width:${Math.round(done / checks.length * 100)}%"></i></div>
+          ${missing.length ? `<p class="bz-muted" style="margin-top:8px">Still to add: ${esc(missing.join(', '))}</p>` : `<p class="bz-muted" style="margin-top:8px">All set. Nice work.</p>`}
+        </section>
+
+        <section class="bz-card">
+          <div class="pf-head"><div class="bz-h" style="margin:0">About you</div>${edit('openCoachAboutSheet()')}</div>
+          ${cp.bio ? `<p class="pf-text">${esc(cp.bio)}</p>` : empty('A short bio families can read.', 'openCoachAboutSheet()')}
+          ${cp.philosophy ? `<div class="pf-sub">Coaching philosophy</div><p class="pf-text">${esc(cp.philosophy)}</p>` : ''}
+        </section>
+
+        <section class="bz-card">
+          <div class="pf-head"><div class="bz-h" style="margin:0">Experience</div>${edit('openCoachExperienceSheet()')}</div>
+          ${row('Years coaching', cp.yearsCoaching ? String(cp.yearsCoaching) : '')}
+          <div class="pf-sub">Specialties</div>
+          ${spec.length ? `<div class="pf-chips">${spec.map(t => `<span class="pf-chip">${esc(t)}</span>`).join('')}</div>` : empty('Hitting, pitching, catching…', 'openCoachExperienceSheet()')}
+          <div class="pf-sub">Certifications</div>
+          ${certs.length ? `<ul class="pf-list">${certs.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : empty('Coaching certifications and training.', 'openCoachExperienceSheet()')}
+          <div class="pf-sub">Playing &amp; coaching background</div>
+          ${ach.length ? `<ul class="pf-list">${ach.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : empty('Teams, awards, achievements.', 'openCoachExperienceSheet()')}
+        </section>
+
+        <section class="bz-card">
+          <div class="pf-head"><div class="bz-h" style="margin:0">Contact</div>${edit('openCoachContactSheet()')}</div>
+          <div class="pf-sub" style="margin-top:0">Business (shown on receipts)</div>
+          ${row('Business email', b.email, b.email ? 'mailto:' + b.email : '')}
+          ${row('Business phone', b.phone, tel(b.phone))}
+          ${row('Website', b.website, site(b.website))}
+          ${row('Address', b.address)}
+          <div class="pf-sub">Personal (private, only you see these)</div>
+          ${row('Personal email', personalEmail, personalEmail ? 'mailto:' + personalEmail : '')}
+          ${row('Personal phone', personalPhone, tel(personalPhone))}
+          <div class="pf-sub">Social</div>
+          ${row('Instagram', cp.instagram, handle(cp.instagram, 'https://instagram.com/'))}
+          ${row('Facebook', cp.facebook, handle(cp.facebook, 'https://facebook.com/'))}
+        </section>
+
+        <p class="sp-note">Your business email, phone, website and address are the same ones used on receipts (Settings → Receipt details). Everything else is saved here so the app can use it later, for example on family pages.</p>`;
+    }
+    function cpField(name, label, val, opts = {}) {
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cls = 'w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold text-sm';
+      const hint = opts.hint ? `<p class="text-[12px] text-[var(--text-muted)] mt-1">${opts.hint}</p>` : '';
+      const input = opts.rows
+        ? `<textarea name="${name}" rows="${opts.rows}" class="${cls}" placeholder="${esc(opts.ph || '')}">${esc(val)}</textarea>`
+        : `<input name="${name}" type="${opts.type || 'text'}" ${opts.type === 'tel' ? 'inputmode="tel"' : ''} ${opts.type === 'number' ? 'inputmode="numeric" min="0" max="80"' : ''} value="${esc(val)}" class="${cls}" placeholder="${esc(opts.ph || '')}" ${opts.type === 'email' ? 'autocapitalize="none" autocorrect="off"' : ''} />`;
+      return `<div><label class="block font-bold text-[var(--text-muted)] mb-1">${label}</label>${input}${hint}</div>`;
+    }
+    function cpSheet(eyebrow, title, fields, submitFn) {
+      openSheetModal({
+        eyebrow, title,
+        bodyHtml: `<div class="space-y-3 text-[13px]">${fields}</div>`,
+        formOnsubmit: submitFn,
+        footerHtml: '<button type="submit" class="ap-save">Save</button>'
+      });
+    }
+    function cpSave(patch, bizPatch) {
+      const cp = coachProfile();
+      Object.assign(cp, patch); cp._modifiedAt = Date.now();
+      if (bizPatch) state.cal.business = { ...(state.cal.business || {}), ...bizPatch };
+      closeModal(); render(); showToast('Saved');
+    }
+    function openCoachIdentitySheet() {
+      const cp = coachProfile(), b = getBusinessInfo();
+      cpSheet('Profile', 'Name & title',
+        cpField('name', 'Your name', coachDisplayName(), { ph: 'Gina Fuchs' }) +
+        cpField('title', 'Title', coachTitle(), { ph: 'Head Coach' }) +
+        cpField('tagline', 'Tagline (also on receipts)', b.tagline, { ph: 'Fastpitch Softball Instruction' }),
+        'saveCoachIdentity(event)');
+    }
+    function saveCoachIdentity(e) {
+      e.preventDefault(); const f = e.target.elements;
+      cpSave({ name: f.name.value.trim(), title: f.title.value.trim() }, { tagline: f.tagline.value.trim() });
+    }
+    function openCoachAboutSheet() {
+      const cp = coachProfile();
+      cpSheet('Profile', 'About you',
+        cpField('bio', 'Short bio', cp.bio, { rows: 5, ph: 'A few sentences families will read.' }) +
+        cpField('philosophy', 'Coaching philosophy', cp.philosophy, { rows: 4, ph: 'What you stand for and how you coach.' }),
+        'saveCoachAbout(event)');
+    }
+    function saveCoachAbout(e) { e.preventDefault(); const f = e.target.elements; cpSave({ bio: f.bio.value.trim(), philosophy: f.philosophy.value.trim() }); }
+    function openCoachExperienceSheet() {
+      const cp = coachProfile();
+      cpSheet('Profile', 'Experience',
+        cpField('years', 'Years coaching', cp.yearsCoaching || '', { type: 'number', ph: 'e.g., 12' }) +
+        cpField('specialties', 'Specialties', (cp.specialties || []).join(', '), { ph: 'Hitting, Pitching, Catching', hint: 'Separate with commas.' }) +
+        cpField('certs', 'Certifications', (cp.certifications || []).join('\n'), { rows: 3, ph: 'One per line', hint: 'One per line.' }) +
+        cpField('ach', 'Playing & coaching background', (cp.achievements || []).join('\n'), { rows: 4, ph: 'One per line', hint: 'Teams, awards, achievements. One per line.' }),
+        'saveCoachExperience(event)');
+    }
+    function saveCoachExperience(e) {
+      e.preventDefault(); const f = e.target.elements;
+      cpSave({ yearsCoaching: Math.max(0, Math.min(80, Number(f.years.value) || 0)) || '', specialties: cpCsv(f.specialties.value), certifications: cpLines(f.certs.value), achievements: cpLines(f.ach.value) });
+    }
+    function openCoachContactSheet() {
+      const cp = coachProfile(), b = getBusinessInfo();
+      cpSheet('Profile', 'Contact',
+        `<div class="bz-h">Business (shown on receipts)</div>` +
+        cpField('bizEmail', 'Business email', b.email, { type: 'email', ph: 'coach@yourbusiness.com' }) +
+        cpField('bizPhone', 'Business phone', fmtPhone(b.phone), { type: 'tel', ph: '412-555-0100' }) +
+        cpField('website', 'Website', b.website, { ph: 'yourbusiness.com' }) +
+        cpField('address', 'Business address', b.address, { ph: 'Street, city, state' }) +
+        `<div class="bz-h" style="margin-top:6px">Personal (private)</div>` +
+        cpField('pEmail', 'Personal email', cp.personalEmail || '', { type: 'email', ph: 'you@email.com' }) +
+        cpField('pPhone', 'Personal phone', fmtPhone(cp.personalPhone || ''), { type: 'tel', ph: '412-555-0144' }) +
+        `<div class="bz-h" style="margin-top:6px">Social</div>` +
+        cpField('instagram', 'Instagram', cp.instagram || '', { ph: '@yourhandle' }) +
+        cpField('facebook', 'Facebook', cp.facebook || '', { ph: 'page name or link' }),
+        'saveCoachContact(event)');
+    }
+    function saveCoachContact(e) {
+      e.preventDefault(); const f = e.target.elements;
+      cpSave(
+        { personalEmail: f.pEmail.value.trim(), personalPhone: fmtPhone(f.pPhone.value), instagram: f.instagram.value.trim(), facebook: f.facebook.value.trim() },
+        { email: f.bizEmail.value.trim(), phone: fmtPhone(f.bizPhone.value), website: f.website.value.trim(), address: f.address.value.trim() });
+    }
+
     // ---------- Business dashboard ----------
     function renderCoachBusiness() {
       ensureFinance();
@@ -16595,10 +16781,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.83.0';
+    const APP_VERSION = 'v3.84.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-01T19:35:00-05:00';
+    const APP_UPDATED_AT = '2026-12-01T20:07:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.84.0", "date": "2026-12-01", "title": "Profile page", "items": ["New Your profile page for Gina: name and title, photo or avatar, bio, coaching philosophy, experience, specialties, certifications and background", "Contact details include business email, business phone, website and address (shared with receipts), plus private personal contact and social links", "Open it from the menu card with your name, or from Settings"] },
       { "version": "v3.83.0", "date": "2026-12-01", "title": "Crop & center photos", "items": ["After choosing a profile photo you can drag it into place and pinch or slide to zoom before saving", "A circle guide shows what appears in round pictures", "Cancel (or closing the screen) brings you back to where you were, with your typing kept"] },
       { "version": "v3.82.0", "date": "2026-12-01", "title": "Profile photos", "items": ["Upload a photo as the profile picture for athletes (Edit Details) and for Gina (Settings), or from Use a photo instead in the avatar builder", "Photos are resized on the phone and stored on the media server, not in Supabase", "Switch between Show photo and Show avatar, or remove the photo"] },
       { "version": "v3.81.0", "date": "2026-12-01", "title": "Simpler avatar builder", "items": ["Removed Match from a photo", "Avatar builder shows fewer, bigger choices: 11 hair styles, 9 natural hair colors, 5 eye colors, 3 glasses, 2 hats", "Everything else is still under More options"] },
@@ -16937,7 +17124,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Crop and center profile photos';
+    const APP_RELEASE_NOTES = 'Profile page for Gina';
 
     function reloadLatestAppVersion() {
       try {
@@ -16967,22 +17154,14 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <!-- Coach avatar -->
-            <div class="lg:col-span-2 card-white rounded-[28px] p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
-              <div class="flex items-center gap-3 min-w-0">
+            <!-- Coach profile -->
+            <button type="button" onclick="setTab('profile')" class="lg:col-span-2 card-white rounded-[28px] p-5 sm:p-6 flex items-center justify-between gap-4 text-left cursor-pointer">
+              <span class="flex items-center gap-3 min-w-0">
                 <span class="relative overflow-hidden w-16 h-16 rounded-[22px] bg-[#010101] text-[#D5FF5F] font-extrabold text-xl flex items-center justify-center shrink-0">${coachAvInner('GF')}</span>
-                <div class="min-w-0">
-                  <div class="text-base font-extrabold">Your avatar</div>
-                  <div class="text-sm text-[var(--text-muted)]">${coachHasPic() ? 'Shows in your menu and messages, and athletes see it when booking' : 'Make a cartoon of yourself, or use a photo, for the menu, messages and more'}</div>
-                </div>
-              </div>
-              <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                <button type="button" onclick="openAvatarEditor('coach')" class="bz-btn ${coachProfile().avatar ? 'is-ghost' : ''}">${coachProfile().avatar ? 'Edit avatar' : 'Create avatar'}</button>
-                <button type="button" onclick="pickProfilePhoto('coach')" class="bz-btn is-ghost">${coachProfile().photoUrl ? 'Change photo' : 'Upload photo'}</button>
-                ${coachProfile().photoUrl ? `<button type="button" onclick="removeProfilePhoto('coach')" class="bz-btn is-ghost">Remove photo</button>` : ''}
-                ${coachProfile().photoUrl && coachProfile().avatar ? `<div class="ap-seg" role="group" aria-label="Profile picture"><button type="button" class="${coachProfile().picMode === 'avatar' ? '' : 'is-on'}" onclick="setPicMode('coach','photo')">Photo</button><button type="button" class="${coachProfile().picMode === 'avatar' ? 'is-on' : ''}" onclick="setPicMode('coach','avatar')">Avatar</button></div>` : ''}
-              </div>
-            </div>
+                <span class="min-w-0"><span class="block text-base font-extrabold">Your profile</span><span class="block text-sm text-[var(--text-muted)]">Photo or avatar, bio, credentials, business email and phone</span></span>
+              </span>
+              <span class="text-[13px] font-extrabold text-[var(--text-muted)]">›</span>
+            </button>
             <!-- Saved Group Names -->
             <button type="button" onclick="openSavedNamesManager()" class="lg:col-span-2 card-white rounded-[28px] p-5 sm:p-6 flex items-center justify-between gap-3 text-left cursor-pointer">
               <span class="flex items-center gap-3 min-w-0">
@@ -19421,6 +19600,7 @@ create policy "Allow media delete" on storage.objects
         else if (state.coachTab === 'video') root.innerHTML = renderCoachVideo();
         else if (state.coachTab === 'payments') root.innerHTML = renderCoachPayments();
         else if (state.coachTab === 'business') root.innerHTML = renderCoachBusiness();
+        else if (state.coachTab === 'profile') root.innerHTML = renderCoachProfile();
         else if (state.coachTab === 'messaging') root.innerHTML = renderCoachMessaging();
         else if (state.coachTab === 'settings') root.innerHTML = renderCoachSettings();
       } else {
