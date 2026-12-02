@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.95.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.95.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4630,7 +4630,7 @@
               <div class="ntf-sw">${ntfSwitchRows(getNtfDefaults(), 'setDefaultNtfPref', '')}</div>
               <div class="flex flex-wrap items-center gap-2">
                 <button type="button" class="ntf-btn" onclick="pushCoachToggle()">${uiIcon('bell', 'w-3.5 h-3.5')} ${pushDeviceOn('coach') ? 'Push is on for this phone' : 'Turn on push for this phone'}</button>
-                ${pushDeviceOn('coach') ? '<button type="button" class="ntf-btn ghost" onclick="pushCoachToggle(true)">Turn off</button>' : ''}
+                ${pushDeviceOn('coach') ? '<button type="button" class="ntf-btn ghost" onclick="pushTest(this)">Send a test</button><button type="button" class="ntf-btn ghost" onclick="pushCoachToggle(true)">Turn off</button>' : ''}
               </div>
               <p class="ntf-note">In-app is live. Push works once the push server is set up (cloudflare/push). Then you’ll get a push when an athlete books or cancels. Email is saved as a choice until it’s switched on. Reminders at 6 PM and booking emails come next.</p>
               <div class="ntf-sect">Sent log (${all.length})</div>
@@ -4691,6 +4691,24 @@
         else showToast('Push is on for this phone');
       } else { await pushDisable(athId); }
       const n = document.getElementById('ntf-push-note'); if (n) n.textContent = pushDeviceNote(athId);
+    }
+    // sends one test push to the phones Gina has turned push on for
+    async function pushTest(btn) {
+      if (!pushDeviceOn('coach')) { showToast('Turn on push for this phone first'); return; }
+      if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+      let msg = 'Couldn’t reach the push server. Try again.';
+      try {
+        const key = await pushKey();
+        if (key) {
+          const r = await fetch(PUSH_WORKER_URL + '/notify', { method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ who: 'coach', title: 'Test notification', body: 'Push is working on this phone.', url: './', tag: 'test' }) });
+          const j = r.ok ? await r.json() : null;
+          if (j) msg = j.sent > 0 ? `Test sent to ${j.sent} ${j.sent === 1 ? 'phone' : 'phones'}. It should arrive in a few seconds.`
+            : (j.gone > 0 ? 'This phone’s push expired. Turn push off and on again.' : 'No phone is set up yet. Turn on push for this phone.');
+        }
+      } catch (e) {}
+      showToast(msg);
+      if (btn) { btn.disabled = false; btn.textContent = 'Send a test'; }
     }
     async function pushCoachToggle(off) {
       if (off) { await pushDisable('coach'); showToast('Push turned off for this phone'); }
@@ -17909,10 +17927,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.95.0';
+    const APP_VERSION = 'v3.95.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-02T16:12:00-05:00';
+    const APP_UPDATED_AT = '2026-12-02T16:51:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.95.1", "date": "2026-12-02", "title": "Test notification", "items": ["Settings > Notifications: Send a test pushes a message to your phone so you can check that notifications work"] },
       { "version": "v3.95.0", "date": "2026-12-02", "title": "Cleaner athlete profile", "items": ["New profile header: photo on top, avatar and name on a solid panel so they are easy to read, Edit Profile on the photo", "Short stat labels (Day streak, Reps this week, Recaps)", "One Details list replaces the contact and bio cards. Tap a phone or email to call or write, or tap Add to fill in a missing item", "Grad year shows once; bigger goal checkboxes and buttons"] },
       { "version": "v3.94.1", "date": "2026-12-02", "title": "Availability starts off", "items": ["All days start off. Gina turns on the days she works and sets her hours", "Her previous weekly schedule is saved as a backup in the app data"] },
       { "version": "v3.94.0", "date": "2026-12-02", "title": "Apple design pass", "items": ["Bigger tap areas on small buttons and links", "Light and dark now follow your phone setting (the manual switch is gone)", "Content cards are solid instead of frosted; the dock and sheets keep the glass look", "Reduce Motion, Reduce Transparency and Increase Contrast are respected", "Calmer Hub: outlined Set up button, no zero-stat chips for new athletes", "Pinch-zoom is allowed again; smallest text is now 11 px"] },
@@ -18295,7 +18314,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Cleaner athlete profile';
+    const APP_RELEASE_NOTES = 'Send a test notification from Settings';
 
     function reloadLatestAppVersion() {
       try {
