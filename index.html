@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.94.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.94.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3376,22 +3376,11 @@
         lastBooking: null,
         bookedSlots: [],
         availability: {
-          days: [1, 2, 3, 4, 5, 6], // Mon-Sat open, Sun off
+          days: [], // every day starts off; Gina turns on the days she works
           bufferMin: 15,
           minNoticeHours: 24,
           dateOverrides: {}, // { 'YYYY-MM-DD': { off: boolean, blocks: [{ id, start, end }] } }
-          weeklyBlocks: {
-            0: [],
-            1: [{ id: 'b-1a', start: '15:30', end: '19:30' }],
-            2: [{ id: 'b-2a', start: '15:30', end: '19:30' }],
-            3: [{ id: 'b-3a', start: '15:30', end: '19:30' }],
-            4: [{ id: 'b-4a', start: '15:30', end: '20:00' }],
-            5: [{ id: 'b-5a', start: '15:30', end: '19:00' }],
-            6: [
-              { id: 'b-6a', start: '09:00', end: '12:00' },
-              { id: 'b-6b', start: '13:00', end: '16:00' }
-            ]
-          }
+          weeklyBlocks: { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] }
         },
         expenses: [],
         finance: { taxPct: 25, taxPaid: 0, _modifiedAt: 0 },
@@ -17901,10 +17890,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.94.0';
+    const APP_VERSION = 'v3.94.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-02T15:58:00-05:00';
+    const APP_UPDATED_AT = '2026-12-02T16:02:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.94.1", "date": "2026-12-02", "title": "Availability starts off", "items": ["All days start off. Gina turns on the days she works and sets her hours", "Her previous weekly schedule is saved as a backup in the app data"] },
       { "version": "v3.94.0", "date": "2026-12-02", "title": "Apple design pass", "items": ["Bigger tap areas on small buttons and links", "Light and dark now follow your phone setting (the manual switch is gone)", "Content cards are solid instead of frosted; the dock and sheets keep the glass look", "Reduce Motion, Reduce Transparency and Increase Contrast are respected", "Calmer Hub: outlined Set up button, no zero-stat chips for new athletes", "Pinch-zoom is allowed again; smallest text is now 11 px"] },
       { "version": "v3.93.0", "date": "2026-12-02", "title": "Push notifications", "items": ["Families can turn on Push from the bell; Gina can turn it on in Settings > Notifications", "Pushes go out for new recaps, moved or canceled sessions, and athlete bookings and cancels", "The sent log shows whether a push reached a device. Needs the push Worker deployed (cloudflare/push)"] },
       { "version": "v3.92.1", "date": "2026-12-02", "title": "Notification polish", "items": ["Clearer buttons on the Family link sheet and a tidier sent log on phones"] },
@@ -18285,7 +18275,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Apple design pass: bigger tap targets, follows phone dark mode, calmer cards';
+    const APP_RELEASE_NOTES = 'Availability starts off; Gina picks her days';
 
     function reloadLatestAppVersion() {
       try {
@@ -18814,6 +18804,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         cal: {
           bookedSlots: state.cal.bookedSlots,
           availability: state.cal.availability,
+          availabilityResetDone: !!state.cal.availabilityResetDone,
+          availabilityBackup: state.cal.availabilityBackup || null,
           locations: state.cal.locations,
           expenses: state.cal.expenses,
           finance: state.cal.finance,
@@ -18884,6 +18876,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       if (data.cal) {
         if (Array.isArray(data.cal.bookedSlots)) state.cal.bookedSlots = data.cal.bookedSlots;
         if (data.cal.availability) state.cal.availability = data.cal.availability;
+        if (data.cal.availabilityResetDone) state.cal.availabilityResetDone = true;
+        if (data.cal.availabilityBackup) state.cal.availabilityBackup = data.cal.availabilityBackup;
         if (Array.isArray(data.cal.locations)) state.cal.locations = data.cal.locations;
         if (Array.isArray(data.cal.expenses)) state.cal.expenses = data.cal.expenses;
         if (data.cal.finance) state.cal.finance = { ...state.cal.finance, ...data.cal.finance };
@@ -18970,6 +18964,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     function mergeCloudIntoLocal(cloudData, preferCloud = false) {
       if (!cloudData || typeof cloudData !== 'object') return { changed: false, localHasUnpushed: false };
       const beforeSig = getDataSignature();
+      let _availMigrated = false;
       const cloudAthleteCount = Array.isArray(cloudData.athletes) ? cloudData.athletes.length : 0;
       const cloudRecapCount = Array.isArray(cloudData.sessionRecaps) ? cloudData.sessionRecaps.length : 0;
       _sbHydrating = true;
@@ -19025,6 +19020,16 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         if (cloudData.cal.customCues && typeof cloudData.cal.customCues === 'object' && (preferCloud || !state.cal.customCues)) {
           state.cal.customCues = cloudData.cal.customCues;
         }
+        // one-time: every day starts off, Gina picks her days (old schedule kept in availabilityBackup)
+        if (cloudData.cal.availabilityResetDone) {
+          state.cal.availabilityResetDone = true;
+          if (cloudData.cal.availabilityBackup && !state.cal.availabilityBackup) state.cal.availabilityBackup = cloudData.cal.availabilityBackup;
+        } else if (!state.cal.availabilityResetDone) {
+          try { state.cal.availabilityBackup = { at: Date.now(), availability: JSON.parse(JSON.stringify(cloudData.cal.availability || state.cal.availability)) }; } catch (e) {}
+          cloudData.cal.availability = Object.assign({}, cloudData.cal.availability || state.cal.availability, { days: [], weeklyBlocks: { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] } });
+          state.cal.availabilityResetDone = true;
+          _availMigrated = true;
+        }
         if (cloudData.cal.availability) {
           if (preferCloud) {
             const mergedOverrides = {
@@ -19047,7 +19052,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       if (!state.activeSiblingId && state.athletes.length) state.activeSiblingId = state.athletes[0].id;
       _sbHydrating = false;
 
-      const localHasUnpushed = state.athletes.length > cloudAthleteCount || mergedRecaps.length > cloudRecapCount;
+      const localHasUnpushed = _availMigrated || state.athletes.length > cloudAthleteCount || mergedRecaps.length > cloudRecapCount;
       return { changed: getDataSignature() !== beforeSig, localHasUnpushed };
     }
 
