@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.88.9' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.89.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2928,6 +2928,10 @@
     .ah-up-btn.is-quiet { color: var(--text-muted); }
     .ah-up-none { align-self: center; font-size: 13px; color: var(--text-muted); }
     .ah-sub-h { margin-top: 18px; }
+    .ah-prenote { display: flex; gap: 8px; align-items: flex-start; width: 100%; margin-top: 8px; padding: 9px 12px; border-radius: 14px; background: rgba(213,255,95,.18); border: 1px solid rgba(213,255,95,.55); font-size: 13.5px; line-height: 1.4; font-weight: 600; color: var(--text-main); }
+    .ah-prenote svg { flex-shrink: 0; margin-top: 2px; }
+    .ah-prenote.is-recap { background: var(--ad-card, rgba(1,1,1,.04)); border-color: var(--ad-line, rgba(1,1,1,.1)); color: var(--text-muted); font-weight: 500; }
+    .ah-prenote.is-hero { color: #fff; margin-top: 10px; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -4418,6 +4422,7 @@
               <span class="min-w-0 flex-1"><span class="hm-next-cap">Next up</span><span class="hm-next-who">Nothing booked yet</span></span>
               <span class="hm-next-go">${uiIcon('chevronRight', 'w-4 h-4')}</span>
             </button>`}
+          ${s0 && s0.preNote ? `<div class="ah-prenote is-hero">${uiIcon('message', 'w-4 h-4')}<span>${ahEsc(s0.preNote)}</span></div>` : ''}
           <div class="hm-stats">${chips('hm-stat')}</div>
           ${tail}
         </section>
@@ -4436,6 +4441,7 @@
                 <span class="hh-next-time">${tm}<small>${ap}</small></span>
                 <span class="hh-next-who">${ahEsc(who)}</span>
                 <span class="hh-next-sub">${ahEsc(sub)}</span>
+                ${s0.preNote ? `<span class="ah-prenote is-hero">${uiIcon('message', 'w-4 h-4')}<span>${ahEsc(s0.preNote)}</span></span>` : ''}
                 <button type="button" onclick="ahDownloadIcs('${s0.id}')" class="hh-next-cta">${uiIcon('calendar', 'w-4 h-4')} Add to calendar</button>
               </div>` : `
               <div class="hh-next hh-next-empty">
@@ -4467,6 +4473,7 @@
               <div class="ah-next-meta">${[s.location, durLabelFor(s)].filter(Boolean).map(ahEsc).join(' · ')}</div>
             </div>
           </div>
+          ${ahPreNote(s)}
           <div class="ah-actions">
             <button type="button" onclick="ahDownloadIcs('${s.id}')" class="ah-btn is-ghost">${uiIcon('calendar', 'w-4 h-4')} Add to calendar</button>
             <button type="button" onclick="cancelSessionParent('${s.id}')" class="ah-btn is-ghost">Can’t make it?</button>
@@ -4475,6 +4482,7 @@
         ${bookCard}`;
     }
 
+    function ahPreNote(x) { return x && x.preNote ? `<div class="ah-prenote">${uiIcon('message', 'w-4 h-4')}<span><b>Coach Gina:</b> ${ahEsc(x.preNote)}</span></div>` : ''; }
     // one place for everything: upcoming sessions (cancel, add to calendar) and previous ones (recap, calendar)
     function renderAthleteHomeSessions(ath) {
       const today = getTodayIsoEst();
@@ -4498,6 +4506,7 @@
         upBody = upcoming.length ? `<div class="ah-up-list">${upcoming.slice(0, 8).map(x => `
           <div class="ah-up-row${x.dateIso === today ? ' is-today' : ''}">
             <div class="min-w-0"><div class="ah-up-day">${ahEsc(lab(x))} · ${ahEsc(x.time || '')}</div><div class="ah-up-what">${ahEsc(title(x))}</div></div>
+            ${ahPreNote(x)}
             <div class="ah-up-acts">${icsBtn(x)}<button type="button" onclick="cancelSessionParent('${x.id}')" class="ah-up-btn is-quiet">Cancel</button></div>
           </div>`).join('')}</div>${upcoming.length > 8 ? `<div class="ah-goal-sub">+ ${upcoming.length - 8} more booked</div>` : ''}`
           : `<p class="ah-empty">Nothing booked yet. Tap Book a session to pick a time.</p>`;
@@ -4510,6 +4519,7 @@
           const what = x ? title(x) : (r.sessionTitle || r.focus || 'Lesson');
           return `<div class="ah-up-row">
             <div class="min-w-0"><div class="ah-up-day">${ahEsc(when)}</div><div class="ah-up-what">${ahEsc(what)}</div></div>
+            ${r && (r.focus || r.note) ? `<div class="ah-prenote is-recap">${uiIcon('note', 'w-4 h-4')}<span>${ahEsc((() => { const t = String(r.focus || r.note).replace(/\s+/g, ' ').trim(); return t.length > 140 ? t.slice(0, 137) + '…' : t; })())}</span></div>` : ''}
             <div class="ah-up-acts">${r ? `<button type="button" onclick="openRecapViewerModal('${r.id}')" class="ah-up-btn is-primary">${uiIcon('eye', 'w-4 h-4')} Recap</button>` : '<span class="ah-up-none">No recap yet</span>'}${x ? icsBtn(x) : ''}</div>
           </div>`; }).join('')}</div><div class="ah-actions"><button type="button" onclick="setTab('video')" class="ah-btn is-ghost">All recaps</button></div>`
           : `<p class="ah-empty">Your past lessons and Coach Gina’s notes will show up here.</p>`;
@@ -7403,6 +7413,30 @@
       `);
     }
 
+    // short message Gina writes ahead of time; the athlete sees it on their home page
+    function openPreNoteSheet(sessionId) {
+      const s = state.sessions.find(x => x.id === sessionId); if (!s) return;
+      const first = String((s.athletes && s.athletes[0]) || '').split(' ')[0];
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      openSheetModal({
+        eyebrow: 'Note to athlete', title: s.lessonTitle || 'Session',
+        subtitle: `${first ? first + ' sees' : 'Athletes see'} this on their home page before the session. Nothing is sent.`,
+        formOnsubmit: `submitPreNote(event, '${s.id}')`,
+        bodyHtml: `<label class="ms-field"><span>Message</span><textarea name="preNote" rows="3" maxlength="240" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft text-sm leading-snug" placeholder="We’re gonna work on ___ today. See ya in the cage!">${esc(s.preNote || '')}</textarea></label>
+          <button type="button" class="ms-act" onclick="const t=this.form.preNote;if(!t.value.trim()){t.value='We’re gonna work on  today. See ya in the cage!';t.focus();t.setSelectionRange(24,24);}">${uiIcon('message', 'w-4 h-4')} Use starter message</button>`,
+        footerHtml: `<button type="submit" class="ap-save">Save note</button>`
+      });
+    }
+    function submitPreNote(e, sessionId) {
+      e.preventDefault();
+      const s = state.sessions.find(x => x.id === sessionId); if (!s) return;
+      s.preNote = (e.target.preNote.value || '').trim().slice(0, 240);
+      if (!s.preNote) delete s.preNote;
+      s._modifiedAt = Date.now();
+      closeModal(); saveLocalState(); render(false);
+      showToast(s.preNote ? 'Note saved. The athlete will see it.' : 'Note removed');
+    }
+
     function appendPlanDrillChip(drill) {
       const el = document.getElementById('session-plan-drills');
       if (!el) return;
@@ -8122,6 +8156,7 @@
               </div>
               ${briefCue && !isCanceled ? `<div class="sc-cue">${uiIcon('target', 'w-4 h-4')}<span><b>Last:</b> ${esc(briefCue)}</span></div>` : ''}
               ${plan && !isCanceled ? `<button type="button" onclick="event.stopPropagation(); openSessionPlanModal('${s.id}')" class="sc-cue sc-cue-btn">${uiIcon('clipboard', 'w-4 h-4')}<span><b>Plan:</b> ${esc(plan.goal || plan.drills.replace(/\n/g, ' • '))}</span></button>` : ''}
+              ${!isCanceled && !ahIsDone(s) ? `<button type="button" onclick="event.stopPropagation(); openPreNoteSheet('${s.id}')" class="sc-cue sc-cue-btn">${uiIcon('message', 'w-4 h-4')}<span>${s.preNote ? `<b>Athlete note:</b> ${esc(s.preNote)}` : '<b>+ Note to athlete</b> before the session'}</span></button>` : ''}
               ${!isCanceled ? `
                 <div class="sc-foot">
                   ${sessionPayPillHtml(s) || `<span class="sc-pay">${uiIcon('dollar', 'w-3.5 h-3.5')} ${esc(payText)}</span>`}
@@ -17417,10 +17452,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.88.9';
+    const APP_VERSION = 'v3.89.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-02T11:09:00-05:00';
+    const APP_UPDATED_AT = '2026-12-02T11:12:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.89.0", "date": "2026-12-02", "title": "Note to athlete before a session", "items": ["Coach can add a short note to any upcoming session from the session card; it never sends anything", "Athlete home shows that note on the hero, next session and upcoming list", "Previous sessions show a snippet of the session notes"] },
       { "version": "v3.88.9", "date": "2026-12-02", "title": "Sessions without tabs", "items": ["Upcoming and previous sessions are both visible, no tabs"] },
       { "version": "v3.88.8", "date": "2026-12-02", "title": "Sessions section on athlete home", "items": ["One Sessions card with Upcoming and Previous tabs", "Upcoming: add to calendar and cancel", "Previous: open the session recap and add to calendar"] },
       { "version": "v3.88.7", "date": "2026-12-02", "title": "Upcoming sessions on home", "items": ["New Upcoming sessions list on the athlete home with add-to-calendar for each"] },
@@ -17779,7 +17815,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Sessions: upcoming and previous shown together';
+    const APP_RELEASE_NOTES = 'Pre-session note to athlete';
 
     function reloadLatestAppVersion() {
       try {
