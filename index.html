@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.86.4' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.87.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -10957,7 +10957,8 @@
       if (t.includes(',')) { const [l, f] = t.split(','); t = f + ' ' + l; }
       const out = [];
       for (const w of t.trim().split(/\s+/)) {
-        if (!w || /\d/.test(w)) { if (out.length) break; else continue; }
+        if (!w) continue;
+        if (/\d/.test(w)) { if (out.length) break; else return []; } // starts with a number (e.g. a team or group folder): not a person's name, keep it as written
         if (/^(jr|sr|ii|iii|iv)\.?$/i.test(w)) continue;
         out.push(w);
       }
@@ -10974,7 +10975,8 @@
     }
     function importExactAthlete(entry) {
       const k = importNormName(sanitizeUnicodeText(String(entry.athleteName || '').trim(), 120));
-      const exact = state.athletes.find(a => importNormName(a.name) === k);
+      const kc = importNormName(importCleanName(entry.athleteName)); // an athlete this importer created earlier is saved under the cleaned name
+      const exact = state.athletes.find(a => importNormName(a.name) === k) || state.athletes.find(a => importNormName(a.name) === kc);
       if (exact) return exact;
       // same first and last name as exactly one athlete, ignoring a year or other words after the name
       const T = importNameTokens(entry.athleteName).map(importNormName).filter(Boolean);
@@ -11012,29 +11014,93 @@
       };
       return state.athletes.map(a => [a, score(a)]).filter(x => x[1]).sort((m, n) => n[1] - m[1]).map(x => x[0]).slice(0, 4);
     }
-    function importNoteKey(n) { return sanitizeUnicodeText(n.date || '', 160) + '|' + sanitizeUnicodeText(n.focus || '', 12000).trim(); }
-    function importNoteExists(ath, n) {
-      if (!ath) return false;
-      const d = sanitizeUnicodeText(n.date || '', 160), f = sanitizeUnicodeText(n.focus || '', 12000).trim();
-      return state.sessionRecaps.some(r => r.athleteId === ath.id && r.date === d && (r.focus || '').trim() === f);
+    function importTextNorm(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+    let _importBaseline = null; // notes that existed before this import started: a note is only a duplicate of those, never of its neighbours in the same file
+    function importNoteKey(n) { return sanitizeUnicodeText(n.date || '', 160) + '|' + importTextNorm(importNoteText(n)); }
+    // ---- is this note already in the app? same date + similar wording counts, even if the text was cleaned up differently ----
+    function importDateParts(d) {
+      const m = String(d || '').match(/(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{2,4}))?/);
+      if (!m) return null;
+      let y = m[3] ? Number(m[3]) : 0; if (y && y < 100) y += 2000;
+      return { m: Number(m[1]), d: Number(m[2]), y };
     }
+    function importSameDay(a, b) { // 11/5 and 11/5/26 are the same day; a missing year matches any year
+      const x = importDateParts(a), y = importDateParts(b);
+      if (!x || !y || x.m !== y.m || x.d !== y.d) return false;
+      return !x.y || !y.y || x.y === y.y;
+    }
+    const IMP_STOP = new Set(['the', 'and', 'for', 'with', 'that', 'this', 'was', 'were', 'had', 'has', 'are', 'you', 'your', 'his', 'her', 'she', 'they', 'them', 'then', 'from', 'but', 'not', 'will', 'got', 'did', 'off', 'out', 'back']);
+    function importWords(text) {
+      return new Set(String(text || '').toLowerCase().replace(/[^a-z0-9\s]+/g, ' ').split(/\s+/).filter(w => w.length >= 3 && !IMP_STOP.has(w)));
+    }
+    function importNoteText(n) { return [n.warmup, n.focus, n.tee, n.ft, n.machine, n.homework].filter(Boolean).join(' '); }
+    const _impRecapWords = new WeakMap();
+    function importRecapWords(r) {
+      const c = _impRecapWords.get(r);
+      if (c && c.ts === r._modifiedAt && c.len === (r.focus || '').length) return c.set;
+      const set = importWords([r.warmup, r.focus, r.tee, r.ft, r.machine, r.homework, r.note].filter(Boolean).join(' '));
+      _impRecapWords.set(r, { ts: r._modifiedAt, len: (r.focus || '').length, set });
+      return set;
+    }
+    function importOverlap(a, b) { // { contain: share of the smaller note found in the bigger one, jac: overall overlap }
+      if (!a.size || !b.size) return { contain: 0, jac: 0 };
+      let hit = 0; const small = a.size <= b.size ? a : b, big = small === a ? b : a;
+      small.forEach(w => { if (big.has(w)) hit++; });
+      return { contain: hit / small.size, jac: hit / (a.size + b.size - hit), small: small.size };
+    }
+    // returns { r, kind } for a note already in the app, or null. kind: 'exact' | 'similar'
+    function importFindExisting(ath, n) {
+      const d = sanitizeUnicodeText(n.date || '', 160);
+      const nw = n._w || (n._w = importWords(importNoteText(n)));
+      const pool = _importBaseline ? state.sessionRecaps.filter(r => _importBaseline.has(r)) : state.sessionRecaps;
+      const mine = ath ? pool.filter(r => r.athleteId === ath.id) : [];
+      const nt = importTextNorm(importNoteText(n));
+      const exact = mine.find(r => (r.date === d || importSameDay(r.date, d)) && importTextNorm([r.warmup, r.focus, r.tee, r.ft, r.machine, r.homework].filter(Boolean).join(' ')) === nt);
+      if (exact) return { r: exact, kind: 'exact' };
+      for (const r of mine) {
+        const o = importOverlap(nw, importRecapWords(r));
+        if (importSameDay(r.date, d)) {
+          if (o.small >= 4 ? o.contain >= 0.7 : (o.small > 0 && o.contain === 1)) return { r, kind: 'similar' };
+        } else if (o.small >= 8 && o.jac >= 0.85) return { r, kind: 'similar' }; // same wording on a differently written date
+      }
+      // the same note saved earlier under a different athlete name (same day, nearly identical wording)
+      if (nw.size >= 8) {
+        for (const r of pool) {
+          if ((ath && r.athleteId === ath.id) || !importSameDay(r.date, d)) continue;
+          if (importOverlap(nw, importRecapWords(r)).jac >= 0.85) return { r, kind: 'similar' };
+        }
+      }
+      return null;
+    }
+    function importNoteExists(ath, n) { return !!importFindExisting(ath, n); }
     function importAnalyze() {
       const seen = new Set();
-      let fresh = 0, have = 0, videosToCheck = 0;
-      const newNames = new Set();
+      let fresh = 0, have = 0, similar = 0, videosToCheck = 0;
+      const newNames = new Set(), months = {}, simList = [];
+      const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
       const rows = _importPreviewData.map(e => {
         const ath = importFindAthlete(e);
         if (!ath) newNames.add(importNormName(importCleanName(e.athleteName)));
         let f = 0, h = 0;
         e.notes.forEach(n => {
           const key = (ath ? ath.id : 'new:' + importNormName(importCleanName(e.athleteName))) + '|' + importNoteKey(n);
-          if (importNoteExists(ath, n) || seen.has(key)) { h++; videosToCheck += (n.clips || []).filter(c => c.rawFile).length; }
-          else { f++; seen.add(key); }
+          const ex = importFindExisting(ath, n);
+          if (ex || (seen.has(key) && importWords(importNoteText(n)).size)) {
+            h++; videosToCheck += (n.clips || []).filter(c => c.rawFile).length;
+            if (ex && ex.kind === 'similar') { similar++; simList.push({ name: e.athleteName, date: n.date, snip: String(n.focus || importNoteText(n)).replace(/\s+/g, ' ').slice(0, 60) }); }
+          } else {
+            f++; seen.add(key);
+            const dp = importDateParts(n.date);
+            const lab = dp ? MON[(dp.m - 1) % 12] + (dp.y ? " '" + String(dp.y).slice(2) : '') : 'No date';
+            const ord = dp ? (dp.y || 0) * 12 + dp.m : -1;
+            (months[lab] || (months[lab] = { ord, n: 0 })).n++;
+          }
         });
         fresh += f; have += h;
         return { e, ath, exact: importExactAthlete(e), f, h, idx: _importPreviewData.indexOf(e) };
       });
-      return { rows, fresh, have, newAth: newNames.size, videosToCheck, check: rows.filter(r => !r.ath && !r.exact && importSuggestAthletes(r.e).length).length };
+      const monthList = Object.entries(months).sort((x, y) => x[1].ord - y[1].ord).map(([k, v]) => `${k} (${v.n})`);
+      return { rows, fresh, have, similar, simList, monthList, newAth: newNames.size, videosToCheck, check: rows.filter(r => !r.ath && !r.exact && importSuggestAthletes(r.e).length).length };
     }
     function setImportMap(i, id) {
       if (_importPreviewData[i]) _importPreviewData[i].mapTo = id || '';
@@ -11058,7 +11124,10 @@
         <div class="pb-2 border-b border-[var(--border-subtle)]">
           <div class="font-extrabold text-[13px] text-[#010101] dark:text-[#D5FF5F]">${an.fresh ? '✓ Ready to import' : 'Nothing new to import'}</div>
           <div class="text-[13px] font-bold text-[var(--text-muted)] mt-0.5">${summary}</div>
+          ${an.similar ? `<div class="text-[12px] text-[var(--text-muted)] mt-1">${an.similar} of the already-there notes were matched by date and wording, not an exact copy.</div>` : ''}
+          ${an.monthList.length ? `<div class="text-[12px] font-bold mt-1">New notes by month: ${importEsc(an.monthList.join(' · '))}</div>` : ''}
           <div class="text-[12px] text-[var(--text-muted)] mt-1">Notes already in the app are skipped, so it is safe to import the same file again.</div>
+          ${an.simList.length ? `<details class="mt-1.5"><summary class="text-[12px] font-extrabold cursor-pointer">See notes treated as already there</summary><div class="max-h-32 overflow-y-auto mt-1 space-y-0.5">${an.simList.slice(0, 80).map(x => `<div class="text-[12px] text-[var(--text-muted)]">${importEsc(x.name)} • ${importEsc(x.date)} • ${importEsc(x.snip)}</div>`).join('')}${an.simList.length > 80 ? `<div class="text-[12px] text-[var(--text-muted)]">…and ${an.simList.length - 80} more</div>` : ''}</div></details>` : ''}
         </div>
         <div class="max-h-60 overflow-y-auto space-y-1.5 pt-2">
           ${an.rows.slice().sort((x, y) => (!y.ath && importSuggestAthletes(y.e).length ? 1 : 0) - (!x.ath && importSuggestAthletes(x.e).length ? 1 : 0)).map((r) => {
@@ -11138,6 +11207,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       }
 
       window._importingInProgress = true;
+      _importBaseline = new Set(state.sessionRecaps);
+      const batchRecaps = new Map(); // exact copies of a note inside this same import
       try {
         for (let idx = 0; idx < _importPreviewData.length; idx++) {
           const entry = _importPreviewData[idx];
@@ -11218,7 +11289,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             const safeHomework = sanitizeUnicodeText(n.homework || '', 4000);
 
             // If this athlete already has an imported note on the same date, attach new videos to it instead of duplicating
-            const existingRecap = state.sessionRecaps.find(r => r.athleteId === ath.id && r.date === safeDate && (r.focus || '').trim() === safeFocus.trim());
+            const batchKey = ath.id + '|' + importNoteKey(n);
+            const existingRecap = (importFindExisting(ath, n) || {}).r || (importWords(importNoteText(n)).size ? batchRecaps.get(batchKey) : null) || null;
             let clipsToAdd = finalClips;
             if (existingRecap) {
               // already imported: never create the note again, only attach videos it does not have yet
@@ -11256,6 +11328,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                 sentAt: safeDate,
                 _modifiedAt: Date.now()
               });
+              batchRecaps.set(batchKey, state.sessionRecaps[0]);
               ath.notes.unshift({ date: safeDate, text: safeFocus.slice(0, 240) });
               addedNotes++;
             }
@@ -11305,6 +11378,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           showToast(`Imported ${addedAthletes} athletes, ${addedNotes} notes & linked ${totalCloud} cloud videos${skipNote} — synced to cloud!`);
         }
       } finally {
+        _importBaseline = null;
         window._importingInProgress = false;
       }
     }
@@ -16928,10 +17002,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.86.4';
+    const APP_VERSION = 'v3.87.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-01T20:57:00-05:00';
+    const APP_UPDATED_AT = '2026-12-01T21:01:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.87.0", "date": "2026-12-01", "title": "Import spots similar notes", "items": ["Import now compares note wording and date, so a note saved earlier with slightly different text is no longer counted as new", "The preview shows new notes by month and lists the notes treated as already there"] },
       { "version": "v3.86.4", "date": "2026-12-01", "title": "Import handles wrong first names", "items": ["If the last name matches one athlete and the first name looks alike (Kate/Katie), the import matches them automatically", "If the first name is different, the preview lists athletes with that last name to pick from, and shows how many names need a check"] },
       { "version": "v3.86.3", "date": "2026-12-01", "title": "Import keeps first and last name only", "items": ["Folder names like Sophia Crowley 2029 match the athlete Sophia Crowley; the year or other words after the name are ignored", "New athletes created by an import are saved with first and last name only"] },
       { "version": "v3.86.2", "date": "2026-12-01", "title": "Import matches by first and last name", "items": ["Apple Notes import now matches an athlete when the first and last name match, even with a middle name, suffix, or Last, First order", "The preview shows which athlete a differently written name matched"] },
@@ -17277,7 +17352,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Import handles wrong first names';
+    const APP_RELEASE_NOTES = 'Import spots similar notes already in the app';
 
     function reloadLatestAppVersion() {
       try {
