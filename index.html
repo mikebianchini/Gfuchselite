@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.91.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.91.4' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2979,6 +2979,7 @@
       .bk-change span { font-weight: 800; color: #D5FF5F; white-space: nowrap; }
       .bk-change b { font-size: 13px; font-weight: 700; color: rgba(255,255,255,.85); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     }
+    .ah-join { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; min-height: 44px; border-radius: 14px; background: #D5FF5F; color: #010101; font-size: 14px; font-weight: 800; text-decoration: none; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -4478,6 +4479,7 @@
               <span class="min-w-0 flex-1"><span class="hm-next-cap">Next up</span><span class="hm-next-who">Nothing booked yet</span></span>
               <span class="hm-next-go">${uiIcon('chevronRight', 'w-4 h-4')}</span>
             </button>`}
+          ${s0 && sessionJoinUrl(s0) ? `<a href="${ahEsc(sessionJoinUrl(s0))}" target="_blank" rel="noopener" class="ah-join">${uiIcon('eye', 'w-4 h-4')} Join video call</a>` : ''}
           ${s0 && s0.preNote ? `<div class="ah-prenote is-hero">${uiIcon('message', 'w-4 h-4')}<span>${ahEsc(s0.preNote)}</span></div>` : ''}
           <div class="hm-stats">${chips('hm-stat')}</div>
           ${tail}
@@ -4498,6 +4500,7 @@
                 <span class="hh-next-who">${ahEsc(who)}</span>
                 <span class="hh-next-sub">${ahEsc(sub)}</span>
                 ${s0.preNote ? `<span class="ah-prenote is-hero">${uiIcon('message', 'w-4 h-4')}<span>${ahEsc(s0.preNote)}</span></span>` : ''}
+                ${sessionJoinUrl(s0) ? `<a href="${ahEsc(sessionJoinUrl(s0))}" target="_blank" rel="noopener" class="hh-next-cta">${uiIcon('eye', 'w-4 h-4')} Join video call</a>` : ''}
                 <button type="button" onclick="ahDownloadIcs('${s0.id}')" class="hh-next-cta">${uiIcon('calendar', 'w-4 h-4')} Add to calendar</button>
               </div>` : `
               <div class="hh-next hh-next-empty">
@@ -4543,7 +4546,7 @@
           <div class="ah-up-row${x.dateIso === today ? ' is-today' : ''}">
             <div class="min-w-0"><div class="ah-up-day">${ahEsc(lab(x))} · ${ahEsc(x.time || '')}</div><div class="ah-up-what">${ahEsc(title(x))}</div></div>
             ${ahPreNote(x)}
-            <div class="ah-up-acts">${icsBtn(x)}<button type="button" onclick="cancelSessionParent('${x.id}')" class="ah-up-btn is-quiet">Cancel</button></div>
+            <div class="ah-up-acts">${sessionJoinUrl(x) ? `<a href="${ahEsc(sessionJoinUrl(x))}" target="_blank" rel="noopener" class="ah-up-btn is-primary">${uiIcon('eye', 'w-4 h-4')} Join video call</a>` : ''}${icsBtn(x)}<button type="button" onclick="cancelSessionParent('${x.id}')" class="ah-up-btn is-quiet">Cancel</button></div>
           </div>`).join('')}</div>`
           : `<p class="ah-empty">Nothing booked yet. Tap Book a session to pick a time.</p>`;
       }
@@ -5991,10 +5994,7 @@
           </div>
           <div>
             <label class="block text-[var(--text-muted)] font-bold mb-1">Location / Cage</label>
-            <input name="location" list="gf-location-list" value="${existing ? existing.location.replace(/"/g, '&quot;') : (state.cal.locations?.[0]?.name || 'Gina Fuchs Elite Facility • Cage 1').replace(/"/g, '&quot;')}" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold" required />
-            <datalist id="gf-location-list">
-              ${(state.cal.locations || []).map(l => `<option value="${l.name.replace(/"/g, '&quot;')}">`).join('')}
-            </datalist>
+            ${locationSelectHtml('location', existing ? existing.location : (state.cal.locations?.[0]?.name || ''), 'w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold text-sm')}
           </div>
           <div>
             <label class="block text-[var(--text-muted)] font-bold mb-1">Description</label>
@@ -7681,11 +7681,11 @@
                 const nm = s.location || locs[0].name || '';
                 return `<div class="ms-field"><span>Location</span><div class="ms-static">${uiIcon('pin', 'w-4 h-4')} ${esc(nm)}</div><input type="hidden" name="location" value="${esc(nm)}" /></div>`;
               }
-              return `<label class="ms-field"><span>Location</span>
-              <input name="location" list="ms-loc-list" value="${esc(s.location || '')}" placeholder="Cage, field or facility" />
-              <datalist id="ms-loc-list">${locs.map(l => `<option value="${esc(l.name)}">`).join('')}</datalist>
-            </label>`;
+              return `<label class="ms-field"><span>Location</span>${locationSelectHtml('location', s.location || locs[0]?.name || '', '')}</label>`;
             })()}
+            <label class="ms-field"><span>Video call link <em>(virtual only; blank uses the location’s link)</em></span>
+              <input name="meetUrl" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(s.meetUrl || '')}" placeholder="e.g., zoom.us/j/123456789" />
+            </label>
           </div>
         </div>
 
@@ -7852,6 +7852,7 @@
         if (f.elements.focus ? !f.elements.focus.value.trim() : focusWasDefault) s.focus = pickedEvt.title;
       }
       if (f.location) s.location = f.location.value.trim();
+      if (f.meetUrl) { const mu = cleanPayUrl(f.meetUrl.value); if (mu) s.meetUrl = mu; else delete s.meetUrl; }
       if (f.preNote) { const pn = f.preNote.value.trim().slice(0, 240); if (pn) s.preNote = pn; else delete s.preNote; }
       if (f.payUrl) { const u = cleanPayUrl(f.payUrl.value); if (u) s.payUrl = u; else delete s.payUrl; }
       // Payment
@@ -17041,8 +17042,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
               </select>
             </label>
             <label class="ms-field"><span>Location</span>
-              <input name="location" list="as-loc-list" value="${esc(defaultLesson?.location || '')}" placeholder="Cage, field or facility" />
-              <datalist id="as-loc-list">${(state.cal.locations || []).map(l => `<option value="${esc(l.name)}">`).join('')}</datalist>
+              ${locationSelectHtml('location', defaultLesson?.location || (state.cal.locations || [])[0]?.name || '', '')}
             </label>
             <label class="ms-field"><span>Focus <em>(optional)</em></span>
               <input name="focus" placeholder="e.g., Slapping footwork & timing" />
@@ -17366,6 +17366,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
             <p class="text-[12px] text-[var(--text-muted)] mt-1">What Gina pays this facility. Leave blank to use $${DEFAULT_FACILITY_FEE_PER_HOUR}/hr.</p>
           </div>
           <div>
+            <label class="block font-bold text-[var(--text-muted)] mb-1">Video call link <span class="font-semibold">(virtual lessons)</span></label>
+            <input name="link" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(existing?.link || '')}" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft text-sm" placeholder="e.g., zoom.us/j/123456789" />
+            <p class="text-[12px] text-[var(--text-muted)] mt-1">Athletes see a Join button on upcoming lessons at this location. You can override it on a single session.</p>
+          </div>
+          <div>
             <label class="block font-bold text-[var(--text-muted)] mb-1">Parking / Cage / Entry Notes (Optional)</label>
             <textarea name="notes" rows="2" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft" placeholder="e.g., Enter through side turf door, cleats not allowed indoors">${esc(existing?.notes || '')}</textarea>
           </div>
@@ -17387,7 +17392,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         name: f.name.value.trim(),
         address: f.address.value.trim(),
         hourlyFee: f.hourlyFee.value === '' ? null : Math.max(0, Number(f.hourlyFee.value) || 0),
-        notes: f.notes.value.trim()
+        notes: f.notes.value.trim(),
+        link: cleanPayUrl(f.link.value)
       };
       if (!payload.name) return;
       if (editId) {
@@ -17521,10 +17527,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.91.3';
+    const APP_VERSION = 'v3.91.4';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-02T12:48:00-05:00';
+    const APP_UPDATED_AT = '2026-12-02T12:51:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.91.4", "date": "2026-12-02", "title": "Virtual lesson location", "items": ["Virtual is now a location with no facility cost; Gina can edit or delete it in Settings", "Gina can add a video call link to the Virtual location or to a single session; athletes get a Join video call button", "Lesson, new session and edit session screens pick the location from a dropdown"] },
       { "version": "v3.91.3", "date": "2026-12-02", "title": "Emergency menu item removed", "items": ["Removed the Emergency Info item from the athlete menu"] },
       { "version": "v3.91.2", "date": "2026-12-02", "title": "No fake video banner on recaps", "items": ["Recaps that have no video now show a simple date header instead of a stock photo with a play button"] },
       { "version": "v3.91.1", "date": "2026-12-02", "title": "No video upload on Recaps", "items": ["Removed the Send Practice Clip to Gina box from the athlete Recaps page"] },
@@ -17900,7 +17907,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Removed Emergency menu item';
+    const APP_RELEASE_NOTES = 'Virtual added as a lesson location';
 
     function reloadLatestAppVersion() {
       try {
@@ -19843,8 +19850,33 @@ create policy "Allow media delete" on storage.objects
       state.threads = [];
       state._messagesClearedV2 = Date.now();
     }
+    // Virtual (online) lessons are a location too: no facility cost. Gina can rename, edit or delete it in Settings.
+    function ensureVirtualLocation() {
+      if (!Array.isArray(state.cal.locations)) state.cal.locations = [];
+      const gone = (state.deletedIds && state.deletedIds.locations) || [];
+      const has = state.cal.locations.some(l => l && (l.id === 'loc-virtual' || /^virtual\b/i.test(String(l.name || ''))));
+      if (has || gone.includes('loc-virtual')) return;
+      state.cal.locations.push({ id: 'loc-virtual', name: 'Virtual', address: 'Online lesson (video call)', hourlyFee: 0, notes: 'Video call link sent by Coach Gina', _modifiedAt: Date.now() });
+    }
+    // where an athlete joins a virtual lesson: the session's own link, else its location's link
+    function sessionJoinUrl(x) {
+      if (!x) return '';
+      if (x.meetUrl) return x.meetUrl;
+      const loc = (state.cal.locations || []).find(l => String(l.name || '').trim().toLowerCase() === String(x.location || '').trim().toLowerCase());
+      return (loc && loc.link) || '';
+    }
+    function locationSelectHtml(name, current, cls, extraAttrs = '') {
+      const locs = state.cal.locations || [];
+      const cur = String(current || '');
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const names = locs.map(l => l.name);
+      if (cur && !names.includes(cur)) names.unshift(cur);
+      return `<select name="${name}" ${extraAttrs} class="${cls}">${names.map(n => `<option value="${esc(n)}" ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+    }
+
     function normalizeAthleteStats() {
       clearAllMessagesOnce();
+      ensureVirtualLocation();
       (state.athletes || []).forEach(a => {
         if (!a) return;
         if (Array.isArray(a.drills) && a.drills.length && !a._drillsCleaned) {
