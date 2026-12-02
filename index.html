@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.86.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.86.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -10951,9 +10951,23 @@
     // ---- safe re-import: match names forgivingly, spot notes that are already in the app, and only add what is missing ----
     function importEsc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
     function importNormName(t) { return String(t || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+    // first + last name of a folder or athlete name: handles "Last, First", middle names, suffixes and (notes in brackets)
+    function importFirstLast(name, a) {
+      if (a && a.firstName && a.lastName) return [importNormName(a.firstName).split(' ')[0], importNormName(a.lastName).split(' ').pop()];
+      let t = String(name || '').replace(/\([^)]*\)/g, ' ');
+      if (t.includes(',')) { const [l, f] = t.split(','); t = f + ' ' + l; }
+      const w = importNormName(t).split(' ').filter(x => x && !/^(jr|sr|ii|iii|iv)$/.test(x));
+      return w.length >= 2 ? [w[0], w[w.length - 1]] : null;
+    }
     function importExactAthlete(entry) {
       const k = importNormName(sanitizeUnicodeText(String(entry.athleteName || '').trim(), 120));
-      return state.athletes.find(a => importNormName(a.name) === k) || null;
+      const exact = state.athletes.find(a => importNormName(a.name) === k);
+      if (exact) return exact;
+      // same first AND last name as exactly one athlete: the same person, even if the name is written a little differently
+      const fl = importFirstLast(entry.athleteName);
+      if (!fl) return null;
+      const hits = state.athletes.filter(a => { const x = importFirstLast(a.name, a); return x && x[0] === fl[0] && x[1] === fl[1]; });
+      return hits.length === 1 ? hits[0] : null;
     }
     function importFindAthlete(entry) {
       if (entry.mapTo) { const m = state.athletes.find(x => x.id === entry.mapTo); if (m) return m; }
@@ -11024,7 +11038,7 @@
             return `
               <div class="px-3 py-2 rounded-xl card-white text-[13px]">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="font-extrabold truncate">${importEsc(r.e.athleteName)}</span>
+                  <span class="font-extrabold truncate">${importEsc(r.e.athleteName)}${r.ath && !r.e.mapTo && importNormName(r.ath.name) !== importNormName(r.e.athleteName) ? `<span class="font-bold text-[var(--text-muted)]"> → ${importEsc(r.ath.name)}</span>` : ''}</span>
                   <div class="flex items-center gap-1 shrink-0">
                     ${r.f ? `<span class="px-2 py-0.5 rounded-full bg-[#D5FF5F] text-[#010101] text-xs font-extrabold">${r.f} new</span>` : ''}
                     ${r.h ? `<span class="px-2 py-0.5 rounded-full surface-soft text-xs font-extrabold">${r.h} already there</span>` : ''}
@@ -16884,10 +16898,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.86.1';
+    const APP_VERSION = 'v3.86.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-01T20:44:00-05:00';
+    const APP_UPDATED_AT = '2026-12-01T20:50:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.86.2", "date": "2026-12-01", "title": "Import matches by first and last name", "items": ["Apple Notes import now matches an athlete when the first and last name match, even with a middle name, suffix, or Last, First order", "The preview shows which athlete a differently written name matched"] },
       { "version": "v3.86.1", "date": "2026-12-01", "title": "Folder import report", "items": ["Apple Notes folder import now shows how many note files were read and which files were left out (for example .rtf or .pdf), so missing notes are easy to spot"] },
       { "version": "v3.86.0", "date": "2026-12-01", "title": "Safe re-import for Apple Notes", "items": ["Importing the same notes again no longer creates duplicates: notes already in the app are skipped", "The preview shows how many notes are new, how many are already there, and how many new athletes will be created", "Names match even with different spacing, capitals or accents; near-matches like Ava S. let you pick the right athlete"] },
       { "version": "v3.85.0", "date": "2026-12-01", "title": "Mac JSON import: choose a folder", "items": ["Apple Notes importer, Mac JSON tab: choose a folder and the app finds the notes export .json files inside it", "You can also pick several JSON files at once; other .json files are skipped"] },
@@ -17230,7 +17245,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Folder import shows which files were not imported';
+    const APP_RELEASE_NOTES = 'Import matches athletes by first and last name';
 
     function reloadLatestAppVersion() {
       try {
