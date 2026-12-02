@@ -135,6 +135,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--volt);bo
 #result.show{display:grid}
 #result pre{white-space:pre-wrap;font:500 14px/1.5 inherit;font-family:inherit;color:var(--mist)}
 #result .cta{animation:none}
+.btn[aria-disabled="true"]{opacity:.4;pointer-events:none;cursor:not-allowed}
 
 /* footer + dialog */
 footer{padding:48px 0;text-align:center;color:var(--sky);font-size:14px;border-top:1px solid var(--line)}
@@ -270,9 +271,10 @@ dialog form{padding:0;border:0;box-shadow:none;background:none}
     <div id="result" aria-live="polite">
       <strong>Your request is ready.</strong>
       <pre id="msg"></pre>
+      <p class="fine" id="nocontact" hidden>Gina's contact details are not set up yet. Copy your message and send it once they are.</p>
       <div class="cta">
-        <a class="btn" id="sms" href="#">Text Gina</a>
-        <a class="btn ghost" id="mail" href="#">Email Gina</a>
+        <a class="btn" id="sms" aria-disabled="true">Text Gina</a>
+        <a class="btn ghost" id="mail" aria-disabled="true">Email Gina</a>
         <button class="btn ghost" type="button" id="copy">Copy message</button>
       </div>
     </div>
@@ -385,8 +387,9 @@ dialog form{padding:0;border:0;box-shadow:none;background:none}
     var text=parts.join('\n');
     $('#msg').textContent=text;
     var sms=$('#sms'), mail=$('#mail');
-    sms.href = PHONE ? 'sms:'+PHONE+'?&body='+encodeURIComponent(text) : '#direct';
-    mail.href = EMAIL ? 'mailto:'+EMAIL+'?subject='+encodeURIComponent('Session request: '+name)+'&body='+encodeURIComponent(text) : '#direct';
+    if(PHONE){ sms.href='sms:'+PHONE+'?&body='+encodeURIComponent(text); sms.removeAttribute('aria-disabled'); } else { sms.removeAttribute('href'); sms.setAttribute('aria-disabled','true'); }
+    if(EMAIL){ mail.href='mailto:'+EMAIL+'?subject='+encodeURIComponent('Session request: '+name)+'&body='+encodeURIComponent(text); mail.removeAttribute('aria-disabled'); } else { mail.removeAttribute('href'); mail.setAttribute('aria-disabled','true'); }
+    $('#nocontact').hidden = !!(PHONE||EMAIL);
     var res=$('#result'); res.classList.add('show'); res.scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'});
     $('#copy').onclick=function(){
       var b=this; function ok(){b.textContent='Copied'; setTimeout(function(){b.textContent='Copy message'},1800)}
