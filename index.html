@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.82.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.83.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2768,6 +2768,7 @@
     .ap-seg button { padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 800; border: 0; cursor: pointer; background: none; color: inherit; }
     .ap-seg button.is-on { background: #010101; color: #D5FF5F; }
     html.dark .ap-seg button.is-on { background: #D5FF5F; color: #010101; }
+    #crop-canvas { display: block; width: min(100%, 300px); aspect-ratio: 1; margin: 4px auto 12px; border-radius: 22px; touch-action: none; cursor: grab; background: #fff; box-shadow: 0 0 0 1px rgba(15,23,42,.12); }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -3515,6 +3516,7 @@
     }
 
     function closeModal() {
+      if (typeof cropperAbort === 'function') cropperAbort();
       if (typeof disposeAvatarEditor === 'function') disposeAvatarEditor();
       const m = document.getElementById('modal-root');
       m.classList.add('hidden');
@@ -16593,10 +16595,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.82.0';
+    const APP_VERSION = 'v3.83.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-01T19:24:00-05:00';
+    const APP_UPDATED_AT = '2026-12-01T19:35:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.83.0", "date": "2026-12-01", "title": "Crop & center photos", "items": ["After choosing a profile photo you can drag it into place and pinch or slide to zoom before saving", "A circle guide shows what appears in round pictures", "Cancel (or closing the screen) brings you back to where you were, with your typing kept"] },
       { "version": "v3.82.0", "date": "2026-12-01", "title": "Profile photos", "items": ["Upload a photo as the profile picture for athletes (Edit Details) and for Gina (Settings), or from Use a photo instead in the avatar builder", "Photos are resized on the phone and stored on the media server, not in Supabase", "Switch between Show photo and Show avatar, or remove the photo"] },
       { "version": "v3.81.0", "date": "2026-12-01", "title": "Simpler avatar builder", "items": ["Removed Match from a photo", "Avatar builder shows fewer, bigger choices: 11 hair styles, 9 natural hair colors, 5 eye colors, 3 glasses, 2 hats", "Everything else is still under More options"] },
       { "version": "v3.80.2", "date": "2026-12-01", "title": "Photo match finds the face", "items": ["Photo match now finds the face itself, so skin tone no longer depends on lining the photo up (it was reading hair, neck and clothing)", "Reads the lit skin and corrects for photos looking darker; also finds blond and red hair", "Tested with the face framed six different ways: results stay within about one step"] },
@@ -16934,7 +16937,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Upload a photo as the profile picture';
+    const APP_RELEASE_NOTES = 'Crop and center profile photos';
 
     function reloadLatestAppVersion() {
       try {
@@ -19030,16 +19033,92 @@ create policy "Allow media delete" on storage.objects
     // ---------- Profile photo (an uploaded picture used instead of the avatar) ----------
     // Resized on the phone, saved to Cloudflare R2 through the media worker (never Supabase); the athlete/coach record keeps only the URL.
     function picSubject(id) { return id === 'coach' ? coachProfile() : state.athletes.find(a => a.id === id); }
-    async function profilePhotoBlob(file) {
+    // Crop & center: the athlete drags and zooms the photo, then the chosen square is saved as a 400x400 JPEG
+    let _crop = null; // { bmp, id, done, cancel, base, zoom, ox, oy }
+    const CROP_SIZE = 300;
+    function cropperAbort() { // any close of the cropper that wasn't "Use photo" counts as cancel
+      if (!_crop) return;
+      const c = _crop; _crop = null;
+      if (c.bmp && c.bmp.close) { try { c.bmp.close(); } catch (e) {} }
+      if (c.cancel) setTimeout(c.cancel, 30);
+    }
+    async function openPhotoCropper(id, file, done, cancel) {
       let bmp;
-      try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { bmp = await createImageBitmap(file); }
-      const S = 400, side = Math.min(bmp.width, bmp.height);
-      const sx = (bmp.width - side) / 2, sy = (bmp.height - side) * (bmp.height > bmp.width ? 0.2 : 0.5); // portrait photos: keep the head
-      const c = document.createElement('canvas'); c.width = c.height = S;
-      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, S, S);
-      x.drawImage(bmp, sx, sy, side, side, 0, 0, S, S);
-      if (bmp.close) bmp.close();
-      return await new Promise(res => c.toBlob(res, 'image/jpeg', 0.85));
+      try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+      catch (e) { try { bmp = await createImageBitmap(file); } catch (e2) { showToast('Could not open that photo. Try a different one.'); if (cancel) cancel(); return; } }
+      _crop = { bmp, id, done, cancel, base: Math.max(CROP_SIZE / bmp.width, CROP_SIZE / bmp.height), zoom: 1, ox: 0, oy: bmp.height > bmp.width ? CROP_SIZE * 0.12 : 0 }; // portrait photos start leaning toward the top, to keep the head
+      openSheetModal({
+        eyebrow: 'Profile photo',
+        title: 'Crop & center',
+        subtitle: 'Drag to move. Pinch or use the slider to zoom.',
+        bodyHtml: `
+          <canvas id="crop-canvas" width="${CROP_SIZE}" height="${CROP_SIZE}" aria-label="Photo crop preview"></canvas>
+          <input id="crop-zoom" type="range" min="100" max="400" value="100" aria-label="Zoom" oninput="cropperZoom(this.value / 100)" class="w-full" />
+          <p class="av-msg">The circle shows what appears in round pictures. The corners show in square ones.</p>`,
+        footerHtml: `<div class="flex gap-2"><button type="button" onclick="closeModal()" class="px-4 py-3 rounded-2xl surface-soft font-extrabold text-[14px] cursor-pointer">Cancel</button><button type="button" id="crop-use" onclick="cropperUse()" class="ap-save flex-1">Use photo</button></div>`
+      });
+      const m = document.getElementById('modal-root');
+      m.onclick = (e) => { if (e.target === m) closeModal(); };
+      cropperBind();
+      cropperDraw();
+    }
+    function cropperClamp() {
+      const c = _crop; if (!c) return;
+      const sc = c.base * c.zoom;
+      const mx = Math.max(0, (c.bmp.width * sc - CROP_SIZE) / 2), my = Math.max(0, (c.bmp.height * sc - CROP_SIZE) / 2);
+      c.ox = Math.min(mx, Math.max(-mx, c.ox)); c.oy = Math.min(my, Math.max(-my, c.oy));
+    }
+    function cropperRender(ctx, size) {
+      const c = _crop, k = size / CROP_SIZE, sc = c.base * c.zoom;
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, size, size);
+      const w = c.bmp.width * sc * k, h = c.bmp.height * sc * k;
+      ctx.drawImage(c.bmp, size / 2 - w / 2 + c.ox * k, size / 2 - h / 2 + c.oy * k, w, h);
+    }
+    function cropperDraw() {
+      const cv = document.getElementById('crop-canvas'); if (!cv || !_crop) return;
+      cropperClamp();
+      const ctx = cv.getContext('2d');
+      cropperRender(ctx, CROP_SIZE);
+      // dim the corners (they are cut off in round pictures) and outline the circle
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.beginPath(); ctx.rect(0, 0, CROP_SIZE, CROP_SIZE); ctx.arc(CROP_SIZE / 2, CROP_SIZE / 2, CROP_SIZE / 2 - 3, 0, Math.PI * 2, true); ctx.fill('evenodd');
+      ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(CROP_SIZE / 2, CROP_SIZE / 2, CROP_SIZE / 2 - 3, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+    function cropperZoom(z) {
+      const c = _crop; if (!c) return;
+      c.zoom = Math.min(4, Math.max(1, z));
+      const sl = document.getElementById('crop-zoom'); if (sl) sl.value = Math.round(c.zoom * 100);
+      cropperDraw();
+    }
+    function cropperBind() {
+      const cv = document.getElementById('crop-canvas'); if (!cv) return;
+      const pts = new Map(); let pinch = 0;
+      const scale = () => CROP_SIZE / cv.getBoundingClientRect().width;
+      cv.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, [e.clientX, e.clientY]); cv.setPointerCapture(e.pointerId); pinch = 0; });
+      cv.addEventListener('pointermove', (e) => {
+        if (!pts.has(e.pointerId) || !_crop) return;
+        const prev = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+        if (pts.size === 1) { _crop.ox += (e.clientX - prev[0]) * scale(); _crop.oy += (e.clientY - prev[1]) * scale(); cropperDraw(); }
+        else if (pts.size === 2) {
+          const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+          if (pinch) cropperZoom(_crop.zoom * (d / pinch)); pinch = d;
+        }
+      });
+      const end = (e) => { pts.delete(e.pointerId); pinch = 0; };
+      cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+      cv.addEventListener('wheel', (e) => { e.preventDefault(); if (_crop) cropperZoom(_crop.zoom * (e.deltaY < 0 ? 1.08 : 0.93)); }, { passive: false });
+    }
+    async function cropperUse() {
+      const c = _crop; if (!c) return;
+      const out = document.createElement('canvas'); out.width = out.height = 400;
+      cropperRender(out.getContext('2d'), 400);
+      const blob = await new Promise(res => out.toBlob(res, 'image/jpeg', 0.85));
+      _crop = null; // confirmed: closing must not count as a cancel
+      if (c.bmp && c.bmp.close) { try { c.bmp.close(); } catch (e) {} }
+      closeModal();
+      if (!blob) { showToast('Could not read that photo.'); if (c.cancel) c.cancel(); return; }
+      setProfilePhoto(c.id, blob, c.done, c.cancel);
     }
     async function uploadProfilePhoto(id, blob) {
       const key = `profile/${String(id).replace(/[^A-Za-z0-9_-]/g, '')}-${Date.now().toString(36)}.jpg`;
@@ -19048,12 +19127,10 @@ create policy "Allow media delete" on storage.objects
       return `${MEDIA_WORKER_URL}/${key}`;
     }
     function dropOldProfilePhoto(url) { if (url && String(url).startsWith(MEDIA_WORKER_URL + '/profile/')) fetch(url, { method: 'DELETE' }).catch(() => {}); }
-    async function setProfilePhoto(id, file, done) {
-      if (!file) return;
+    async function setProfilePhoto(id, blob, done, cancel) {
+      if (!blob) return;
       showToast('Uploading photo…');
       try {
-        const blob = await profilePhotoBlob(file);
-        if (!blob) throw new Error('could not read photo');
         const url = await uploadProfilePhoto(id, blob);
         const sub = picSubject(id); if (!sub) return;
         const old = sub.photoUrl;
@@ -19065,12 +19142,13 @@ create policy "Allow media delete" on storage.objects
       } catch (e) {
         console.warn('Profile photo failed', e);
         showToast('Couldn’t save the photo. Check your connection and try again.');
+        if (cancel) cancel();
       }
     }
-    function pickProfilePhoto(id, done) {
+    function pickProfilePhoto(id, done, cancel) {
       const inp = document.createElement('input');
       inp.type = 'file'; inp.accept = 'image/*'; inp.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
-      inp.onchange = () => { const f = inp.files && inp.files[0]; inp.remove(); if (f) setProfilePhoto(id, f, done); };
+      inp.onchange = () => { const f = inp.files && inp.files[0]; inp.remove(); if (f) openPhotoCropper(id, f, done, cancel); };
       document.body.appendChild(inp);
       inp.click();
     }
@@ -19090,10 +19168,16 @@ create policy "Allow media delete" on storage.objects
     }
     // Edit Details sheet helpers: keep what was typed, then reopen with the new picture
     function apDraft() { const form = document.querySelector('#modal-root form'); return form ? Object.fromEntries([...new FormData(form).entries()].map(([k, v]) => [k, String(v)])) : null; }
-    function apPhoto(id) { const draft = apDraft(); pickProfilePhoto(id, () => openEditAthleteModal(id, draft)); }
+    function apPhoto(id) { const draft = apDraft(), back = () => openEditAthleteModal(id, draft); pickProfilePhoto(id, back, back); }
     function apPhotoRemove(id) { const draft = apDraft(); removeProfilePhoto(id, () => openEditAthleteModal(id, draft)); }
     function apPicMode(id, mode) { const draft = apDraft(); setPicMode(id, mode, () => openEditAthleteModal(id, draft)); }
-    function avatarUsePhoto() { const ed = _avEd; if (!ed) return; pickProfilePhoto(ed.athId, () => closeModal()); }
+    function avatarUsePhoto() {
+      const ed = _avEd; if (!ed) return;
+      const id = ed.athId, back = ed.returnTo; // the builder gives way to the cropper; come back to it (or to Edit Details) afterwards
+      ed.returnTo = null; disposeAvatarEditor();
+      const toDetails = () => { if (back) openEditAthleteModal(back.id, back.draft); };
+      pickProfilePhoto(id, toDetails, () => { openAvatarEditor(id); if (_avEd) _avEd.returnTo = back; });
+    }
     // The coach's own avatar lives in state.cal.coachProfile (synced); it is shown wherever Gina appears
     function coachProfile() {
       if (!state.cal.coachProfile || typeof state.cal.coachProfile !== 'object') state.cal.coachProfile = { avatar: null, _modifiedAt: 0 };
