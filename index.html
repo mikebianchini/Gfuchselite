@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.90.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.91.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2965,6 +2965,20 @@
     html.dark #mobile-bottom-nav .dock-book-ic.is-pulse { animation: ahPulse 1.8s ease-out infinite; }
     @keyframes bookPulseLight { 0% { box-shadow: 0 0 0 0 rgba(1,1,1,.55), 0 0 0 0 rgba(213,255,95,.9); } 70%, 100% { box-shadow: 0 0 0 12px rgba(1,1,1,0), 0 0 0 5px rgba(213,255,95,0); } }
     @media (prefers-reduced-motion: reduce) { #mobile-bottom-nav .dock-book-ic.is-pulse { animation: none; } }
+    .bk-change, .bk-m, .bk-m-h { display: none; }
+    @media (max-width: 1023px) {
+      .bk-m, .bk-m-h { display: block; }
+      .bk-m-h { font-size: 13px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--text-muted); }
+      .bk-strip .bk-img { display: none; }
+      .bk-strip > div:not(.bk-m-h) { grid-template-columns: 1fr !important; gap: 10px; }
+      .bk-lesson { border: 1px solid var(--ad-line, rgba(15,23,42,.12)); }
+      .bk-flow[data-step="type"] .bk-card { display: none; }
+      .bk-flow[data-step="when"] .bk-strip { display: none; }
+      .bk-flow[data-step="when"] .bk-col1 { display: none; }
+      .bk-flow[data-step="when"] .bk-change { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin-bottom: 12px; padding: 12px 14px; border-radius: 18px; background: #010101; color: #fff; border: 0; cursor: pointer; text-align: left; }
+      .bk-change span { font-weight: 800; color: #D5FF5F; white-space: nowrap; }
+      .bk-change b { font-size: 13px; font-weight: 700; color: rgba(255,255,255,.85); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -4018,7 +4032,11 @@
       if (currentTab !== tab || leavingAthleteSubpage) pushNavHistory();
       if (state.role === 'coach' && tab === 'athletes') { state.rosterView = 'list'; state.selectedRecapId = null; }
       if (state.role === 'coach') state.coachTab = tab;
-      else state.parentTab = tab;
+      else {
+        if (tab === 'book' && currentTab !== 'book' && !state.cal._keepStep && !(state.cal.cart && state.cal.cart.length)) state.cal.bkStep = 'type';
+        state.cal._keepStep = false;
+        state.parentTab = tab;
+      }
       closeMobileDrawer();
       render(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -4243,14 +4261,14 @@
     function ahRebook(iso, time24, evtId) {
       state.cal.eventTypeId = evtId;
       state.cal.selectedDate = iso;
-      state.cal.step = 'calendar';
+      state.cal.step = 'calendar'; state.cal.bkStep = 'when';
       const [y, m] = iso.split('-').map(Number); state.cal.year = y; state.cal.month = m - 1;
       state.parentTab = 'book';
       calAddToCart(time24, true);
     }
     function ahPickTime(evtId) {
       if (evtId) state.cal.eventTypeId = evtId;
-      state.cal.step = 'calendar';
+      state.cal.step = 'calendar'; state.cal.bkStep = 'when'; state.cal._keepStep = true;
       setTab('book');
     }
     function ahDownloadIcs(sessionId) {
@@ -4798,6 +4816,8 @@
     function calGetSlotsForDate(iso) {
       const evt = state.cal.eventTypes.find(e => e.id === state.cal.eventTypeId) || state.cal.eventTypes[0];
       if (!evt) return [];
+      const todayIso = getTodayIsoEst();
+      if (iso < todayIso) return [];
       const [y, m, d] = iso.split('-').map(Number);
       const dow = new Date(y, m - 1, d).getDay();
 
@@ -4835,10 +4855,27 @@
           cur += step;
         }
       });
-      return slots.sort();
+      const nowHm = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'America/New_York' });
+      return slots.sort().filter(t => iso !== todayIso || t > nowHm);
     }
 
+    // keep the calendar on today-or-later and on a day Gina actually has open
+    function calEnsureFuture() {
+      const today = getTodayIsoEst();
+      const [ty, tm] = today.split('-').map(Number);
+      if (state.cal.year < ty || (state.cal.year === ty && state.cal.month < tm - 1)) { state.cal.year = ty; state.cal.month = tm - 1; }
+      const sel = state.cal.selectedDate;
+      if (!sel || sel < today || !calGetSlotsForDate(sel).length) {
+        let found = null;
+        for (let i = 0; i < 120 && !found; i++) { const iso = ahAddDays(today, i); if (calGetSlotsForDate(iso).length) found = iso; }
+        state.cal.selectedDate = found || today;
+        const [fy, fm] = state.cal.selectedDate.split('-').map(Number); state.cal.year = fy; state.cal.month = fm - 1;
+        state.cal.selectedTime = null;
+      }
+    }
     function calChangeMonth(delta) {
+      const [ty, tm] = getTodayIsoEst().split('-').map(Number);
+      if (delta < 0 && state.cal.year * 12 + state.cal.month <= ty * 12 + (tm - 1)) return;
       state.cal.month += delta;
       if (state.cal.month > 11) { state.cal.month = 0; state.cal.year += 1; }
       if (state.cal.month < 0) { state.cal.month = 11; state.cal.year -= 1; }
@@ -4849,17 +4886,21 @@
       state.cal.eventTypeId = id;
       state.cal.step = 'calendar';
       state.cal.selectedTime = null;
+      state.cal.bkStep = 'when';
       const evt = state.cal.eventTypes.find(e => e.id === id);
       const ath = state.athletes.find(a => a.id === state.activeSiblingId);
       state.cal.payMode = (evt?.allowCredit && ath?.credits > 0) ? 'credit' : 'card';
-      if (id === 'evt-clinic') state.cal.selectedDate = '2026-11-28';
+      state.cal.selectedDate = null; // re-pick the first open day for this lesson
       render(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+    function calBackToLessons() { state.cal.bkStep = 'type'; state.cal.selectedTime = null; render(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 
     function calSelectDate(iso) {
       state.cal.selectedDate = iso;
       state.cal.selectedTime = null;
       render(false);
+      if (window.innerWidth < 1024) setTimeout(() => document.getElementById('bk-times')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
     }
 
     function getCashPrice(evt) {
@@ -5198,8 +5239,8 @@
           ${state.cal.eventTypes.map(t => {
             const active = t.id === evt.id;
             return `
-              <button onclick="calSelectEvent('${t.id}')" class="text-left rounded-[24px] overflow-hidden transition cursor-pointer group ${active ? 'bg-[#010101] text-white shadow-xl ring-2 ring-[#D5FF5F]' : 'card-white hover:-translate-y-0.5'}">
-                <div class="relative h-24 w-full overflow-hidden">
+              <button onclick="calSelectEvent('${t.id}')" class="bk-lesson text-left rounded-[24px] overflow-hidden transition cursor-pointer group ${active ? 'bg-[#010101] text-white shadow-xl ring-2 ring-[#D5FF5F]' : 'card-white hover:-translate-y-0.5'}">
+                <div class="bk-img relative h-24 w-full overflow-hidden">
                   <img src="${t.img || 'assets/images/fastpitch-hitter.jpg'}" alt="${t.title}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" loading="lazy" decoding="async" />
                   <div class="absolute inset-0 bg-gradient-to-t from-[#010101]/70 via-[#010101]/15 to-transparent"></div>
                   <div class="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
@@ -5210,6 +5251,7 @@
                 <div class="p-3.5">
                   <div class="font-extrabold text-sm leading-snug">${t.title}</div>
                   <div class="text-[13px] mt-0.5 ${active ? 'text-[#D6DFE2]' : 'text-[var(--text-muted)]'}">${t.type}</div>
+                  <div class="bk-m text-[13px] mt-1 font-bold">${t.durationLabel} · ${formatDualPrice(t)}</div>
                 </div>
               </button>
             `;
@@ -5235,6 +5277,7 @@
         </div>
       ` : '';
 
+      calEnsureFuture();
       const year = state.cal.year;
       const month = state.cal.month;
       const monthName = new Date(year, month, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
@@ -5246,9 +5289,9 @@
       for (let i = 0; i < firstDow; i++) calendarCells += `<div></div>`;
       for (let day = 1; day <= daysInMonth; day++) {
         const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-        const isPast = (year === 2026 && month === 10 && day < 26);
-        const slots = isPast ? [] : calGetSlotsForDate(iso);
+        const slots = calGetSlotsForDate(iso);
         const hasSlots = slots.length > 0;
+        if (!hasSlots) { calendarCells += `<div class="aspect-square" aria-hidden="true"></div>`; continue; }
         const isSelected = iso === state.cal.selectedDate;
         const hasCartOnDay = state.cal.cart.some(i => i.iso === iso);
         calendarCells += `
@@ -5278,12 +5321,17 @@
         </div>
 
         ${cartBanner}
-        ${eventStrip}
+        <div class="bk-flow" data-step="${state.cal.bkStep === 'when' ? 'when' : 'type'}">
+        <div class="bk-strip space-y-2">
+          <div class="bk-m-h">Choose a lesson</div>
+          ${eventStrip}
+        </div>
+        <button type="button" onclick="calBackToLessons()" class="bk-change"><span>‹ Change lesson</span><b>${evt.title} · ${evt.durationLabel}</b></button>
 
         <!-- Cal.com 3-Column Liquid Glass Booking Card -->
-        <div class="card-white rounded-[32px] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
-          <!-- Col 1: Event Details & Timezone -->
-          <div class="lg:col-span-4 card-mist p-5 sm:p-6 flex flex-col justify-between gap-5">
+        <div class="bk-card card-white rounded-[32px] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+          <!-- Col 1: Event Details -->
+          <div class="bk-col1 lg:col-span-4 card-mist p-5 sm:p-6 flex flex-col justify-between gap-5">
             <div class="space-y-4">
               <div class="flex items-center gap-3">
                 <div class="relative overflow-hidden w-10 h-10 rounded-full bg-[#010101] text-[#D5FF5F] font-extrabold text-xs flex items-center justify-center shrink-0">${coachAvInner('GF')}</div>
@@ -5306,7 +5354,7 @@
             <div class="flex items-center justify-between">
               <h2 class="font-extrabold text-sm">${monthName}</h2>
               <div class="flex items-center gap-1.5">
-                <button onclick="calChangeMonth(-1)" class="w-8 h-8 rounded-full surface-soft font-bold text-xs cursor-pointer">‹</button>
+                <button onclick="calChangeMonth(-1)" ${(() => { const [ty, tm] = getTodayIsoEst().split('-').map(Number); return year * 12 + month <= ty * 12 + (tm - 1) ? 'disabled' : ''; })()} class="w-8 h-8 rounded-full surface-soft font-bold text-xs cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed">‹</button>
                 <button onclick="calChangeMonth(1)" class="w-8 h-8 rounded-full surface-soft font-bold text-xs cursor-pointer">›</button>
               </div>
             </div>
@@ -5319,7 +5367,7 @@
           </div>
 
           <!-- Col 3: Time Slots + Add to Cart / Book Now -->
-          <div class="lg:col-span-3 p-5 sm:p-6 space-y-3">
+          <div id="bk-times" class="lg:col-span-3 p-5 sm:p-6 space-y-3">
             <div class="flex items-center justify-between gap-2">
               <div class="font-extrabold text-sm">${calDateLabel(state.cal.selectedDate)}</div>
               <div class="flex p-0.5 rounded-full surface-soft text-xs font-extrabold">
@@ -17480,10 +17528,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.90.2';
+    const APP_VERSION = 'v3.91.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-02T12:05:00-05:00';
+    const APP_UPDATED_AT = '2026-12-02T12:14:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.91.0", "date": "2026-12-02", "title": "Simpler booking on phones", "items": ["On phones, pick a lesson first, then the calendar and times appear", "Calendar starts today (it was stuck on November) and only shows days Gina has open", "Earlier times today are no longer offered"] },
       { "version": "v3.90.2", "date": "2026-12-02", "title": "No time zone on booking", "items": ["Removed the time zone picker from the booking page; everyone books in local time"] },
       { "version": "v3.90.1", "date": "2026-12-02", "title": "Book pulse in light mode", "items": ["Book button pulse now uses a dark ring in light mode so it is easy to see"] },
       { "version": "v3.90.0", "date": "2026-12-02", "title": "Book button stands out", "items": ["The Book tab in the athlete bottom nav is a black circle with a volt icon and a gentle pulse (still off while you are on the Book page)"] },
@@ -17855,7 +17904,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Removed time zone picker from booking page';
+    const APP_RELEASE_NOTES = 'Booking on phones: pick a lesson, then the calendar; only open days from today';
 
     function reloadLatestAppVersion() {
       try {
