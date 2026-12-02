@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.87.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.87.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -10727,7 +10727,7 @@
 
     async function listExistingStorageFiles(folderSlug) {
       try {
-        const rr = await fetch(`${MEDIA_WORKER_URL}/list?prefix=${encodeURIComponent(toStorageSlug(folderSlug) + '/')}`);
+        const rr = await fetch(`${MEDIA_WORKER_URL}/list?prefix=${encodeURIComponent(toStorageSlug(folderSlug) + '/')}`, { signal: AbortSignal.timeout(20000) });
         if (rr.ok) {
           const arr = await rr.json();
           const prefix = toStorageSlug(folderSlug) + '/';
@@ -10763,61 +10763,47 @@
       return `${parts.join('_')}.${ext}`;
     }
 
+    const MEDIA_MAX_MB = 95; // the media worker refuses bigger files
+    // PUT a file; gives up if no bytes move for stallMs (a hung upload used to freeze the import forever)
+    function putFileWithStall(url, file, type, stallMs = 60000) {
+      return new Promise((resolve, reject) => {
+        const x = new XMLHttpRequest(); let timer;
+        const arm = () => { clearTimeout(timer); timer = setTimeout(() => { try { x.abort(); } catch (e) {} reject(new Error('upload stalled')); }, stallMs); };
+        x.open('PUT', url);
+        x.setRequestHeader('Content-Type', type);
+        x.upload.onprogress = arm;
+        x.onload = () => { clearTimeout(timer); resolve({ ok: x.status >= 200 && x.status < 300, status: x.status }); };
+        x.onerror = () => { clearTimeout(timer); reject(new Error('network error')); };
+        x.onabort = () => { clearTimeout(timer); reject(new Error('aborted')); };
+        arm();
+        x.send(file);
+      });
+    }
     async function uploadMediaToSupabase(file, folderSlug = 'clips', existingNames = null, customFileName = null) {
       if (!file) return { url: null, cloud: false, reused: false };
-      // Primary storage: Cloudflare R2 via the GF Elite media Worker
-      try {
-        const rSlug = toStorageSlug(folderSlug);
-        const rName = String(customFileName || file.name || 'clip.mp4').replace(/[^a-zA-Z0-9._-]+/g, '_');
-        const encPath = (k) => k.split('/').map(encodeURIComponent).join('/');
-        if (Array.isArray(existingNames) && existingNames.length) {
-          const match = existingNames.find(n => n === rName || n.endsWith('-' + rName));
-          if (match) return { url: `${MEDIA_WORKER_URL}/${encPath(rSlug + '/' + match)}`, cloud: true, reused: true };
-        }
-        const ru = Math.random().toString(36).slice(2, 6);
-        const rPath = customFileName
-          ? `${rSlug}/${rName.replace(/(\.[^.]+)$/, `_${ru}$1`)}`
-          : `${rSlug}/${Date.now()}-${ru}-${rName}`;
-        const rType = file.type || (/\.(mov)$/i.test(rName) ? 'video/quicktime' : /\.(png)$/i.test(rName) ? 'image/png' : /\.(jpe?g|heic|webp)$/i.test(rName) ? 'image/jpeg' : 'video/mp4');
-        const rres = await fetch(`${MEDIA_WORKER_URL}/${encPath(rPath)}`, { method: 'PUT', headers: { 'Content-Type': rType }, body: file });
-        if (rres.ok) return { url: `${MEDIA_WORKER_URL}/${encPath(rPath)}`, cloud: true, reused: false };
-        console.warn('R2 upload failed, falling back to Supabase:', rres.status);
-      } catch (err) {
-        console.warn('R2 upload error, falling back to Supabase:', err);
+      // Media lives on Cloudflare R2 via the GF Elite media Worker (never Supabase Storage: its free plan is small)
+      const rSlug = toStorageSlug(folderSlug);
+      const rName = String(customFileName || file.name || 'clip.mp4').replace(/[^a-zA-Z0-9._-]+/g, '_');
+      const encPath = (k) => k.split('/').map(encodeURIComponent).join('/');
+      if (Array.isArray(existingNames) && existingNames.length) {
+        const match = existingNames.find(n => n === rName || n.endsWith('-' + rName));
+        if (match) return { url: `${MEDIA_WORKER_URL}/${encPath(rSlug + '/' + match)}`, cloud: true, reused: true };
       }
-      try {
-        const sb = _sbClient || window._sb;
-        if (sb && sb.storage) {
-          const safeSlug = toStorageSlug(folderSlug);
-          const safeName = String(customFileName || file.name || 'clip.mp4').replace(/[^a-zA-Z0-9._-]+/g, '_');
-
-          // Reuse existing uploaded file in Supabase Storage if already present!
-          if (Array.isArray(existingNames) && existingNames.length) {
-            const match = existingNames.find(n => n === safeName || n.endsWith('-' + safeName));
-            if (match) {
-              const { data } = sb.storage.from('gfuchs-media').getPublicUrl(`${safeSlug}/${match}`);
-              if (data?.publicUrl) return { url: data.publicUrl, cloud: true, reused: true };
-            }
-          }
-
-          const uniq = Math.random().toString(36).slice(2, 6);
-          const path = customFileName
-            ? `${safeSlug}/${safeName.replace(/(\.[^.]+)$/, `_${uniq}$1`)}`
-            : `${safeSlug}/${Date.now()}-${uniq}-${safeName}`;
-          const { error } = await sb.storage.from('gfuchs-media').upload(path, file, {
-            cacheControl: '3600',
-            upsert: true,
-            contentType: file.type || undefined
-          });
-          if (!error) {
-            const { data } = sb.storage.from('gfuchs-media').getPublicUrl(path);
-            if (data?.publicUrl) return { url: data.publicUrl, cloud: true, reused: false };
-          } else {
-            console.warn('Supabase Storage upload error:', error.message || error);
-          }
+      if (file.size > MEDIA_MAX_MB * 1024 * 1024) return { url: URL.createObjectURL(file), cloud: false, reused: false, tooBig: true };
+      const ru = Math.random().toString(36).slice(2, 6);
+      const rPath = customFileName
+        ? `${rSlug}/${rName.replace(/(\.[^.]+)$/, `_${ru}$1`)}`
+        : `${rSlug}/${Date.now()}-${ru}-${rName}`;
+      const rType = file.type || (/\.(mov)$/i.test(rName) ? 'video/quicktime' : /\.(png)$/i.test(rName) ? 'image/png' : /\.(jpe?g|heic|webp)$/i.test(rName) ? 'image/jpeg' : 'video/mp4');
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const rres = await putFileWithStall(`${MEDIA_WORKER_URL}/${encPath(rPath)}`, file, rType);
+          if (rres.ok) return { url: `${MEDIA_WORKER_URL}/${encPath(rPath)}`, cloud: true, reused: false };
+          console.warn('R2 upload failed:', rres.status);
+          if (rres.status >= 400 && rres.status < 500) break; // refused: retrying will not help
+        } catch (err) {
+          console.warn('R2 upload error (attempt ' + (attempt + 1) + '):', err);
         }
-      } catch (err) {
-        console.warn('Supabase Storage upload failed:', err);
       }
       return { url: URL.createObjectURL(file), cloud: false, reused: false };
     }
@@ -10869,11 +10855,13 @@
           skippedExt[ext] = (skippedExt[ext] || 0) + 1;
         }
       }
+      const bigVideos = Object.values(byAthlete).reduce((n, a) => n + a.media.filter(m => m.rawFile && m.rawFile.size > MEDIA_MAX_MB * 1024 * 1024).length, 0);
       const skipList = Object.entries(skippedExt).sort((a, b) => b[1] - a[1]).map(([e, n]) => `${n} .${e}`);
       const skipTotal = Object.values(skippedExt).reduce((x, y) => x + y, 0);
       _importFolderReport = `Read ${noteFiles} note ${noteFiles === 1 ? 'file' : 'files'} from ${Object.keys(byAthlete).length} ${Object.keys(byAthlete).length === 1 ? 'folder' : 'folders'}.` +
         (skipTotal ? ` Not imported (unsupported type): ${skipList.slice(0, 6).join(', ')}${skipList.length > 6 ? ', …' : ''}. Notes saved as those types are left out.` : '') +
-        (hiddenCount ? ` ${hiddenCount} hidden ${hiddenCount === 1 ? 'file' : 'files'} ignored.` : '');
+        (hiddenCount ? ` ${hiddenCount} hidden ${hiddenCount === 1 ? 'file' : 'files'} ignored.` : '') +
+        (bigVideos ? ` ${bigVideos} ${bigVideos === 1 ? 'video is' : 'videos are'} over ${MEDIA_MAX_MB} MB and will be skipped.` : '');
 
       // Match media to specific notes (if referenced in note text/HTML), otherwise attach to latest note
       _importPreviewData = Object.values(byAthlete).filter(a => a.notes.length > 0 || a.media.length > 0).map(a => {
@@ -11196,6 +11184,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       let uploadedMedia = 0;
       let reusedMedia = 0;
       let localOnlyMedia = 0;
+      const failedClips = [];
 
       // Count total files to upload for progress feedback
       const totalFiles = _importPreviewData.reduce((s, e) => s + e.notes.reduce((ns, n) => ns + (n.clips || []).filter(c => c.rawFile).length, 0), 0);
@@ -11251,6 +11240,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             ath._modifiedAt = impNow;
           }
 
+          if (idx > 0 && idx % 5 === 0) { try { saveLocalState(); } catch (e) {} }
           // Fetch already-uploaded media in Supabase Storage for this athlete so we never re-upload!
           const existingNames = await listExistingStorageFiles(cleanName);
           const vidImg = getAthleteCoverImg(ath);
@@ -11261,13 +11251,16 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             for (const clip of (n.clips || [])) {
               if (clip.rawFile) {
                 fileIdx++;
-                if (btn) btn.textContent = `Syncing media (${fileIdx}/${totalFiles})…`;
+                if (btn) btn.textContent = `Syncing media (${fileIdx}/${totalFiles}) · ${(clip.rawFile.size / 1048576).toFixed(0)} MB…`;
                 const res = await uploadMediaToSupabase(clip.rawFile, cleanName, existingNames);
                 if (res.cloud) {
                   if (res.reused) reusedMedia++;
                   else uploadedMedia++;
                 } else {
-                  localOnlyMedia++;
+                  // not uploaded: a temporary link would break after a reload, so leave it off; importing again retries it
+                  if (res.url) { try { URL.revokeObjectURL(res.url); } catch (e) {} }
+                  failedClips.push(`${cleanName}: ${clip.rawFile.name}${res.tooBig ? ' (over ' + MEDIA_MAX_MB + ' MB)' : ''}`);
+                  continue;
                 }
                 finalClips.push({
                   title: sanitizeUnicodeText(clip.title || 'Session Clip', 180),
@@ -11367,15 +11360,17 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           syncRes = await pushStateToSupabase(true);
         }
         const totalCloud = uploadedMedia + reusedMedia;
+        window._lastImportFailedClips = failedClips;
+        const failNote = failedClips.length ? ` ${failedClips.length} video${failedClips.length === 1 ? '' : 's'} could not be uploaded (too big or network). Import again to retry them.` : '';
         const skipNote = skippedNotes ? `, skipped ${skippedNotes} already in the app` : '';
         if (syncRes?.ok && !addedNotes && !addedAthletes) {
           showToast(`Nothing new: all ${skippedNotes} notes were already in the app.`);
         } else if (!syncRes?.ok) {
-          showToast(`Imported ${addedAthletes} athletes locally, but cloud sync failed (${syncRes?.error || 'network'}) — check Settings → Sync!`);
+          showToast(`Imported ${addedAthletes} athletes locally, but cloud sync failed (${syncRes?.error || 'network'}) — check Settings → Sync!${failNote}`);
         } else if (localOnlyMedia > 0) {
-          showToast(`Imported ${addedAthletes} athletes & ${addedNotes} notes (${totalCloud} cloud videos, ${localOnlyMedia} local only)${skipNote} — synced to cloud!`);
+          showToast(`Imported ${addedAthletes} athletes & ${addedNotes} notes (${totalCloud} cloud videos)${skipNote} — synced to cloud!${failNote}`);
         } else {
-          showToast(`Imported ${addedAthletes} athletes, ${addedNotes} notes & linked ${totalCloud} cloud videos${skipNote} — synced to cloud!`);
+          showToast(`Imported ${addedAthletes} athletes, ${addedNotes} notes & linked ${totalCloud} cloud videos${skipNote} — synced to cloud!${failNote}`);
         }
       } finally {
         _importBaseline = null;
@@ -17002,10 +16997,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.87.0';
+    const APP_VERSION = 'v3.87.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-01T21:01:00-05:00';
+    const APP_UPDATED_AT = '2026-12-01T22:17:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.87.1", "date": "2026-12-01", "title": "Import no longer freezes on videos", "items": ["A video upload that stops moving for a minute is retried once, then skipped instead of freezing the import", "Videos over 95 MB (the upload limit) are flagged in the preview and skipped; skipped videos are listed and retried when you import again", "The import shows each video size and saves progress as it goes"] },
       { "version": "v3.87.0", "date": "2026-12-01", "title": "Import spots similar notes", "items": ["Import now compares note wording and date, so a note saved earlier with slightly different text is no longer counted as new", "The preview shows new notes by month and lists the notes treated as already there"] },
       { "version": "v3.86.4", "date": "2026-12-01", "title": "Import handles wrong first names", "items": ["If the last name matches one athlete and the first name looks alike (Kate/Katie), the import matches them automatically", "If the first name is different, the preview lists athletes with that last name to pick from, and shows how many names need a check"] },
       { "version": "v3.86.3", "date": "2026-12-01", "title": "Import keeps first and last name only", "items": ["Folder names like Sophia Crowley 2029 match the athlete Sophia Crowley; the year or other words after the name are ignored", "New athletes created by an import are saved with first and last name only"] },
@@ -17352,7 +17348,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Import spots similar notes already in the app';
+    const APP_RELEASE_NOTES = 'Import no longer freezes on a stuck video';
 
     function reloadLatestAppVersion() {
       try {
