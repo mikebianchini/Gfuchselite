@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.95.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.95.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5021,32 +5021,6 @@
         </section>`;
     }
 
-    function renderAthleteHomeTodo(ath) {
-      const items = [];
-      const recap = getSortedRecapsForAthlete(ath.id, false)[0];
-      const notices = renderUpdatingNoticesHtml(ath.id);
-      const due = ahDue(ath);
-      if (due.rows.length) {
-        const both = due.cash === due.card ? `$${due.cash}` : `$${due.cash} cash · $${due.card} card`;
-        items.push(`<div class="ah-todo is-pay"><span class="ah-todo-ic">${uiIcon('dollar', 'w-4 h-4')}</span><div class="min-w-0 flex-1"><div class="ah-todo-t">${due.rows.length === 1 ? 'A lesson is' : due.rows.length + ' lessons are'} waiting to be paid</div><div class="ah-todo-s">${ahEsc(both)}. Pay cash at your next lesson or by card.</div></div><a href="${ahEsc(due.url)}" target="_blank" rel="noopener" class="ah-btn is-primary ah-todo-btn">Pay by card</a></div>`);
-      }
-      const unread = ahUnreadMsgs(ath);
-      if (unread.length) {
-        const prev = String(unread[0].text || '').replace(/\s+/g, ' ').slice(0, 90);
-        items.push(`<button type="button" onclick="ahOpenMessages('${ath.id}')" class="ah-todo is-msg"><span class="ah-todo-ic">${uiIcon('message', 'w-4 h-4')}</span><div class="min-w-0 flex-1 text-left"><div class="ah-todo-t">${unread.length === 1 ? 'New message' : unread.length + ' new messages'} from Coach Gina</div><div class="ah-todo-s">${ahEsc(prev)}</div></div><span class="ah-chev">›</span></button>`);
-      }
-      const hw = ahHomework(ath, recap);
-      hw.forEach(h => items.push(`<label class="ah-todo is-hw${h.done ? ' is-done' : ''}"><input type="checkbox" ${h.done ? 'checked' : ''} onchange="ahToggleHw('${ath.id}','${recap.id}',${h.i})" class="ah-check" /><div class="min-w-0 flex-1"><div class="ah-todo-t">${ahEsc(h.text)}</div><div class="ah-todo-s">Homework from Coach Gina</div></div></label>`));
-      (ath.drills || []).filter(d => !d.done).slice(0, 3).forEach(d => items.push(`<label class="ah-todo is-hw"><input type="checkbox" onchange="toggleDrill('${ath.id}','${d.id}')" class="ah-check" /><div class="min-w-0 flex-1"><div class="ah-todo-t">${ahEsc(d.title)}</div><div class="ah-todo-s">${ahEsc([d.reps, d.focus].filter(Boolean).join(' · '))}</div></div></label>`));
-      const open = items.length;
-      return `
-        <section class="ah-card">
-          <div class="ah-eyebrow">To do &amp; notices${open ? ` <span class="ah-count">${open}</span>` : ''}</div>
-          ${notices}
-          ${open ? `<div class="ah-todos">${items.join('')}</div>` : `<p class="ah-empty">You’re all caught up. Nice work!</p>`}
-        </section>`;
-    }
-
     function renderAthleteHomeProgress(ath) {
       const n = ahLessonCount(ath), info = ahBadgeInfo(n);
       const goal = Number(ath.monthlyGoal) || 4, mc = ahMonthCounts(ath);
@@ -5099,7 +5073,6 @@
         ${state.role === 'parent' && !window._familyMode ? ahViewAsBanner(ath) : ''}
         ${renderAthleteHero(ath)}
         <div class="ah-stack">
-          ${renderAthleteHomeTodo(ath)}
           ${renderAthleteHomeNext(ath, rb)}
           ${renderAthleteHomeSessions(ath)}
         </div>
@@ -17927,11 +17900,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.95.1';
+    const APP_VERSION = 'v3.95.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-02T16:51:00-05:00';
+    const APP_UPDATED_AT = '2026-12-02T17:30:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.95.1", "date": "2026-12-02", "title": "Test notification", "items": ["Settings > Notifications: Send a test pushes a message to your phone so you can check that notifications work"] },
+      { "version": "v3.95.2", "date": "2026-12-02", "title": "Athlete Hub: To do section removed", "items": ["Removed the \"To do & notices\" card from the athlete Hub. Payments, messages and homework are still available in their own pages."] },
+      { "version": "v3.95.2", "date": "2026-12-02", "title": "Test notification", "items": ["Settings > Notifications: Send a test pushes a message to your phone so you can check that notifications work"] },
       { "version": "v3.95.0", "date": "2026-12-02", "title": "Cleaner athlete profile", "items": ["New profile header: photo on top, avatar and name on a solid panel so they are easy to read, Edit Profile on the photo", "Short stat labels (Day streak, Reps this week, Recaps)", "One Details list replaces the contact and bio cards. Tap a phone or email to call or write, or tap Add to fill in a missing item", "Grad year shows once; bigger goal checkboxes and buttons"] },
       { "version": "v3.94.1", "date": "2026-12-02", "title": "Availability starts off", "items": ["All days start off. Gina turns on the days she works and sets her hours", "Her previous weekly schedule is saved as a backup in the app data"] },
       { "version": "v3.94.0", "date": "2026-12-02", "title": "Apple design pass", "items": ["Bigger tap areas on small buttons and links", "Light and dark now follow your phone setting (the manual switch is gone)", "Content cards are solid instead of frosted; the dock and sheets keep the glass look", "Reduce Motion, Reduce Transparency and Increase Contrast are respected", "Calmer Hub: outlined Set up button, no zero-stat chips for new athletes", "Pinch-zoom is allowed again; smallest text is now 11 px"] },
@@ -18314,7 +18288,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Send a test notification from Settings';
+    const APP_RELEASE_NOTES = 'Removed the To do section from the athlete Hub';
 
     function reloadLatestAppVersion() {
       try {
