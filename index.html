@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.80.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.80.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -16591,10 +16591,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.80.1';
+    const APP_VERSION = 'v3.80.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-01T19:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-01T19:14:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.80.2", "date": "2026-12-01", "title": "Photo match finds the face", "items": ["Photo match now finds the face itself, so skin tone no longer depends on lining the photo up (it was reading hair, neck and clothing)", "Reads the lit skin and corrects for photos looking darker; also finds blond and red hair", "Tested with the face framed six different ways: results stay within about one step"] },
       { "version": "v3.80.1", "date": "2026-12-01", "title": "Photo match: lighter skin fix", "items": ["Photo match now reads the lit part of the face, so skin no longer comes out too dark from shadows and dim photos", "Shows the color it read next to the closest tone, with Lighter / Darker buttons to nudge it", "The avatar preview un-pins while you line up a photo"] },
       { "version": "v3.80.0", "date": "2026-12-01", "title": "Match from a photo", "items": ["Avatar builder: Match from a photo picks a starting skin tone and hair color from a selfie", "The photo stays on the phone: it is read in memory and thrown away, never uploaded or saved", "Fixed the What's new list so each release shows its own version number"] },
       { "version": "v3.79.0", "date": "2026-12-01", "title": "Coach avatar", "items": ["Gina can create her own avatar in Settings → Your avatar", "Athlete Edit Details now shows the avatar with a Create/Edit avatar button (your typing is kept when you come back)", "It shows in the menu and header, on her message bubbles, in the Coach Today greeting and on the athlete booking card", "It syncs across devices like the rest of the settings"] },
@@ -16929,7 +16930,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Better skin tone from photos, Lighter/Darker nudge';
+    const APP_RELEASE_NOTES = 'Photo match finds the face automatically';
 
     function reloadLatestAppVersion() {
       try {
@@ -19132,7 +19133,7 @@ create policy "Allow media delete" on storage.objects
           <p class="av-photo-note"><b>Your photo stays on this phone.</b> It is never uploaded or saved. This picks a skin tone and hair color to start from; hair style and everything else is up to you.</p>
           <label class="bz-btn is-ghost w-full cursor-pointer" style="margin-top:8px">Choose a photo<input type="file" accept="image/*" class="sr-only" onchange="avatarPhotoPicked(this)" /></label>
           <div id="avp-stage" hidden>
-            <p class="av-photo-note" style="margin-top:10px">Drag the photo and use the slider so the face fills the oval and the hair is at the top. Daylight facing the window works best: no hat, no harsh shadows.</p>
+            <p class="av-photo-note" style="margin-top:10px">We find the face for you. Only drag or zoom if the photo has other people or a lot of background. Daylight facing the window works best: no hat, no harsh shadows.</p>
             <canvas id="avp-canvas" width="260" height="260" aria-label="Photo preview"></canvas>
             <input id="avp-zoom" type="range" min="100" max="300" value="100" aria-label="Zoom" oninput="avatarPhotoZoom(this.value)" class="w-full" />
             <div class="flex gap-2" style="margin-top:8px"><button type="button" onclick="avatarPhotoCancel()" class="bz-btn is-ghost">Cancel</button><button type="button" onclick="avatarPhotoMatch()" class="bz-btn flex-1">Match my look</button></div>
@@ -19196,9 +19197,6 @@ create policy "Allow media delete" on storage.objects
       avatarPhotoClamp();
       const ctx = c.getContext('2d');
       avatarPhotoRender(ctx, 260);
-      // guide: face oval (cheeks are sampled for skin) and the hair band above it
-      ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 2.5; ctx.setLineDash([7, 6]);
-      ctx.beginPath(); ctx.ellipse(130, 146, 58, 78, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     }
     function avatarPhotoZoom(v) { if (!_avp) return; _avp.zoom = Number(v) / 100; avatarPhotoDraw(); }
     function avatarPhotoBindDrag() {
@@ -19228,43 +19226,100 @@ create policy "Allow media delete" on storage.objects
       const m = (i) => { const a = list.map(p => p[i]).sort((x, y) => x - y); return a[Math.floor(a.length / 2)]; };
       return [m(0), m(1), m(2)];
     }
+    // Find the face as the biggest skin-colored shape near the middle of the frame (no ML, no upload).
+    function avatarPhotoFindFace(d, N) {
+      const raw = new Uint8Array(N * N);
+      for (let i = 0; i < N * N; i++) raw[i] = avIsSkin(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) ? 1 : 0;
+      const clean = new Uint8Array(N * N); // drop isolated specks
+      for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const i = y * N + x; if (raw[i] && raw[i - 1] + raw[i + 1] + raw[i - N] + raw[i + N] >= 3) clean[i] = 1; }
+      const seen = new Uint8Array(N * N);
+      let best = null, bestScore = 0;
+      for (let st = 0; st < N * N; st++) {
+        if (!clean[st] || seen[st]) continue;
+        const stack = [st], px = []; seen[st] = 1;
+        let minx = N, maxx = 0, miny = N, maxy = 0;
+        while (stack.length) {
+          const i = stack.pop(); px.push(i);
+          const x = i % N, y = (i / N) | 0;
+          if (x < minx) minx = x; if (x > maxx) maxx = x; if (y < miny) miny = y; if (y > maxy) maxy = y;
+          if (x > 0 && clean[i - 1] && !seen[i - 1]) { seen[i - 1] = 1; stack.push(i - 1); }
+          if (x < N - 1 && clean[i + 1] && !seen[i + 1]) { seen[i + 1] = 1; stack.push(i + 1); }
+          if (y > 0 && clean[i - N] && !seen[i - N]) { seen[i - N] = 1; stack.push(i - N); }
+          if (y < N - 1 && clean[i + N] && !seen[i + N]) { seen[i + N] = 1; stack.push(i + N); }
+        }
+        if (px.length < 0.012 * N * N) continue;
+        const cx = (minx + maxx) / 2, cy = (miny + maxy) / 2;
+        const dist = Math.hypot(cx - N / 2, cy - N / 2) / (N * 0.7);
+        const score = px.length * Math.max(0.15, 1 - dist);
+        if (score > bestScore) { bestScore = score; best = { px, minx, maxx, miny, maxy, w: maxx - minx + 1, h: maxy - miny + 1, cx, cy }; }
+      }
+      return best ? { comp: best, clean } : null;
+    }
+    let AV_PHOTO_LIFT = 8; // lightness added to the lit-skin reading (photos render skin darker); tapers to 0 for very dark and very light
     function avatarPhotoAnalyze(kit) {
-      const SZ = 200, c = document.createElement('canvas'); c.width = c.height = SZ;
+      const SZ = 120, c = document.createElement('canvas'); c.width = c.height = SZ;
       const ctx = c.getContext('2d', { willReadFrequently: true });
       avatarPhotoRender(ctx, SZ);
       const d = ctx.getImageData(0, 0, SZ, SZ).data;
-      const region = (x0, y0, x1, y1) => { const out = []; for (let y = Math.floor(y0 * SZ); y < Math.ceil(y1 * SZ); y++) for (let x = Math.floor(x0 * SZ); x < Math.ceil(x1 * SZ); x++) { const i = (y * SZ + x) * 4; out.push([d[i], d[i + 1], d[i + 2]]); } return out; };
-      // skin: cheeks, nose and forehead area; keep skin-like pixels (drops eyes, brows, lips and glints)
-      const faceAll = region(0.36, 0.40, 0.64, 0.68);
-      let skinPx = faceAll.filter(p => avIsSkin(p[0], p[1], p[2]));
-      if (skinPx.length < 60) skinPx = faceAll.slice();
-      // Photos darken skin (shadows under the nose and eyes, dim rooms). Use the lit part of the face:
-      // from the 35th to the 90th brightness percentile, which skips deep shadow and shiny glare.
+      const rgbAt = (i) => [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]];
+      const region = (x0, y0, x1, y1) => { const out = []; for (let y = Math.max(0, Math.floor(y0)); y < Math.min(SZ, Math.ceil(y1)); y++) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(SZ, Math.ceil(x1)); x++) out.push(rgbAt(y * SZ + x)); return out; };
+      // 1) locate the face
+      const found = avatarPhotoFindFace(d, SZ);
+      let skinPx = [], method = 'fixed', box = null, topPx = [];
+      if (found) {
+        const { comp, clean } = found;
+        // row-by-row extent of the shape; the head is the widest of its first rows (shoulders and arms come later)
+        const rows = {};
+        comp.px.forEach(i => { const y = (i / SZ) | 0, x = i % SZ, r = rows[y] || (rows[y] = { a: SZ, b: 0 }); if (x < r.a) r.a = x; if (x > r.b) r.b = x; });
+        let fw = 0, headCx = comp.cx;
+        for (let y = comp.miny; y <= comp.miny + Math.max(4, Math.round(comp.h * 0.45)); y++) { const r = rows[y]; if (r && r.b - r.a + 1 > fw) { fw = r.b - r.a + 1; headCx = (r.a + r.b) / 2; } }
+        fw = Math.min(fw, comp.w);
+        const faceBottom = comp.miny + Math.min(comp.h, 1.3 * fw);
+        const faceH = faceBottom - comp.miny, skinFrom = comp.miny + 0.18 * faceH, hairTo = comp.miny + 0.14 * faceH;
+        comp.px.forEach(i => {
+          const y = (i / SZ) | 0, x = i % SZ; if (y > faceBottom || Math.abs(x - headCx) > 0.62 * fw) return;
+          if (y <= hairTo) { topPx.push(rgbAt(i)); return; } // top rows: hairline or pale hair, read as hair below
+          if (y < skinFrom) return;                              // forehead rows can include hair
+          if (clean[i - 1] && clean[i + 1] && clean[i - SZ] && clean[i + SZ]) skinPx.push(rgbAt(i)); // interior only
+        });
+        if (skinPx.length >= 40) { method = 'blob'; box = { ...comp, w: fw, cx: headCx }; }
+      }
+      if (method === 'fixed') { // fallback: the middle of the frame
+        const faceAll = region(0.36 * SZ, 0.40 * SZ, 0.64 * SZ, 0.68 * SZ);
+        skinPx = faceAll.filter(p => avIsSkin(p[0], p[1], p[2]));
+        if (skinPx.length < 40) skinPx = faceAll;
+      }
+      // 2) lit skin: 35th to 90th brightness percentile (skips shadow and glare), then a gentle lift,
+      //    because photos render skin darker than the avatar's tones
       const byL = skinPx.map(p => ({ p, L: avRgb2Lab(p[0], p[1], p[2])[0] })).sort((a, b) => a.L - b.L);
-      const lo = Math.floor(byL.length * 0.35), hi = Math.max(lo + 12, Math.floor(byL.length * 0.90));
+      const lo = Math.floor(byL.length * 0.35), hi = Math.max(lo + 10, Math.floor(byL.length * 0.90));
       const litPx = byL.slice(lo, hi).map(x => x.p);
       const skin = [0, 1, 2].map(i => Math.round(litPx.reduce((n, p) => n + p[i], 0) / litPx.length));
-      const skinLab = avRgb2Lab(...skin);
+      const rawLab = avRgb2Lab(...skin);
+      const lift = AV_PHOTO_LIFT * Math.min(1, Math.max(0, (rawLab[0] - 30) / 20)) * Math.min(1, Math.max(0, (82 - rawLab[0]) / 10));
+      const skinLab = [rawLab[0] + lift, rawLab[1], rawLab[2]];
       let bestSkin = 0, bestD = 1e9;
       for (let i = 0; i <= 8; i++) {
         const arr = kit.palette.skin[i], m = arr[Math.floor(arr.length / 2)];
         const dd = avDelta(skinLab, avRgb2Lab(m[0] * 255, m[1] * 255, m[2] * 255));
         if (dd < bestD) { bestD = dd; bestSkin = i; }
       }
-      // hair: the band above the face, minus skin, background and glare
-      const corners = [...region(0, 0, 0.08, 0.08), ...region(0.92, 0, 1, 0.08), ...region(0, 0.92, 0.08, 1), ...region(0.92, 0.92, 1, 1)];
+      // 3) hair: the strip just above the face (or the top of the frame in the fallback)
+      const corners = [...region(0, 0, 0.08 * SZ, 0.08 * SZ), ...region(0.92 * SZ, 0, SZ, 0.08 * SZ), ...region(0, 0.92 * SZ, 0.08 * SZ, SZ), ...region(0.92 * SZ, 0.92 * SZ, SZ, SZ)];
       const bgLab = avRgb2Lab(...avMedianRgb(corners));
-      const hairPx = region(0.30, 0.03, 0.70, 0.21).filter(p => {
-        const lab = avRgb2Lab(p[0], p[1], p[2]);
-        if (lab[0] > 93) return false;          // glare / white wall
-        if (avDelta(lab, bgLab) < 13) return false; // same as the background
-        return true;
-      });
+      let band;
+      if (method === 'blob') {
+        const w = box.w, top = box.miny;
+        band = top >= 3 ? region(box.cx - 0.3 * w, Math.max(0, top - 0.3 * w), box.cx + 0.3 * w, top - 1) : [];
+      } else band = region(0.30 * SZ, 0.03 * SZ, 0.70 * SZ, 0.21 * SZ);
+      const hairOk = (p) => { const lab = avRgb2Lab(p[0], p[1], p[2]); return lab[0] <= 93 && avDelta(lab, bgLab) >= 13; };
+      let hairPx = band.filter(hairOk);
+      if (hairPx.length < 40 && topPx.length >= 25) hairPx = topPx.filter(hairOk); // blond / red hair is skin-colored, so it sits inside the shape
       let hairValue = null;
-      if (hairPx.length >= 120) {
+      if (hairPx.length >= 40) {
         const hairLab = avRgb2Lab(...avMedianRgb(hairPx));
         const chroma = Math.hypot(hairLab[1], hairLab[2]);
-        const sameAsSkin = avDelta(hairLab, skinLab) < 6; // bare scalp / no hair above the face
+        const sameAsSkin = avDelta(hairLab, rawLab) < 6; // bare scalp / no hair above the face
         const f = kit.fields.find(x => x.id === 'Hairstyle/Base color');
         const sw = kit.palette.swatches['Hairstyle/Base color'];
         let bd = 1e9;
@@ -19274,7 +19329,7 @@ create policy "Allow media delete" on storage.objects
           if (dd < bd) { bd = dd; hairValue = v; }
         });
       }
-      return { skin: bestSkin, hair: hairValue, dbg: { skinRgb: skin, nSkin: skinPx.length, nFace: faceAll.length, bestD: Math.round(bestD) } };
+      return { skin: bestSkin, hair: hairValue, dbg: { skinRgb: skin, nSkin: skinPx.length, method, bestD: Math.round(bestD), lift: Math.round(lift), box: box ? { x: Math.round(box.cx - box.w / 2), y: box.miny, w: box.w, bw: box.maxx - box.minx + 1, bh: box.h } : null } };
     }
     function avatarPhotoMatch() {
       const ed = _avEd; if (!ed || !ed.kit || !_avp) return;
