@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.89.5' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.89.6' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -7651,7 +7651,10 @@
         <div class="ms-group">
           <div class="ms-cap">${uiIcon('users', 'w-3.5 h-3.5')} ${isGroupSession ? 'Group athletes' : 'Athlete'}</div>
           <div class="ms-card">
-            ${renderMultiAthletePicker({ id: 'manage-ses-ath', inputName: 'manageAthleteIds', selectedIds: existingAthIds, placeholder: 'Search by last or first name to add/remove…' })}
+            ${!isGroupSession && existingAthIds.length === 1 ? (() => {
+              const a1 = state.athletes.find(a => a.id === existingAthIds[0]);
+              return `<div class="ms-static">${uiIcon('user', 'w-4 h-4')} ${esc(a1 ? a1.name : (s.athletes && s.athletes[0]) || 'Athlete')}</div><input type="hidden" name="manageAthleteIds" value="${esc(existingAthIds[0])}" /><em class="ms-hint">Individual lesson. To change the athlete, cancel this lesson and book a new one.</em>`;
+            })() : renderMultiAthletePicker({ id: 'manage-ses-ath', inputName: 'manageAthleteIds', selectedIds: existingAthIds, placeholder: 'Search by last or first name to add/remove…' })}
           </div>
         </div>
 
@@ -17477,10 +17480,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.89.5';
+    const APP_VERSION = 'v3.89.6';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-02T11:44:00-05:00';
+    const APP_UPDATED_AT = '2026-12-02T11:47:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.89.6", "date": "2026-12-02", "title": "Individual lessons lock the athlete", "items": ["Edit session no longer lets you add or swap athletes on an individual lesson; cancel and rebook instead. Group lessons keep the picker"] },
       { "version": "v3.89.5", "date": "2026-12-02", "title": "Recaps icon", "items": ["Athlete Recaps tab and page use a notepad icon instead of video, since recaps are notes and summaries first"] },
       { "version": "v3.89.4", "date": "2026-12-02", "title": "Session note at the top", "items": ["Session note is now the first section under the summary in Edit session"] },
       { "version": "v3.89.3", "date": "2026-12-02", "title": "Edit session cleanup", "items": ["Edit session now has a Session note for the athlete (same note as on the session card)", "Location shows as plain text while there is only one location", "Removed the Focus field"] },
@@ -17845,7 +17849,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Recaps icon is now a notepad';
+    const APP_RELEASE_NOTES = 'Individual lessons lock the athlete in Edit session';
 
     function reloadLatestAppVersion() {
       try {
