@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.89.8' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.89.9' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3867,10 +3867,14 @@
     function switchRole(role) {
       if (role === 'parent' && state.role === 'coach' && state.selectedAthleteId && state.rosterView === 'detail' && state.athletes.some(a => a.id === state.selectedAthleteId)) {
         state.activeSiblingId = state.selectedAthleteId; state.parentTab = 'home';
+      } else if (role === 'parent' && state.role === 'coach') {
+        // default preview athlete when Gina flips to the athlete view
+        const jj = (state.athletes || []).find(a => String(a.name || '').trim().toLowerCase() === 'janet jackson');
+        if (jj) { state.activeSiblingId = jj.id; state.parentTab = 'home'; }
       }
       state.role = role;
       render(false);
-      showToast(role === 'coach' ? 'Switched to Coach Gina Dashboard' : 'Switched to Athlete Training Hub');
+      showToast(role === 'coach' ? 'Switched to Coach Gina Dashboard' : 'Switched to Athlete Hub');
     }
 
     const _navHistory = [];
@@ -4088,7 +4092,7 @@
             { id: 'settings', label: 'Settings', fullLabel: 'Settings', hl: 'settings' }
           ]
         : [
-            { id: 'home', label: 'Train', fullLabel: 'Training Hub', hl: 'home' },
+            { id: 'home', label: 'Hub', fullLabel: 'Hub', hl: 'home' },
             { id: 'book', label: 'Book', fullLabel: 'Book Session', hl: 'circle-plus' },
             { id: 'video', label: 'Recaps', fullLabel: 'Session Recaps', hl: 'notepad-text' },
             { id: 'packages', label: 'Billing', fullLabel: 'Billing & Receipts', hl: 'wallet' },
@@ -5087,7 +5091,7 @@
               <button onclick="downloadIcs()" class="py-3 rounded-2xl bg-[#D5FF5F] text-[#010101] text-[13px] font-extrabold cursor-pointer">📅 Add All to Calendar (.ics)</button>
               <button onclick="state.cal.step='calendar'; state.cal.selectedTime=null; render();" class="py-3 rounded-2xl surface-soft text-[13px] font-extrabold cursor-pointer">Book More Sessions</button>
             </div>
-            <button onclick="setTab('home')" class="text-[13px] font-bold text-[#4E6075] dark:text-[#9AC0D6] hover:underline cursor-pointer">← Back to Training Hub</button>
+            <button onclick="setTab('home')" class="text-[13px] font-bold text-[#4E6075] dark:text-[#9AC0D6] hover:underline cursor-pointer">← Back to Hub</button>
           </div>
         `;
       }
@@ -17480,10 +17484,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.89.8';
+    const APP_VERSION = 'v3.89.9';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-02T11:52:00-05:00';
+    const APP_UPDATED_AT = '2026-12-02T11:54:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.89.9", "date": "2026-12-02", "title": "Hub", "items": ["Athlete home tab is now called Hub", "Switching from coach to athlete view opens as Janet Jackson (an athlete open on the coach side still wins)"] },
       { "version": "v3.89.8", "date": "2026-12-02", "title": "Length dropdown", "items": ["Edit session length is now a dropdown instead of a grid of buttons"] },
       { "version": "v3.89.7", "date": "2026-12-02", "title": "Calmer booking card", "items": ["The Book your next session card on athlete home is no longer a big green block; it matches the other cards"] },
       { "version": "v3.89.6", "date": "2026-12-02", "title": "Individual lessons lock the athlete", "items": ["Edit session no longer lets you add or swap athletes on an individual lesson; cancel and rebook instead. Group lessons keep the picker"] },
@@ -17851,7 +17856,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Edit session length is a dropdown';
+    const APP_RELEASE_NOTES = 'Athlete home is now Hub; coach-to-athlete view defaults to Janet Jackson';
 
     function reloadLatestAppVersion() {
       try {
