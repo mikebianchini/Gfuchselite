@@ -1,0 +1,97 @@
+// GF Elite push Worker: stores device subscriptions and sends web-push "wake-ups".
+// The push itself carries no text. The service worker then asks GET /msg for the message,
+// so no payload encryption is needed. Messages are kept for 1 day and deleted when read.
+const enc = new TextEncoder();
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (ch) => ch.charCodeAt(0));
+const hashOf = async (s) => b64u(await crypto.subtle.digest('SHA-256', enc.encode(s))).slice(0, 32);
+
+function cors(req, env, extra = {}) {
+  const o = req.headers.get('Origin') || '';
+  const ok = String(env.ALLOWED_ORIGINS || '').split(',').map((x) => x.trim()).includes(o);
+  return { 'Access-Control-Allow-Origin': ok ? o : 'null', 'Access-Control-Allow-Headers': 'content-type', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', Vary: 'Origin', ...extra };
+}
+const json = (req, env, obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: cors(req, env, { 'content-type': 'application/json' }) });
+
+async function signingKey(env) {
+  const jwk = JSON.parse(env.VAPID_JWK);
+  return { key: await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']), jwk };
+}
+function publicKeyB64(jwk) {
+  const raw = new Uint8Array(65); raw[0] = 4; raw.set(unb64u(jwk.x), 1); raw.set(unb64u(jwk.y), 33);
+  return b64u(raw);
+}
+async function vapidHeader(env, endpoint) {
+  const { key, jwk } = await signingKey(env);
+  const head = b64u(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+  const body = b64u(enc.encode(JSON.stringify({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: env.VAPID_SUBJECT })));
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(head + '.' + body));
+  return `vapid t=${head}.${body}.${b64u(sig)}, k=${publicKeyB64(jwk)}`;
+}
+
+async function sendWake(env, sub) {
+  const r = await fetch(sub.endpoint, { method: 'POST', headers: { Authorization: await vapidHeader(env, sub.endpoint), TTL: '86400', Urgency: 'high', 'Content-Length': '0' } });
+  return r.status;
+}
+
+const validSub = (s) => s && typeof s.endpoint === 'string' && s.endpoint.startsWith('https://') && s.endpoint.length < 600;
+const cleanWho = (w) => String(w || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60);
+const clip = (v, n) => String(v == null ? '' : v).slice(0, n);
+
+export default {
+  async fetch(req, env) {
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req, env) });
+    const url = new URL(req.url);
+    try {
+      if (url.pathname === '/key') {
+        if (!env.VAPID_JWK) return json(req, env, { error: 'not configured' }, 503);
+        return json(req, env, { key: publicKeyB64((await signingKey(env)).jwk) });
+      }
+      if (url.pathname === '/subscribe' && req.method === 'POST') {
+        const { who, sub } = await req.json();
+        const w = cleanWho(who);
+        if (!w || !validSub(sub)) return json(req, env, { error: 'bad request' }, 400);
+        const h = await hashOf(sub.endpoint);
+        await env.SUBS.put(`who:${w}:${h}`, JSON.stringify({ endpoint: sub.endpoint }), { expirationTtl: 60 * 60 * 24 * 180 });
+        return json(req, env, { ok: true, h });
+      }
+      if (url.pathname === '/unsubscribe' && req.method === 'POST') {
+        const { who, endpoint } = await req.json();
+        const w = cleanWho(who);
+        if (w && endpoint) await env.SUBS.delete(`who:${w}:${await hashOf(String(endpoint))}`);
+        return json(req, env, { ok: true });
+      }
+      if (url.pathname === '/notify' && req.method === 'POST') {
+        const b = await req.json();
+        const who = (Array.isArray(b.who) ? b.who : [b.who]).map(cleanWho).filter(Boolean).slice(0, 10);
+        if (!who.length) return json(req, env, { error: 'bad request' }, 400);
+        const msg = { title: clip(b.title, 80), body: clip(b.body, 240), url: clip(b.url, 200), tag: clip(b.tag, 60) };
+        if (!msg.title) return json(req, env, { error: 'title required' }, 400);
+        let sent = 0, gone = 0;
+        for (const w of who) {
+          const list = await env.SUBS.list({ prefix: `who:${w}:`, limit: 10 });
+          for (const k of list.keys) {
+            const sub = JSON.parse((await env.SUBS.get(k.name)) || 'null');
+            if (!sub) continue;
+            const h = k.name.split(':')[2];
+            await env.SUBS.put(`msg:${h}`, JSON.stringify(msg), { expirationTtl: 86400 });
+            const st = await sendWake(env, sub);
+            if (st === 404 || st === 410) { await env.SUBS.delete(k.name); await env.SUBS.delete(`msg:${h}`); gone++; }
+            else if (st >= 200 && st < 300) sent++;
+          }
+        }
+        return json(req, env, { ok: true, sent, gone });
+      }
+      if (url.pathname === '/msg' && req.method === 'GET') {
+        const h = (url.searchParams.get('h') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+        const raw = h ? await env.SUBS.get(`msg:${h}`) : null;
+        if (raw) await env.SUBS.delete(`msg:${h}`);
+        return new Response(raw || JSON.stringify({ title: 'Gina Fuchs Elite', body: 'You have a new update.', url: '' }), { headers: cors(req, env, { 'content-type': 'application/json' }) });
+      }
+      return json(req, env, { error: 'not found' }, 404);
+    } catch (e) {
+      return json(req, env, { error: 'server error' }, 500);
+    }
+  }
+};
+export { hashOf };

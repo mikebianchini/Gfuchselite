@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.92.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.93.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4442,7 +4442,7 @@
     const NTF_CHANNELS = [
       { key: 'inapp', label: 'In app', sub: 'Bell on the Athlete Hub', live: true },
       { key: 'email', label: 'Email', sub: 'Coming soon', live: false },
-      { key: 'push', label: 'Push', sub: 'Coming soon', live: false }
+      { key: 'push', label: 'Push', sub: 'Alerts on this phone', live: true }
     ];
     const NTF_TYPE_LABEL = { recap: 'New recap', moved: 'Session moved', canceled: 'Session canceled', athlete_cancel: 'Athlete canceled', booking: 'New booking', reminder: 'Reminder' };
     function getNtfDefaults() { return Object.assign({ inapp: true, email: true, push: true }, state.cal.notifDefaults || {}); }
@@ -4471,6 +4471,7 @@
         channels: { inapp: !!prefs.inapp, email: !!prefs.email, push: !!prefs.push },
         _modifiedAt: now
       });
+      try { const rec = state.notifications[0]; if (rec.channels.push) pushSend(rec); } catch (e) {}
       while (state.notifications.length > 300) {
         const old = state.notifications.pop();
         recordDeletedId('notifications', old.id);
@@ -4519,7 +4520,7 @@
       return NTF_CHANNELS.map(c => `
         <label class="ntf-sw-row">
           <span><b>${c.label}</b><small>${c.sub}</small></span>
-          <input type="checkbox" class="nsw" ${vals[c.key] ? 'checked' : ''} onchange="${onchangeFn}('${athId}','${c.key}',this.checked)">
+          <input type="checkbox" class="nsw" ${vals[c.key] ? 'checked' : ''} onchange="${onchangeFn}('${athId}','${c.key}',this.checked)${c.key === 'push' && athId ? `;ntfPushToggle('${athId}',this)` : ''}">
         </label>`).join('');
     }
     function setAthNtfPref(athId, key, on) {
@@ -4547,7 +4548,7 @@
           <div class="ntf-list">${rows}</div>
           <div class="ntf-sect">How should we reach you?</div>
           <div class="ntf-sw">${ntfSwitchRows(getNtfPrefs(ath), 'setAthNtfPref', ath.id)}</div>
-          <p class="ntf-note">Email and push aren’t switched on yet. Your picks are saved and will be used when they are.</p>
+          <p class="ntf-note" id="ntf-push-note">${pushDeviceNote(ath.id)}</p>
           ${window._familyMode ? `<button type="button" class="ntf-leave" onclick="leaveFamilyLink()">Not ${ahEsc(String(ath.name || '').split(' ')[0])}? Use a different link</button>` : ''}`
       });
       ath.notifSeenAt = Date.now(); ath._modifiedAt = Date.now();
@@ -4559,7 +4560,10 @@
     function renderNotifSettingsCard() {
       const all = state.notifications || [];
       const shown = state.ntfShowAll ? all : all.slice(0, 12);
-      const chips = (n) => NTF_CHANNELS.filter(c => n.channels && n.channels[c.key]).map(c => `<span class="ntf-chip${c.live ? ' is-live' : ''}">${c.label}${c.live ? '' : ' · soon'}</span>`).join('');
+      const chips = (n) => NTF_CHANNELS.filter(c => n.channels && n.channels[c.key]).map(c => {
+        if (c.key === 'push') return n.pushSent > 0 ? '<span class="ntf-chip is-live">Push</span>' : `<span class="ntf-chip">Push · ${n.pushSent === 0 ? 'no device' : 'pending'}</span>`;
+        return `<span class="ntf-chip${c.live ? ' is-live' : ''}">${c.label}${c.live ? '' : ' · soon'}</span>`;
+      }).join('');
       const rows = shown.length ? shown.map(n => `
         <div class="ntf-log">
           <div class="min-w-0"><b>${ahEsc(n.title)}</b><small>${n.audience === 'coach' ? 'To Gina' : 'To ' + ahEsc(n.athleteName || 'family')} · ${ahEsc(String(n.body || '').split('\n')[0])}</small></div>
@@ -4572,11 +4576,87 @@
                 <p class="text-sm text-[var(--text-muted)] mt-0.5">Defaults for every family. Each family can change their own from the bell on their Hub.</p>
               </div>
               <div class="ntf-sw">${ntfSwitchRows(getNtfDefaults(), 'setDefaultNtfPref', '')}</div>
-              <p class="ntf-note">In-app alerts are live now. Email and push are saved choices until they’re switched on. Reminders at 6 PM and booking emails come next.</p>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" class="ntf-btn" onclick="pushCoachToggle()">${uiIcon('bell', 'w-3.5 h-3.5')} ${pushDeviceOn('coach') ? 'Push is on for this phone' : 'Turn on push for this phone'}</button>
+                ${pushDeviceOn('coach') ? '<button type="button" class="ntf-btn ghost" onclick="pushCoachToggle(true)">Turn off</button>' : ''}
+              </div>
+              <p class="ntf-note">In-app is live. Push works once the push server is set up (cloudflare/push). Then you’ll get a push when an athlete books or cancels. Email is saved as a choice until it’s switched on. Reminders at 6 PM and booking emails come next.</p>
               <div class="ntf-sect">Sent log (${all.length})</div>
               <div>${rows}</div>
               ${all.length > 12 ? `<button type="button" class="ntf-btn ghost" onclick="state.ntfShowAll=!state.ntfShowAll;render(false)">${state.ntfShowAll ? 'Show fewer' : 'Show all ' + all.length}</button>` : ''}
             </div>`;
+    }
+
+
+    // ---- web push (needs the gf-elite-push Worker; see cloudflare/push/README.md) ----
+    const PUSH_WORKER_URL = 'https://gf-elite-push.gfelite.workers.dev';
+    let _pushKeyP = null;
+    function pushKey() {
+      if (!_pushKeyP) _pushKeyP = fetch(PUSH_WORKER_URL + '/key').then(r => r.ok ? r.json() : null).then(j => (j && j.key) || null).catch(() => null);
+      return _pushKeyP;
+    }
+    function pushSupported() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+    function pushIsIos() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+    function pushStandalone() { return !!navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
+    function pushDeviceOn(who) { try { return localStorage.getItem('gfe.push.' + who) === '1'; } catch (e) { return false; } }
+    function pushDeviceNote(athId) {
+      if (!pushSupported()) return pushIsIos() ? 'To get push on iPhone, add this app to your Home Screen first (Share, then Add to Home Screen), then open it from there.' : 'This browser can’t do push notifications.';
+      if (pushIsIos() && !pushStandalone()) return 'To get push on iPhone, add this app to your Home Screen first (Share, then Add to Home Screen), then open it from there.';
+      return pushDeviceOn(athId) ? 'Push is on for this phone. Email is coming soon.' : 'Turn on Push to get alerts on this phone. Email is coming soon.';
+    }
+    function b64uToBytes(s) { return Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)); }
+    // subscribe this device for "who" (an athlete id, or 'coach'). Returns '' on success or a message.
+    async function pushEnable(who) {
+      if (!pushSupported() || (pushIsIos() && !pushStandalone())) return pushDeviceNote(who);
+      const key = await pushKey();
+      if (!key) return 'Push isn’t set up on the server yet.';
+      if (Notification.permission === 'denied') return 'Notifications are blocked for this app. Turn them on in your phone’s settings.';
+      const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+      if (perm !== 'granted') return 'Notifications weren’t allowed.';
+      try {
+        const reg = await navigator.serviceWorker.register('sw.js');
+        await navigator.serviceWorker.ready;
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(key) });
+        const r = await fetch(PUSH_WORKER_URL + '/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ who, sub: sub.toJSON() }) });
+        if (!r.ok) return 'Couldn’t save this device. Try again.';
+        try { localStorage.setItem('gfe.push.' + who, '1'); } catch (e) {}
+        return '';
+      } catch (e) { return 'Couldn’t turn on push on this device.'; }
+    }
+    async function pushDisable(who) {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        const sub = reg && await reg.pushManager.getSubscription();
+        if (sub) await fetch(PUSH_WORKER_URL + '/unsubscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ who, endpoint: sub.endpoint }) });
+      } catch (e) {}
+      try { localStorage.removeItem('gfe.push.' + who); } catch (e) {}
+    }
+    async function ntfPushToggle(athId, el) {
+      if (el.checked) {
+        const err = await pushEnable(athId);
+        if (err) { el.checked = false; setAthNtfPref(athId, 'push', false); showToast(err); }
+        else showToast('Push is on for this phone');
+      } else { await pushDisable(athId); }
+      const n = document.getElementById('ntf-push-note'); if (n) n.textContent = pushDeviceNote(athId);
+    }
+    async function pushCoachToggle(off) {
+      if (off) { await pushDisable('coach'); showToast('Push turned off for this phone'); }
+      else { const err = await pushEnable('coach'); showToast(err || 'Push is on for this phone'); }
+      render(false);
+    }
+    // wake devices for one log entry; remember how many got it
+    async function pushSend(rec) {
+      const key = await pushKey();
+      if (!key) return;
+      const who = rec.audience === 'coach' ? 'coach' : rec.athleteId;
+      if (!who) return;
+      try {
+        const r = await fetch(PUSH_WORKER_URL + '/notify', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true,
+          body: JSON.stringify({ who, title: rec.title, body: String(rec.body || '').split('\n')[0], url: './', tag: rec.type }) });
+        const j = r.ok ? await r.json() : null;
+        if (j) { rec.pushSent = j.sent || 0; rec._modifiedAt = Date.now(); saveLocalState(); pushStateToSupabase(); }
+      } catch (e) {}
     }
 
     // ---- family links ----
@@ -17784,10 +17864,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.92.1';
+    const APP_VERSION = 'v3.93.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-02T13:55:00-05:00';
+    const APP_UPDATED_AT = '2026-12-02T14:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.93.0", "date": "2026-12-02", "title": "Push notifications", "items": ["Families can turn on Push from the bell; Gina can turn it on in Settings > Notifications", "Pushes go out for new recaps, moved or canceled sessions, and athlete bookings and cancels", "The sent log shows whether a push reached a device. Needs the push Worker deployed (cloudflare/push)"] },
       { "version": "v3.92.1", "date": "2026-12-02", "title": "Notification polish", "items": ["Clearer buttons on the Family link sheet and a tidier sent log on phones"] },
       { "version": "v3.92.0", "date": "2026-12-02", "title": "Notifications (part 1)", "items": ["Bell on the athlete Hub for new recaps and schedule changes, with each family choosing In app, Email or Push", "Coach athlete page: Family link opens that athlete's Hub and remembers the phone", "Settings > Notifications: default channels and a log of everything sent. Email and push are saved choices until they go live"] },
       { "version": "v3.91.4", "date": "2026-12-02", "title": "Virtual lesson location", "items": ["Virtual is now a location with no facility cost; Gina can edit or delete it in Settings", "Gina can add a video call link to the Virtual location or to a single session; athletes get a Join video call button", "Lesson, new session and edit session screens pick the location from a dropdown"] },
@@ -18166,7 +18247,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Notification polish';
+    const APP_RELEASE_NOTES = 'Push notifications (needs server setup)';
 
     function reloadLatestAppVersion() {
       try {
