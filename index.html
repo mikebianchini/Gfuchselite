@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.89.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.89.3' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2958,6 +2958,8 @@
     .ah-up-list, .ah-up-row, .ah-prenote > span { min-width: 0; }
     .ah-up-row { row-gap: 6px; column-gap: 10px; }
     .ah-up-row > .ah-prenote { margin-top: 0; }
+    .ms-static { display: flex; align-items: center; gap: 8px; padding: 11px 14px; border-radius: 16px; background: var(--ad-card, rgba(1,1,1,.04)); font-size: 15px; font-weight: 700; }
+    .ms-field textarea { width: 100%; padding: 11px 12px; border-radius: 12px; font: inherit; font-size: 16px; font-weight: 600; line-height: 1.4; resize: vertical; background: var(--bg-elevated, rgba(1,1,1,0.04)); border: 1px solid var(--border-subtle); color: var(--text-main); }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -7621,12 +7623,19 @@
                 ${!matchedEvt ? `<option value="" selected>${esc(lessonLabel)} (custom)</option>` : ''}
               </select>
             </label>
-            <label class="ms-field"><span>Location</span>
+            ${(() => {
+              const locs = state.cal.locations || [];
+              if (locs.length === 1) {
+                const nm = s.location || locs[0].name || '';
+                return `<div class="ms-field"><span>Location</span><div class="ms-static">${uiIcon('pin', 'w-4 h-4')} ${esc(nm)}</div><input type="hidden" name="location" value="${esc(nm)}" /></div>`;
+              }
+              return `<label class="ms-field"><span>Location</span>
               <input name="location" list="ms-loc-list" value="${esc(s.location || '')}" placeholder="Cage, field or facility" />
-              <datalist id="ms-loc-list">${(state.cal.locations || []).map(l => `<option value="${esc(l.name)}">`).join('')}</datalist>
-            </label>
-            <label class="ms-field"><span>Focus <em>(optional)</em></span>
-              <input name="focus" value="${esc(s.focus && s.focus !== s.lessonTitle ? s.focus : '')}" placeholder="e.g., Slapping footwork & timing" />
+              <datalist id="ms-loc-list">${locs.map(l => `<option value="${esc(l.name)}">`).join('')}</datalist>
+            </label>`;
+            })()}
+            <label class="ms-field"><span>Session note <em>(athlete sees it before the session)</em></span>
+              <textarea name="preNote" rows="3" maxlength="240" placeholder="We’re gonna work on ___ today. See ya in the cage!">${esc(s.preNote || '')}</textarea>
             </label>
           </div>
         </div>
@@ -7731,7 +7740,7 @@
       const dayKey = dObj.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' }).replace(',', '');
       const durMin = Number(f.durationMin?.value) || Number(s.durationMin) || 45;
       const durLabel = `${durMin} min`;
-      const newFocus = f.focus.value.trim() || s.lessonTitle || s.focus;
+      const newFocus = f.elements.focus ? (f.elements.focus.value.trim() || s.lessonTitle || s.focus) : (s.focus || s.lessonTitle);
 
       if (oldSlotKey) {
         state.cal.bookedSlots = (state.cal.bookedSlots || []).filter(k => k !== oldSlotKey);
@@ -7784,12 +7793,14 @@
       // Lesson type
       const pickedEvt = f.lessonId && f.lessonId.value ? (state.cal.eventTypes || []).find(t => t.id === f.lessonId.value) : null;
       if (pickedEvt) {
+        const focusWasDefault = !s.focus || s.focus === s.lessonTitle;
         s.lessonId = pickedEvt.id;
         s.lessonTitle = pickedEvt.title;
         if (nextAthletes.length <= 1) s.type = pickedEvt.type || s.type;
-        if (!f.focus.value.trim()) s.focus = pickedEvt.title;
+        if (f.elements.focus ? !f.elements.focus.value.trim() : focusWasDefault) s.focus = pickedEvt.title;
       }
       if (f.location) s.location = f.location.value.trim();
+      if (f.preNote) { const pn = f.preNote.value.trim().slice(0, 240); if (pn) s.preNote = pn; else delete s.preNote; }
       if (f.payUrl) { const u = cleanPayUrl(f.payUrl.value); if (u) s.payUrl = u; else delete s.payUrl; }
       // Payment
       const priceVal = f.price && f.price.value !== '' ? Math.max(0, Number(f.price.value) || 0) : (Number(s.price) || 0);
@@ -17458,10 +17469,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.89.2';
+    const APP_VERSION = 'v3.89.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-02T11:23:00-05:00';
+    const APP_UPDATED_AT = '2026-12-02T11:31:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.89.3", "date": "2026-12-02", "title": "Edit session cleanup", "items": ["Edit session now has a Session note for the athlete (same note as on the session card)", "Location shows as plain text while there is only one location", "Removed the Focus field"] },
       { "version": "v3.89.2", "date": "2026-12-02", "title": "Less crowded athlete home on phones", "items": ["Compact hero on phones: smaller picture and greeting, one-row stat chips, short profile prompt", "Sessions list shows 3 upcoming and 3 previous with Show more; past sessions no longer show Add to calendar", "To-do items now come first; removed the duplicate Last session card"] },
       { "version": "v3.89.1", "date": "2026-12-02", "title": "Next session card removed", "items": ["Removed the separate Next session card from the athlete home; the hero and Upcoming sessions already show it"] },
       { "version": "v3.89.0", "date": "2026-12-02", "title": "Note to athlete before a session", "items": ["Coach can add a short note to any upcoming session from the session card; it never sends anything", "Athlete home shows that note on the hero, next session and upcoming list", "Previous sessions show a snippet of the session notes"] },
@@ -17823,7 +17835,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Cleaner, shorter athlete home on phones';
+    const APP_RELEASE_NOTES = 'Edit session: session note, fixed location, no focus field';
 
     function reloadLatestAppVersion() {
       try {
