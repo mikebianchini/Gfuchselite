@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.86.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.86.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -10543,6 +10543,7 @@
     // =========================================================================
     // APPLE NOTES BULK IMPORTER (Folder Upload / JSON Export / Quick Paste)
     // =========================================================================
+    let _importFolderReport = ''; // what the folder picker read and skipped, shown in the preview
     let _importPreviewData = []; // [{ athleteName, ageGroup, notes: [{ date, warmup, focus, tee, ft, machine, homework, tags, clips }] }]
     let _importTab = 'folder'; // 'folder' | 'json' | 'paste'
 
@@ -10841,9 +10842,10 @@
       const files = Array.from(input.files || []);
       if (!files.length) return;
       const byAthlete = {};
+      const skippedExt = {}; let hiddenCount = 0, noteFiles = 0;
       for (const file of files) {
         const rel = file.webkitRelativePath || file.name;
-        if (file.name.startsWith('.') || rel.split('/').some(p => p.startsWith('.'))) continue;
+        if (file.name.startsWith('.') || rel.split('/').some(p => p.startsWith('.'))) { hiddenCount++; continue; }
         const athleteName = resolveAthleteNameFromPath(rel);
         if (!byAthlete[athleteName]) byAthlete[athleteName] = { athleteName, ageGroup: '14U', notes: [], media: [] };
 
@@ -10852,6 +10854,7 @@
           const parsed = parseGinaAppleNote(content, file.name);
           parsed._rawContent = content;
           byAthlete[athleteName].notes.push(parsed);
+          noteFiles++;
         } else if (/\.(mp4|mov|m4v|webm|3gp|avi|jpe?g|png|heic|gif)$/i.test(file.name)) {
           const isVideo = /\.(mp4|mov|m4v|webm|3gp|avi)$/i.test(file.name);
           byAthlete[athleteName].media.push({
@@ -10861,8 +10864,16 @@
             url: URL.createObjectURL(file),
             img: isVideo ? 'assets/images/fastpitch-hitter.jpg' : URL.createObjectURL(file)
           });
+        } else {
+          const ext = (file.name.match(/\.([A-Za-z0-9]{1,8})$/) || [, 'no extension'])[1].toLowerCase();
+          skippedExt[ext] = (skippedExt[ext] || 0) + 1;
         }
       }
+      const skipList = Object.entries(skippedExt).sort((a, b) => b[1] - a[1]).map(([e, n]) => `${n} .${e}`);
+      const skipTotal = Object.values(skippedExt).reduce((x, y) => x + y, 0);
+      _importFolderReport = `Read ${noteFiles} note ${noteFiles === 1 ? 'file' : 'files'} from ${Object.keys(byAthlete).length} ${Object.keys(byAthlete).length === 1 ? 'folder' : 'folders'}.` +
+        (skipTotal ? ` Not imported (unsupported type): ${skipList.slice(0, 6).join(', ')}${skipList.length > 6 ? ', …' : ''}. Notes saved as those types are left out.` : '') +
+        (hiddenCount ? ` ${hiddenCount} hidden ${hiddenCount === 1 ? 'file' : 'files'} ignored.` : '');
 
       // Match media to specific notes (if referenced in note text/HTML), otherwise attach to latest note
       _importPreviewData = Object.values(byAthlete).filter(a => a.notes.length > 0 || a.media.length > 0).map(a => {
@@ -10916,6 +10927,7 @@
           if (added) used++; else skipped++;
         } catch (err) { skipped++; }
       }
+      _importFolderReport = '';
       _importPreviewData = Object.values(map).filter(a => a.notes.length > 0);
       renderAppleNotesPreviewBox();
       if (!_importPreviewData.length) showToast(files.length > 1 ? 'No Apple Notes export found in those .json files.' : 'Could not read JSON file. Check format and try again.');
@@ -10930,6 +10942,7 @@
         renderAppleNotesPreviewBox();
         return;
       }
+      _importFolderReport = '';
       const notes = splitMultipleDatedNotes(raw);
       _importPreviewData = [{ athleteName: name || 'New Athlete', ageGroup: document.getElementById('import-paste-age')?.value || '14U', notes }];
       renderAppleNotesPreviewBox();
@@ -10990,14 +11003,15 @@
       const btn = document.getElementById('apple-notes-confirm-btn');
       if (!box) return;
       const totalNotes = _importPreviewData.reduce((s, a) => s + a.notes.length, 0);
+      const reportHtml = _importFolderReport ? `<div class="text-[12px] font-bold text-[var(--text-muted)] mb-2">${importEsc(_importFolderReport)}</div>` : '';
       if (!_importPreviewData.length || totalNotes === 0) {
-        box.innerHTML = `<div class="text-[13px] text-[var(--text-muted)] text-center py-3">Select a folder, upload a JSON export, or paste notes above to preview.</div>`;
+        box.innerHTML = reportHtml + `<div class="text-[13px] text-[var(--text-muted)] text-center py-3">${_importFolderReport ? 'No notes found to import.' : 'Select a folder, upload a JSON export, or paste notes above to preview.'}</div>`;
         if (btn) { btn.disabled = true; btn.classList.add('opacity-40'); btn.textContent = 'Import All →'; }
         return;
       }
       const an = importAnalyze();
       const summary = [`${an.fresh} new`, `${an.have} already in the app`].concat(an.newAth ? [`${an.newAth} new ${an.newAth === 1 ? 'athlete' : 'athletes'}`] : []).join(' • ');
-      box.innerHTML = `
+      box.innerHTML = reportHtml + `
         <div class="pb-2 border-b border-[var(--border-subtle)]">
           <div class="font-extrabold text-[13px] text-[#010101] dark:text-[#D5FF5F]">${an.fresh ? '✓ Ready to import' : 'Nothing new to import'}</div>
           <div class="text-[13px] font-bold text-[var(--text-muted)] mt-0.5">${summary}</div>
@@ -11293,6 +11307,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     function openAppleNotesImporterModal(tab = 'folder') {
       _importTab = tab;
       _importPreviewData = [];
+      _importFolderReport = '';
       openModal(`
         <div class="flex items-start justify-between gap-2">
           <div>
@@ -16869,10 +16884,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.86.0';
+    const APP_VERSION = 'v3.86.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-01T20:37:00-05:00';
+    const APP_UPDATED_AT = '2026-12-01T20:44:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.86.1", "date": "2026-12-01", "title": "Folder import report", "items": ["Apple Notes folder import now shows how many note files were read and which files were left out (for example .rtf or .pdf), so missing notes are easy to spot"] },
       { "version": "v3.86.0", "date": "2026-12-01", "title": "Safe re-import for Apple Notes", "items": ["Importing the same notes again no longer creates duplicates: notes already in the app are skipped", "The preview shows how many notes are new, how many are already there, and how many new athletes will be created", "Names match even with different spacing, capitals or accents; near-matches like Ava S. let you pick the right athlete"] },
       { "version": "v3.85.0", "date": "2026-12-01", "title": "Mac JSON import: choose a folder", "items": ["Apple Notes importer, Mac JSON tab: choose a folder and the app finds the notes export .json files inside it", "You can also pick several JSON files at once; other .json files are skipped"] },
       { "version": "v3.84.0", "date": "2026-12-01", "title": "Profile page", "items": ["New Your profile page for Gina: name and title, photo or avatar, bio, coaching philosophy, experience, specialties, certifications and background", "Contact details include business email, business phone, website and address (shared with receipts), plus private personal contact and social links", "Open it from the menu card with your name, or from Settings"] },
@@ -17214,7 +17230,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Safe re-import: only adds notes that are missing';
+    const APP_RELEASE_NOTES = 'Folder import shows which files were not imported';
 
     function reloadLatestAppVersion() {
       try {
