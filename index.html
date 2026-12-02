@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.88.8' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.88.9' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2927,6 +2927,7 @@
     .ah-up-btn.is-primary { background: #D5FF5F; color: #010101; border-color: #D5FF5F; }
     .ah-up-btn.is-quiet { color: var(--text-muted); }
     .ah-up-none { align-self: center; font-size: 13px; color: var(--text-muted); }
+    .ah-sub-h { margin-top: 18px; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -4474,7 +4475,6 @@
         ${bookCard}`;
     }
 
-    function ahSetSessTab(t) { state.ahSessTab = t; render(false); }
     // one place for everything: upcoming sessions (cancel, add to calendar) and previous ones (recap, calendar)
     function renderAthleteHomeSessions(ath) {
       const today = getTodayIsoEst();
@@ -4490,21 +4490,21 @@
       const past = all.filter(ahIsDone).sort((a, b) => sort(b).localeCompare(sort(a)));
       const prevRows = past.map(x => ({ x, r: recapFor(x), key: sort(x) }));
       recaps.forEach(r => { if (used.has(r.id) || prevRows.some(o => o.r && o.r.id === r.id)) return; const sid = r.sessionId; if (sid && all.some(x => x.id === sid)) return; prevRows.push({ x: null, r, key: String(getRecapSortTimestamp(r)) }); });
-      const tab = state.ahSessTab === 'previous' ? 'previous' : 'upcoming';
       const lab = (x) => { const diff = Math.round((new Date(x.dateIso + 'T12:00:00') - new Date(today + 'T12:00:00')) / 86400000); const d = new Date(x.dateIso + 'T12:00:00'); return diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
       const title = (x) => [x.lessonTitle || x.focus || x.type || 'Session', x.location].filter(Boolean).join(' · ');
       const icsBtn = (x) => `<button type="button" onclick="ahDownloadIcs('${x.id}')" class="ah-up-btn">${uiIcon('calendar', 'w-4 h-4')} Add to calendar</button>`;
-      let body;
-      if (tab === 'upcoming') {
-        body = upcoming.length ? `<div class="ah-up-list">${upcoming.slice(0, 8).map(x => `
+      let upBody, prevBody;
+      {
+        upBody = upcoming.length ? `<div class="ah-up-list">${upcoming.slice(0, 8).map(x => `
           <div class="ah-up-row${x.dateIso === today ? ' is-today' : ''}">
             <div class="min-w-0"><div class="ah-up-day">${ahEsc(lab(x))} · ${ahEsc(x.time || '')}</div><div class="ah-up-what">${ahEsc(title(x))}</div></div>
             <div class="ah-up-acts">${icsBtn(x)}<button type="button" onclick="cancelSessionParent('${x.id}')" class="ah-up-btn is-quiet">Cancel</button></div>
           </div>`).join('')}</div>${upcoming.length > 8 ? `<div class="ah-goal-sub">+ ${upcoming.length - 8} more booked</div>` : ''}`
           : `<p class="ah-empty">Nothing booked yet. Tap Book a session to pick a time.</p>`;
-      } else {
+      }
+      {
         const rows = prevRows.sort((a, b) => b.key.localeCompare(a.key)).slice(0, 8);
-        body = rows.length ? `<div class="ah-up-list">${rows.map(o => {
+        prevBody = rows.length ? `<div class="ah-up-list">${rows.map(o => {
           const x = o.x, r = o.r;
           const when = x ? `${lab(x)} · ${x.time || ''}` : (sessionNoteDmy(r) || r.date || 'Lesson');
           const what = x ? title(x) : (r.sessionTitle || r.focus || 'Lesson');
@@ -4516,12 +4516,10 @@
       }
       return `
         <section class="ah-card">
-          <div class="ah-eyebrow">Sessions</div>
-          <div class="ah-seg" role="tablist">
-            <button type="button" role="tab" aria-selected="${tab === 'upcoming'}" onclick="ahSetSessTab('upcoming')" class="${tab === 'upcoming' ? 'is-on' : ''}">Upcoming${upcoming.length ? ` (${upcoming.length})` : ''}</button>
-            <button type="button" role="tab" aria-selected="${tab === 'previous'}" onclick="ahSetSessTab('previous')" class="${tab === 'previous' ? 'is-on' : ''}">Previous${prevRows.length ? ` (${prevRows.length})` : ''}</button>
-          </div>
-          ${body}
+          <div class="ah-eyebrow">Upcoming sessions${upcoming.length ? ` <span class="ah-new">${upcoming.length}</span>` : ''}</div>
+          ${upBody}
+          <div class="ah-eyebrow ah-sub-h">Previous sessions</div>
+          ${prevBody}
         </section>`;
     }
 
@@ -17419,10 +17417,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.88.8';
+    const APP_VERSION = 'v3.88.9';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-02T11:06:00-05:00';
+    const APP_UPDATED_AT = '2026-12-02T11:09:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.88.9", "date": "2026-12-02", "title": "Sessions without tabs", "items": ["Upcoming and previous sessions are both visible, no tabs"] },
       { "version": "v3.88.8", "date": "2026-12-02", "title": "Sessions section on athlete home", "items": ["One Sessions card with Upcoming and Previous tabs", "Upcoming: add to calendar and cancel", "Previous: open the session recap and add to calendar"] },
       { "version": "v3.88.7", "date": "2026-12-02", "title": "Upcoming sessions on home", "items": ["New Upcoming sessions list on the athlete home with add-to-calendar for each"] },
       { "version": "v3.88.6", "date": "2026-12-02", "title": "Simpler athlete home", "items": ["Removed the name/Profile and Book Session bar from the athlete home", "Hid the Goals & badges card on the athlete home"] },
@@ -17780,7 +17779,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Sessions section with Upcoming and Previous';
+    const APP_RELEASE_NOTES = 'Sessions: upcoming and previous shown together';
 
     function reloadLatestAppVersion() {
       try {
