@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.89.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.89.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2796,9 +2796,9 @@
     /* No photo and no avatar: the tile blends into the header and the initials are volt */
     .av-tile:not(:has(.av-fill)) { color: #D5FF5F; background: transparent; }
     /* ---- Athlete home ---- */
-    .ah-stack { display: grid; gap: 12px; margin-top: 12px; }
+    .ah-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
     @media (min-width: 900px) { .ah-stack { grid-template-columns: 1fr 1fr; align-items: start; } .ah-stack > .ah-next, .ah-stack > .ah-rebook:first-child { grid-column: 1 / -1; } }
-    .ah-card { background: var(--ad-card, var(--card-white-bg, #fff)); border: 1px solid var(--ad-line, rgba(15,23,42,.1)); border-radius: 24px; padding: 16px; }
+    .ah-card { background: var(--ad-card, var(--card-white-bg, #fff)); border: 1px solid var(--ad-line, rgba(15,23,42,.1)); border-radius: 24px; padding: 16px; min-width: 0; }
     .ah-eyebrow { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ad-label, var(--text-muted)); display: flex; align-items: center; gap: 8px; }
     .ah-empty { margin-top: 8px; font-size: 14.5px; color: var(--text-muted); }
     .ah-count { display: inline-flex; min-width: 20px; height: 20px; padding: 0 6px; align-items: center; justify-content: center; border-radius: 999px; background: #010101; color: #D5FF5F; font-size: 12px; letter-spacing: 0; }
@@ -2932,6 +2932,32 @@
     .ah-prenote svg { flex-shrink: 0; margin-top: 2px; }
     .ah-prenote.is-recap { background: var(--ad-card, rgba(1,1,1,.04)); border-color: var(--ad-line, rgba(1,1,1,.1)); color: var(--text-muted); font-weight: 500; }
     .ah-prenote.is-hero { color: #fff; margin-top: 10px; }
+    @media (max-width: 1023px) {
+      .ah-hero { padding: 14px 14px 14px; }
+      .ah-hero .ah-agenda { display: none; }
+      .ah-hero .ah-id { gap: 12px; padding-right: 48px; }
+      .ah-hero .av-tile.av-hero { width: 58px; height: 58px; border-radius: 20px; font-size: 21px; }
+      .ah-hero .ah-tapme { left: 28px; top: 50px; }
+      .ah-hero .hm-title { font-size: 22px; margin-top: 2px; }
+      .ah-hero .hm-brief { margin-top: 8px; font-size: 14px; }
+      .ah-hero .hm-next { margin-top: 10px; }
+      .ah-hero .hm-stats { margin-top: 10px; gap: 6px; }
+      .ah-hero .hm-stat { flex-direction: row; align-items: baseline; justify-content: center; gap: 6px; padding: 7px 8px; }
+      .ah-hero .hm-stat b { font-size: 17px; }
+      .ah-hero .hm-stat span { font-size: 12px; }
+      .ah-hero .ah-prenote { margin-top: 8px; padding: 8px 10px; font-size: 13px; }
+      .ah-hero .ah-nudge { margin-top: 10px; gap: 6px; }
+      .ah-hero .ah-nudge-main { padding: 8px 10px; gap: 10px; }
+      .ah-hero .ah-nudge-main small { display: none; }
+      .ah-hero .ah-nudge-x { padding: 0 10px; }
+      .ah-prenote.is-recap span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .ah-up-row { padding: 9px 10px; }
+      .ah-up-btn { min-height: 34px; padding: 0 10px; font-size: 12.5px; }
+    }
+    .ah-more { width: 100%; margin-top: 12px; justify-content: center; }
+    .ah-up-list, .ah-up-row, .ah-prenote > span { min-width: 0; }
+    .ah-up-row { row-gap: 6px; column-gap: 10px; }
+    .ah-up-row > .ah-prenote { margin-top: 0; }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -4462,7 +4488,9 @@
 
     function ahPreNote(x) { return x && x.preNote ? `<div class="ah-prenote">${uiIcon('message', 'w-4 h-4')}<span><b>Coach Gina:</b> ${ahEsc(x.preNote)}</span></div>` : ''; }
     // one place for everything: upcoming sessions (cancel, add to calendar) and previous ones (recap, calendar)
+    function ahToggleSessAll() { state.ahSessAll = !state.ahSessAll; render(false); }
     function renderAthleteHomeSessions(ath) {
+      const LIM = state.ahSessAll ? 12 : 3;
       const today = getTodayIsoEst();
       const sort = (x) => x.dateIso + (parseTime12To24(x.time) || '00:00');
       const all = ahSessions(ath);
@@ -4481,16 +4509,16 @@
       const icsBtn = (x) => `<button type="button" onclick="ahDownloadIcs('${x.id}')" class="ah-up-btn">${uiIcon('calendar', 'w-4 h-4')} Add to calendar</button>`;
       let upBody, prevBody;
       {
-        upBody = upcoming.length ? `<div class="ah-up-list">${upcoming.slice(0, 8).map(x => `
+        upBody = upcoming.length ? `<div class="ah-up-list">${upcoming.slice(0, LIM).map(x => `
           <div class="ah-up-row${x.dateIso === today ? ' is-today' : ''}">
             <div class="min-w-0"><div class="ah-up-day">${ahEsc(lab(x))} · ${ahEsc(x.time || '')}</div><div class="ah-up-what">${ahEsc(title(x))}</div></div>
             ${ahPreNote(x)}
             <div class="ah-up-acts">${icsBtn(x)}<button type="button" onclick="cancelSessionParent('${x.id}')" class="ah-up-btn is-quiet">Cancel</button></div>
-          </div>`).join('')}</div>${upcoming.length > 8 ? `<div class="ah-goal-sub">+ ${upcoming.length - 8} more booked</div>` : ''}`
+          </div>`).join('')}</div>`
           : `<p class="ah-empty">Nothing booked yet. Tap Book a session to pick a time.</p>`;
       }
       {
-        const rows = prevRows.sort((a, b) => b.key.localeCompare(a.key)).slice(0, 8);
+        const rows = prevRows.sort((a, b) => b.key.localeCompare(a.key)).slice(0, LIM);
         prevBody = rows.length ? `<div class="ah-up-list">${rows.map(o => {
           const x = o.x, r = o.r;
           const when = x ? `${lab(x)} · ${x.time || ''}` : (sessionNoteDmy(r) || r.date || 'Lesson');
@@ -4498,7 +4526,7 @@
           return `<div class="ah-up-row">
             <div class="min-w-0"><div class="ah-up-day">${ahEsc(when)}</div><div class="ah-up-what">${ahEsc(what)}</div></div>
             ${r && (r.focus || r.note) ? `<div class="ah-prenote is-recap">${uiIcon('note', 'w-4 h-4')}<span>${ahEsc((() => { const t = String(r.focus || r.note).replace(/\s+/g, ' ').trim(); return t.length > 140 ? t.slice(0, 137) + '…' : t; })())}</span></div>` : ''}
-            <div class="ah-up-acts">${r ? `<button type="button" onclick="openRecapViewerModal('${r.id}')" class="ah-up-btn is-primary">${uiIcon('eye', 'w-4 h-4')} Recap</button>` : '<span class="ah-up-none">No recap yet</span>'}${x ? icsBtn(x) : ''}</div>
+            <div class="ah-up-acts">${r ? `<button type="button" onclick="openRecapViewerModal('${r.id}')" class="ah-up-btn is-primary">${uiIcon('eye', 'w-4 h-4')} Recap</button>` : '<span class="ah-up-none">No recap yet</span>'}</div>
           </div>`; }).join('')}</div><div class="ah-actions"><button type="button" onclick="setTab('video')" class="ah-btn is-ghost">All recaps</button></div>`
           : `<p class="ah-empty">Your past lessons and Coach Gina’s notes will show up here.</p>`;
       }
@@ -4508,6 +4536,7 @@
           ${upBody}
           <div class="ah-eyebrow ah-sub-h">Previous sessions</div>
           ${prevBody}
+          ${(upcoming.length > 3 || prevRows.length > 3) ? `<button type="button" onclick="ahToggleSessAll()" class="ah-btn is-ghost ah-more">${state.ahSessAll ? 'Show less' : 'Show more sessions'}</button>` : ''}
         </section>`;
     }
 
@@ -4634,10 +4663,9 @@
         ${state.role === 'parent' ? ahViewAsBanner(ath) : ''}
         ${renderAthleteHero(ath)}
         <div class="ah-stack">
+          ${renderAthleteHomeTodo(ath)}
           ${renderAthleteHomeNext(ath, rb)}
           ${renderAthleteHomeSessions(ath)}
-          ${renderAthleteHomeLast(ath)}
-          ${renderAthleteHomeTodo(ath)}
         </div>
 
       `;
@@ -17430,10 +17458,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.89.1';
+    const APP_VERSION = 'v3.89.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-02T11:19:00-05:00';
+    const APP_UPDATED_AT = '2026-12-02T11:23:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.89.2", "date": "2026-12-02", "title": "Less crowded athlete home on phones", "items": ["Compact hero on phones: smaller picture and greeting, one-row stat chips, short profile prompt", "Sessions list shows 3 upcoming and 3 previous with Show more; past sessions no longer show Add to calendar", "To-do items now come first; removed the duplicate Last session card"] },
       { "version": "v3.89.1", "date": "2026-12-02", "title": "Next session card removed", "items": ["Removed the separate Next session card from the athlete home; the hero and Upcoming sessions already show it"] },
       { "version": "v3.89.0", "date": "2026-12-02", "title": "Note to athlete before a session", "items": ["Coach can add a short note to any upcoming session from the session card; it never sends anything", "Athlete home shows that note on the hero, next session and upcoming list", "Previous sessions show a snippet of the session notes"] },
       { "version": "v3.88.9", "date": "2026-12-02", "title": "Sessions without tabs", "items": ["Upcoming and previous sessions are both visible, no tabs"] },
@@ -17794,7 +17823,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Removed Next session card from athlete home';
+    const APP_RELEASE_NOTES = 'Cleaner, shorter athlete home on phones';
 
     function reloadLatestAppVersion() {
       try {
