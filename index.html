@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.85.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.86.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -10935,41 +10935,103 @@
       renderAppleNotesPreviewBox();
     }
 
+    // ---- safe re-import: match names forgivingly, spot notes that are already in the app, and only add what is missing ----
+    function importEsc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+    function importNormName(t) { return String(t || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+    function importExactAthlete(entry) {
+      const k = importNormName(sanitizeUnicodeText(String(entry.athleteName || '').trim(), 120));
+      return state.athletes.find(a => importNormName(a.name) === k) || null;
+    }
+    function importFindAthlete(entry) {
+      if (entry.mapTo) { const m = state.athletes.find(x => x.id === entry.mapTo); if (m) return m; }
+      return importExactAthlete(entry);
+    }
+    function importSuggestAthletes(entry) { // same first name and a similar last name, e.g. "Ava S." for "Ava Smith"
+      const t = importNormName(entry.athleteName).split(' ').filter(Boolean);
+      if (!t.length) return [];
+      return state.athletes.filter(a => {
+        const u = importNormName(a.name).split(' ').filter(Boolean);
+        if (!u.length || u[0] !== t[0]) return false;
+        if (t.length === 1 || u.length === 1) return true;
+        const tl = t[t.length - 1], ul = u[u.length - 1];
+        return ul.startsWith(tl) || tl.startsWith(ul);
+      }).slice(0, 4);
+    }
+    function importNoteKey(n) { return sanitizeUnicodeText(n.date || '', 160) + '|' + sanitizeUnicodeText(n.focus || '', 12000).trim(); }
+    function importNoteExists(ath, n) {
+      if (!ath) return false;
+      const d = sanitizeUnicodeText(n.date || '', 160), f = sanitizeUnicodeText(n.focus || '', 12000).trim();
+      return state.sessionRecaps.some(r => r.athleteId === ath.id && r.date === d && (r.focus || '').trim() === f);
+    }
+    function importAnalyze() {
+      const seen = new Set();
+      let fresh = 0, have = 0, newAth = 0, videosToCheck = 0;
+      const rows = _importPreviewData.map(e => {
+        const ath = importFindAthlete(e);
+        if (!ath) newAth++;
+        let f = 0, h = 0;
+        e.notes.forEach(n => {
+          const key = (ath ? ath.id : 'new:' + importNormName(e.athleteName)) + '|' + importNoteKey(n);
+          if (importNoteExists(ath, n) || seen.has(key)) { h++; videosToCheck += (n.clips || []).filter(c => c.rawFile).length; }
+          else { f++; seen.add(key); }
+        });
+        fresh += f; have += h;
+        return { e, ath, exact: importExactAthlete(e), f, h };
+      });
+      return { rows, fresh, have, newAth, videosToCheck };
+    }
+    function setImportMap(i, id) {
+      if (_importPreviewData[i]) _importPreviewData[i].mapTo = id || '';
+      renderAppleNotesPreviewBox();
+    }
+
     function renderAppleNotesPreviewBox() {
       const box = document.getElementById('apple-notes-preview');
       const btn = document.getElementById('apple-notes-confirm-btn');
       if (!box) return;
       const totalNotes = _importPreviewData.reduce((s, a) => s + a.notes.length, 0);
-      const totalMedia = _importPreviewData.reduce((s, a) => s + a.notes.reduce((ms, n) => ms + (n.clips?.length || 0), 0), 0);
       if (!_importPreviewData.length || totalNotes === 0) {
         box.innerHTML = `<div class="text-[13px] text-[var(--text-muted)] text-center py-3">Select a folder, upload a JSON export, or paste notes above to preview.</div>`;
         if (btn) { btn.disabled = true; btn.classList.add('opacity-40'); btn.textContent = 'Import All →'; }
         return;
       }
+      const an = importAnalyze();
+      const summary = [`${an.fresh} new`, `${an.have} already in the app`].concat(an.newAth ? [`${an.newAth} new ${an.newAth === 1 ? 'athlete' : 'athletes'}`] : []).join(' • ');
       box.innerHTML = `
-        <div class="flex items-center justify-between text-[13px] pb-2 border-b border-[var(--border-subtle)]">
-          <span class="font-extrabold text-[#010101] dark:text-[#D5FF5F]">✓ Ready to Import</span>
-          <span class="font-bold text-[var(--text-muted)]">${_importPreviewData.length} ${_importPreviewData.length === 1 ? 'Athlete' : 'Athletes'} • ${totalNotes} ${totalNotes === 1 ? 'Lesson' : 'Lessons'}${totalMedia ? ` • ${totalMedia} ${totalMedia === 1 ? 'Video/Photo' : 'Videos/Photos'}` : ''}</span>
+        <div class="pb-2 border-b border-[var(--border-subtle)]">
+          <div class="font-extrabold text-[13px] text-[#010101] dark:text-[#D5FF5F]">${an.fresh ? '✓ Ready to import' : 'Nothing new to import'}</div>
+          <div class="text-[13px] font-bold text-[var(--text-muted)] mt-0.5">${summary}</div>
+          <div class="text-[12px] text-[var(--text-muted)] mt-1">Notes already in the app are skipped, so it is safe to import the same file again.</div>
         </div>
-        <div class="max-h-36 overflow-y-auto space-y-1.5 pt-2">
-          ${_importPreviewData.map(a => {
-            const mediaCnt = a.notes.reduce((ms, n) => ms + (n.clips?.length || 0), 0);
+        <div class="max-h-60 overflow-y-auto space-y-1.5 pt-2">
+          ${an.rows.map((r, i) => {
+            const sug = r.exact ? [] : importSuggestAthletes(r.e);
+            const pick = (!r.exact && sug.length) || r.e.mapTo;
             return `
-              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl card-white text-[13px]">
-                <span class="font-extrabold truncate">${a.athleteName}</span>
-                <div class="flex items-center gap-1 shrink-0">
-                  <span class="px-2 py-0.5 rounded-full surface-soft text-xs font-extrabold">${a.notes.length} ${a.notes.length === 1 ? 'note' : 'notes'}</span>
-                  ${mediaCnt ? `<span class="px-2 py-0.5 rounded-full bg-[#D5FF5F] text-[#010101] text-xs font-extrabold">${mediaCnt} media</span>` : ''}
+              <div class="px-3 py-2 rounded-xl card-white text-[13px]">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-extrabold truncate">${importEsc(r.e.athleteName)}</span>
+                  <div class="flex items-center gap-1 shrink-0">
+                    ${r.f ? `<span class="px-2 py-0.5 rounded-full bg-[#D5FF5F] text-[#010101] text-xs font-extrabold">${r.f} new</span>` : ''}
+                    ${r.h ? `<span class="px-2 py-0.5 rounded-full surface-soft text-xs font-extrabold">${r.h} already there</span>` : ''}
+                  </div>
                 </div>
-              </div>
-            `;
+                ${pick ? `
+                  <label class="block mt-1.5 text-[12px] text-[var(--text-muted)]">${r.ath ? 'Adding to' : 'No exact match. Add to'}
+                    <select onchange="setImportMap(${i}, this.value)" class="ml-1 px-2 py-1 rounded-lg surface-soft font-bold text-[12px]">
+                      <option value="">New athlete: ${importEsc(r.e.athleteName)}</option>
+                      ${sug.concat(r.e.mapTo && r.ath && !sug.includes(r.ath) ? [r.ath] : []).map(a => `<option value="${importEsc(a.id)}" ${r.e.mapTo === a.id ? 'selected' : ''}>${importEsc(a.name)}</option>`).join('')}
+                    </select>
+                  </label>` : (!r.ath ? `<div class="text-[12px] text-[var(--text-muted)] mt-1">New athlete will be created</div>` : '')}
+              </div>`;
           }).join('')}
         </div>
       `;
       if (btn) {
-        btn.disabled = false;
-        btn.classList.remove('opacity-40');
-        btn.textContent = `Import ${_importPreviewData.length} ${_importPreviewData.length === 1 ? 'Athlete' : 'Athletes'}, ${totalNotes} Notes${totalMedia ? ` & ${totalMedia} Videos` : ''} →`;
+        const canRun = an.fresh > 0 || an.videosToCheck > 0;
+        btn.disabled = !canRun;
+        btn.classList.toggle('opacity-40', !canRun);
+        btn.textContent = an.fresh > 0 ? `Import ${an.fresh} new ${an.fresh === 1 ? 'note' : 'notes'} →` : (an.videosToCheck > 0 ? 'Add missing videos →' : 'Nothing new to import');
       }
     }
 
@@ -11003,6 +11065,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const btn = document.getElementById('apple-notes-confirm-btn');
       let addedAthletes = 0;
       let addedNotes = 0;
+      let skippedNotes = 0;
       let uploadedMedia = 0;
       let reusedMedia = 0;
       let localOnlyMedia = 0;
@@ -11021,7 +11084,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         for (let idx = 0; idx < _importPreviewData.length; idx++) {
           const entry = _importPreviewData[idx];
           const cleanName = sanitizeUnicodeText(entry.athleteName.trim(), 120) || 'Imported Athlete';
-          let ath = state.athletes.find(a => a.name.toLowerCase() === cleanName.toLowerCase());
+          let ath = importFindAthlete(entry);
           const impNow = Date.now();
           if (!ath) {
             const parts = cleanName.split(/\s+/).filter(Boolean);
@@ -11098,13 +11161,19 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
 
             // If this athlete already has an imported note on the same date, attach new videos to it instead of duplicating
             const existingRecap = state.sessionRecaps.find(r => r.athleteId === ath.id && r.date === safeDate && (r.focus || '').trim() === safeFocus.trim());
-            if (existingRecap && finalClips.length) {
-              existingRecap.clips = [...(existingRecap.clips || []), ...finalClips];
-              if (!existingRecap.videoUrl) {
-                existingRecap.videoUrl = finalClips[0].url;
-                existingRecap.videoTitle = finalClips[0].title;
+            let clipsToAdd = finalClips;
+            if (existingRecap) {
+              // already imported: never create the note again, only attach videos it does not have yet
+              skippedNotes++;
+              clipsToAdd = finalClips.filter(c => c.url && !(existingRecap.clips || []).some(x => x.url === c.url));
+              if (clipsToAdd.length) {
+                existingRecap.clips = [...(existingRecap.clips || []), ...clipsToAdd];
+                if (!existingRecap.videoUrl) {
+                  existingRecap.videoUrl = clipsToAdd[0].url;
+                  existingRecap.videoTitle = clipsToAdd[0].title;
+                }
+                existingRecap._modifiedAt = Date.now();
               }
-              existingRecap._modifiedAt = Date.now();
             } else {
               state.sessionRecaps.unshift({
                 id: `rec-imp-${Date.now()}-${idx}-${nIdx}`,
@@ -11134,8 +11203,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             }
 
             // Also add video clips to state.videos for the athlete
-            finalClips.forEach((c, cIdx) => {
-              if (c.url) {
+            clipsToAdd.forEach((c, cIdx) => {
+              if (c.url && !state.videos.some(v => v.athleteId === ath.id && v.videoUrl === c.url)) {
                 state.videos.unshift({
                   id: `vid-imp-${Date.now()}-${idx}-${nIdx}-${cIdx}`,
                   athleteId: ath.id,
@@ -11167,12 +11236,15 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           syncRes = await pushStateToSupabase(true);
         }
         const totalCloud = uploadedMedia + reusedMedia;
-        if (!syncRes?.ok) {
+        const skipNote = skippedNotes ? `, skipped ${skippedNotes} already in the app` : '';
+        if (syncRes?.ok && !addedNotes && !addedAthletes) {
+          showToast(`Nothing new: all ${skippedNotes} notes were already in the app.`);
+        } else if (!syncRes?.ok) {
           showToast(`Imported ${addedAthletes} athletes locally, but cloud sync failed (${syncRes?.error || 'network'}) — check Settings → Sync!`);
         } else if (localOnlyMedia > 0) {
-          showToast(`Imported ${addedAthletes} athletes & ${addedNotes} notes (${totalCloud} cloud videos, ${localOnlyMedia} local only) — synced to cloud!`);
+          showToast(`Imported ${addedAthletes} athletes & ${addedNotes} notes (${totalCloud} cloud videos, ${localOnlyMedia} local only)${skipNote} — synced to cloud!`);
         } else {
-          showToast(`Imported ${addedAthletes} athletes, ${addedNotes} notes & linked ${totalCloud} cloud videos — synced to cloud!`);
+          showToast(`Imported ${addedAthletes} athletes, ${addedNotes} notes & linked ${totalCloud} cloud videos${skipNote} — synced to cloud!`);
         }
       } finally {
         window._importingInProgress = false;
@@ -16797,10 +16869,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.85.0';
+    const APP_VERSION = 'v3.86.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-01T20:15:00-05:00';
+    const APP_UPDATED_AT = '2026-12-01T20:37:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.86.0", "date": "2026-12-01", "title": "Safe re-import for Apple Notes", "items": ["Importing the same notes again no longer creates duplicates: notes already in the app are skipped", "The preview shows how many notes are new, how many are already there, and how many new athletes will be created", "Names match even with different spacing, capitals or accents; near-matches like Ava S. let you pick the right athlete"] },
       { "version": "v3.85.0", "date": "2026-12-01", "title": "Mac JSON import: choose a folder", "items": ["Apple Notes importer, Mac JSON tab: choose a folder and the app finds the notes export .json files inside it", "You can also pick several JSON files at once; other .json files are skipped"] },
       { "version": "v3.84.0", "date": "2026-12-01", "title": "Profile page", "items": ["New Your profile page for Gina: name and title, photo or avatar, bio, coaching philosophy, experience, specialties, certifications and background", "Contact details include business email, business phone, website and address (shared with receipts), plus private personal contact and social links", "Open it from the menu card with your name, or from Settings"] },
       { "version": "v3.83.0", "date": "2026-12-01", "title": "Crop & center photos", "items": ["After choosing a profile photo you can drag it into place and pinch or slide to zoom before saving", "A circle guide shows what appears in round pictures", "Cancel (or closing the screen) brings you back to where you were, with your typing kept"] },
@@ -17141,7 +17214,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Choose a folder for the Mac JSON import';
+    const APP_RELEASE_NOTES = 'Safe re-import: only adds notes that are missing';
 
     function reloadLatestAppVersion() {
       try {
