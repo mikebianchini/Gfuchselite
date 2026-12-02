@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.84.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.85.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -10890,26 +10890,36 @@
     }
 
     async function handleAppleNotesJsonUpload(input) {
-      const file = input.files?.[0];
-      if (!file) return;
-      try {
-        const data = JSON.parse(await file.text());
-        const arr = Array.isArray(data) ? data : (data.athletes || data.folders || []);
-        const map = {};
-        arr.forEach(item => {
-          const name = (item.athlete || item.folder || item.name || 'Imported Athlete').trim();
-          if (!map[name]) map[name] = { athleteName: name, ageGroup: item.ageGroup || '14U', notes: [] };
-          if (Array.isArray(item.notes)) {
-            item.notes.forEach(n => map[name].notes.push(parseGinaAppleNote(n.body || n.text || n.content || '', n.title || n.date || '')));
-          } else if (item.body || item.text || item.content) {
-            map[name].notes.push(parseGinaAppleNote(item.body || item.text || item.content, item.title || item.date || ''));
-          }
-        });
-        _importPreviewData = Object.values(map).filter(a => a.notes.length > 0);
-        renderAppleNotesPreviewBox();
-      } catch (err) {
-        showToast('Could not read JSON file — check format and try again.');
+      const all = Array.from(input.files || []);
+      input.value = '';
+      if (!all.length) return;
+      // keep .json files only; ignore hidden files and anything huge
+      const files = all.filter(f => /\.json$/i.test(f.name) && !f.name.startsWith('.') && !String(f.webkitRelativePath || '').split('/').some(x => x.startsWith('.')) && f.size < 50 * 1024 * 1024);
+      if (!files.length) { showToast(all.some(f => f.webkitRelativePath) ? 'No .json files found in that folder.' : all.length > 1 ? 'None of those are .json files.' : 'That is not a .json file.'); return; }
+      const map = {};
+      let used = 0, skipped = 0;
+      for (const file of files) {
+        try {
+          const data = JSON.parse(await file.text());
+          const arr = Array.isArray(data) ? data : (data && (data.athletes || data.folders)) || [];
+          let added = 0;
+          (Array.isArray(arr) ? arr : []).forEach(item => {
+            if (!item || typeof item !== 'object') return;
+            const name = String(item.athlete || item.folder || item.name || 'Imported Athlete').trim();
+            const bucket = () => (map[name] || (map[name] = { athleteName: name, ageGroup: item.ageGroup || '14U', notes: [] }));
+            if (Array.isArray(item.notes)) {
+              item.notes.forEach(n => { bucket().notes.push(parseGinaAppleNote((n && (n.body || n.text || n.content)) || '', (n && (n.title || n.date)) || '')); added++; }); // every note is kept, as before
+            } else if (item.body || item.text || item.content) {
+              bucket().notes.push(parseGinaAppleNote(item.body || item.text || item.content, item.title || item.date || '')); added++;
+            }
+          });
+          if (added) used++; else skipped++;
+        } catch (err) { skipped++; }
       }
+      _importPreviewData = Object.values(map).filter(a => a.notes.length > 0);
+      renderAppleNotesPreviewBox();
+      if (!_importPreviewData.length) showToast(files.length > 1 ? 'No Apple Notes export found in those .json files.' : 'Could not read JSON file. Check format and try again.');
+      else if (files.length > 1) showToast(`Read ${used} notes export${used === 1 ? '' : 's'}${skipped ? ` (skipped ${skipped} other .json file${skipped === 1 ? '' : 's'})` : ''}.`);
     }
 
     function handleAppleNotesPastePreview() {
@@ -11245,7 +11255,13 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             <button type="button" onclick="copyMacExportScript()" class="w-full py-2.5 rounded-2xl surface-soft font-extrabold cursor-pointer hover:border-[#010101] inline-flex items-center justify-center gap-1.5">${uiIcon('copy')} Copy 1-Line Mac Export Command</button>
             <label class="block w-full py-4 px-4 rounded-2xl border-2 border-dashed border-[var(--border-subtle)] surface-soft text-center cursor-pointer hover:border-[#010101] transition">
               <div class="font-extrabold text-sm">Upload gina_notes_export.json</div>
-              <input type="file" accept=".json,application/json" onchange="handleAppleNotesJsonUpload(this)" class="hidden" />
+              <div class="text-[13px] text-[var(--text-muted)] mt-1">You can pick more than one file</div>
+              <input type="file" accept=".json,application/json" multiple onchange="handleAppleNotesJsonUpload(this)" class="hidden" />
+            </label>
+            <label class="block w-full py-4 px-4 rounded-2xl border-2 border-dashed border-[var(--border-subtle)] surface-soft text-center cursor-pointer hover:border-[#010101] transition">
+              <div class="font-extrabold text-sm">Or choose a folder</div>
+              <div class="text-[13px] text-[var(--text-muted)] mt-1">We look inside it for Apple Notes export .json files, for example your Desktop or an export folder</div>
+              <input type="file" webkitdirectory directory multiple onchange="handleAppleNotesJsonUpload(this)" class="hidden" />
             </label>
           </div>
         ` : `
@@ -16781,10 +16797,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.84.0';
+    const APP_VERSION = 'v3.85.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-01T20:07:00-05:00';
+    const APP_UPDATED_AT = '2026-12-01T20:15:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.85.0", "date": "2026-12-01", "title": "Mac JSON import: choose a folder", "items": ["Apple Notes importer, Mac JSON tab: choose a folder and the app finds the notes export .json files inside it", "You can also pick several JSON files at once; other .json files are skipped"] },
       { "version": "v3.84.0", "date": "2026-12-01", "title": "Profile page", "items": ["New Your profile page for Gina: name and title, photo or avatar, bio, coaching philosophy, experience, specialties, certifications and background", "Contact details include business email, business phone, website and address (shared with receipts), plus private personal contact and social links", "Open it from the menu card with your name, or from Settings"] },
       { "version": "v3.83.0", "date": "2026-12-01", "title": "Crop & center photos", "items": ["After choosing a profile photo you can drag it into place and pinch or slide to zoom before saving", "A circle guide shows what appears in round pictures", "Cancel (or closing the screen) brings you back to where you were, with your typing kept"] },
       { "version": "v3.82.0", "date": "2026-12-01", "title": "Profile photos", "items": ["Upload a photo as the profile picture for athletes (Edit Details) and for Gina (Settings), or from Use a photo instead in the avatar builder", "Photos are resized on the phone and stored on the media server, not in Supabase", "Switch between Show photo and Show avatar, or remove the photo"] },
@@ -17124,7 +17141,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Profile page for Gina';
+    const APP_RELEASE_NOTES = 'Choose a folder for the Mac JSON import';
 
     function reloadLatestAppVersion() {
       try {
