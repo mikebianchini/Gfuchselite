@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.113.30' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.113.31' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -19776,10 +19776,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.113.30';
+    const APP_VERSION = 'v3.113.31';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T20:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T21:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.113.31", "date": "2026-12-04", "title": "Clear message when cloud sync is paused", "items": ["If Supabase is over its plan limits, the app now says so instead of silently showing no data."] },
       { "version": "v3.113.30", "date": "2026-12-04", "title": "Recap preview uses the new link", "items": ["The example link in the recap message preview now shows recap.gfuchselite.com."] },
       { "version": "v3.113.29", "date": "2026-12-03", "title": "Private links on your own domain", "items": ["New private recap links use recap.gfuchselite.com. Links already sent still work."] },
       { "version": "v3.113.28", "date": "2026-12-04", "title": "Family links use app.gfuchselite.com", "items": ["Family links and fallback recap links always point to app.gfuchselite.com, even if the app is opened from the old github.io address."] },
@@ -20267,7 +20268,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Recap message preview shows the new link';
+    const APP_RELEASE_NOTES = 'Clear message when cloud sync is paused';
 
     function reloadLatestAppVersion() {
       try {
@@ -21208,7 +21209,13 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         let { data, error } = await _sbClient.from('gfuchs_state').select('data').eq('id', CLOUD_ROW_ID).maybeSingle();
         if (error) {
           console.warn('Supabase fetch error:', error.message);
-          updateSyncIndicators(false, 'Check SQL');
+          if (/restricted|quota|402/i.test(String(error.message) + String(error.status || ''))) {
+            updateSyncIndicators(false, 'Cloud paused');
+            if (!(state.athletes || []).length) showToast('Cloud sync is paused (Supabase plan limit), so saved data can’t load yet. Your data is safe in the cloud.');
+            else showToast('Cloud sync is paused (Supabase plan limit). Changes are saved on this device only.');
+          } else {
+            updateSyncIndicators(false, 'Check SQL');
+          }
           return;
         }
 
