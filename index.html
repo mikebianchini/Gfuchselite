@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.113.17' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.113.18' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3563,6 +3563,10 @@
     .rv-first .space-y-3 > *:nth-child(3) { animation-delay: .43s; }
     .rv-first .space-y-3 > *:nth-child(n+4) { animation-delay: .5s; }
     @media (prefers-reduced-motion: reduce) { .rv-first .space-y-3 > * { animation: hmFade .25s ease both; } }
+    .rv-item.rv-hide { transform: translate3d(0,10px,0); }
+    .rv-item.rv-in { animation: rvInS .32s cubic-bezier(.2,0,0,1) both; }
+    @keyframes rvInS { 0% { opacity: 0; transform: translate3d(0,10px,0); } 100% { opacity: 1; transform: translate3d(0,0,0); } }
+    @media (prefers-reduced-motion: reduce) { .rv-item.rv-hide { transform: none; } .rv-item.rv-in { animation: rvFade .25s ease both; } }
     @keyframes hmLogoIn { 0% { opacity: 0; transform: scale(.92); } 100% { opacity: 1; transform: scale(1); } }
     @keyframes hmRise { 0% { opacity: 0; transform: translate3d(0,8px,0); } 100% { opacity: 1; transform: translate3d(0,0,0); } }
     @keyframes hmSun { 0% { opacity: 0; transform: translate3d(0,5px,0); } 100% { opacity: 1; transform: translate3d(0,0,0); } }
@@ -3914,12 +3918,14 @@
       if (!('IntersectionObserver' in window)) return;
       const seen = new Set();
       const io = new IntersectionObserver((entries) => {
+        let n = 0;
         entries.forEach(en => {
           if (!en.isIntersecting) return;
           const el = en.target; io.unobserve(el);
-          seen.add(el.dataset.rv);
+          if (el.dataset.rv) seen.add(el.dataset.rv);
+          el.style.animationDelay = el.classList.contains('rv-item') ? (Math.min(n++, 4) * 40) + 'ms' : '';
           el.classList.remove('rv-hide'); el.classList.add('rv-in');
-          setTimeout(() => el.classList.remove('rv-in'), 600);
+          setTimeout(() => { el.classList.remove('rv-in'); el.style.animationDelay = ''; }, 800);
         });
       }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
       const scan = () => {
@@ -3929,6 +3935,15 @@
           const r = el.getBoundingClientRect();
           if (r.top < window.innerHeight * 0.92) { seen.add(el.dataset.rv); return; }
           el.classList.add('rv-hide'); io.observe(el);
+        });
+        // list rows / cards on every page: fade up once as they scroll into view (Home sections handle their own)
+        const root = document.getElementById('app-root');
+        if (root) root.querySelectorAll('.space-y-2 > *, .space-y-3 > *, .space-y-3\\.5 > *').forEach(el => {
+          if (el.hasAttribute('data-rv-ok') || el.closest('[data-rv]') || el.tagName === 'HR' || el.tagName === 'SCRIPT') return;
+          el.setAttribute('data-rv-ok', '1');
+          const r = el.getBoundingClientRect();
+          if (r.height < 24 || r.top < window.innerHeight * 0.92) return;
+          el.classList.add('rv-item', 'rv-hide'); io.observe(el);
         });
       };
       let t = 0;
@@ -19746,23 +19761,24 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.113.17';
+    const APP_VERSION = 'v3.113.18';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T14:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T15:00:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.113.17", "date": "2026-12-04", "title": "Session rows stagger in", "items": ["Today's session rows on Home slide in one after another on first load. Plays once per load; gentle fade with reduced-motion."] },
-      { "version": "v3.113.17", "date": "2026-12-04", "title": "Tighter animations", "items": ["Intro and scroll animations are ~0.4s with a stronger ease-out, a smaller start offset and no always-on GPU hints; reduced-motion now gets a gentle fade instead of nothing."] },
-      { "version": "v3.113.17", "date": "2026-12-04", "title": "Sections animate as you scroll", "items": ["Home sections below the fold fade up the first time you scroll to them. Plays once per load and respects reduced-motion."] },
-      { "version": "v3.113.17", "date": "2026-12-04", "title": "Appearance switch is back", "items": ["Menu now has Auto / Light / Dark. Auto follows your phone; your choice is remembered on this device."] },
-      { "version": "v3.113.17", "date": "2026-12-04", "title": "Smoother greeting animation", "items": ["Removed the blur and bounce from the greeting intro; it now fades and glides in with GPU-friendly motion and tighter timing."] },
-      { "version": "v3.113.17", "date": "2026-12-04", "title": "Greeting animates in", "items": ["On page load the logo pops in, the time-of-day icon rises, and the date, greeting and session count slide up in sequence. Plays once per load and respects reduced-motion."] },
-      { "version": "v3.113.17", "date": "2026-12-04", "title": "Darker greeting date", "items": ["Date and time-of-day icon in the Home greeting are a darker navy in light mode."] },
-      { "version": "v3.113.17", "date": "2026-12-04", "title": "Flat greeting logo", "items": ["Removed the drop shadow from the Home greeting logo."] },
-      { "version": "v3.113.17", "date": "2026-12-04", "title": "Ink gradient greeting", "items": ["Good morning, Gina now uses the same ink gradient as the logo (white to steel in dark mode)."] },
-      { "version": "v3.113.17", "date": "2026-12-04", "title": "Ink gradient logo", "items": ["Home greeting logo is now an ink gradient with a soft shadow (white to steel in dark mode)."] },
-      { "version": "v3.113.17", "date": "2026-12-04", "title": "Session count under the greeting", "items": ["Home now says how many sessions you have today under Good morning (canceled ones not counted)."] },
-      { "version": "v3.113.17", "date": "2026-12-04", "title": "Logo tile in the Home greeting", "items": ["The GFE logo now sits on the left of the date and greeting, as a volt-gradient mark on a dark rounded tile."] },
-      { "version": "v3.113.17", "date": "2026-12-04", "title": "Logo in the Home greeting", "items": ["The simple Gina Fuchs Elite mark now sits at the right of the Home greeting."] },
+      { "version": "v3.113.18", "date": "2026-12-04", "title": "Subtle scroll reveals everywhere", "items": ["List rows and cards on every page now fade up (10px, ~0.3s, small stagger) the first time they scroll into view. Visible-on-load content never animates; reduced-motion gets a gentle fade."] },
+      { "version": "v3.113.18", "date": "2026-12-04", "title": "Session rows stagger in", "items": ["Today's session rows on Home slide in one after another on first load. Plays once per load; gentle fade with reduced-motion."] },
+      { "version": "v3.113.18", "date": "2026-12-04", "title": "Tighter animations", "items": ["Intro and scroll animations are ~0.4s with a stronger ease-out, a smaller start offset and no always-on GPU hints; reduced-motion now gets a gentle fade instead of nothing."] },
+      { "version": "v3.113.18", "date": "2026-12-04", "title": "Sections animate as you scroll", "items": ["Home sections below the fold fade up the first time you scroll to them. Plays once per load and respects reduced-motion."] },
+      { "version": "v3.113.18", "date": "2026-12-04", "title": "Appearance switch is back", "items": ["Menu now has Auto / Light / Dark. Auto follows your phone; your choice is remembered on this device."] },
+      { "version": "v3.113.18", "date": "2026-12-04", "title": "Smoother greeting animation", "items": ["Removed the blur and bounce from the greeting intro; it now fades and glides in with GPU-friendly motion and tighter timing."] },
+      { "version": "v3.113.18", "date": "2026-12-04", "title": "Greeting animates in", "items": ["On page load the logo pops in, the time-of-day icon rises, and the date, greeting and session count slide up in sequence. Plays once per load and respects reduced-motion."] },
+      { "version": "v3.113.18", "date": "2026-12-04", "title": "Darker greeting date", "items": ["Date and time-of-day icon in the Home greeting are a darker navy in light mode."] },
+      { "version": "v3.113.18", "date": "2026-12-04", "title": "Flat greeting logo", "items": ["Removed the drop shadow from the Home greeting logo."] },
+      { "version": "v3.113.18", "date": "2026-12-04", "title": "Ink gradient greeting", "items": ["Good morning, Gina now uses the same ink gradient as the logo (white to steel in dark mode)."] },
+      { "version": "v3.113.18", "date": "2026-12-04", "title": "Ink gradient logo", "items": ["Home greeting logo is now an ink gradient with a soft shadow (white to steel in dark mode)."] },
+      { "version": "v3.113.18", "date": "2026-12-04", "title": "Session count under the greeting", "items": ["Home now says how many sessions you have today under Good morning (canceled ones not counted)."] },
+      { "version": "v3.113.18", "date": "2026-12-04", "title": "Logo tile in the Home greeting", "items": ["The GFE logo now sits on the left of the date and greeting, as a volt-gradient mark on a dark rounded tile."] },
+      { "version": "v3.113.18", "date": "2026-12-04", "title": "Logo in the Home greeting", "items": ["The simple Gina Fuchs Elite mark now sits at the right of the Home greeting."] },
       { "version": "v3.113.4", "date": "2026-12-04", "title": "Merge duplicate athletes", "items": ["Athlete page → Manage → Merge with another athlete. Pick the athlete to keep: all sessions, notes, payments and clips move over, missing details are filled in, and the duplicate is removed on every device."] },
       { "version": "v3.113.3", "date": "2026-12-04", "title": "Simpler greeting icon", "items": ["The Home greeting uses a small line icon (sunrise, sun, sunset or moon) next to the date, instead of the big colored tile."] },
       { "version": "v3.113.2", "date": "2026-12-04", "title": "Home greeting and cleaner Session Notes", "items": ["Home: the date and “Good morning, Gina” now sit above the header card with a time-of-day icon (sunrise, sun, sunset or moon).", "Session Notes: sessions that have not started yet are hidden automatically.", "Home to-do sheet: dismiss a note you do not need (or all of them)."] },
@@ -20224,7 +20240,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Staggered session rows on Home';
+    const APP_RELEASE_NOTES = 'List items reveal as you scroll on every page';
 
     function reloadLatestAppVersion() {
       try {
