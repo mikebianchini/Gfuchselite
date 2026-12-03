@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.112.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.112.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3475,6 +3475,7 @@
     body.sm-typing #sm-bar { display: none; }
     body.sm-typing .sm-snap { display: none; }
     body.sm-typing #app-root { padding-bottom: 24px; }
+    .hm-sm { white-space: nowrap; flex-shrink: 0; }
     .sm-hint { font-size: 13px; color: var(--text-muted); text-align: center; padding: 0 12px; }
     #sm-pill { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; transform: translateX(-50%); z-index: 60; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 9999px; background: #010101; color: #fff; font-size: 14px; font-weight: 800; box-shadow: 0 8px 22px rgba(0,0,0,.28); max-width: calc(100vw - 24px); white-space: nowrap; cursor: pointer; }
     #sm-pill span { overflow: hidden; text-overflow: ellipsis; }
@@ -10357,18 +10358,7 @@
               <h1 class="hm-title">${homeGreeting()}, Gina</h1>
             </div>
           </div>
-          <p class="hm-brief">${summaryHtml}</p>
-          ${next ? `
-            <button type="button" onclick="${next.athleteId ? `openSessionRecapModal('${next.athleteId}', '${next.id}')` : `openManageSessionModal('${next.id}')`}" class="hm-next">
-              <span class="hm-next-time">${m ? esc(m[1]) : esc(next.time || '')}<small>${m ? esc((m[2] || '').toUpperCase()) : ''}</small></span>
-              <span class="min-w-0 flex-1"><span class="hm-next-cap">Next up · ${esc(nextDay)}</span><span class="hm-next-who">${esc(who)}</span></span>
-              <span class="hm-next-go">${uiIcon('chevronRight', 'w-4 h-4')}</span>
-            </button>` : ''}
-          <div class="hm-stats">
-            <button type="button" onclick="scheduleSelectDate('${today.iso}', 'day'); setTab('schedule');" class="hm-stat"><b>${todaySessions.filter(live).length}</b><span>Today</span></button>
-            <button type="button" onclick="state.schedule.view='week'; setTab('schedule');" class="hm-stat"><b>${next7Count}</b><span>Next 7 days</span></button>
-            <button type="button" onclick="(document.getElementById('home-recent-sessions'))?.scrollIntoView({ behavior: 'smooth', block: 'start' })" class="hm-stat"><b>${recentCount}</b><span>Past 7 days</span></button>
-          </div>
+          <p class="hm-brief">${todaySessions.filter(live).length ? `Here’s today’s schedule.` : `Nothing on the schedule today.`}</p>
           ${renderHeroOverdue()}
         </section>
 `;
@@ -10395,12 +10385,7 @@
           <div class="hh-left">
             <div class="hh-date">${esc(dateLabel)}</div>
             <h1 class="hh-title">${homeGreeting()}, Gina</h1>
-            <p class="hh-brief">${summaryHtml}</p>
-            <div class="hh-stats">
-              ${stat(todaySessions.filter(live).length, 'Today', `scheduleSelectDate('${today.iso}', 'day'); setTab('schedule');`)}
-              ${stat(next7Count, 'Next 7 days', `state.schedule.view='week'; setTab('schedule');`)}
-              ${stat(recentCount, 'Past 7 days', `document.getElementById('home-recent-sessions')?.scrollIntoView({ behavior: 'smooth', block: 'start' })`)}
-            </div>
+            <p class="hh-brief">${todaySessions.filter(live).length ? `Here’s today’s schedule.` : `Nothing on the schedule today.`}</p>
             ${renderHeroOverdue()}
           </div>
           <div class="hh-right">
@@ -19292,10 +19277,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.112.0';
+    const APP_VERSION = 'v3.112.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T02:40:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T03:05:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.112.1", "date": "2026-12-04", "title": "Simpler Home header", "items": ["The Home header is now just the date, a greeting and “Here’s today’s schedule.” The long summary, Next up tile and the Today / Next 7 days / Past 7 days counts are gone, so today’s schedule starts right away."] },
       { "version": "v3.112.0", "date": "2026-12-04", "title": "Session mode layout for typing", "items": ["Session mode is rebuilt around entering text: a one-line quick note, chips in a single scrolling row, a one-line Last time, and note sections that open one at a time with big text boxes that grow as you type.", "While you type, the bottom bar tucks away so the keyboard has room. It returns when you finish."] },
       { "version": "v3.111.9", "date": "2026-12-04", "title": "Expand Last time", "items": ["In Session mode, tap the Last time card to see the full previous note: focus, warm up, tee, front toss, machine, session notes and homework."] },
       { "version": "v3.111.8", "date": "2026-12-04", "title": "Dictation in every section", "items": ["Every note section (and the clip comment) has a mic button. Tap it, talk, tap again, and your words are added as a bullet.", "The Session mode bar is dark glass with a green edge, so it is obvious you are in Session mode."] },
@@ -19749,7 +19735,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Session mode layout tuned for typing';
+    const APP_RELEASE_NOTES = 'Simpler Home header';
 
     function reloadLatestAppVersion() {
       try {
