@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.95.6' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.96.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2928,6 +2928,22 @@
     .ah-up-btn.is-quiet { color: var(--text-muted); }
     .ah-up-none { align-self: center; font-size: 13px; color: var(--text-muted); }
     .ah-sub-h { margin-top: 18px; }
+    .ah-sec-ic { width: 28px; height: 28px; border-radius: 9px; display: inline-grid; place-items: center; background: #010101; color: #D5FF5F; flex-shrink: 0; }
+    .ah-sess.is-prev .ah-sec-ic { background: var(--ad-card, rgba(1,1,1,.06)); color: var(--text-muted); border: 1px solid var(--ad-line, rgba(1,1,1,.1)); }
+    .ah-up-day { display: flex; align-items: center; gap: 7px; }
+    .ah-up-day svg { flex-shrink: 0; color: var(--text-muted); }
+    .ah-up-row.is-past .ah-up-day svg { color: #5E8A00; }
+    .ah-up-what { display: flex; align-items: center; gap: 7px; margin-top: 2px; }
+    .ah-up-what svg { flex-shrink: 0; opacity: .7; }
+    .ah-up-what span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ah-up-none { display: inline-flex; align-items: center; gap: 6px; }
+    .ah-empty-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; color: var(--text-muted); font-size: 14px; }
+    .ah-empty-row .ah-up-btn { margin-left: auto; }
+    .ah-empty-row > svg, .ah-sec-ic svg, .ah-up-day svg, .ah-up-what svg { width: 16px; height: 16px; }
+    .ah-empty-row > svg { width: 20px; height: 20px; }
+    .ah-up-what svg { width: 14px; height: 14px; }
+    .ah-up-none svg { width: 14px; height: 14px; flex-shrink: 0; }
+    .ah-up-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
     .ah-prenote { display: flex; gap: 8px; align-items: flex-start; width: 100%; margin-top: 8px; padding: 9px 12px; border-radius: 14px; background: rgba(213,255,95,.18); border: 1px solid rgba(213,255,95,.55); font-size: 13.5px; line-height: 1.4; font-weight: 600; color: var(--text-main); }
     .ah-prenote svg { flex-shrink: 0; margin-top: 2px; }
     .ah-prenote.is-recap { background: var(--ad-card, rgba(1,1,1,.04)); border-color: var(--ad-line, rgba(1,1,1,.1)); color: var(--text-muted); font-weight: 500; }
@@ -4944,16 +4960,17 @@
       recaps.forEach(r => { if (used.has(r.id) || prevRows.some(o => o.r && o.r.id === r.id)) return; const sid = r.sessionId; if (sid && all.some(x => x.id === sid)) return; prevRows.push({ x: null, r, key: String(getRecapSortTimestamp(r)) }); });
       const lab = (x) => { const diff = Math.round((new Date(x.dateIso + 'T12:00:00') - new Date(today + 'T12:00:00')) / 86400000); const d = new Date(x.dateIso + 'T12:00:00'); return diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
       const title = (x) => [x.lessonTitle || x.focus || x.type || 'Session', x.location].filter(Boolean).join(' · ');
+      const det = (x) => `<div class="ah-up-what">${uiIcon('softball', 'w-3.5 h-3.5')}<span>${ahEsc(x.lessonTitle || x.focus || x.type || 'Session')}</span></div>${x.location ? `<div class="ah-up-what">${uiIcon('pin', 'w-3.5 h-3.5')}<span>${ahEsc(x.location)}</span></div>` : ''}`;
       const icsBtn = (x) => `<button type="button" onclick="ahDownloadIcs('${x.id}')" class="ah-up-btn">${uiIcon('calendar', 'w-4 h-4')} Add to calendar</button>`;
       let upBody, prevBody;
       {
         upBody = upcoming.length ? `<div class="ah-up-list">${upcoming.slice(0, LIM).map(x => `
           <div class="ah-up-row${x.dateIso === today ? ' is-today' : ''}">
-            <div class="min-w-0"><div class="ah-up-day">${ahEsc(lab(x))} · ${ahEsc(x.time || '')}</div><div class="ah-up-what">${ahEsc(title(x))}</div></div>
+            <div class="min-w-0"><div class="ah-up-day">${uiIcon('clock', 'w-4 h-4')}<span>${ahEsc(lab(x))} · ${ahEsc(x.time || '')}</span></div>${det(x)}</div>
             ${ahPreNote(x)}
             <div class="ah-up-acts">${sessionJoinUrl(x) ? `<a href="${ahEsc(sessionJoinUrl(x))}" target="_blank" rel="noopener" class="ah-up-btn is-primary">${uiIcon('eye', 'w-4 h-4')} Join video call</a>` : ''}${icsBtn(x)}<button type="button" onclick="cancelSessionParent('${x.id}')" class="ah-up-btn is-quiet">Cancel</button></div>
           </div>`).join('')}</div>`
-          : `<p class="ah-empty">Nothing booked yet. Tap Book a session to pick a time.</p>`;
+          : `<div class="ah-empty-row">${uiIcon('calendar', 'w-5 h-5')}<span>Nothing booked yet.</span><button type="button" onclick="setTab('book')" class="ah-up-btn is-primary">${uiIcon('plus', 'w-4 h-4')} Book a session</button></div>`;
       }
       {
         const rows = prevRows.sort((a, b) => b.key.localeCompare(a.key)).slice(0, LIM);
@@ -4961,18 +4978,20 @@
           const x = o.x, r = o.r;
           const when = x ? `${lab(x)} · ${x.time || ''}` : (sessionNoteDmy(r) || r.date || 'Lesson');
           const what = x ? title(x) : (r.sessionTitle || r.focus || 'Lesson');
-          return `<div class="ah-up-row">
-            <div class="min-w-0"><div class="ah-up-day">${ahEsc(when)}</div><div class="ah-up-what">${ahEsc(what)}</div></div>
+          return `<div class="ah-up-row is-past">
+            <div class="min-w-0"><div class="ah-up-day">${uiIcon(r ? 'checkCircle' : 'clock', 'w-4 h-4')}<span>${ahEsc(when)}</span></div>${x ? det(x) : `<div class="ah-up-what">${uiIcon('softball', 'w-3.5 h-3.5')}<span>${ahEsc(what)}</span></div>`}</div>
             ${r && (r.focus || r.note) ? `<div class="ah-prenote is-recap">${uiIcon('note', 'w-4 h-4')}<span>${ahEsc((() => { const t = String(r.focus || r.note).replace(/\s+/g, ' ').trim(); return t.length > 140 ? t.slice(0, 137) + '…' : t; })())}</span></div>` : ''}
-            <div class="ah-up-acts">${r ? `<button type="button" onclick="openRecapViewerModal('${r.id}')" class="ah-up-btn is-primary">${uiIcon('eye', 'w-4 h-4')} Recap</button>` : '<span class="ah-up-none">No recap yet</span>'}</div>
+            <div class="ah-up-acts">${r ? `<button type="button" onclick="openRecapViewerModal('${r.id}')" class="ah-up-btn is-primary">${uiIcon('eye', 'w-4 h-4')} Recap</button>` : `<span class="ah-up-none">${uiIcon('clock', 'w-3.5 h-3.5')} No recap yet</span>`}</div>
           </div>`; }).join('')}</div><div class="ah-actions"><button type="button" onclick="setTab('video')" class="ah-btn is-ghost">All recaps</button></div>`
           : `<p class="ah-empty">Your past lessons and Coach Gina’s notes will show up here.</p>`;
       }
       return `
-        <section class="ah-card">
-          <div class="ah-eyebrow">Upcoming sessions${upcoming.length ? ` <span class="ah-new">${upcoming.length}</span>` : ''}</div>
+        <section class="ah-card ah-sess is-up">
+          <div class="ah-eyebrow"><span class="ah-sec-ic">${uiIcon('calendar', 'w-4 h-4')}</span>Upcoming sessions${upcoming.length ? ` <span class="ah-new">${upcoming.length}</span>` : ''}</div>
           ${upBody}
-          <div class="ah-eyebrow ah-sub-h">Previous sessions</div>
+        </section>
+        <section class="ah-card ah-sess is-prev">
+          <div class="ah-eyebrow"><span class="ah-sec-ic">${uiIcon('history', 'w-4 h-4')}</span>Previous sessions</div>
           ${prevBody}
           ${(upcoming.length > 3 || prevRows.length > 3) ? `<button type="button" onclick="ahToggleSessAll()" class="ah-btn is-ghost ah-more">${state.ahSessAll ? 'Show less' : 'Show more sessions'}</button>` : ''}
         </section>`;
@@ -17901,16 +17920,17 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.95.6';
+    const APP_VERSION = 'v3.96.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-02T17:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.96.0", "date": "2026-12-02", "title": "Hub sessions: split and icons", "items": ["Upcoming and previous sessions are now two separate cards", "Icons for time, lesson, location and recap status so rows are easier to scan", "Empty upcoming state now has a Book a session button"] },
       { "version": "v3.95.6", "date": "2026-12-02", "title": "Hub booking card removed", "items": ["Removed the \"Book your next session\" card from the athlete Hub. Booking is still in the Book tab."] },
-      { "version": "v3.95.6", "date": "2026-12-02", "title": "Hub header: bell in logo spot", "items": ["On phones, removed the logo from the athlete Hub header and moved the notification bell into its place."] },
-      { "version": "v3.95.6", "date": "2026-12-02", "title": "Hub profile prompt removed", "items": ["Removed the \"Make it yours\" and \"Finish your profile\" prompts from the athlete Hub header."] },
-      { "version": "v3.95.6", "date": "2026-12-02", "title": "Hub stat chips hidden", "items": ["Removed the Lesson, Week streak and Badge chips from the athlete Hub header for now."] },
-      { "version": "v3.95.6", "date": "2026-12-02", "title": "Athlete Hub: To do section removed", "items": ["Removed the \"To do & notices\" card from the athlete Hub. Payments, messages and homework are still available in their own pages."] },
-      { "version": "v3.95.6", "date": "2026-12-02", "title": "Test notification", "items": ["Settings > Notifications: Send a test pushes a message to your phone so you can check that notifications work"] },
+      { "version": "v3.95.5", "date": "2026-12-02", "title": "Hub header: bell in logo spot", "items": ["On phones, removed the logo from the athlete Hub header and moved the notification bell into its place."] },
+      { "version": "v3.95.4", "date": "2026-12-02", "title": "Hub profile prompt removed", "items": ["Removed the \"Make it yours\" and \"Finish your profile\" prompts from the athlete Hub header."] },
+      { "version": "v3.95.3", "date": "2026-12-02", "title": "Hub stat chips hidden", "items": ["Removed the Lesson, Week streak and Badge chips from the athlete Hub header for now."] },
+      { "version": "v3.95.2", "date": "2026-12-02", "title": "Athlete Hub: To do section removed", "items": ["Removed the \"To do & notices\" card from the athlete Hub. Payments, messages and homework are still available in their own pages."] },
+      { "version": "v3.95.1", "date": "2026-12-02", "title": "Test notification", "items": ["Settings > Notifications: Send a test pushes a message to your phone so you can check that notifications work"] },
       { "version": "v3.95.0", "date": "2026-12-02", "title": "Cleaner athlete profile", "items": ["New profile header: photo on top, avatar and name on a solid panel so they are easy to read, Edit Profile on the photo", "Short stat labels (Day streak, Reps this week, Recaps)", "One Details list replaces the contact and bio cards. Tap a phone or email to call or write, or tap Add to fill in a missing item", "Grad year shows once; bigger goal checkboxes and buttons"] },
       { "version": "v3.94.1", "date": "2026-12-02", "title": "Availability starts off", "items": ["All days start off. Gina turns on the days she works and sets her hours", "Her previous weekly schedule is saved as a backup in the app data"] },
       { "version": "v3.94.0", "date": "2026-12-02", "title": "Apple design pass", "items": ["Bigger tap areas on small buttons and links", "Light and dark now follow your phone setting (the manual switch is gone)", "Content cards are solid instead of frosted; the dock and sheets keep the glass look", "Reduce Motion, Reduce Transparency and Increase Contrast are respected", "Calmer Hub: outlined Set up button, no zero-stat chips for new athletes", "Pinch-zoom is allowed again; smallest text is now 11 px"] },
@@ -18293,7 +18313,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Removed the Book your next session card from the Hub';
+    const APP_RELEASE_NOTES = 'Hub: upcoming and previous sessions split into two cards with icons';
 
     function reloadLatestAppVersion() {
       try {
