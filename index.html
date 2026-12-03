@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.99.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.99.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -16756,7 +16756,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       touched.forEach(syncSessionPayString);
       refreshShareSnapshotsForAthletes(rows.map(r => r.athleteId));
       closeModal();
-      render(false);
+      render(); // saves locally and syncs to the cloud (render(false) does neither)
       const total = rows.length === 1 && amtEl && amtEl.value !== '' ? Number(amtEl.value) : rows.reduce((n, r) => n + (useCard ? priceMap.get(r.key).card : priceMap.get(r.key).cash), 0);
       if (paid) { openReceiptSheet(paidIds.join(',')); return; }
       showToast(`${rows[0].name.split(' ')[0]}: marked unpaid`);
@@ -16787,7 +16787,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       touched.forEach(syncSessionPayString);
       refreshShareSnapshotsForAthletes(rows.map(r => r.athleteId));
       closeModal();
-      render(false);
+      render(); // saves locally and syncs to the cloud (render(false) does neither)
       showToast(rows.length === 1 ? `Payment due deleted — ${rows[0].name.split(' ')[0]} no longer owes for ${rows[0].title}` : `${rows.length} payments due deleted`);
     }
     const DEFAULT_REMINDER_TEMPLATE = `Hi {family}! Friendly reminder that {athlete} has {count} unpaid:
@@ -18034,10 +18034,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.99.1';
+    const APP_VERSION = 'v3.99.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-02T17:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.99.2", "date": "2026-12-03", "title": "Fix: paid status not sticking", "items": ["Marking a payment paid or unpaid, and deleting a payment due, now saves right away and syncs to the cloud. Before, the change only lived in memory until some other action happened to save it, so it could disappear on refresh or when another device synced."] },
       { "version": "v3.99.1", "date": "2026-12-03", "title": "Billing header cleanup", "items": ["Removed the Book a session button from the athlete Billing header."] },
       { "version": "v3.99.0", "date": "2026-12-03", "title": "Athlete recaps match the coach view", "items": ["Tapping a recap now opens the same session recap page Coach Gina sees (date hero, time and location, sectioned notes, drill clips), read only", "Recaps tab is now a list of dated cards; Previous and Next buttons flip between recaps"] },
       { "version": "v3.98.3", "date": "2026-12-03", "title": "Previous sessions: date first", "items": ["Previous session cards now show the date big (month, day, weekday) with the time underneath", "Fixed long lesson names pushing session cards wider than the screen"] },
@@ -18438,7 +18439,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Removed Book a session from the athlete Billing header';
+    const APP_RELEASE_NOTES = 'Fixed marking paid not saving';
 
     function reloadLatestAppVersion() {
       try {
