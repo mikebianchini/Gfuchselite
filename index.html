@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.111.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.111.3' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3426,6 +3426,9 @@
     .sm-jump { display: flex; flex-wrap: wrap; gap: 6px; }
     .sm-jump button { height: 34px; padding: 0 12px; border-radius: 9999px; font-size: 13px; font-weight: 800; background: var(--bg-elevated, rgba(1,1,1,.08)); color: var(--text-main); cursor: pointer; }
     .sm-jump button.end { background: #010101; color: #D5FF5F; margin-left: auto; }
+
+    .cm-sm-enter { margin-top: 8px; background: #010101 !important; color: #D5FF5F !important; }
+    html.dark .cm-sm-enter { background: #D5FF5F !important; color: #010101 !important; }
 </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -9431,7 +9434,7 @@
     }
     function smSpan(s) { const t = parseTime12To24(s.time); if (!t) return null; const p = t.split(':').map(Number); const start = p[0] * 60 + p[1]; const dur = Number(s.durationMin) || parseInt(s.duration, 10) || 30; return { start, end: start + dur }; }
     function smToday() { const t = getTodayIsoEst(); return sortSessionsByTimeAsc((state.sessions || []).filter(x => x && x.dateIso === t && !['Canceled', 'No-Show', 'Late Cancel'].includes(x.status))); }
-    function smPhase(s, n) { const sp = smSpan(s); if (!sp) return null; n = n == null ? smNowMin() : n; return n < sp.start ? 'before' : n < sp.end ? 'live' : 'after'; }
+    function smPhase(s, n) { const sp = smSpan(s); if (!sp) return null; const t = getTodayIsoEst(); if (s.dateIso && s.dateIso < t) return 'after'; if (s.dateIso && s.dateIso > t) return 'before'; n = n == null ? smNowMin() : n; return n < sp.start ? 'before' : n < sp.end ? 'live' : 'after'; }
     function smCurrent() {
       const cfg = smCfg(), n = smNowMin(); let before = null, after = null;
       for (const s of smToday()) {
@@ -9444,13 +9447,13 @@
     }
     function smIsOn() {
       if (state.role !== 'coach') return false;
-      if (_smManual && smToday().some(x => x.id === _smManual)) return true;
+      if (_smManual && (state.sessions || []).some(x => x.id === _smManual && x.status !== 'Canceled')) return true;
       const c = smCurrent();
       return !!(smCfg().auto && c && !_smOff[c.s.id]);
     }
     function smTarget() {
       const list = smToday();
-      const pick = (id) => list.find(x => x.id === id);
+      const pick = (id) => list.find(x => x.id === id) || (id && (id === _smFocus || id === _smManual) ? (state.sessions || []).find(x => x.id === id && x.status !== 'Canceled') : null);
       return pick(_smFocus) || pick(_smManual) || (smCurrent() || {}).s || null;
     }
     function smAthlete(s) {
@@ -9459,11 +9462,12 @@
     }
     function smLeftText(s) {
       const sp = smSpan(s); if (!sp) return ''; const n = smNowMin();
+      if (s.dateIso && s.dateIso !== getTodayIsoEst()) return s.dateIso < getTodayIsoEst() ? 'Past session ' + (s.dateIso.slice(5).replace('-', '/')) : 'Upcoming ' + (s.dateIso.slice(5).replace('-', '/'));
       if (n < sp.start) return `Starts in ${sp.start - n} min`;
       if (n < sp.end) return `${sp.end - n} min left`;
       return `Ended ${n - sp.end} min ago`;
     }
-    function smPct(s) { const sp = smSpan(s); if (!sp) return 0; const n = smNowMin(); return Math.max(0, Math.min(100, Math.round((n - sp.start) / (sp.end - sp.start) * 100))); }
+    function smPct(s) { const sp = smSpan(s); if (!sp) return 0; const ph = smPhase(s); if (ph === 'after' && s.dateIso !== getTodayIsoEst()) return 100; if (ph === 'before' && s.dateIso !== getTodayIsoEst()) return 0; const n = smNowMin(); return Math.max(0, Math.min(100, Math.round((n - sp.start) / (sp.end - sp.start) * 100))); }
     function smNoteLines(rec) { return String((rec && rec.sessionNotes) || '').split('\n'); }
     function smRecFor(s, ath, create) { if (!s || !ath) return null; return create ? ensureSessionNoteForSession(s, ath) : findBestRecapForSession(ath.id, s.id); }
     function smAdd(text) {
@@ -9493,6 +9497,13 @@
       const t = smTarget(); if (t) _smOff[t.id] = 1; const c = smCurrent(); if (c) _smOff[c.s.id] = 1;
       _smManual = null; _smFocus = null; smPersist(); render(false);
       showToast('Session mode off. Tap Session mode on Home to bring it back.');
+    }
+    function smEnterFor(sesId, athId) {
+      const s = (state.sessions || []).find(x => x.id === sesId);
+      if (!s) { showToast('Link this note to a session first.'); return; }
+      try { if (typeof autoSaveRecapDraft === 'function') autoSaveRecapDraft(true); } catch (e) {}
+      _smManual = sesId; _smFocus = sesId; _smAth = athId || null; delete _smOff[sesId]; smPersist();
+      setTab('today'); render(false);
     }
     function smFocusSession(id) { _smFocus = id; _smAth = null; render(false); }
     function smPickAth(id) { _smAth = id; render(false); }
@@ -9557,7 +9568,7 @@
           <div class="sm-bar"><span data-sm-bar style="width:${smPct(s)}%"></span></div>
           <div class="sm-left" data-sm-left="${s.id}">${ahEsc(smLeftText(s))}</div>
         </div>
-        ${(() => { const i = list.findIndex(x => x.id === s.id); const nm = (x) => { const a = sessionAthletesList(x); return a.length > 1 ? (x.lessonTitle || 'Group') : (a[0] ? a[0].name.split(' ')[0] : (x.lessonTitle || 'Open')); }; const pv = list[i - 1], nx = list[i + 1]; if (!pv && !nx) return ''; return `<div class="sm-nav"><button type="button" ${pv ? `onclick="smFocusSession('${pv.id}')"` : 'disabled'}><span>‹</span><em>Previous</em><b>${pv ? ahEsc(nm(pv)) : '—'}</b></button><button type="button" ${nx ? `onclick="smFocusSession('${nx.id}')"` : 'disabled'}><em>Next</em><b>${nx ? ahEsc(nm(nx)) : '—'}</b><span>›</span></button></div>`; })()}
+        ${(() => { const i = list.findIndex(x => x.id === s.id); const nm = (x) => { const a = sessionAthletesList(x); return a.length > 1 ? (x.lessonTitle || 'Group') : (a[0] ? a[0].name.split(' ')[0] : (x.lessonTitle || 'Open')); }; if (i < 0) return ''; const pv = list[i - 1], nx = list[i + 1]; if (!pv && !nx) return ''; return `<div class="sm-nav"><button type="button" ${pv ? `onclick="smFocusSession('${pv.id}')"` : 'disabled'}><span>‹</span><em>Previous</em><b>${pv ? ahEsc(nm(pv)) : '—'}</b></button><button type="button" ${nx ? `onclick="smFocusSession('${nx.id}')"` : 'disabled'}><em>Next</em><b>${nx ? ahEsc(nm(nx)) : '—'}</b><span>›</span></button></div>`; })()}
         ${smSnapHtml(ath, s)}
         ${grp ? `<div class="sm-aths">${aths.map(a => `<button type="button" class="sm-ath ${ath && a.id === ath.id ? 'on' : ''}" onclick="smPickAth('${a.id}')">${ahEsc(a.name.split(' ')[0])}</button>`).join('')}</div>` : ''}
         <div class="sm-card">
@@ -15919,6 +15930,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             </div>
             ${ses ? renderComposerPayRows(ses, groupAthletes.length ? groupAthletes : [ath]) : ''}
             ${ses ? `<button type="button" onclick="composerEditSession('${ses.id}')" class="cm-edit-ses">${uiIcon('edit', 'w-4 h-4')} Edit session</button>` : ''}
+            ${ses ? `<button type="button" onclick="smEnterFor('${ses.id}', '${ath.id}')" class="cm-edit-ses cm-sm-enter">${uiIcon('clock', 'w-4 h-4')} Enter session mode</button>` : ''}
           </section>
 
           ${renderComposerPrevNotes(ath)}
@@ -19052,10 +19064,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.111.2';
+    const APP_VERSION = 'v3.111.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-03T23:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-03T23:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.111.3", "date": "2026-12-03", "title": "Enter session mode from a note", "items": ["Draft session notes now have an Enter session mode button, so you can jump into the focused lesson screen for that session any time."] },
       { "version": "v3.111.2", "date": "2026-12-03", "title": "Session mode test mode", "items": ["Settings → Session mode → Start test mode runs the whole thing with a practice athlete and a pretend clock. Jump to Starts soon, Mid-lesson, Last 5 min, Just ended and Next lesson.", "Test data is never saved to real athletes, synced or sent, and End test removes it."] },
       { "version": "v3.111.1", "date": "2026-12-03", "title": "Session mode extras", "items": ["Voice notes: tap the mic, speak, and it adds the note when you stop.", "Last time card shows the athlete's previous note and homework.", "Clip button records or attaches a video or photo to this session's note.", "Previous and Next buttons jump between today's sessions."] },
       { "version": "v3.111.0", "date": "2026-12-03", "title": "Session mode", "items": ["Home turns into a focused lesson screen automatically around each session: who you're coaching, time left, one-tap quick notes that save to the session note, and Full note, Paid and Edit shortcuts.", "Toggle it any time: Exit inside, or Session mode on Home. The menu and every other page stay one tap away, with a Back to session pill on other pages.", "Settings → Session mode: auto-start on or off, start early, stay on after, keep the screen awake, Paid button, and your own quick note buttons."] },
@@ -19501,7 +19514,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Session mode test mode with a practice athlete and pretend clock';
+    const APP_RELEASE_NOTES = 'Enter session mode from a session note';
 
     function reloadLatestAppVersion() {
       try {
