@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.111.8' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.111.9' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3440,6 +3440,15 @@
     .sm-dict:active { transform: scale(.9); }
     .sm-dict.on { background: #e5251b !important; color: #fff !important; animation: smRec 1.2s infinite; }
     @keyframes smRec { 0% { box-shadow: 0 0 0 0 rgba(229,37,27,.55); } 70% { box-shadow: 0 0 0 12px rgba(229,37,27,0); } 100% { box-shadow: 0 0 0 0 rgba(229,37,27,0); } }
+    .sm-snap { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .sm-snap .sm-cap u { margin-left: auto; text-decoration: none; transition: transform .2s; }
+    .sm-snap.open .sm-cap u { transform: rotate(180deg); }
+    .sm-snap-short { display: flex; flex-direction: column; gap: 6px; }
+    .sm-snap-full { display: none; flex-direction: column; gap: 10px; }
+    .sm-snap.open .sm-snap-short { display: none; }
+    .sm-snap.open .sm-snap-full { display: flex; }
+    .sm-snap-s b { display: block; font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 2px; }
+    .sm-snap-s p { font-size: 15px; line-height: 1.35; color: var(--text-main); display: block; -webkit-line-clamp: unset; overflow: visible; }
     .sm-hint { font-size: 13px; color: var(--text-muted); text-align: center; padding: 0 12px; }
     #sm-pill { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; transform: translateX(-50%); z-index: 60; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 9999px; background: #010101; color: #fff; font-size: 14px; font-weight: 800; box-shadow: 0 8px 22px rgba(0,0,0,.28); max-width: calc(100vw - 24px); white-space: nowrap; cursor: pointer; }
     #sm-pill span { overflow: hidden; text-overflow: ellipsis; }
@@ -9567,6 +9576,8 @@
     }
     function smFocusSession(id) { _smFocus = id; _smAth = null; render(false); }
     function smPickAth(id) { _smAth = id; render(false); }
+    let _smSnapOpen = false;
+    function smSnapToggle() { _smSnapOpen = !_smSnapOpen; const e = document.getElementById('sm-snap'); if (e) { e.classList.toggle('open', _smSnapOpen); e.setAttribute('aria-expanded', _smSnapOpen ? 'true' : 'false'); } }
     function smSnapHtml(ath, s) {
       if (!ath) return '';
       const prev = getSortedRecapsForAthlete(ath.id, false).find(r => r.sessionId !== s.id);
@@ -9575,7 +9586,9 @@
       const main = clean(prev.focus) || clean(prev.sessionNotes) || clean(prev.tee) || clean(prev.ft) || clean(prev.machine);
       const hw = prev.homework && prev.homework !== GINA_HOMEWORK_DEFAULT ? clean(prev.homework) : '';
       if (!main && !hw) return '';
-      return `<div class="sm-snap"><div class="sm-cap">${uiIcon('history', 'w-4 h-4')} Last time${prev.date ? ' · ' + ahEsc(prev.date) : ''}</div>${main ? `<p>${ahEsc(main)}</p>` : ''}${hw ? `<p class="hw"><b>Homework:</b> ${ahEsc(hw)}</p>` : ''}</div>`;
+      const secs = [['Focus', prev.focus], ['Warm Up', prev.warmup], ['Tee', prev.tee], ['Front Toss', prev.ft], ['Machine', prev.machine], ['Session notes', prev.sessionNotes], ['Homework', hw]].map(([l, t]) => [l, String(t || '').split('\n').map(x => x.replace(/^\s*•\s*/, '').trim()).filter(Boolean)]).filter(x => x[1].length);
+      const full = secs.map(([l, ls]) => `<div class="sm-snap-s"><b>${ahEsc(l)}</b>${ls.map(x => `<p>${ahEsc(x)}</p>`).join('')}</div>`).join('');
+      return `<div class="sm-snap ${_smSnapOpen ? 'open' : ''}" id="sm-snap" onclick="smSnapToggle()" role="button" aria-expanded="${_smSnapOpen ? 'true' : 'false'}"><div class="sm-cap">${uiIcon('history', 'w-4 h-4')} Last time${prev.date ? ' · ' + ahEsc(prev.date) : ''}<u>▾</u></div><div class="sm-snap-short">${main ? `<p>${ahEsc(main)}</p>` : ''}${hw ? `<p class="hw"><b>Homework:</b> ${ahEsc(hw)}</p>` : ''}</div><div class="sm-snap-full">${full}</div></div>`;
     }
     function smClip(input) {
       if (_smTest) { showToast('Clips aren’t uploaded in test mode.'); input.value = ''; return; }
@@ -19247,10 +19260,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.111.8';
+    const APP_VERSION = 'v3.111.9';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T01:40:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T02:05:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.111.9", "date": "2026-12-04", "title": "Expand Last time", "items": ["In Session mode, tap the Last time card to see the full previous note: focus, warm up, tee, front toss, machine, session notes and homework."] },
       { "version": "v3.111.8", "date": "2026-12-04", "title": "Dictation in every section", "items": ["Every note section (and the clip comment) has a mic button. Tap it, talk, tap again, and your words are added as a bullet.", "The Session mode bar is dark glass with a green edge, so it is obvious you are in Session mode."] },
       { "version": "v3.111.7", "date": "2026-12-04", "title": "Compact Session mode header", "items": ["The top of Session mode is now a slim banner (name, time left, place, clock and a thin progress line) so more of the note fits on screen."] },
       { "version": "v3.111.6", "date": "2026-12-04", "title": "Liquid glass Session bar", "items": ["The Session mode bottom bar now uses the same liquid glass look as the app dock, in light and dark mode, with a glass Record button."] },
@@ -19702,7 +19716,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Dictation in every Session mode section';
+    const APP_RELEASE_NOTES = 'Tap Last time to expand the full note';
 
     function reloadLatestAppVersion() {
       try {
