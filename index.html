@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.108.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.108.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -13590,15 +13590,14 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     // =========================================================================
     // Message that goes with the private recap link when Gina taps Share. Blank = the built-in subject line.
     const RECAP_TAGS = [['{athlete}', 'Athlete first name (or group name)'], ['{parent}', 'Parent first name'], ['{date}', 'Session date, e.g. Tuesday, December 1'], ['{link}', 'The private link (added at the end if you leave it out)']];
-    const DEFAULT_RECAP_TEMPLATE = 'Session Recap for {athlete} — {date}';
+    const DEFAULT_RECAP_TEMPLATE = 'Great work today {athlete}! Here is a recap of our {date} session with some homework.';
     function getRecapTemplate() { return (state.cal.recapShareTemplate || '').trim() || DEFAULT_RECAP_TEMPLATE; }
     function fillRecapTemplate(tpl, info, when, link) {
       return String(tpl).replace(/\{athlete\}/g, info.first || '').replace(/\{parent\}/g, info.parentFirst || info.first || '').replace(/\{date\}/g, when || '').replace(/\{link\}/g, link || '');
     }
     function recapShareMessage(r, info, url) {
       const when = (sessionNoteDateParts(r)?.long) || r.date || 'today';
-      const tpl = (state.cal.recapShareTemplate || '').trim();
-      if (!tpl) return { text: info.subject || 'Session Recap', url, inline: false };
+      const tpl = getRecapTemplate();
       const hasLink = /\{link\}/.test(tpl);
       return { text: fillRecapTemplate(tpl, info, when, url).trim(), url, inline: hasLink };
     }
@@ -18500,10 +18499,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.108.0';
+    const APP_VERSION = 'v3.108.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-03T12:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.108.1", "date": "2026-12-03", "title": "New default recap message", "items": ["Shared recap links now say: Great work today {athlete}! Here is a recap of our {date} session with some homework."] },
       { "version": "v3.108.0", "date": "2026-12-03", "title": "Edit the recap share message", "items": ["Settings → Recap share message lets Gina change the wording that goes with a private recap link. Tags: {athlete} {parent} {date} {link}. There is also an edit link in the share sheet."] },
       { "version": "v3.107.2", "date": "2026-12-03", "title": "Sign-in link returns to the app", "items": ["The sign-in email link now always sends you back to this app."] },
       { "version": "v3.107.1", "date": "2026-12-03", "title": "Sign in by email link", "items": ["Tapping the link in the sign-in email now signs you in and shows a confirmation. The Account card explains link or code."] },
@@ -18932,7 +18932,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Editable message for shared recap links';
+    const APP_RELEASE_NOTES = 'New default message for shared recap links';
 
     function reloadLatestAppVersion() {
       try {
