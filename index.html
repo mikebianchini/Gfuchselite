@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.101.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.102.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3174,7 +3174,18 @@
     html.dark .pf-add { color: #D5FF5F; }
     .pf-link { min-height: 44px; padding: 0 4px 0 14px; font-size: 15px; font-weight: 800; color: #234563; background: none; border: 0; cursor: pointer; }
     html.dark .pf-link { color: #D5FF5F; }
-  </style>
+      .sc-foot-left { display: inline-flex; gap: 14px; align-items: center; }
+    .ah-sc-resched { color: var(--text-main); }
+    .rs-days { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 10px; }
+    .rs-day { flex: 0 0 62px; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 0; border-radius: 14px; border: 1px solid var(--ad-line); background: var(--ad-card); color: var(--text-muted); font-size: 12px; font-weight: 600; cursor: pointer; }
+    .rs-day b { font-size: 20px; color: var(--text-main); }
+    .rs-day.on { background: #0a0a0a; border-color: #0a0a0a; color: #fff; }
+    .rs-day.on b { color: #fff; }
+    .rs-times { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; padding-top: 4px; }
+    .rs-time { padding: 11px 0; border-radius: 12px; border: 1px solid var(--ad-line); background: var(--ad-card); color: var(--text-main); font-weight: 700; font-size: 14px; cursor: pointer; }
+    .rs-time.on { background: #0a0a0a; border-color: #0a0a0a; color: #fff; }
+    .rs-hint { color: var(--text-muted); font-size: 13px; padding: 6px 0; }
+</style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
   <!-- Liquid Glass Pull-to-Refresh Indicator -->
@@ -5061,7 +5072,7 @@
             <div class="sc-body">${whenBox(x, lab(x))}${mainBox(x)}</div>
             ${x.preNote ? `<div class="sc-cue">${uiIcon('message', 'w-4 h-4')}<span><b>Coach Gina:</b> ${ahEsc(x.preNote)}</span></div>` : ''}
             <div class="sc-foot">
-              <button type="button" onclick="cancelSessionParent('${x.id}')" class="ah-sc-quiet">Cancel</button>
+              <span class="sc-foot-left"><button type="button" onclick="cancelSessionParent('${x.id}')" class="ah-sc-quiet">Cancel</button>${sessionAthletesList(x).length === 1 ? `<button type="button" onclick="openRescheduleSheet('${x.id}')" class="ah-sc-quiet ah-sc-resched">Reschedule</button>` : ''}</span>
               <span class="sc-foot-actions">
                 <button type="button" onclick="ahDownloadIcs('${x.id}')" class="sc-icon" aria-label="Add to calendar" title="Add to calendar">${uiIcon('calendar', 'w-[18px] h-[18px]')}</button>
                 ${sessionJoinUrl(x) ? `<a href="${ahEsc(sessionJoinUrl(x))}" target="_blank" rel="noopener" class="sc-notes">${uiIcon('eye', 'w-4 h-4')} Join video call</a>` : ''}
@@ -17313,6 +17324,85 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     // ACTIONS
     // =========================================================================
     function completeSession(id) { const s = state.sessions.find(x => x.id === id); if (s) s.status = 'Completed'; render(); showToast('Session checked in!'); }
+    // ---- Athlete / family reschedule ----
+    let _rsState = { id: null, iso: null, time: null };
+    function rsNice12(t24) { const [h, m] = t24.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`; }
+    function rsOpenSlots(s) {
+      const prev = state.cal.eventTypeId;
+      const evt = (state.cal.eventTypes || []).find(e => e.id === s.lessonId || e.title === s.lessonTitle);
+      if (evt) state.cal.eventTypeId = evt.id;
+      const mine = sessionAthletesList(s).map(a => a.id);
+      const busy = new Set((state.sessions || []).filter(x => x.id !== s.id && x.status !== 'Canceled' && sessionAthletesList(x).some(a => mine.includes(a.id))).map(x => `${x.dateIso}@${parseTime12To24(x.time)}`));
+      const out = [];
+      try {
+        const today = getTodayIsoEst();
+        for (let i = 0; i < 21 && out.length < 14; i++) {
+          const iso = ahAddDays(today, i);
+          const times = calGetSlotsForDate(iso).filter(t => !busy.has(`${iso}@${t}`) && !(iso === s.dateIso && t === parseTime12To24(s.time)));
+          if (times.length) out.push({ iso, times });
+        }
+      } finally { state.cal.eventTypeId = prev; }
+      return out;
+    }
+    function openRescheduleSheet(id) {
+      const s = state.sessions.find(x => x.id === id);
+      if (!s) return;
+      _rsState = { id, iso: null, time: null };
+      const days = rsOpenSlots(s);
+      window._rsDays = days;
+      openSheetModal({
+        eyebrow: 'Reschedule',
+        title: s.lessonTitle || s.focus || 'Your session',
+        subtitle: `Currently ${s.day || s.dateIso} at ${s.time}`,
+        bodyHtml: days.length ? `<div id="rs-body"></div>` : `<div class="ah-empty-s" style="padding:12px 0">No open times in the next few weeks. Message Coach Gina to find a time.</div>`,
+        footerHtml: days.length ? `<button type="button" id="rs-go" class="ap-save" disabled onclick="confirmReschedule()">Pick a day and time</button>` : ''
+      });
+      setTimeout(rsRender, 0);
+    }
+    function rsRender() {
+      const el = document.getElementById('rs-body'); if (!el) return;
+      const days = window._rsDays || [];
+      const dl = iso => { const d = new Date(iso + 'T12:00:00'); return { w: d.toLocaleDateString('en-US', { weekday: 'short' }), n: d.getDate(), m: d.toLocaleDateString('en-US', { month: 'short' }) }; };
+      const sel = days.find(d => d.iso === _rsState.iso);
+      el.innerHTML = `<div class="rs-days">${days.map(d => { const l = dl(d.iso); return `<button type="button" class="rs-day${d.iso === _rsState.iso ? ' on' : ''}" onclick="rsPickDay('${d.iso}')"><span>${l.w}</span><b>${l.n}</b><span>${l.m}</span></button>`; }).join('')}</div>` +
+        (sel ? `<div class="rs-times">${sel.times.map(t => `<button type="button" class="rs-time${t === _rsState.time ? ' on' : ''}" onclick="rsPickTime('${t}')">${rsNice12(t)}</button>`).join('')}</div>` : `<div class="rs-hint">Choose a day</div>`);
+      const go = document.getElementById('rs-go');
+      if (go) {
+        const ok = _rsState.iso && _rsState.time;
+        go.disabled = !ok;
+        go.textContent = ok ? `Move to ${new Date(_rsState.iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} · ${rsNice12(_rsState.time)}` : 'Pick a day and time';
+      }
+    }
+    function rsPickDay(iso) { _rsState.iso = iso; _rsState.time = null; rsRender(); }
+    function rsPickTime(t) { _rsState.time = t; rsRender(); }
+    function confirmReschedule() {
+      const s = state.sessions.find(x => x.id === _rsState.id);
+      const { iso, time } = _rsState;
+      if (!s || !iso || !time) return;
+      if (!(window._rsDays || []).some(d => d.iso === iso && d.times.includes(time))) { showToast('That time was just taken. Pick another.'); return; }
+      const old = { iso: s.dateIso, time: s.time, day: s.day };
+      const oldKey = s.dateIso ? `${s.dateIso}@${parseTime12To24(s.time)}` : null;
+      state.cal.bookedSlots = (state.cal.bookedSlots || []).filter(k => k !== oldKey);
+      state.cal.bookedSlots.push(`${iso}@${time}`);
+      const dObj = new Date(iso + 'T12:00:00');
+      s.dateIso = iso;
+      s.day = dObj.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      s.dayKey = dObj.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' }).replace(',', '');
+      s.time = rsNice12(time);
+      const payDate = dObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const ids = sessionAthletesList(s).map(a => a.id);
+      (state.payments || []).filter(p => p.sessionId === s.id).forEach(p => { p.date = payDate; p.dateIso = iso; p._modifiedAt = Date.now(); });
+      syncSessionPayString(s.id);
+      refreshShareSnapshotsForAthletes(ids);
+      s._modifiedAt = Date.now();
+      try {
+        const names = sessionAthletesList(s).map(a => a.name).join(', ') || 'An athlete';
+        addNotification({ type: 'athlete_reschedule', audience: 'coach', athleteId: ids[0] || '', athleteName: names, title: `${names} rescheduled a session`, body: `${s.lessonTitle || s.focus || 'Session'}: ${old.day} at ${old.time} → ${s.day} at ${s.time}` });
+      } catch (e) {}
+      closeModal();
+      render();
+      showToast(`Moved to ${s.day} at ${s.time}.`);
+    }
     function cancelSessionParent(id, confirmed = false) {
       const s = state.sessions.find(x => x.id === id);
       if (!s) return;
@@ -18092,10 +18182,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.101.0';
+    const APP_VERSION = 'v3.102.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-02T17:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-03T12:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.102.0", "date": "2026-12-03", "title": "Reschedule a session", "items": ["Athletes and families can now reschedule an upcoming 1-on-1 session from the Hub, not just cancel it. They pick from open times and Coach Gina gets an alert."] },
       { "version": "v3.101.0", "date": "2026-12-03", "title": "Simpler Billing page", "items": ["Removed the three tabs. Billing is one page: Due, Upcoming, then History & receipts (paid payments by month, each with a View receipt button)."] },
       { "version": "v3.100.5", "date": "2026-12-03", "title": "Notifications in the nav", "items": ["A Notifications item (with a count) now appears in the bottom bar on phones and in the side menu on desktop, only while something is new. The desktop bell on the Hub card is gone."] },
       { "version": "v3.100.4", "date": "2026-12-03", "title": "Desktop bell in the top row", "items": ["On desktop the notification bell now sits at the far right of a slim top row above the page, on every athlete page, instead of inside the Hub card."] },
@@ -18505,7 +18596,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Billing is one simple page again, with history and receipts at the bottom';
+    const APP_RELEASE_NOTES = 'Families can reschedule an upcoming session, not just cancel';
 
     function reloadLatestAppVersion() {
       try {
