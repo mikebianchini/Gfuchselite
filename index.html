@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.111.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.111.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3398,6 +3398,26 @@
     .smset-add { display: flex; gap: 8px; }
     .smset-add input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--border-subtle); background: var(--bg-elevated, rgba(1,1,1,.04)); color: var(--text-main); font-size: 16px; }
     @media (prefers-reduced-motion: reduce) { .sm-live i, #sm-pill i { animation: none; } .sm-bar span { transition: none; } }
+
+    .sm-nav { display: flex; gap: 8px; }
+    .sm-nav button { flex: 1; min-width: 0; height: 52px; padding: 0 12px; border-radius: 16px; display: flex; align-items: center; gap: 8px; background: var(--bg-elevated, rgba(1,1,1,.06)); color: var(--text-main); cursor: pointer; }
+    .sm-nav button:last-child { justify-content: flex-end; text-align: right; }
+    .sm-nav button:disabled { opacity: .35; cursor: default; }
+    .sm-nav span { font-size: 24px; font-weight: 800; line-height: 1; }
+    .sm-nav em { font-style: normal; font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--text-muted); }
+    .sm-nav b { font-size: 15px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    .sm-snap { border-radius: 20px; padding: 10px 14px; background: var(--bg-elevated, rgba(1,1,1,.05)); display: flex; flex-direction: column; gap: 6px; }
+    .sm-snap p { font-size: 15px; line-height: 1.35; color: var(--text-main); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .sm-snap p.hw { -webkit-line-clamp: 1; color: var(--text-muted); }
+    .sm-side { display: flex; flex-direction: column; gap: 8px; width: 72px; }
+    .sm-side .sm-add { width: 72px; flex: 1; min-height: 44px; }
+    .sm-mic { width: 72px; height: 44px; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: #010101; color: #D5FF5F; cursor: pointer; }
+    html.dark .sm-mic { background: rgba(255,255,255,.14); }
+    .sm-mic.on { background: #dc2626; color: #fff; animation: smRec 1.2s infinite; }
+    @keyframes smRec { 50% { box-shadow: 0 0 0 8px rgba(220,38,38,.18); } }
+    .sm-mic:disabled { opacity: .45; }
+    .sm-acts > label.sm-clip { flex: 1; height: 56px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 13px; font-weight: 800; background: var(--bg-elevated, rgba(1,1,1,.06)); color: var(--text-main); cursor: pointer; }
+    @media (prefers-reduced-motion: reduce) { .sm-mic.on { animation: none; } }
 </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -9438,6 +9458,37 @@
     }
     function smFocusSession(id) { _smFocus = id; _smAth = null; render(false); }
     function smPickAth(id) { _smAth = id; render(false); }
+    function smSnapHtml(ath, s) {
+      if (!ath) return '';
+      const prev = getSortedRecapsForAthlete(ath.id, false).find(r => r.sessionId !== s.id);
+      if (!prev) return '';
+      const clean = (t) => String(t || '').split('\n').map(x => x.replace(/^\s*•\s*/, '').trim()).filter(Boolean).join(' · ');
+      const main = clean(prev.focus) || clean(prev.sessionNotes) || clean(prev.tee) || clean(prev.ft) || clean(prev.machine);
+      const hw = prev.homework && prev.homework !== GINA_HOMEWORK_DEFAULT ? clean(prev.homework) : '';
+      if (!main && !hw) return '';
+      return `<div class="sm-snap"><div class="sm-cap">${uiIcon('history', 'w-4 h-4')} Last time${prev.date ? ' · ' + ahEsc(prev.date) : ''}</div>${main ? `<p>${ahEsc(main)}</p>` : ''}${hw ? `<p class="hw"><b>Homework:</b> ${ahEsc(hw)}</p>` : ''}</div>`;
+    }
+    function smClip(input) {
+      const s = smTarget(), ath = smAthlete(s);
+      if (!s || !ath) { showToast('Add an athlete to this session first.'); input.value = ''; return; }
+      const rec = smRecFor(s, ath, true); if (!rec) return;
+      attachVideosToRecap(rec.id, input);
+    }
+    let _smRec = null, _smListening = false;
+    function smMicOk() { return !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
+    function smMic() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { showToast('Voice notes need a browser with speech recognition, like Safari or Chrome.'); return; }
+      if (_smListening && _smRec) { try { _smRec.stop(); } catch (e) {} return; }
+      const r = new SR(); r.lang = 'en-US'; r.interimResults = true; r.continuous = false;
+      let text = '';
+      r.onresult = (e) => { text = Array.from(e.results).map(x => x[0].transcript).join(' '); const el = document.getElementById('sm-input'); if (el) el.value = text; };
+      r.onerror = (e) => { _smListening = false; smMicUI(false); if (e.error === 'not-allowed' || e.error === 'service-not-allowed') showToast('Allow microphone access to dictate notes.'); };
+      r.onend = () => { const was = _smListening; _smListening = false; smMicUI(false); const v = text.trim(); if (was && v) { const el = document.getElementById('sm-input'); if (el) el.value = ''; smAdd(v); } };
+      _smRec = r; _smListening = true; smMicUI(true);
+      try { r.start(); } catch (e) { _smListening = false; smMicUI(false); }
+    }
+    function smMicUI(on) { const b = document.getElementById('sm-mic'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); } const el = document.getElementById('sm-input'); if (el) el.placeholder = on ? 'Listening… tap the mic to finish' : 'Type or tap the mic, then Add'; }
     function renderSessionMode() {
       const s = smTarget(); const cfg = smCfg();
       const list = smToday();
@@ -9465,18 +9516,21 @@
           <div class="sm-bar"><span data-sm-bar style="width:${smPct(s)}%"></span></div>
           <div class="sm-left" data-sm-left="${s.id}">${ahEsc(smLeftText(s))}</div>
         </div>
+        ${(() => { const i = list.findIndex(x => x.id === s.id); const nm = (x) => { const a = sessionAthletesList(x); return a.length > 1 ? (x.lessonTitle || 'Group') : (a[0] ? a[0].name.split(' ')[0] : (x.lessonTitle || 'Open')); }; const pv = list[i - 1], nx = list[i + 1]; if (!pv && !nx) return ''; return `<div class="sm-nav"><button type="button" ${pv ? `onclick="smFocusSession('${pv.id}')"` : 'disabled'}><span>‹</span><em>Previous</em><b>${pv ? ahEsc(nm(pv)) : '—'}</b></button><button type="button" ${nx ? `onclick="smFocusSession('${nx.id}')"` : 'disabled'}><em>Next</em><b>${nx ? ahEsc(nm(nx)) : '—'}</b><span>›</span></button></div>`; })()}
+        ${smSnapHtml(ath, s)}
         ${grp ? `<div class="sm-aths">${aths.map(a => `<button type="button" class="sm-ath ${ath && a.id === ath.id ? 'on' : ''}" onclick="smPickAth('${a.id}')">${ahEsc(a.name.split(' ')[0])}</button>`).join('')}</div>` : ''}
         <div class="sm-card">
           <div class="sm-cap">${uiIcon('note', 'w-4 h-4')} Quick note${first ? ` for ${ahEsc(first)}` : ''}</div>
           <div class="sm-compose">
-            <textarea id="sm-input" rows="2" placeholder="${ath ? 'Type a note and tap Add' : 'No athlete on this session'}" ${ath ? '' : 'disabled'} onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();smSubmit();}"></textarea>
-            <button type="button" class="sm-add" onclick="smSubmit()" ${ath ? '' : 'disabled'}>Add</button>
+            <textarea id="sm-input" rows="2" placeholder="${ath ? 'Type or tap the mic, then Add' : 'No athlete on this session'}" ${ath ? '' : 'disabled'} onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();smSubmit();}"></textarea>
+            <div class="sm-side">${smMicOk() ? `<button type="button" id="sm-mic" class="sm-mic ${_smListening ? 'on' : ''}" aria-label="Dictate a note" onclick="smMic()" ${ath ? '' : 'disabled'}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>` : ''}<button type="button" class="sm-add" onclick="smSubmit()" ${ath ? '' : 'disabled'}>Add</button></div>
           </div>
           ${cfg.tags.length ? `<div class="sm-tags">${cfg.tags.map((t, i) => `<button type="button" class="sm-tag" onclick="smChip(${i})" ${ath ? '' : 'disabled'}>${ahEsc(t)}</button>`).join('')}</div>` : ''}
           ${lines.length ? `<div class="sm-log">${lines.slice().reverse().map(x => `<div class="sm-line"><span>${ahEsc(x.t.replace(/^\s*•\s*/, ''))}</span><button type="button" aria-label="Remove note" onclick="smDelLine(${x.i})">${uiIcon('x', 'w-3.5 h-3.5')}</button></div>`).join('')}</div>` : `<div class="sm-empty">Notes you add show here and save to the session note as you go.</div>`}
         </div>
         <div class="sm-acts">
           ${aid ? `<button type="button" onclick="openSessionRecapModal('${aid}', '${s.id}')">${uiIcon('note', 'w-5 h-5')}<span>Full note</span></button>` : ''}
+          ${aid ? `<label class="sm-clip" role="button">${uiIcon('video', 'w-5 h-5')}<span>${(rec && Array.isArray(rec.clips) && rec.clips.length) ? 'Clips · ' + rec.clips.length : 'Clip'}</span><input type="file" accept="video/*,image/*" multiple class="hidden" onchange="smClip(this)"></label>` : ''}
           ${cfg.pay && owes ? `<button type="button" onclick="openSessionPaySheet('${s.id}')">${uiIcon('dollar', 'w-5 h-5')}<span>Paid</span></button>` : ''}
           <button type="button" onclick="openManageSessionModal('${s.id}')">${uiIcon('edit', 'w-5 h-5')}<span>Edit</span></button>
         </div>
@@ -9509,7 +9563,7 @@
       if (state.role !== 'coach') { const p = document.getElementById('sm-pill'); if (p) p.remove(); return; }
       const on = smIsOn(); const s = on ? smTarget() : null; const c = smCurrent();
       const sig = `${on}:${s ? s.id : ''}:${s ? smPhase(s) : ''}:${c ? c.s.id + c.phase : ''}`;
-      const ae = document.activeElement; const typing = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.value;
+      const ae = document.activeElement; const typing = _smListening || (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.value);
       if (sig !== _smSig) {
         _smSig = sig;
         if (state.coachTab === 'today' && !typing) render(false); else smSyncPill();
@@ -18953,10 +19007,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.111.0';
+    const APP_VERSION = 'v3.111.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-03T21:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-03T22:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.111.1", "date": "2026-12-03", "title": "Session mode extras", "items": ["Voice notes: tap the mic, speak, and it adds the note when you stop.", "Last time card shows the athlete's previous note and homework.", "Clip button records or attaches a video or photo to this session's note.", "Previous and Next buttons jump between today's sessions."] },
       { "version": "v3.111.0", "date": "2026-12-03", "title": "Session mode", "items": ["Home turns into a focused lesson screen automatically around each session: who you're coaching, time left, one-tap quick notes that save to the session note, and Full note, Paid and Edit shortcuts.", "Toggle it any time: Exit inside, or Session mode on Home. The menu and every other page stay one tap away, with a Back to session pill on other pages.", "Settings → Session mode: auto-start on or off, start early, stay on after, keep the screen awake, Paid button, and your own quick note buttons."] },
       { "version": "v3.110.9", "date": "2026-12-03", "title": "Swipe actions on session tiles", "items": ["Swipe a session tile left on your phone to reveal Notes, Paid (when money is owed) and Edit."] },
       { "version": "v3.110.8", "date": "2026-12-03", "title": "Session tiles match the week view", "items": ["On phones, Home and day views use the same dark tile as the Schedule week. Tap anywhere on a tile to open that athlete's session note; the pencil edits the session."] },
@@ -19400,7 +19455,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'New: Session mode, a focused screen for lessons with fast notes';
+    const APP_RELEASE_NOTES = 'Session mode: voice notes, last-time snapshot, clips, previous/next';
 
     function reloadLatestAppVersion() {
       try {
