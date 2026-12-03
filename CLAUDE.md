@@ -2,8 +2,8 @@
 
 Coaching web app for Gina Fuchs, a fastpitch softball instructor. Owner/developer: Mike (Gina's twin brother).
 
-- Live site: https://gfuchselite.com (GitHub Pages, deploys from `main`; the old https://mikebianchini.github.io/Gfuchselite/ address still exists)
-- Domain gotchas: localStorage is per-origin, so each device starts fresh on a new domain (data re-syncs from Supabase). Workers' `ALLOWED_ORIGINS` must list the domain (redeploy with wrangler after editing). Supabase Auth → URL Configuration must allow it for magic-link sign-in.
+- Live app: https://app.gfuchselite.com (GitHub Pages, deploys from `main`; the landing page at https://gfuchselite.com is separate; the old https://mikebianchini.github.io/Gfuchselite/ address still exists)
+- Domain gotchas: localStorage is per-origin, so each device starts fresh on a new domain (data re-syncs from Supabase). Workers' `ALLOWED_ORIGINS` must list `https://app.gfuchselite.com` (redeploy with wrangler after editing). Supabase Auth → URL Configuration must allow `https://app.gfuchselite.com` for magic-link sign-in.
 - Repo: `mikebianchini/Gfuchselite`
 - Private recap links for families: `https://recap.gfelite.workers.dev/<code>` (Cloudflare worker in `cloudflare/recap/`)
 
