@@ -37,5 +37,5 @@ Old links keep working either way. Deploy both workers once:
 ```
 cd ~/Gfuchselite/cloudflare && git pull && npx wrangler deploy && cd recap && npx wrangler deploy
 ```
-When you buy a domain, add a Custom Domain (e.g. recap.yourdomain.com) to the
-`recap` worker in the Cloudflare dashboard and update RECAP_LINK_BASE in index.html.
+The `recap` worker also serves https://recap.gfuchselite.com (custom domain in `recap/wrangler.toml`,
+created by `npx wrangler deploy`). RECAP_LINK_BASE in index.html points at it; workers.dev links still work.
