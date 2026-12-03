@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.103.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.103.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4692,7 +4692,7 @@
     function ntfCoachUnread() { const seen = Number(state.cal.coachNotifSeenAt) || 0; return ntfForCoach().filter(n => !n.read && n.at > seen).length; }
     function openCoachNotifSheet() {
       const seen = Number(state.cal.coachNotifSeenAt) || 0;
-      const list = ntfForCoach().slice(0, 30);
+      const list = ntfForCoach().slice(0, 100);
       const rows = list.length ? list.map(n => `
         <button type="button" class="ntf-row${!n.read && n.at > seen ? ' is-new' : ''}" onclick="ntfRead('${n.id}'); closeModal(); setTab('${n.type === 'booking' || n.type === 'athlete_cancel' || n.type === 'athlete_reschedule' ? 'schedule' : 'today'}')">
           <span class="ntf-dot"></span>
@@ -4724,7 +4724,7 @@
     function openNotifSheet(athId) {
       const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
       const seen = Number(ath.notifSeenAt) || 0;
-      const list = ntfForAthlete(ath).slice(0, 30);
+      const list = ntfForAthlete(ath).slice(0, 100);
       const rows = list.length ? list.map(n => `
         <button type="button" class="ntf-row${!n.read && n.at > seen ? ' is-new' : ''}" onclick="ntfRead('${n.id}'); ntfGo('${n.tab || 'home'}')">
           <span class="ntf-dot"></span>
@@ -4762,6 +4762,7 @@
                 <h2 class="text-base font-extrabold">Notifications</h2>
                 <p class="text-sm text-[var(--text-muted)] mt-0.5">Defaults for every family. Each family can change their own from the bell on their Hub.</p>
               </div>
+              <button type="button" class="ntf-set" onclick="openCoachNotifSheet()">${uiIcon('bell', 'w-4 h-4')}<span>View all my notifications${ntfCoachUnread() ? ` (${ntfCoachUnread()} new)` : ''}</span>${uiIcon('chevronRight', 'w-4 h-4')}</button>
               <div class="ntf-sw">${ntfSwitchRows(getNtfDefaults(), 'setDefaultNtfPref', '')}</div>
               <div class="flex flex-wrap items-center gap-2">
                 <button type="button" class="ntf-btn" onclick="pushCoachToggle()">${uiIcon('bell', 'w-3.5 h-3.5')} ${pushDeviceOn('coach') ? 'Push is on for this phone' : 'Turn on push for this phone'}</button>
@@ -6387,6 +6388,7 @@
             </div>
             <div id="pf-notif" class="pf-ntf">
               <div class="pf-gt">Notifications</div>
+              <button type="button" class="ntf-set" onclick="openNotifSheet('${ath.id}')">${uiIcon('bell', 'w-4 h-4')}<span>View all notifications${ntfUnread(ath) ? ` (${ntfUnread(ath)} new)` : ''}</span>${uiIcon('chevronRight', 'w-4 h-4')}</button>
               <div class="pf-list"><div class="ntf-sw">${ntfSwitchRows(getNtfPrefs(ath), 'setAthNtfPref', ath.id)}</div></div>
               <p class="ntf-note mt-2" id="ntf-push-note">${pushDeviceNote(ath.id)}</p>
               ${window._familyMode ? `<button type="button" class="ntf-leave" onclick="leaveFamilyLink()">Not ${ahEsc(String(ath.name || '').split(' ')[0])}? Use a different link</button>` : ''}
@@ -18211,10 +18213,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.103.1';
+    const APP_VERSION = 'v3.103.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-03T12:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.103.2", "date": "2026-12-03", "title": "View all notifications", "items": ["Gina: Settings → Notifications has a View all my notifications button. Athletes: Profile → Notifications has View all notifications. The list now shows the latest 100."] },
       { "version": "v3.103.1", "date": "2026-12-03", "title": "Notifications stay until read", "items": ["Opening the notifications list no longer clears everything. Each one is marked read when tapped, and there is a Mark all as read button."] },
       { "version": "v3.103.0", "date": "2026-12-03", "title": "Notifications for Gina", "items": ["Bookings, cancellations and reschedules now show in the app too. A Notifications item with a count appears in the bottom menu while something is new.", "Anything sent as a push is also saved in the app."] },
       { "version": "v3.102.2", "date": "2026-12-03", "title": "Softer session buttons", "items": ["Reschedule and Cancel on upcoming sessions are quieter: soft tinted button and a plain text Cancel."] },
@@ -18629,7 +18632,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Notifications stay until tapped or marked read';
+    const APP_RELEASE_NOTES = 'Notifications can always be opened from Settings or Profile';
 
     function reloadLatestAppVersion() {
       try {
