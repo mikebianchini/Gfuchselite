@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.113.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.113.4' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -11729,6 +11729,81 @@
       });
     }
 
+    // ===== Merge duplicate athletes =====
+    function maTokens(n) { return String(n || '').toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean); }
+    function maScore(a, b) { const x = maTokens(a.name), y = maTokens(b.name); if (!x.length || !y.length) return 0; const sh = x.filter(t => y.includes(t)).length; return sh / Math.max(x.length, y.length); }
+    function maCounts(athId) {
+      const mine = (x) => x && (x.athleteId === athId || (Array.isArray(x.athleteIds) && x.athleteIds.includes(athId)));
+      return { sessions: (state.sessions || []).filter(mine).length, notes: (state.sessionRecaps || []).filter(mine).length, payments: (state.payments || []).filter(mine).length, clips: (state.videos || []).filter(mine).length };
+    }
+    function openMergeAthleteModal(fromId) {
+      const from = state.athletes.find(a => a.id === fromId); if (!from) return;
+      const others = state.athletes.filter(a => a.id !== fromId).map(a => ({ a, sc: maScore(from, a) })).sort((x, y) => y.sc - x.sc || x.a.name.localeCompare(y.a.name));
+      const esc = ahEsc;
+      openSheetModal({
+        eyebrow: 'Merge athletes',
+        title: 'Who do you want to keep?',
+        subtitle: `Everything from ${from.name} moves to the one you pick, then ${from.name} is removed.`,
+        bodyHtml: `<input type="search" id="ma-q" placeholder="Search athletes" oninput="maFilter(this.value)" class="w-full h-12 px-4 rounded-2xl surface-soft text-[16px] font-semibold mb-3" autocomplete="off" />
+          <div class="pay-month" id="ma-list">${others.map(({ a, sc }) => `<button type="button" data-n="${esc(a.name.toLowerCase())}" onclick="openMergeConfirm('${fromId}','${a.id}')" class="od-home-row"><span class="min-w-0 flex-1 text-left"><b class="block">${esc(a.name)}</b><span class="block text-[13px] text-[var(--text-muted)]">${esc(classOf(a) || 'No grad year')}${sc >= 0.5 ? ' · Looks like the same person' : ''}</span></span><span class="text-[13px] font-extrabold">Keep ›</span></button>`).join('')}</div>`
+      });
+    }
+    function maFilter(q) { q = String(q || '').toLowerCase().trim(); document.querySelectorAll('#ma-list [data-n]').forEach(b => { b.style.display = !q || b.dataset.n.includes(q) ? '' : 'none'; }); }
+    function openMergeConfirm(fromId, intoId) {
+      const from = state.athletes.find(a => a.id === fromId), into = state.athletes.find(a => a.id === intoId); if (!from || !into) return;
+      const c = maCounts(fromId); const esc = ahEsc;
+      const bits = [[c.sessions, 'session'], [c.notes, 'note'], [c.payments, 'payment'], [c.clips, 'clip']].filter(x => x[0]).map(([n, w]) => `${n} ${w}${n === 1 ? '' : 's'}`);
+      openDoubleConfirmModal({
+        tag: 'Merge athletes',
+        title: `Merge ${from.name} into ${into.name}?`,
+        detail: `${bits.length ? bits.join(', ') + ' will move to ' + into.name + '.' : 'Nothing is attached to ' + from.name + '.'} ${from.name} is then removed from the roster. This cannot be undone.`,
+        step1Label: 'Continue',
+        step2Title: 'Final confirmation',
+        step2Detail: `${from.name} will be merged into ${into.name} on all synced devices.`,
+        step2Label: 'Yes, merge',
+        onConfirm: () => confirmMergeAthlete(fromId, intoId)
+      });
+    }
+    function confirmMergeAthlete(fromId, intoId) {
+      const from = state.athletes.find(a => a.id === fromId), into = state.athletes.find(a => a.id === intoId);
+      if (!from || !into || from.id === into.id) return;
+      const now = Date.now(); let moved = 0;
+      // repoint every record that belongs to the duplicate
+      Object.keys(state).forEach(k => {
+        const arr = state[k]; if (!Array.isArray(arr) || k === 'athletes') return;
+        arr.forEach(x => {
+          if (!x || typeof x !== 'object') return;
+          let hit = false;
+          if (x.athleteId === fromId) { x.athleteId = intoId; if ('athleteName' in x) x.athleteName = into.name; hit = true; }
+          if (Array.isArray(x.athleteIds) && x.athleteIds.includes(fromId)) { x.athleteIds = Array.from(new Set(x.athleteIds.map(i => i === fromId ? intoId : i))); hit = true; }
+          if (hit && Array.isArray(x.athletes) && x.athletes.every(n => typeof n === 'string')) { x.athletes = Array.from(new Set(x.athletes.map(n => n === from.name ? into.name : n))); }
+          if (hit) { x._modifiedAt = now; moved++; }
+        });
+      });
+      if (Array.isArray(state.cal.cart)) state.cal.cart.forEach(i => { if (i.athleteId === fromId) { i.athleteId = intoId; i.athleteName = into.name; } });
+      // two notes for the same lesson: keep the fuller one
+      const bySes = {};
+      (state.sessionRecaps || []).forEach(r => { if (r.athleteId === intoId && r.sessionId) (bySes[r.sessionId] = bySes[r.sessionId] || []).push(r); });
+      Object.values(bySes).forEach(list => {
+        if (list.length < 2) return;
+        const score = (r) => (r.isDraft ? 0 : 100) + ['warmup', 'focus', 'tee', 'ft', 'machine', 'homework', 'sessionNotes'].filter(f => String(r[f] || '').trim()).length + ((r.clips || []).length);
+        list.sort((a, b) => score(b) - score(a)); list.slice(1).forEach(r => { recordDeletedId('sessionRecaps', r.id); state.sessionRecaps = state.sessionRecaps.filter(x => x.id !== r.id); });
+      });
+      // fill blanks on the kept athlete from the duplicate
+      ['parentName', 'email', 'phone', 'parentPhone', 'gradYear', 'position', 'photoUrl', 'avatar', 'bats', 'throws', 'school', 'team', 'notes', 'familyId', 'birthday'].forEach(f => { if ((into[f] === undefined || into[f] === null || into[f] === '') && from[f]) into[f] = from[f]; });
+      if (Array.isArray(from.tags) && from.tags.length) into.tags = Array.from(new Set([...(into.tags || []), ...from.tags]));
+      if (Array.isArray(from.drills) && from.drills.length) into.drills = [...(into.drills || []), ...from.drills.filter(d => !(into.drills || []).some(x => x.id === d.id))];
+      if (typeof from.credits === 'number' && from.credits) into.credits = (Number(into.credits) || 0) + from.credits;
+      into._modifiedAt = now;
+      recordDeletedId('athletes', fromId);
+      state.athletes = state.athletes.filter(a => a.id !== fromId);
+      if (state.selectedAthleteId === fromId) state.selectedAthleteId = intoId;
+      if (state.activeSiblingId === fromId) state.activeSiblingId = intoId;
+      closeModal(); state.rosterView = 'detail'; state.selectedAthleteId = intoId;
+      render();
+      showToast(`Merged ${from.name} into ${into.name}.`);
+    }
+
     function confirmRemoveAthlete(athId) {
       
       const ath = state.athletes.find(a => a.id === athId);
@@ -13954,6 +14029,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             ${sel.archived
               ? `<button type="button" onclick="unarchiveAthlete('${sel.id}')" class="ad-row ad-row-btn"><span class="ad-row-icon">${uiIcon('refresh', 'w-4 h-4')}</span><span class="ad-row-value font-semibold">Restore to active roster</span></button>`
               : `<button type="button" onclick="archiveAthlete('${sel.id}')" class="ad-row ad-row-btn"><span class="ad-row-icon">${uiIcon('download', 'w-4 h-4')}</span><span class="ad-row-value font-semibold">Archive athlete</span></button>`}
+            <button type="button" onclick="openMergeAthleteModal('${sel.id}')" class="ad-row ad-row-btn"><span class="ad-row-icon">${uiIcon('users', 'w-4 h-4')}</span><span class="ad-row-value font-semibold">Merge with another athlete</span><span class="ad-chev">${uiIcon('chevronRight', 'w-4 h-4')}</span></button>
             <button type="button" onclick="openRemoveAthleteModal('${sel.id}')" class="ad-row ad-row-btn ad-danger">
               <span class="ad-row-icon">${uiIcon('trash', 'w-4 h-4')}</span><span class="ad-row-value font-semibold">Remove athlete</span>
             </button>
@@ -19578,10 +19654,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.113.3';
+    const APP_VERSION = 'v3.113.4';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T07:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T07:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.113.4", "date": "2026-12-04", "title": "Merge duplicate athletes", "items": ["Athlete page → Manage → Merge with another athlete. Pick the athlete to keep: all sessions, notes, payments and clips move over, missing details are filled in, and the duplicate is removed on every device."] },
       { "version": "v3.113.3", "date": "2026-12-04", "title": "Simpler greeting icon", "items": ["The Home greeting uses a small line icon (sunrise, sun, sunset or moon) next to the date, instead of the big colored tile."] },
       { "version": "v3.113.2", "date": "2026-12-04", "title": "Home greeting and cleaner Session Notes", "items": ["Home: the date and “Good morning, Gina” now sit above the header card with a time-of-day icon (sunrise, sun, sunset or moon).", "Session Notes: sessions that have not started yet are hidden automatically.", "Home to-do sheet: dismiss a note you do not need (or all of them)."] },
       { "version": "v3.113.1", "date": "2026-12-04", "title": "Sort and default view for Session Notes", "items": ["Session Notes can be sorted by session date, newest or oldest first.", "Save as default remembers your sort, filter and athlete picker, and it syncs across your devices. Tap Default view to clear it.", "Sessions that have not started yet no longer show up on the Session Notes page."] },
@@ -20042,7 +20119,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Simpler greeting icon';
+    const APP_RELEASE_NOTES = 'Merge duplicate athletes';
 
     function reloadLatestAppVersion() {
       try {
