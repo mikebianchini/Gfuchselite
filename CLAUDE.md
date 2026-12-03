@@ -37,7 +37,8 @@ Coaching web app for Gina Fuchs, a fastpitch softball instructor. Owner/develope
 - `index.html` is the whole app: one large file (~18.6k lines) with Tailwind via CDN and Plus Jakarta Sans. App CSS is appended just before the closing `</style>`.
 - `note.html` is the family-facing private recap page. It renders a snapshot JSON (`buildNoteShareSnapshot`), including billing/overdue info.
 - `render(shouldSync)` redraws. `normalizeAthleteStats()` runs on every render and does one-time cleanups.
-- **Supabase** (project `tetrgebzdhwvgxpdzwkf`) stores app data as JSON rows in `gfuchs_state` (`main_v2` and a backup row).
+- **App data** (since Dec 3, 2026): Cloudflare worker `gf-elite-state` at `https://data.gfuchselite.com`, private R2 bucket `gf-elite-state` (rows `main_v2`, `backup_athletes`; rolling snapshots). `STATE_BACKEND = 'cf'` in `index.html`; per-device override `localStorage gfe.backend`. Worker was set up in the Cloudflare dashboard (code = `cloudflare/state/src/index.js`); no `ADMIN_KEY` secret yet, so snapshot reads/import script need one added. It was seeded from Mike's Chrome copy (54 athletes, 289 recaps, 24 payments) because Supabase was restricted.
+- **Supabase** (project `tetrgebzdhwvgxpdzwkf`, now restricted for going over free limits) previously stored app data as JSON rows in `gfuchs_state`. Sign-in still lives there.
   - Sync merge: `mergeCloudIntoLocal` → `mergeArraysById(local, cloud, state.deletedIds.<coll>, preferCloud)`.
   - **Deleting anything must call `recordDeletedId(collection, id)`.** Otherwise the cloud merge brings it back. This bit us with messages.
   - Settings-like data lives in `state.cal` (e.g. `business`, `reminderTemplate`, `rosterFilters`). New `state.cal` fields must be added to the payload builder *and* to the merge, or they won't sync.
