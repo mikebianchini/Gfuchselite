@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.102.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.103.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4329,10 +4329,10 @@
             { id: 'packages', label: 'Billing', fullLabel: 'Billing & Receipts', hl: 'wallet' }
           ];
       // notifications show up in the nav only while something is new
-      const notifN = !isCoach && ath ? ntfUnread(ath) : 0;
+      const notifN = isCoach ? ntfCoachUnread() : (ath ? ntfUnread(ath) : 0);
       const notifItem = notifN > 0 ? { id: 'notif', label: 'Alerts', fullLabel: 'Notifications', hl: 'bell', badge: notifN > 9 ? '9+' : notifN, notif: true } : null;
       if (notifItem) navItems.push(notifItem);
-      const navGo = (item) => item.notif ? `closeMobileDrawer(); openNotifSheet('${ath.id}')` : `setTab('${item.id}')`;
+      const navGo = (item) => item.notif ? (isCoach ? `closeMobileDrawer(); openCoachNotifSheet()` : `closeMobileDrawer(); openNotifSheet('${ath.id}')`) : `setTab('${item.id}')`;
 
       const activeTab = isCoach ? state.coachTab : state.parentTab;
 
@@ -4358,7 +4358,7 @@
 
       // Mobile bottom dock: primary tabs pill (Home, Schedule, Athletes) + separate Menu Liquid Glass pill
       const mobileDockItems = isCoach
-        ? navItems.filter(item => ['today', 'schedule', 'athletes'].includes(item.id))
+        ? [...navItems.filter(item => ['today', 'schedule', 'athletes'].includes(item.id)), ...(notifItem ? [notifItem] : [])]
         : [...navItems.slice(0, 3), ...(notifItem ? [notifItem] : [])];
       document.getElementById('mobile-bottom-nav').innerHTML = mobileDockItems.map(item => {
         const active = item.id === activeTab;
@@ -4632,7 +4632,7 @@
         at: now, type: n.type, audience: n.audience || 'family',
         athleteId: n.athleteId || '', athleteName: ath ? ath.name : (n.athleteName || ''),
         title: n.title, body: n.body || '', tab: n.tab || 'home',
-        channels: { inapp: !!prefs.inapp, email: !!prefs.email, push: !!prefs.push },
+        channels: { inapp: !!(prefs.inapp || prefs.push), email: !!prefs.email, push: !!prefs.push },
         _modifiedAt: now
       });
       try { const rec = state.notifications[0]; if (rec.channels.push) pushSend(rec); } catch (e) {}
@@ -4676,6 +4676,21 @@
       return (state.notifications || []).filter(n => n.audience === 'family' && n.athleteId === ath.id && n.channels && n.channels.inapp);
     }
     function ntfUnread(ath) { const seen = Number(ath.notifSeenAt) || 0; return ntfForAthlete(ath).filter(n => n.at > seen).length; }
+    function ntfForCoach() { return (state.notifications || []).filter(n => n.audience === 'coach'); }
+    function ntfCoachUnread() { const seen = Number(state.cal.coachNotifSeenAt) || 0; return ntfForCoach().filter(n => n.at > seen).length; }
+    function openCoachNotifSheet() {
+      const seen = Number(state.cal.coachNotifSeenAt) || 0;
+      const list = ntfForCoach().slice(0, 30);
+      const rows = list.length ? list.map(n => `
+        <button type="button" class="ntf-row${n.at > seen ? ' is-new' : ''}" onclick="closeModal(); setTab('${n.type === 'booking' || n.type === 'athlete_cancel' || n.type === 'athlete_reschedule' ? 'schedule' : 'today'}')">
+          <span class="ntf-dot"></span>
+          <span class="min-w-0"><b>${ahEsc(n.title)}</b><small>${ahEsc(n.body)}</small><em>${ntfAgo(n.at)}</em></span>
+        </button>`).join('') : `<div class="ntf-empty">Nothing yet. Bookings, cancellations and reschedules from families show up here.</div>`;
+      openSheetModal({ eyebrow: 'Coach', title: 'Notifications', bodyHtml: `<div class="ntf-list">${rows}</div>` });
+      state.cal.coachNotifSeenAt = Date.now();
+      saveLocalState(); pushStateToSupabase();
+      render(false);
+    }
     function ntfBellHtml(ath) {
       const n = ntfUnread(ath);
       return `<button type="button" class="ah-bell${n ? ' has-new' : ''}" onclick="openNotifSheet('${ath.id}')" aria-label="Notifications${n ? ', ' + n + ' new' : ''}">${uiIcon('bell', 'w-5 h-5')}${n ? `<span class="ah-bell-n">${n > 9 ? '9+' : n}</span>` : ''}</button>`;
@@ -18189,10 +18204,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.102.2';
+    const APP_VERSION = 'v3.103.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-03T12:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.103.0", "date": "2026-12-03", "title": "Notifications for Gina", "items": ["Bookings, cancellations and reschedules now show in the app too. A Notifications item with a count appears in the bottom menu while something is new.", "Anything sent as a push is also saved in the app."] },
       { "version": "v3.102.2", "date": "2026-12-03", "title": "Softer session buttons", "items": ["Reschedule and Cancel on upcoming sessions are quieter: soft tinted button and a plain text Cancel."] },
       { "version": "v3.102.1", "date": "2026-12-03", "title": "Reschedule stands out", "items": ["Reschedule and Cancel are now real buttons, with Reschedule highlighted first.", "Gina gets a push notification when a family reschedules."] },
       { "version": "v3.102.0", "date": "2026-12-03", "title": "Reschedule a session", "items": ["Athletes and families can now reschedule an upcoming 1-on-1 session from the Hub, not just cancel it. They pick from open times and Coach Gina gets an alert."] },
@@ -18605,7 +18621,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Softer Reschedule and Cancel buttons';
+    const APP_RELEASE_NOTES = 'Gina gets in-app notifications with a bottom-menu alert';
 
     function reloadLatestAppVersion() {
       try {
@@ -19148,6 +19164,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           business: state.cal.business || null,
           reminderTemplate: state.cal.reminderTemplate || '',
           notifDefaults: state.cal.notifDefaults || null,
+          coachNotifSeenAt: Number(state.cal.coachNotifSeenAt) || 0,
           groupNames: Array.isArray(state.cal.groupNames) ? state.cal.groupNames : [],
           customCues: state.cal.customCues || null
         }
@@ -19339,6 +19356,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           state.cal.homeSectionOrder = cloudData.cal.homeSectionOrder;
         }
         if (cloudData.cal.business && (preferCloud || !state.cal.business)) state.cal.business = cloudData.cal.business;
+        if (Number(cloudData.cal.coachNotifSeenAt) > (Number(state.cal.coachNotifSeenAt) || 0)) state.cal.coachNotifSeenAt = Number(cloudData.cal.coachNotifSeenAt);
         if (cloudData.cal.notifDefaults && typeof cloudData.cal.notifDefaults === 'object' && (preferCloud || !state.cal.notifDefaults)) state.cal.notifDefaults = cloudData.cal.notifDefaults;
         if (typeof cloudData.cal.reminderTemplate === 'string' && (preferCloud || !state.cal.reminderTemplate)) state.cal.reminderTemplate = cloudData.cal.reminderTemplate;
         if (Array.isArray(cloudData.cal.rosterFilters) && (preferCloud || !Array.isArray(state.cal.rosterFilters) || !state.cal.rosterFilters.length)) {
