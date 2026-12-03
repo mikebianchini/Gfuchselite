@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.100.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.100.5' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3073,8 +3073,8 @@
     .ah-hero .ah-logo { display: none; }
     .ah-hero .ah-bell { top: 14px; }
     @media (min-width: 1024px) { .ah-hero .ah-bell { top: 16px; } }
-    /* desktop: bell sits at the top right of the greeting column, clear of the Next up card */
-    @media (min-width: 1024px) { .home-hero-desk .hh-left .ah-bell { top: 0; right: 0; } .home-hero-desk .hh-left .ah-id { padding-right: 56px; } .home-hero-desk .hh-left .hh-brief { padding-right: 56px; } }
+    /* desktop: the bell lives in the nav (only when something is new) */
+    @media (min-width: 1024px) { .home-hero-desk .ah-bell { display: none; } }
     .ntf-list { display: grid; gap: 8px; }
     .ntf-row { display: flex; gap: 10px; align-items: flex-start; text-align: left; width: 100%; padding: 11px 12px; border-radius: 16px; border: 1px solid var(--ad-line, rgba(100,116,139,.25)); background: var(--ad-card, transparent); cursor: pointer; }
     .ntf-row.is-new { border-color: #9ED11E; }
@@ -4309,6 +4309,11 @@
             { id: 'video', label: 'Recaps', fullLabel: 'Session Recaps', hl: 'notepad-text' },
             { id: 'packages', label: 'Billing', fullLabel: 'Billing & Receipts', hl: 'wallet' }
           ];
+      // notifications show up in the nav only while something is new
+      const notifN = !isCoach && ath ? ntfUnread(ath) : 0;
+      const notifItem = notifN > 0 ? { id: 'notif', label: 'Alerts', fullLabel: 'Notifications', hl: 'bell', badge: notifN > 9 ? '9+' : notifN, notif: true } : null;
+      if (notifItem) navItems.push(notifItem);
+      const navGo = (item) => item.notif ? `closeMobileDrawer(); openNotifSheet('${ath.id}')` : `setTab('${item.id}')`;
 
       const activeTab = isCoach ? state.coachTab : state.parentTab;
 
@@ -4319,7 +4324,7 @@
       const buildFullNav = () => navItems.map(item => {
         const active = item.id === activeTab;
         return `
-          <button onclick="setTab('${item.id}')" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm font-bold transition cursor-pointer ${active ? 'bg-[#D5FF5F] text-[#010101]' : 'text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-main)]'}">
+          <button onclick="${navGo(item)}" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm font-bold transition cursor-pointer ${active ? 'bg-[#D5FF5F] text-[#010101]' : 'text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-main)]'}">
             <span class="flex items-center gap-3">${hlSelIcon(item.hl, 'w-5 h-5', active, navChanged(item))}<span>${item.fullLabel}</span></span>
             ${item.badge ? `<span class="px-2 py-0.5 rounded-full text-xs font-extrabold bg-[#010101] text-[#D5FF5F]">${item.badge}</span>` : ''}
           </button>
@@ -4335,11 +4340,11 @@
       // Mobile bottom dock: primary tabs pill (Home, Schedule, Athletes) + separate Menu Liquid Glass pill
       const mobileDockItems = isCoach
         ? navItems.filter(item => ['today', 'schedule', 'athletes'].includes(item.id))
-        : navItems.slice(0, 3);
+        : [...navItems.slice(0, 3), ...(notifItem ? [notifItem] : [])];
       document.getElementById('mobile-bottom-nav').innerHTML = mobileDockItems.map(item => {
         const active = item.id === activeTab;
         return `
-          <button onclick="setTab('${item.id}')" ${active ? 'aria-current="page"' : ''} class="relative flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 min-h-[48px] rounded-full transition cursor-pointer ${active ? 'dock-tab-active text-[#010101] dark:text-[#D5FF5F]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'}">
+          <button onclick="${navGo(item)}" ${active ? 'aria-current="page"' : ''} class="relative flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 min-h-[48px] rounded-full transition cursor-pointer ${active ? 'dock-tab-active text-[#010101] dark:text-[#D5FF5F]' : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'}">
             <span class="relative inline-flex items-center justify-center${!isCoach && item.id === 'book' ? ' dock-book-ic' + (active ? '' : ' is-pulse') : ''}">
               ${hlSelIcon(item.hl, 'w-5 h-5', active, navChanged(item))}
               ${item.badge ? `<span class="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-[#010101] text-[#D5FF5F] text-[10px] font-extrabold flex items-center justify-center">${item.badge}</span>` : ''}
@@ -4978,7 +4983,6 @@
         <section class="home-hero-desk ah-hero${cls}">
           ${mark.replace('%CLS%', 'hh-mark')}
           <div class="hh-left">
-            ${ntfBellHtml(ath)}
             ${idRow('hh-title')}
             <p class="hh-brief">${line}</p>
             ${tail}
@@ -18099,10 +18103,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.100.3';
+    const APP_VERSION = 'v3.100.5';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-02T17:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.100.5", "date": "2026-12-03", "title": "Notifications in the nav", "items": ["A Notifications item (with a count) now appears in the bottom bar on phones and in the side menu on desktop, only while something is new. The desktop bell on the Hub card is gone."] },
+      { "version": "v3.100.4", "date": "2026-12-03", "title": "Desktop bell in the top row", "items": ["On desktop the notification bell now sits at the far right of a slim top row above the page, on every athlete page, instead of inside the Hub card."] },
       { "version": "v3.100.3", "date": "2026-12-03", "title": "Desktop bell placement", "items": ["On desktop the notification bell now sits at the top right of the greeting column instead of overlapping the Next up card."] },
       { "version": "v3.100.2", "date": "2026-12-03", "title": "Billing history: clearer rows and receipt links", "items": ["Each history row now shows the lesson name, the lesson date and time, its status, and when it was paid", "Paid rows have a View receipt button; the Receipts tab also says which lesson and date each receipt is for"] },
       { "version": "v3.100.1", "date": "2026-12-03", "title": "Recap cards: View full recap", "items": ["Each recap card on the Recaps page now ends with a View full recap row (and what is inside), so it is clear you can tap for more."] },
@@ -18509,7 +18515,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Desktop Hub bell moved to the greeting column';
+    const APP_RELEASE_NOTES = 'Notifications appear in the nav bar when something is new';
 
     function reloadLatestAppVersion() {
       try {
