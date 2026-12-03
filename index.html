@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.98.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.98.3' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2938,7 +2938,14 @@
     .ah-up-none { display: inline-flex; align-items: center; gap: 6px; }
     .ah-empty-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; color: var(--text-muted); font-size: 14px; }
     .ah-empty-row .ah-up-btn { margin-left: auto; }
-    .ah-sc-list { display: grid; gap: 10px; margin-top: 10px; }
+    .ah-sc-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 10px; }
+    .ah-sess .ah-sc, .ah-sess .ah-sc .sc-body, .ah-sess .ah-sc .sc-main { min-width: 0; }
+    .ah-sess .ah-sc { max-width: 100%; box-sizing: border-box; }
+    .ah-sess .ah-sc .sc-who { white-space: normal; overflow-wrap: anywhere; }
+    .sc-when.is-date .sc-when-time { font-size: 26px; }
+    .sc-when.is-date .sc-when-day { margin-bottom: 2px; font-size: 12px; letter-spacing: .08em; }
+    .sc-when.is-date .sc-when-yr { margin-left: 3px; opacity: .8; }
+    .sc-when.is-date .sc-when-ampm { margin-top: 3px; }
     .ah-sess .ah-sc { background: rgba(15,23,42,.05); border: 1px solid transparent; box-shadow: none; }
     html.dark .ah-sess .ah-sc { background: rgba(255,255,255,.06); }
     .ah-sess .ah-sc.is-today { background: rgba(213,255,95,.2); border-color: rgba(150,190,20,.55); }
@@ -4998,6 +5005,12 @@
         const dur = x ? formatDurationShort(Number(x.durationMin) || x.duration) : '';
         return `<div class="sc-when">${dayTxt ? `<span class="sc-when-day">${ahEsc(dayTxt)}</span>` : ''}${m ? `<span class="sc-when-time">${ahEsc(m[1])}</span><span class="sc-when-ampm">${ahEsc((m[2] || '').toUpperCase())}</span>` : ''}${dur ? `<span class="sc-when-dur">${ahEsc(dur)}</span>` : ''}</div>`;
       };
+      const dateBox = (iso, timeChip, fallbackTxt) => {
+        const d = /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? new Date(iso + 'T12:00:00') : null;
+        if (!d || isNaN(d)) return `<div class="sc-when"><span class="sc-when-day">${ahEsc(fallbackTxt || 'Lesson')}</span></div>`;
+        const yr = d.getFullYear() !== new Date().getFullYear() ? `<span class="sc-when-yr">’${String(d.getFullYear()).slice(2)}</span>` : '';
+        return `<div class="sc-when is-date"><span class="sc-when-day">${d.toLocaleDateString('en-US', { month: 'short' }).toUpperCase()}${yr}</span><span class="sc-when-time">${d.getDate()}</span><span class="sc-when-ampm">${d.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase()}</span>${timeChip ? `<span class="sc-when-dur">${ahEsc(timeChip)}</span>` : ''}</div>`;
+      };
       const mainBox = (x, fallbackTitle) => {
         const t = x ? (x.lessonTitle || x.focus || x.type || 'Session') : fallbackTitle;
         const sub = x && x.type && x.type !== t ? String(x.type).replace(/1-on-1 Private/i, '1-on-1') : '';
@@ -5024,7 +5037,9 @@
         prevBody = rows.length ? `<div class="ah-sc-list">${rows.map(o => {
           const x = o.x, r = o.r;
           const cue = r && (r.focus || r.note) ? (() => { const t = String(r.focus || r.note).replace(/\s+/g, ' ').trim(); return t.length > 140 ? t.slice(0, 137) + '…' : t; })() : '';
-          const when = x ? whenBox(x, lab(x)) : `<div class="sc-when"><span class="sc-when-day">${ahEsc(sessionNoteDmy(r) || r.date || 'Lesson')}</span></div>`;
+          let when;
+          if (x) when = dateBox(x.dateIso, x.time || '');
+          else { let iso = ''; try { iso = parseFlexibleDateToIso(r.date) || ''; } catch (e) {} when = dateBox(iso, '', sessionNoteDmy(r) || r.date); }
           return `<div class="sc-card card-white ah-sc is-past">
             <div class="sc-body">${when}${mainBox(x, r ? (r.sessionTitle || r.focus || 'Lesson') : 'Lesson')}</div>
             ${cue ? `<div class="sc-cue">${uiIcon('note', 'w-4 h-4')}<span>${ahEsc(cue)}</span></div>` : ''}
@@ -17976,10 +17991,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.98.2';
+    const APP_VERSION = 'v3.98.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-02T17:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.98.3", "date": "2026-12-03", "title": "Previous sessions: date first", "items": ["Previous session cards now show the date big (month, day, weekday) with the time underneath", "Fixed long lesson names pushing session cards wider than the screen"] },
       { "version": "v3.98.2", "date": "2026-12-03", "title": "Athlete pages: top bar removed", "items": ["Removed the profile chip and + Book Session button from the top of every athlete page. Profile is still in the menu, and the Book page keeps its own Cart button."] },
       { "version": "v3.98.1", "date": "2026-12-03", "title": "Recaps page cleanup", "items": ["Removed the profile chip and + Book Session button from the top of the Session Recaps page."] },
       { "version": "v3.98.0", "date": "2026-12-03", "title": "Hub session cards match the coach view", "items": ["Upcoming and previous sessions on the athlete Hub now use the same card style as Coach Gina: time block, lesson, location, notes, and actions at the bottom"] },
@@ -18377,7 +18393,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Removed the profile chip and + Book Session bar from all athlete pages';
+    const APP_RELEASE_NOTES = 'Previous sessions lead with the date; fixed card overflow';
 
     function reloadLatestAppVersion() {
       try {
