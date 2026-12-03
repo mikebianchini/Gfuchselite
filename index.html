@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.112.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.112.3' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2095,6 +2095,9 @@
     .hero-od-text span { font-size: 13px; font-weight: 600; color: rgba(226,236,246,0.8); }
     .hero-od-go { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; font-weight: 800; color: #fff; flex-shrink: 0; }
     .hh-left .hero-od { max-width: 460px; }
+    .hero-od-note { background: rgba(213,255,95,0.14); }
+    .hero-od-note .hero-od-ic { background: #D5FF5F; color: #010101; }
+    .hero-od-note .hero-od-text b { color: #fff; }
 
     /* ---- Search sheet ---- */
     .qf-bar { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 16px; border-radius: 16px; background: var(--ad-card, rgba(255,255,255,0.9)); border: 1px solid var(--border-subtle); color: var(--text-muted); }
@@ -9459,6 +9462,43 @@
         <span class="hero-od-go">Review ${uiIcon('chevronRight', 'w-3.5 h-3.5')}</span>
       </button>`;
     }
+    function homeNoteTodos() {
+      const today = getTodayIsoEst();
+      const from = (() => { const d = new Date(today + 'T12:00:00'); d.setDate(d.getDate() - 21); return d.toISOString().slice(0, 10); })();
+      const write = [], publish = [];
+      (state.sessions || []).forEach(s => {
+        if (!s || s.status === 'Canceled' || !s.dateIso || s.dateIso < from || s.dateIso > today) return;
+        if (s.dateIso === today) { let ph = ''; try { ph = smPhase(s); } catch (e) {} if (ph !== 'after') return; }
+        const ids = (typeof sessionAthletesList === 'function' ? sessionAthletesList(s) : []).map(a => a.id);
+        (ids.length ? ids : (s.athleteId ? [s.athleteId] : [])).forEach(aid => {
+          const ath = (state.athletes || []).find(a => a.id === aid); if (!ath) return;
+          const rec = findBestRecapForSession(aid, s.id);
+          const has = rec && Boolean(['warmup', 'focus', 'tee', 'ft', 'machine', 'homework', 'sessionNotes'].some(k => String(rec[k] || '').trim()) || (rec.clips && rec.clips.length));
+          const row = { ses: s, ath, rec };
+          if (!rec || !has) write.push(row); else if (rec.isDraft) publish.push(row);
+        });
+      });
+      const byDate = (a, b) => (b.ses.dateIso || '').localeCompare(a.ses.dateIso || '');
+      return { write: write.sort(byDate), publish: publish.sort(byDate) };
+    }
+    function renderHeroNotesTodo() {
+      let t; try { t = homeNoteTodos(); } catch (e) { return ''; }
+      const row = (kind, n, label) => n ? `<button type="button" onclick="openHomeNotesSheet('${kind}')" class="hero-od hero-od-note"><span class="hero-od-ic">${uiIcon('note', 'w-4 h-4')}</span><span class="hero-od-text"><b>${n} ${label}</b></span><span class="hero-od-go">Open ${uiIcon('chevronRight', 'w-3.5 h-3.5')}</span></button>` : '';
+      return row('write', t.write.length, t.write.length === 1 ? 'session note to write' : 'session notes to write') + row('publish', t.publish.length, t.publish.length === 1 ? 'draft ready to publish' : 'drafts ready to publish');
+    }
+    function renderHeroActions() { return renderHeroOverdue() + renderHeroNotesTodo(); }
+    function openHomeNotesSheet(kind) {
+      const t = homeNoteTodos(); const list = kind === 'publish' ? t.publish : t.write;
+      if (!list.length) { closeModal(); return; }
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const fmt = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      openSheetModal({
+        eyebrow: 'Needs action',
+        title: kind === 'publish' ? `${list.length} draft${list.length === 1 ? '' : 's'} ready to publish` : `${list.length} session note${list.length === 1 ? '' : 's'} to write`,
+        subtitle: 'Last 3 weeks. Tap one to open its note.',
+        bodyHtml: `<div class="pay-month">${list.map(x => `<button type="button" onclick="closeModal(); openSessionRecapModal('${x.ath.id}', '${x.ses.id}')" class="od-home-row"><span class="min-w-0 flex-1 text-left"><b class="block">${esc(x.ath.name)}</b><span class="block text-[13px] text-[var(--text-muted)]">${esc(fmt(x.ses.dateIso))}${x.ses.time ? ' · ' + esc(x.ses.time) : ''}</span></span><span class="text-[13px] font-extrabold">${kind === 'publish' ? 'Publish' : 'Write'} ›</span></button>`).join('')}</div>`
+      });
+    }
     function renderHomeOverdueCard() {
       const { rows, groups, total } = homeOverdueGroups();
       if (!rows.length) return '';
@@ -10359,7 +10399,7 @@
             </div>
           </div>
           <p class="hm-brief">${todaySessions.filter(live).length ? `Here’s today’s schedule.` : `Nothing on the schedule today.`}</p>
-          ${renderHeroOverdue()}
+          ${renderHeroActions()}
         </section>
 `;
     }
@@ -10386,7 +10426,7 @@
             <div class="hh-date">${esc(dateLabel)}</div>
             <h1 class="hh-title">${homeGreeting()}, Gina</h1>
             <p class="hh-brief">${todaySessions.filter(live).length ? `Here’s today’s schedule.` : `Nothing on the schedule today.`}</p>
-            ${renderHeroOverdue()}
+            ${renderHeroActions()}
           </div>
           <div class="hh-right">
             ${next ? `
@@ -19277,10 +19317,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.112.2';
+    const APP_VERSION = 'v3.112.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T03:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T04:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.112.3", "date": "2026-12-04", "title": "Home header shows what needs action", "items": ["The Home header now lists anything that needs you: overdue payments, session notes still to write, and drafts ready to publish. Tap one to jump straight in."] },
       { "version": "v3.112.2", "date": "2026-12-04", "title": "Recap: no summary, homework first", "items": ["Session recaps (in the app and on the private family link) no longer have the Session Summary card. Homework now comes first."] },
       { "version": "v3.112.1", "date": "2026-12-04", "title": "Simpler Home header", "items": ["The Home header is now just the date, a greeting and “Here’s today’s schedule.” The long summary, Next up tile and the Today / Next 7 days / Past 7 days counts are gone, so today’s schedule starts right away."] },
       { "version": "v3.112.0", "date": "2026-12-04", "title": "Session mode layout for typing", "items": ["Session mode is rebuilt around entering text: a one-line quick note, chips in a single scrolling row, a one-line Last time, and note sections that open one at a time with big text boxes that grow as you type.", "While you type, the bottom bar tucks away so the keyboard has room. It returns when you finish."] },
@@ -19736,7 +19777,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Recap: homework first, no summary';
+    const APP_RELEASE_NOTES = 'Home header shows items needing action';
 
     function reloadLatestAppVersion() {
       try {
