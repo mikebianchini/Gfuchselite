@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.103.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.104.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3192,6 +3192,17 @@
     .ah-sc-resched svg { color: var(--text-muted); }
     .ah-sc-cancel { background: transparent; color: var(--text-muted); border: 1px solid transparent; }
     html.dark .ah-sc-resched { background: rgba(255,255,255,.1); color: var(--text-main); border-color: rgba(255,255,255,.12); }
+    .sw-wrap { position: relative; border-radius: 22px; }
+    .sw-front { position: relative; z-index: 1; touch-action: pan-y; will-change: transform; }
+    .sw-actions { position: absolute; top: 0; bottom: 0; right: 0; z-index: 0; display: flex; gap: 6px; align-items: stretch; padding: 0 0 0 8px; opacity: 0; transition: opacity .15s; }
+    .sw-wrap.is-open .sw-actions, .sw-wrap.sw-drag .sw-actions { opacity: 1; }
+    .sw-act { min-width: 76px; border: 0; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 800; cursor: pointer; }
+    .sw-resched { background: #0a0a0a; color: var(--volt); }
+    .sw-cancel { background: #fee2e2; color: #b91c1c; }
+    .sw-read { background: var(--volt); color: #0a0a0a; border-radius: 14px; }
+    html.dark .sw-cancel { background: rgba(239,68,68,.2); color: #fca5a5; }
+    html.dark .sw-resched { background: var(--volt); color: #0a0a0a; }
+    .sw-wrap .ntf-row { margin: 0; }
 </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -4676,6 +4687,52 @@
       return (state.notifications || []).filter(n => n.audience === 'family' && n.athleteId === ath.id && n.channels && n.channels.inapp);
     }
     function ntfUnread(ath) { const seen = Number(ath.notifSeenAt) || 0; return ntfForAthlete(ath).filter(n => !n.read && n.at > seen).length; }
+    // ---- swipe-to-reveal actions (touch) ----
+    function swWrap(front, actionsHtml) {
+      if (!actionsHtml) return front;
+      return `<div class="sw-wrap"><div class="sw-actions">${actionsHtml}</div><div class="sw-front">${front}</div></div>`;
+    }
+    (function initSwipe() {
+      let g = null, suppress = 0;
+      const setX = (w, x, anim) => { const f = w.querySelector(':scope > .sw-front'); f.style.transition = anim ? 'transform .2s ease' : 'none'; f.style.transform = x ? `translateX(${x}px)` : ''; };
+      const closeAll = (except) => document.querySelectorAll('.sw-wrap.is-open').forEach(w => { if (w !== except) { w.classList.remove('is-open'); setX(w, 0, true); } });
+      document.addEventListener('touchstart', (e) => {
+        const f = e.target.closest && e.target.closest('.sw-front');
+        if (!f) { closeAll(null); g = null; return; }
+        const w = f.parentNode; closeAll(w);
+        g = { w, x: e.touches[0].clientX, y: e.touches[0].clientY, W: w.querySelector(':scope > .sw-actions').offsetWidth, base: w.classList.contains('is-open') ? -1 : 0, lock: null, cur: 0 };
+        g.base *= g.W;
+      }, { passive: true });
+      document.addEventListener('touchmove', (e) => {
+        if (!g) return;
+        const dx = e.touches[0].clientX - g.x, dy = e.touches[0].clientY - g.y;
+        if (!g.lock && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) g.lock = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v';
+        if (g.lock !== 'h') return;
+        g.cur = Math.max(-g.W, Math.min(0, g.base + dx));
+        g.w.classList.add('sw-drag'); setX(g.w, g.cur, false);
+      }, { passive: true });
+      document.addEventListener('touchend', () => {
+        if (!g) return;
+        if (g.lock === 'h') {
+          const open = g.cur < -g.W / 2;
+          g.w.classList.remove('sw-drag'); g.w.classList.toggle('is-open', open); setX(g.w, open ? -g.W : 0, true);
+          suppress = Date.now() + 350;
+        }
+        g = null;
+      });
+      document.addEventListener('click', (e) => {
+        if (Date.now() < suppress && e.target.closest('.sw-front')) { e.preventDefault(); e.stopPropagation(); return; }
+        const f = e.target.closest('.sw-front');
+        if (f && f.parentNode.classList.contains('is-open')) { e.preventDefault(); e.stopPropagation(); closeAll(null); }
+      }, true);
+    })();
+    function ntfSwipeRead(id) {
+      ntfRead(id);
+      const b = document.querySelector(`.sw-wrap [onclick*="${id}"]`);
+      const w = b && b.closest('.sw-wrap');
+      if (w) { const row = w.querySelector('.ntf-row'); if (row) row.classList.remove('is-new'); w.replaceWith(...w.querySelector('.sw-front').childNodes); }
+      render(false);
+    }
     function ntfRead(id) {
       const n = (state.notifications || []).find(x => x.id === id);
       if (!n || n.read) return;
@@ -4693,11 +4750,11 @@
     function openCoachNotifSheet() {
       const seen = Number(state.cal.coachNotifSeenAt) || 0;
       const list = ntfForCoach().slice(0, 100);
-      const rows = list.length ? list.map(n => `
+      const rows = list.length ? list.map(n => swWrap(`
         <button type="button" class="ntf-row${!n.read && n.at > seen ? ' is-new' : ''}" onclick="ntfRead('${n.id}'); closeModal(); setTab('${n.type === 'booking' || n.type === 'athlete_cancel' || n.type === 'athlete_reschedule' ? 'schedule' : 'today'}')">
           <span class="ntf-dot"></span>
           <span class="min-w-0"><b>${ahEsc(n.title)}</b><small>${ahEsc(n.body)}</small><em>${ntfAgo(n.at)}</em></span>
-        </button>`).join('') : `<div class="ntf-empty">Nothing yet. Bookings, cancellations and reschedules from families show up here.</div>`;
+        </button>`, (!n.read && n.at > seen) ? `<button type="button" class="sw-act sw-read" onclick="ntfSwipeRead('${n.id}')">${uiIcon('check', 'w-4 h-4')}Read</button>` : '')).join('') : `<div class="ntf-empty">Nothing yet. Bookings, cancellations and reschedules from families show up here.</div>`;
       openSheetModal({ eyebrow: 'Coach', title: 'Notifications', bodyHtml: `<div class="ntf-list">${rows}</div>${ntfCoachUnread() ? `<button type="button" class="ntf-set" onclick="ntfMarkAll('coach')"><span>Mark all as read</span></button>` : ''}` });
     }
     function ntfBellHtml(ath) {
@@ -4725,11 +4782,11 @@
       const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
       const seen = Number(ath.notifSeenAt) || 0;
       const list = ntfForAthlete(ath).slice(0, 100);
-      const rows = list.length ? list.map(n => `
+      const rows = list.length ? list.map(n => swWrap(`
         <button type="button" class="ntf-row${!n.read && n.at > seen ? ' is-new' : ''}" onclick="ntfRead('${n.id}'); ntfGo('${n.tab || 'home'}')">
           <span class="ntf-dot"></span>
           <span class="min-w-0"><b>${ahEsc(n.title)}</b><small>${ahEsc(n.body)}</small><em>${ntfAgo(n.at)}</em></span>
-        </button>`).join('') : `<div class="ntf-empty">Nothing yet. Recaps and schedule changes from Coach Gina show up here.</div>`;
+        </button>`, (!n.read && n.at > seen) ? `<button type="button" class="sw-act sw-read" onclick="ntfSwipeRead('${n.id}')">${uiIcon('check', 'w-4 h-4')}Read</button>` : '')).join('') : `<div class="ntf-empty">Nothing yet. Recaps and schedule changes from Coach Gina show up here.</div>`;
       openSheetModal({
         eyebrow: ahEsc(String(ath.name || '').split(' ')[0]), title: 'Notifications',
         bodyHtml: `
@@ -5097,7 +5154,7 @@
         return `<div class="sc-main"><div class="sc-who">${ahEsc(t)}</div>${sub ? `<div class="sc-line">${ahEsc(sub)}</div>` : ''}${soft ? `<div class="sc-line sc-line-soft">${soft}</div>` : ''}</div>`;
       };
       let upBody, prevBody;
-      upBody = upcoming.length ? `<div class="ah-sc-list">${upcoming.slice(0, LIM).map(x => `
+      upBody = upcoming.length ? `<div class="ah-sc-list">${upcoming.slice(0, LIM).map(x => swWrap(`
           <div class="sc-card card-white ah-sc${x.dateIso === today ? ' is-today' : ''}">
             <div class="sc-body">${whenBox(x, lab(x))}${mainBox(x)}</div>
             ${x.preNote ? `<div class="sc-cue">${uiIcon('message', 'w-4 h-4')}<span><b>Coach Gina:</b> ${ahEsc(x.preNote)}</span></div>` : ''}
@@ -5108,7 +5165,7 @@
                 ${sessionJoinUrl(x) ? `<a href="${ahEsc(sessionJoinUrl(x))}" target="_blank" rel="noopener" class="sc-notes">${uiIcon('eye', 'w-4 h-4')} Join video call</a>` : ''}
               </span>
             </div>
-          </div>`).join('')}</div>`
+          </div>`, `${sessionAthletesList(x).length === 1 ? `<button type="button" class="sw-act sw-resched" onclick="openRescheduleSheet('${x.id}')">${uiIcon('clock', 'w-5 h-5')}Reschedule</button>` : ''}<button type="button" class="sw-act sw-cancel" onclick="cancelSessionParent('${x.id}')">${uiIcon('x', 'w-5 h-5')}Cancel</button>`)).join('')}</div>`
         : `<div class="ah-empty-up"><span class="ah-empty-ic">${uiIcon('calendar', 'w-6 h-6')}</span><div class="ah-empty-t">No sessions booked</div><div class="ah-empty-s">Pick a time that works and it will show up here.</div><button type="button" onclick="setTab('book')" class="ah-up-btn is-primary ah-empty-cta">${uiIcon('plus', 'w-4 h-4')} Book a session</button></div>`;
       {
         const rows = prevRows.sort((a, b) => b.key.localeCompare(a.key)).slice(0, LIM);
@@ -18213,10 +18270,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.103.2';
+    const APP_VERSION = 'v3.104.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-03T12:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.104.0", "date": "2026-12-03", "title": "Swipe actions", "items": ["Swipe an upcoming session left to Reschedule or Cancel. Swipe an unread notification left to mark it read."] },
       { "version": "v3.103.2", "date": "2026-12-03", "title": "View all notifications", "items": ["Gina: Settings → Notifications has a View all my notifications button. Athletes: Profile → Notifications has View all notifications. The list now shows the latest 100."] },
       { "version": "v3.103.1", "date": "2026-12-03", "title": "Notifications stay until read", "items": ["Opening the notifications list no longer clears everything. Each one is marked read when tapped, and there is a Mark all as read button."] },
       { "version": "v3.103.0", "date": "2026-12-03", "title": "Notifications for Gina", "items": ["Bookings, cancellations and reschedules now show in the app too. A Notifications item with a count appears in the bottom menu while something is new.", "Anything sent as a push is also saved in the app."] },
@@ -18632,7 +18690,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Notifications can always be opened from Settings or Profile';
+    const APP_RELEASE_NOTES = 'Swipe left on sessions and notifications for quick actions';
 
     function reloadLatestAppVersion() {
       try {
