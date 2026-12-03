@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.113.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.113.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3527,6 +3527,16 @@
     .np-row.open .np-full { display: flex; }
     .np-s b { display: block; font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 2px; }
     .np-s p { font-size: 15px; line-height: 1.4; color: var(--text-main); }
+    .np-sortrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .np-seg { display: inline-flex; align-items: center; gap: 4px; padding: 4px; border-radius: 9999px; background: var(--bg-elevated, rgba(1,1,1,.06)); }
+    .np-seg span { font-size: 12.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); padding: 0 8px 0 10px; }
+    .np-seg button { height: 36px; padding: 0 14px; border-radius: 9999px; font-size: 14.5px; font-weight: 800; color: var(--text-main); cursor: pointer; }
+    .np-seg button.on { background: #010101; color: #D5FF5F; }
+    html.dark .np-seg button.on { background: #D5FF5F; color: #010101; }
+    .np-def { height: 40px; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; border-radius: 9999px; font-size: 14px; font-weight: 800; color: #4E6075; background: var(--card-white-bg, #fff); border: 1px dashed var(--border-subtle); cursor: pointer; }
+    html.dark .np-def { color: #9AC0D6; }
+    .np-def.on { border-style: solid; color: #4d7a0a; background: rgba(158,209,30,.18); border-color: rgba(158,209,30,.5); }
+    html.dark .np-def.on { color: #D5FF5F; }
     .np-empty { padding: 36px 16px; text-align: center; display: flex; flex-direction: column; gap: 4px; border-radius: 20px; background: var(--card-white-bg, #fff); border: 1px dashed var(--border-subtle); }
     .np-empty b { font-size: 17px; font-weight: 800; } .np-empty span { font-size: 14px; color: var(--text-muted); }
     @media (min-width: 900px) { .np { max-width: 820px; } }
@@ -14206,7 +14216,12 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
 
 
     // ===== Session Notes page: every lesson note in one place =====
-    let _npQ = '', _npF = 'all', _npAth = '', _npOpen = {}, _npMap = {};
+    let _npQ = '', _npF = 'all', _npAth = '', _npSort = 'new', _npOpen = {}, _npMap = {}, _npInit = false;
+    function npApplyDefault() { const v = state.cal.notesView; if (v && typeof v === 'object') { _npF = v.f || 'all'; _npSort = v.sort === 'old' ? 'old' : 'new'; _npAth = (v.ath && (state.athletes || []).some(a => a.id === v.ath)) ? v.ath : ''; } else { _npF = 'all'; _npSort = 'new'; _npAth = ''; } }
+    function npIsDefault() { const v = state.cal.notesView; return !!v && (v.f || 'all') === _npF && (v.sort === 'old' ? 'old' : 'new') === _npSort && (v.ath || '') === _npAth; }
+    function npSaveDefault() { state.cal.notesView = { f: _npF, sort: _npSort, ath: _npAth }; render(false); try { saveLocalState(); pushStateToSupabase(); } catch (e) {} showToast('Saved as your default view.'); }
+    function npClearDefault() { state.cal.notesView = null; npApplyDefault(); render(false); try { saveLocalState(); pushStateToSupabase(); } catch (e) {} showToast('Default view cleared.'); }
+    function npSortSet(v) { _npSort = v; render(false); }
     const NP_FIELDS = ['focus', 'warmup', 'tee', 'ft', 'machine', 'sessionNotes', 'homework'];
     function npHasContent(r) { return !!r && (NP_FIELDS.some(k => String(r[k] || '').trim()) || (Array.isArray(r.clips) && r.clips.length)); }
     function npRows() {
@@ -14286,7 +14301,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const head = (label, c) => `<div class="np-month"><span>${label}</span><em>${c}</em></div>`;
       const groups = {};
       rows.forEach(x => { const m = x.iso.slice(0, 7); (groups[m] = groups[m] || []).push(x); });
-      Object.keys(groups).sort().reverse().forEach(m => {
+      const asc = _npSort === 'old';
+      (asc ? Object.keys(groups).sort() : Object.keys(groups).sort().reverse()).forEach(m => {
+        if (asc) groups[m].reverse();
         const label = new Date(m + '-15T12:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
         out += head(label, groups[m].length + (groups[m].length === 1 ? ' lesson' : ' lessons')) + groups[m].map(npRowHtml).join('');
       });
@@ -14294,8 +14311,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     }
     function npRefresh() { const el = document.getElementById('np-list'); if (el) el.innerHTML = npListHtml(); }
     function npSearch(v) { _npQ = v; npRefresh(); }
-    function npFilter(f) { _npF = f; document.querySelectorAll('.np-chip').forEach(b => b.classList.toggle('on', b.dataset.f === f)); npRefresh(); }
-    function npAthSel(v) { _npAth = v; npRefresh(); }
+    function npFilter(f) { _npF = f; render(false); }
+    function npAthSel(v) { _npAth = v; render(false); }
     function npPeek(k) { _npOpen[k] = !_npOpen[k]; const e = document.getElementById('np-' + k); if (e) e.classList.toggle('open', !!_npOpen[k]); }
     function npGo(k) {
       const x = _npMap[k]; if (!x) return;
@@ -14304,16 +14321,21 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     }
     function npBack() { state._noteFrom = null; state.rosterView = 'list'; state.selectedRecapId = null; state.coachTab = 'notes'; render(false); scrollAppToTop(); }
     function renderCoachNotes() {
+      if (!_npInit) { _npInit = true; npApplyDefault(); }
       const all = npRows();
       const cnt = { todo: all.filter(x => x.kind !== 'published').length, draft: all.filter(x => x.kind === 'draft').length, published: all.filter(x => x.kind === 'published').length, clips: all.filter(x => x.rec && x.rec.clips && x.rec.clips.length).length };
       const chips = [['all', 'All', all.length], ['todo', 'To do', cnt.todo], ['draft', 'Drafts', cnt.draft], ['published', 'Published', cnt.published], ['clips', 'With clips', cnt.clips]];
       const aths = (state.athletes || []).filter(a => all.some(x => x.ath.id === a.id)).sort((a, b) => a.name.localeCompare(b.name));
       return `<div class="np">
         <div class="np-tools">
-          <label class="np-search">${uiIcon('search', 'w-4 h-4')}<input type="search" value="${ahEsc(_npQ)}" placeholder="Search notes" oninput="npSearch(this.value)" autocomplete="off" /></label>
+          <label class="np-search"><svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg><input type="search" value="${ahEsc(_npQ)}" placeholder="Search notes" oninput="npSearch(this.value)" autocomplete="off" /></label>
           <select class="np-ath" onchange="npAthSel(this.value)" aria-label="Filter by athlete"><option value="">All athletes</option>${aths.map(a => `<option value="${a.id}" ${a.id === _npAth ? 'selected' : ''}>${ahEsc(a.name)}</option>`).join('')}</select>
         </div>
         <div class="np-chips">${chips.map(([f, l, n]) => `<button type="button" class="np-chip ${_npF === f ? 'on' : ''}" data-f="${f}" onclick="npFilter('${f}')">${l}<i>${n}</i></button>`).join('')}</div>
+        <div class="np-sortrow">
+          <div class="np-seg" role="group" aria-label="Sort by session date"><span>Session date</span><button type="button" class="${_npSort === 'new' ? 'on' : ''}" onclick="npSortSet('new')">Newest</button><button type="button" class="${_npSort === 'old' ? 'on' : ''}" onclick="npSortSet('old')">Oldest</button></div>
+          ${npIsDefault() ? `<button type="button" class="np-def on" onclick="npClearDefault()" title="Tap to clear your default view">${uiIcon('check', 'w-4 h-4')} Default view</button>` : `<button type="button" class="np-def" onclick="npSaveDefault()">${uiIcon('check', 'w-4 h-4')} Save as default</button>`}
+        </div>
         <div id="np-list">${npListHtml()}</div>
       </div>`;
     }
@@ -19517,10 +19539,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.113.0';
+    const APP_VERSION = 'v3.113.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T05:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T05:40:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.113.1", "date": "2026-12-04", "title": "Sort and default view for Session Notes", "items": ["Session Notes can be sorted by session date, newest or oldest first.", "Save as default remembers your sort, filter and athlete picker, and it syncs across your devices. Tap Default view to clear it."] },
       { "version": "v3.113.0", "date": "2026-12-04", "title": "Session Notes page", "items": ["New Session Notes page in the menu: every lesson note in one timeline by month, with search across notes, drills and homework, filters (To do, Drafts, Published, With clips) and an athlete picker. Tap ▾ to read a whole note in place, tap a card to open it, and Back returns to the list.", "Lessons that still need a note show up in the list too, so nothing slips.", "Home: the header now says what needs your attention, and you can dismiss the session notes to write / drafts to publish rows. They come back when something new needs action.", "Payments: unpaid leftover payments from deleted sessions (old bookings that were not linked to their session) are cleaned up, and new bookings now link their payment to the session."] },
       { "version": "v3.112.3", "date": "2026-12-04", "title": "Home header shows what needs action", "items": ["The Home header now lists anything that needs you: overdue payments, session notes still to write, and drafts ready to publish. Tap one to jump straight in."] },
       { "version": "v3.112.2", "date": "2026-12-04", "title": "Recap: no summary, homework first", "items": ["Session recaps (in the app and on the private family link) no longer have the Session Summary card. Homework now comes first."] },
@@ -19978,7 +20001,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'New Session Notes page';
+    const APP_RELEASE_NOTES = 'Session Notes sorting and default view';
 
     function reloadLatestAppVersion() {
       try {
@@ -20559,6 +20582,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           reminderTemplate: state.cal.reminderTemplate || '',
           recapShareTemplate: state.cal.recapShareTemplate || '',
           sessionMode: state.cal.sessionMode || null,
+          notesView: state.cal.notesView || null,
           notifDefaults: state.cal.notifDefaults || null,
           coachNotifSeenAt: Number(state.cal.coachNotifSeenAt) || 0,
           groupNames: Array.isArray(state.cal.groupNames) ? state.cal.groupNames : [],
@@ -20756,6 +20780,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         if (Number(cloudData.cal.coachNotifSeenAt) > (Number(state.cal.coachNotifSeenAt) || 0)) state.cal.coachNotifSeenAt = Number(cloudData.cal.coachNotifSeenAt);
         if (cloudData.cal.notifDefaults && typeof cloudData.cal.notifDefaults === 'object' && (preferCloud || !state.cal.notifDefaults)) state.cal.notifDefaults = cloudData.cal.notifDefaults;
         if (cloudData.cal.sessionMode && typeof cloudData.cal.sessionMode === 'object' && (preferCloud || !state.cal.sessionMode)) state.cal.sessionMode = cloudData.cal.sessionMode;
+        if (cloudData.cal.notesView && typeof cloudData.cal.notesView === 'object' && (preferCloud || !state.cal.notesView)) state.cal.notesView = cloudData.cal.notesView;
         if (typeof cloudData.cal.recapShareTemplate === 'string' && (preferCloud || !state.cal.recapShareTemplate)) state.cal.recapShareTemplate = cloudData.cal.recapShareTemplate;
         if (typeof cloudData.cal.reminderTemplate === 'string' && (preferCloud || !state.cal.reminderTemplate)) state.cal.reminderTemplate = cloudData.cal.reminderTemplate;
         if (Array.isArray(cloudData.cal.rosterFilters) && (preferCloud || !Array.isArray(state.cal.rosterFilters) || !state.cal.rosterFilters.length)) {
