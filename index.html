@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.104.6' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.105.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3203,6 +3203,21 @@
     html.dark .sw-cancel { background: rgba(239,68,68,.2); color: #fca5a5; }
     html.dark .sw-resched { background: var(--volt); color: #0a0a0a; }
     .sw-wrap .ntf-row { margin: 0; }
+    .mp-page { max-width: 640px; margin: 0 auto; display: grid; gap: 14px; }
+    .mp-head h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+    .mp-head p { color: var(--text-muted); font-size: 14px; }
+    .mp-feed { display: grid; gap: 12px; }
+    .mp-row { display: flex; flex-direction: column; gap: 4px; max-width: 86%; }
+    .mp-row.is-me { align-self: flex-end; align-items: flex-end; margin-left: auto; }
+    .mp-bub { padding: 11px 14px; border-radius: 18px; font-size: 15px; line-height: 1.45; background: var(--ad-card); border: 1px solid var(--ad-line); color: var(--text-main); }
+    .mp-row.is-me .mp-bub { background: var(--volt); border-color: var(--volt); color: #0a0a0a; font-weight: 600; }
+    .mp-meta { display: flex; gap: 10px; font-size: 12px; color: var(--text-muted); padding: 0 4px; }
+    .mp-del { background: none; border: 0; padding: 0; font-size: 12px; color: var(--text-muted); text-decoration: underline; cursor: pointer; }
+    .mp-empty { display: flex; gap: 12px; align-items: center; padding: 18px; border-radius: 18px; border: 1px dashed var(--ad-line); color: var(--text-muted); }
+    .mp-empty b { display: block; color: var(--text-main); }
+    .mp-empty span { font-size: 13px; }
+    .mp-compose { display: grid; gap: 8px; position: sticky; bottom: calc(86px + env(safe-area-inset-bottom)); }
+    @media (min-width: 1024px) { .mp-compose { bottom: 12px; } }
 </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -4338,7 +4353,7 @@
             { id: 'book', label: 'Book', fullLabel: 'Book Session', hl: 'circle-plus' },
             { id: 'video', label: 'Recaps', fullLabel: 'Session Recaps', hl: 'notepad-text' },
             { id: 'packages', label: 'Billing', fullLabel: 'Billing & Receipts', hl: 'wallet' },
-            { id: 'msgs', label: 'Messages', fullLabel: 'Messages', hl: 'message-circle', badge: ath ? (ahUnreadMsgs(ath).length || 0) : 0, msg: true, has: !!(ath && ahThreads(ath).some(th => (th.messages || []).length)) }
+            { id: 'messages', label: 'Messages', fullLabel: 'Messages', hl: 'message-circle', badge: ath ? (ahUnreadMsgs(ath).length || 0) : 0, msg: true, has: !!(ath && ahThreads(ath).some(th => (th.messages || []).length)) }
           ];
       // notifications show up in the nav only while something is new
       const notifN = isCoach ? ntfCoachUnread() : (ath ? ntfUnread(ath) : 0);
@@ -4528,19 +4543,52 @@
       ahThreads(ath).forEach(t => (t.messages || []).forEach(m => { if (m.from === 'coach' && Number(m.at) > seen) out.push(m); }));
       return out.sort((x, y) => y.at - x.at);
     }
-    function ahOpenMessages(athId) {
+    function ahOpenMessages(athId) { ahGoMessages(athId); }
+    function ahGoMessages(athId) {
       const ath = state.athletes.find(x => x.id === athId); if (!ath) return;
-      const msgs = [];
-      ahThreads(ath).forEach(t => (t.messages || []).forEach(m => msgs.push(m)));
-      msgs.sort((x, y) => (Number(y.at) || 0) - (Number(x.at) || 0));
-      const seen = Number(ath.msgSeenAt) || 0;
-      openSheetModal({
-        eyebrow: 'Messages',
-        title: 'From Coach Gina',
-        bodyHtml: `<div class="space-y-2">${msgs.slice(0, 20).map(m => `<div class="ah-msg ${m.from === 'coach' ? '' : 'is-me'}${m.from === 'coach' && Number(m.at) > seen ? ' is-new' : ''}"><div class="ah-msg-who">${m.from === 'coach' ? 'Coach Gina' : 'You'}</div>${ahEsc(m.text).replace(/\n/g, '<br>')}</div>`).join('') || '<p class="text-sm text-[var(--text-muted)]">No messages yet.</p>'}</div>
-          <textarea id="ah-reply" rows="2" class="ah-reply" placeholder="Write a reply to Coach Gina"></textarea>`,
-        footerHtml: `<div class="flex gap-2"><button type="button" onclick="ahMarkRead('${ath.id}')" class="px-4 py-3 rounded-2xl surface-soft font-extrabold text-[14px] cursor-pointer">Mark as read</button><button type="button" onclick="ahSendReply('${ath.id}')" class="ap-save flex-1">Send reply</button></div>`
-      });
+      closeModal && closeModal();
+      ath.msgSeenAt = Date.now(); ath._modifiedAt = Date.now();
+      saveLocalState();
+      if (state.parentTab !== 'messages') pushNavHistory();
+      state.parentRecapId = null; state.parentTab = 'messages';
+      closeMobileDrawer(); render(false);
+      window.scrollTo({ top: 0 });
+    }
+    function msgKey(m) { return `${m.at}|${m.from}|${m.text}`; }
+    function msgDelete(threadId, i) {
+      const th = state.threads.find(x => x.id === threadId);
+      if (!th || !th.messages[i]) return;
+      if (!window.confirm('Delete this message? This removes it for everyone.')) return;
+      const m = th.messages[i];
+      th.deletedKeys = Array.from(new Set([...(th.deletedKeys || []), msgKey(m)]));
+      th.messages.splice(i, 1);
+      th._modifiedAt = Date.now();
+      render();
+      showToast('Message deleted.');
+    }
+    function renderParentMessages() {
+      const ath = getActiveAthlete();
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const items = [];
+      ahThreads(ath).forEach(th => (th.messages || []).forEach((m, i) => items.push({ th, m, i })));
+      items.sort((a, b) => (Number(a.m.at) || 0) - (Number(b.m.at) || 0));
+      const bubbles = items.length ? items.map(({ th, m, i }) => {
+        const coach = m.from === 'coach';
+        return `<div class="mp-row ${coach ? 'is-coach' : 'is-me'}">
+          <div class="mp-bub">${esc(m.text).replace(/\n/g, '<br>')}</div>
+          <div class="mp-meta"><span>${coach ? 'Coach Gina' : 'You'} · ${esc(msgStamp(m))}</span><button type="button" class="mp-del" onclick="msgDelete('${th.id}', ${i})" aria-label="Delete message">Delete</button></div>
+        </div>`;
+      }).join('') : `<div class="mp-empty">${uiIcon('message', 'w-6 h-6')}<div><b>No messages yet</b><span>Message Coach Gina below. Everything stays here until you delete it.</span></div></div>`;
+      return `
+        ${state.role === 'parent' && !window._familyMode ? ahViewAsBanner(ath) : ''}
+        <div class="mp-page">
+          <div class="mp-head"><h1>Messages</h1><p>Your conversation with Coach Gina</p></div>
+          <div class="mp-feed" id="mp-feed">${bubbles}</div>
+          <div class="mp-compose">
+            <textarea id="ah-reply" rows="2" class="ah-reply" placeholder="Write a message to Coach Gina"></textarea>
+            <button type="button" class="ap-save" onclick="ahSendReply('${ath.id}')">${uiIcon('send', 'w-4 h-4')} Send</button>
+          </div>
+        </div>`;
     }
     function ahMarkRead(athId) {
       const ath = state.athletes.find(x => x.id === athId); if (!ath) return;
@@ -4560,6 +4608,7 @@
       ath.msgSeenAt = Date.now(); ath._modifiedAt = Date.now();
       saveLocalState(); if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
       closeModal(); render(false); showToast('Sent to Coach Gina');
+      setTimeout(() => { const f = document.getElementById('mp-feed'); if (f) f.lastElementChild && f.lastElementChild.scrollIntoView({ block: 'end' }); }, 30);
     }
     // the coach is previewing someone's home page: real actions ask first
     function ahPreviewOk(ath, what) {
@@ -17395,10 +17444,10 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
 
                 <!-- Messages Feed -->
                 <div class="p-4 sm:p-5 space-y-3 max-h-[50dvh] overflow-y-auto flex-1">
-                  ${thread.messages.map(m => `
+                  ${thread.messages.map((m, mi) => `
                     <div class="flex flex-col ${m.from === 'coach' ? 'items-end' : 'items-start'}">
                       ${(() => { const bub = `<div class="max-w-[85%] sm:max-w-md px-4 py-3 rounded-2xl text-sm whitespace-pre-line leading-relaxed ${m.from === 'coach' ? 'bg-[#D5FF5F] text-[#010101] font-semibold rounded-br-sm' : 'surface-soft rounded-bl-sm'}">${esc(m.text)}</div>`; return m.from === 'coach' && coachHasPic() ? `<div class="flex items-end justify-end gap-2 w-full">${bub}<span class="msg-av" aria-hidden="true">${coachAvInner('GF')}</span></div>` : bub; })()}
-                      ${(m.at || m.time) ? `<span class="text-xs text-[var(--text-muted)] mt-1 px-1">${m.from === 'coach' ? 'Coach Gina • ' : ''}${esc(msgStamp(m))}</span>` : ''}
+                      ${(m.at || m.time) ? `<span class="text-xs text-[var(--text-muted)] mt-1 px-1">${m.from === 'coach' ? 'Coach Gina • ' : ''}${esc(msgStamp(m))} · <button type="button" class="underline cursor-pointer" onclick="msgDelete('${thread.id}', ${mi})">Delete</button></span>` : ''}
                     </div>
                   `).join('')}
                 </div>
@@ -18285,10 +18334,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.104.6';
+    const APP_VERSION = 'v3.105.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-03T12:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.105.0", "date": "2026-12-03", "title": "Messages page for athletes", "items": ["Athletes now have a Messages page with the whole conversation with Coach Gina. Every message stays until it is deleted.", "Messages can be deleted by Gina or the athlete. Deleted messages stay deleted when the app syncs."] },
       { "version": "v3.104.6", "date": "2026-12-03", "title": "Messages stay in the menu", "items": ["Fixed: the Messages button vanished from the bottom bar once everything was read. It now stays whenever there are messages, with a count only for unread ones."] },
       { "version": "v3.104.5", "date": "2026-12-03", "title": "Way back to the coach view", "items": ["If a device is stuck on a family link, open the site with ?coach=1 on the end to return to the coach view."] },
       { "version": "v3.104.4", "date": "2026-12-03", "title": "Messages no longer disappear", "items": ["Fixed: a message could vanish after sending when the app synced. Messages from both sides are now combined instead of one copy replacing the other."] },
@@ -18711,7 +18761,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Messages button stays after reading';
+    const APP_RELEASE_NOTES = 'Athlete Messages page; messages stay until deleted';
 
     function reloadLatestAppVersion() {
       try {
@@ -19239,12 +19289,13 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         const l = lm.get(th.id), c = cm.get(th.id);
         if (!l || !c) return th;
         const seen = new Set(), msgs = [];
+        const del = new Set([...(c.deletedKeys || []), ...(l.deletedKeys || [])]);
         [...(c.messages || []), ...(l.messages || [])].forEach(m => {
           const k = `${m.at}|${m.from}|${m.text}`;
-          if (!seen.has(k)) { seen.add(k); msgs.push(m); }
+          if (!seen.has(k) && !del.has(k)) { seen.add(k); msgs.push(m); }
         });
         msgs.sort((a, b) => (Number(a.at) || 0) - (Number(b.at) || 0));
-        return Object.assign({}, th, { messages: msgs });
+        return Object.assign({}, th, { messages: msgs, deletedKeys: Array.from(del) });
       });
     }
 
@@ -21265,6 +21316,7 @@ create policy "Allow media delete" on storage.objects
         else if (state.parentTab === 'book') root.innerHTML = renderParentBook();
         else if (state.parentTab === 'packages') root.innerHTML = renderParentPackages();
         else if (state.parentTab === 'video') root.innerHTML = renderParentVideo();
+        else if (state.parentTab === 'messages') root.innerHTML = renderParentMessages();
         else if (state.parentTab === 'safety') root.innerHTML = renderParentSafety();
         else if (state.parentTab === 'profile') root.innerHTML = renderAthleteProfile();
       }
