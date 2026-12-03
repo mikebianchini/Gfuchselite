@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.113.31' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.114.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -19776,10 +19776,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.113.31';
+    const APP_VERSION = 'v3.114.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T21:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T22:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.114.0", "date": "2026-12-04", "title": "Cloudflare data backend (not switched on yet)", "items": ["Added a Cloudflare backend for synced data, live updates and the calendar feed. It stays off until it is switched on, so nothing changes for now."] },
       { "version": "v3.113.31", "date": "2026-12-04", "title": "Clear message when cloud sync is paused", "items": ["If Supabase is over its plan limits, the app now says so instead of silently showing no data."] },
       { "version": "v3.113.30", "date": "2026-12-04", "title": "Recap preview uses the new link", "items": ["The example link in the recap message preview now shows recap.gfuchselite.com."] },
       { "version": "v3.113.29", "date": "2026-12-03", "title": "Private links on your own domain", "items": ["New private recap links use recap.gfuchselite.com. Links already sent still work."] },
@@ -20268,7 +20269,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Clear message when cloud sync is paused';
+    const APP_RELEASE_NOTES = 'Cloudflare data backend (off until switched on)';
 
     function reloadLatestAppVersion() {
       try {
@@ -20755,6 +20756,86 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       return out;
     }
 
+
+    // =========================================================================
+    // CLOUDFLARE BACKEND (replaces Supabase). Off by default: STATE_BACKEND = 'supabase'.
+    // To test on one device: localStorage.setItem('gfe.backend','cf') then reload ('supabase' to undo).
+    // makeCfClient() mimics the small slice of the Supabase client the app uses, so sync code is unchanged.
+    // =========================================================================
+    const STATE_BACKEND = 'supabase';
+    const STATE_WORKER_URL = 'https://data.gfuchselite.com';
+    function useCfBackend() {
+      try { const o = localStorage.getItem('gfe.backend'); if (o === 'cf' || o === 'supabase') return o === 'cf'; } catch (_) {}
+      return STATE_BACKEND === 'cf';
+    }
+    function makeCfClient() {
+      const base = STATE_WORKER_URL.replace(/\/$/, '');
+      const fail = (m) => ({ data: null, error: { message: m } });
+      const rowApi = {
+        select: () => ({ eq: (_col, id) => ({ maybeSingle: async () => {
+          try {
+            const res = await fetch(`${base}/row/${encodeURIComponent(id)}`, { cache: 'no-store' });
+            if (res.status === 404) return { data: null, error: null };
+            if (!res.ok) return fail(`Cloud read failed (${res.status})`);
+            return { data: { data: await res.json(), updated_at: res.headers.get('x-updated-at') }, error: null };
+          } catch (e) { return fail(e && e.message || 'network'); }
+        } }) }),
+        upsert: async (row) => {
+          try {
+            const res = await fetch(`${base}/row/${encodeURIComponent(row.id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(row.data) });
+            return res.ok ? { error: null } : { error: { message: `Cloud write failed (${res.status})` } };
+          } catch (e) { return { error: { message: e && e.message || 'network' } }; }
+        }
+      };
+      const unavailable = { select: () => ({ eq: () => ({ maybeSingle: async () => fail('not available on Cloudflare yet') }) }) };
+      const client = {
+        from: (table) => table === 'gfuchs_state' ? rowApi : unavailable,
+        rpc: async () => ({ data: 0, error: null }),
+        // Sign-in is not moved yet (it locks nothing today); the Account card shows "signed out".
+        auth: {
+          getSession: async () => ({ data: { session: null } }),
+          onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+          signInWithOtp: async () => ({ error: { message: 'Sign-in is moving to Cloudflare and is not available yet.' } }),
+          verifyOtp: async () => ({ data: null, error: { message: 'Sign-in is moving to Cloudflare and is not available yet.' } }),
+          signOut: async () => ({ error: null })
+        },
+        // Live updates: poll the document's version every 12 s while the app is visible.
+        channel: () => {
+          const ch = { _cb: null, _t: null, _last: null };
+          ch.on = (_type, _cfg, cb) => { ch._cb = cb; return ch; };
+          ch.subscribe = () => {
+            const tick = async () => {
+              if (document.visibilityState !== 'visible' || !ch._cb) return;
+              try {
+                const head = await fetch(`${base}/row/${CLOUD_ROW_ID}`, { method: 'HEAD', cache: 'no-store' });
+                const v = head.headers.get('x-updated-at');
+                if (head.ok && v && ch._last !== null && v !== ch._last) {
+                  const res = await fetch(`${base}/row/${CLOUD_ROW_ID}`, { cache: 'no-store' });
+                  if (res.ok) ch._cb({ new: { data: await res.json() } });
+                }
+                if (head.ok) ch._last = v || ch._last;
+              } catch (_) {}
+            };
+            fetch(`${base}/row/${CLOUD_ROW_ID}`, { method: 'HEAD', cache: 'no-store' }).then(r => { ch._last = r.headers.get('x-updated-at') || ''; }).catch(() => { ch._last = ''; });
+            ch._t = setInterval(tick, 12000);
+            return ch;
+          };
+          return ch;
+        },
+        // Files: only the calendar feed is written through here; it goes to the media Worker (R2).
+        storage: { from: () => ({
+          upload: async (path, blob, opts = {}) => {
+            try {
+              const res = await fetch(`${MEDIA_WORKER_URL}/${path}`, { method: 'PUT', headers: { 'Content-Type': opts.contentType || blob.type || 'application/octet-stream' }, body: blob });
+              return res.ok ? { error: null } : { error: { message: `Upload failed (${res.status})` } };
+            } catch (e) { return { error: { message: e && e.message || 'network' } }; }
+          },
+          list: async () => ({ data: [], error: null })
+        }) }
+      };
+      return client;
+    }
+
     function getSupabaseCreds() {
       const url = (SUPABASE_BAKED_URL || localStorage.getItem('gfuchs_sb_url') || '').trim();
       const key = (SUPABASE_BAKED_KEY || localStorage.getItem('gfuchs_sb_key') || '').trim();
@@ -21197,12 +21278,13 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
 
     async function initSupabaseSync() {
       const { url, key } = getSupabaseCreds();
-      if (!url || !key || !window.supabase?.createClient) {
+      const cf = useCfBackend();
+      if (!cf && (!url || !key || !window.supabase?.createClient)) {
         updateSyncIndicators(false, 'Cloud Sync');
         return;
       }
       try {
-        _sbClient = window.supabase.createClient(url, key);
+        _sbClient = cf ? makeCfClient() : window.supabase.createClient(url, key);
         setTimeout(() => { try { acctLoad(); } catch (e) {} }, 0);
         window._sb = _sbClient;
 
@@ -21689,7 +21771,7 @@ create policy "Allow media delete" on storage.objects
     function getLiveCalendarFeedUrl(asWebcal = false) {
       const custom = (state.cal?.calendarSync?.feedUrl || '').trim();
       const { url } = getSupabaseCreds();
-      const base = custom || (url ? `${url.replace(/\/$/, '')}/storage/v1/object/public/gfuchs-media/calendar/schedule.ics` : '');
+      const base = custom || (useCfBackend() ? `${MEDIA_WORKER_URL}/calendar/schedule.ics` : (url ? `${url.replace(/\/$/, '')}/storage/v1/object/public/gfuchs-media/calendar/schedule.ics` : ''));
       if (!base) return '';
       if (asWebcal) return base.replace(/^https?:\/\//i, 'webcal://');
       return base;

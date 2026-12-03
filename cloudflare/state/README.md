@@ -1,0 +1,32 @@
+# GF Elite state Worker (replaces Supabase `gfuchs_state`)
+
+The app's synced data (one JSON document per id: `main_v2`, `backup_athletes`) lives in a private R2
+bucket behind this Worker, with rolling snapshots (one per 30 min, newest 96 kept) so a bad write can be rolled back.
+Live updates are a 12-second poll while the app is visible. Videos/photos and the calendar feed stay on the media Worker.
+
+## One-time setup (your computer, from this folder)
+```
+npm install
+export CLOUDFLARE_ACCOUNT_ID=3fa75c40b9e6c110c4d8591aa2cf7ebe
+npx wrangler r2 bucket create gf-elite-state
+npx wrangler secret put ADMIN_KEY          # any long random string (used by the import script and snapshot reads)
+npx wrangler deploy                        # also creates data.gfuchselite.com (DNS is on Cloudflare)
+curl https://data.gfuchselite.com/health   # {"ok":true,"v":1}
+```
+Also redeploy the media Worker once if you have not since the app domain change (`cd .. && npx wrangler deploy`).
+
+## Move the data over (needs Supabase readable once; read-only, nothing is deleted there)
+```
+SUPABASE_URL=https://tetrgebzdhwvgxpdzwkf.supabase.co SUPABASE_KEY=<the anon key from index.html> \
+STATE_URL=https://data.gfuchselite.com ADMIN_KEY=<same string> node scripts/import-from-supabase.mjs
+```
+It prints athlete/session counts and saves `export-*.json` files next to you as your own backup.
+
+## Try it on one device before switching everyone
+In the app (Safari console or a bookmarklet): `localStorage.setItem('gfe.backend','cf'); location.reload()`.
+Undo with `localStorage.setItem('gfe.backend','supabase')`. When happy, change `STATE_BACKEND` in `index.html` to `'cf'`.
+
+## Not moved yet
+- **Sign-in (email code)** and the unused messages/staff tables. Sign-in locks nothing today, so the Account card just shows signed out.
+- **Calendar feed address** changes to `https://gf-elite-media.gfelite.workers.dev/calendar/schedule.ics`; anyone subscribed to the old Supabase address must re-subscribe.
+- **Access control:** like the Supabase anon key before, this protects only by allowed origin, not by login. Real per-family access needs the sign-in step.
