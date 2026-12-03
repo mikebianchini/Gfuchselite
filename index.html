@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.99.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.100.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2958,6 +2958,8 @@
     .ah-sess .ah-sc .sc-icon svg, .ah-sess .ah-sc .sc-notes svg, .ah-sess .ah-sc .sc-line-soft svg, .ah-sess .ah-sc .sc-cue svg, .ah-sc-status svg { width: 16px; height: 16px; flex-shrink: 0; }
     .ah-sess .ah-sc .sc-line-soft svg { width: 14px; height: 14px; }
     .ah-sess .ah-sc .sc-notes { text-decoration: none; }
+    .pay-note svg { width: 12px; height: 12px; flex-shrink: 0; }
+    .ah-seg { margin-bottom: 12px; }
     .ah-rc { width: 100%; text-align: left; cursor: pointer; color: inherit; font: inherit; }
     .ah-rc .sc-body { align-items: center; }
     .ah-rc-go { flex-shrink: 0; opacity: .45; display: inline-flex; }
@@ -5926,19 +5928,34 @@
       showToast('Availability updated on live booking calendar!');
     }
 
+    function setBillTab(t) { state.billTab = t; render(false); }
     function renderParentPackages() {
       const ath = getActiveAthlete();
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const rows = ath ? getPaymentLedgerCached().filter(r => r.athleteId === ath.id) : [];
       const due = rows.filter(r => r.state === 'due').sort((a, b) => (a.iso || '').localeCompare(b.iso || ''));
       const up = rows.filter(r => r.state === 'upcoming').sort((a, b) => (a.iso || '').localeCompare(b.iso || ''));
       const paid = rows.filter(r => r.paid).sort((a, b) => (b.iso || '').localeCompare(a.iso || ''));
       const sum = (l) => l.reduce((n, r) => n + Number(r.amount || 0), 0);
       const first = ath ? String(ath.name).split(' ')[0] : '';
-      const block = (label, list) => list.length ? `<section class="space-y-2"><div class="pay-month-head" style="border:0;padding:0 4px"><span>${label}</span><span>$${sum(list).toLocaleString()}</span></div><div class="pay-month">${list.map(r => renderPayRow(r, { compact: true, readonly: true })).join('')}</div></section>` : '';
+      const tab = ['now', 'history', 'receipts'].includes(state.billTab) ? state.billTab : 'now';
+      const block = (label, list) => list.length ? `<section class="space-y-2"><div class="pay-month-head" style="border:0;padding:0 4px"><span>${label}</span><span>$${sum(list).toLocaleString()}</span></div><div class="pay-month">${list.map(r => renderPayRow(r, { readonly: true, compact: true })).join('')}</div></section>` : '';
+      const monthName = (iso) => { const d = new Date(String(iso).slice(0, 7) + '-15T12:00:00'); return isNaN(d) ? 'Earlier' : d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }); };
+      const byMonth = (list, keyOf) => { const m = new Map(); list.forEach(r => { const k = String(keyOf(r) || '').slice(0, 7) || '0000-00'; if (!m.has(k)) m.set(k, []); m.get(k).push(r); }); return [...m.entries()].sort((a, b) => b[0].localeCompare(a[0])); };
+      // history: every charge, newest first, grouped by month
+      const history = rows.slice().sort((a, b) => (b.iso || '').localeCompare(a.iso || ''));
+      const histHtml = history.length ? byMonth(history, r => r.iso).map(([k, list]) => `<section class="space-y-2"><div class="pay-month-head" style="border:0;padding:0 4px"><span>${esc(monthName(k + '-15'))}</span><span>$${sum(list.filter(r => r.paid)).toLocaleString()} paid</span></div><div class="pay-month">${list.map(r => renderPayRow(r, { readonly: true, compact: true })).join('')}</div></section>`).join('') : '<div class="pay-empty"><p>No billing history yet.</p></div>';
+      // receipts: one per payment that has been paid
+      const recRows = paid.filter(r => r.payId).map(r => ({ r, e: state.payments.find(p => p.id === r.payId) })).filter(x => x.e);
+      const paidIso = (x) => { try { return payPaidIsoEst({ paidAt: x.e.paidAt }) || x.r.iso || ''; } catch (e) { return x.r.iso || ''; } };
+      const recHtml = recRows.length ? byMonth(recRows, paidIso).map(([k, list]) => `<section class="space-y-2"><div class="pay-month-head" style="border:0;padding:0 4px"><span>${esc(monthName(k + '-15'))}</span><span>$${sum(list.map(x => x.r)).toLocaleString()}</span></div><div class="pay-month">${list.sort((a, b) => paidIso(b).localeCompare(paidIso(a))).map(x => {
+        const pd = paidIso(x); const dd = /^\d{4}-\d{2}-\d{2}$/.test(pd) ? new Date(pd + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+        return `<div class="pay-row is-compact is-paid is-ro"><div class="pay-main"><div class="pay-ses">${esc(x.r.title)}</div><div class="pay-meta"><span class="pay-note">${uiIcon('receipt', 'w-3 h-3')} ${esc(x.e.receiptNo || 'Receipt')}${dd ? ' · Paid ' + esc(dd) : ''}${x.r.method ? ' · ' + esc(x.r.method) : ''}</span></div></div><div class="pay-amt">$${Number(x.r.amount || 0).toLocaleString()}</div><div class="pay-act"><button type="button" onclick="openReceiptSheet('${x.e.id}')" class="pay-btn is-ghost" style="height:34px;padding:0 12px;font-size:13px">${uiIcon('receipt', 'w-4 h-4')} View</button></div></div>`;
+      }).join('')}</div></section>`).join('') : '<div class="pay-empty"><p>Receipts show up here after a payment is marked paid.</p></div>';
       return `
         ${renderSiblingBar()}
         <section class="pay-hero" style="display:block">
-          <svg class="sn-hero-mark" viewBox="14 42 168 168" fill="none" aria-hidden="true"><polygon fill="currentColor" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="currentColor" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/></svg>
+          <svg class="sn-hero-mark" viewBox="14 42 168 168" fill="none" aria-hidden="true"><polygon fill="currentColor" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/></svg>
           <div class="pay-hero-eyebrow">${pageIconTile('wallet', 'is-volt')}Billing${first ? ' · ' + first : ''}</div>
           <h1 class="pay-hero-title">${sum(due) ? `$${sum(due).toLocaleString()} <span>due</span>` : 'All paid up'}</h1>
           <p class="pay-hero-sub">${sum(due) ? `For ${due.length} past ${due.length === 1 ? 'session' : 'sessions'}. Pay Coach Gina in cash at your next lesson, or by card.` : 'Thanks! Nothing is due right now.'}</p>
@@ -5947,10 +5964,12 @@
             <div class="pay-stat"><b>$${sum(up).toLocaleString()}</b><span>Upcoming sessions</span></div>
           </div>
         </section>
-        ${block('Due', due)}
-        ${block('Upcoming', up)}
-        ${block('Paid', paid)}
-        ${!rows.length ? '<div class="pay-empty"><p>No sessions yet. Book one to get started.</p></div>' : ''}
+        <div class="ah-seg" role="tablist" aria-label="Billing sections">
+          <button type="button" role="tab" aria-selected="${tab === 'now'}" class="${tab === 'now' ? 'is-on' : ''}" onclick="setBillTab('now')">Balance</button>
+          <button type="button" role="tab" aria-selected="${tab === 'history'}" class="${tab === 'history' ? 'is-on' : ''}" onclick="setBillTab('history')">History</button>
+          <button type="button" role="tab" aria-selected="${tab === 'receipts'}" class="${tab === 'receipts' ? 'is-on' : ''}" onclick="setBillTab('receipts')">Receipts${recRows.length ? ` · ${recRows.length}` : ''}</button>
+        </div>
+        ${tab === 'now' ? `${block('Due', due)}${block('Upcoming', up)}${!due.length && !up.length ? '<div class="pay-empty"><p>Nothing due or coming up. Your past payments are under History and Receipts.</p></div>' : ''}` : tab === 'history' ? histHtml : recHtml}
       `;
     }
 
@@ -7242,18 +7261,19 @@
       const smsHref = d.phone ? `sms:${String(d.phone).replace(/[^\d+]/g, '')}?&body=${encodeURIComponent(receiptText(d))}` : '';
       const mailHref = `mailto:${encodeURIComponent(d.email || '')}?subject=${encodeURIComponent(`Receipt #${d.no} — ${d.biz.name}`)}&body=${encodeURIComponent(receiptText(d))}`;
       const noBiz = !(state.cal.business && (state.cal.business.phone || state.cal.business.email));
+      const fam = state.role === 'parent';
       openSheetModal({
         eyebrow: 'Receipt',
         title: `${money(d.total)} paid`,
         subtitle: `${d.athletes.join(', ') || d.to} · ${d.method}`,
         bodyHtml: `<div class="rc2-wrap">${receiptCardHtml(d)}</div>
-          ${noBiz ? `<button type="button" onclick="openBusinessInfoSheet()" class="rc2-bizhint">${uiIcon('edit', 'w-4 h-4')} Add your phone &amp; email to receipts</button>` : ''}
-          <p class="text-[12.5px] font-semibold text-[var(--text-muted)] text-center">Nothing is sent until you choose an option below.</p>`,
+          ${noBiz && !fam ? `<button type="button" onclick="openBusinessInfoSheet()" class="rc2-bizhint">${uiIcon('edit', 'w-4 h-4')} Add your phone &amp; email to receipts</button>` : ''}
+          ${fam ? '' : '<p class="text-[12.5px] font-semibold text-[var(--text-muted)] text-center">Nothing is sent until you choose an option below.</p>'}`,
         footerHtml: `<div class="rc-actions2">
           <button type="button" onclick="shareReceipt(this)" class="pay-btn rc-share">${uiIcon('shareUp', 'w-4 h-4')} Share receipt</button>
           <div class="rc-row2">
-            ${smsHref ? `<a href="${smsHref}" class="pay-btn is-ghost">${uiIcon('message', 'w-4 h-4')} Text</a>` : ''}
-            <a href="${mailHref}" class="pay-btn is-ghost">${uiIcon('mail', 'w-4 h-4')} Email</a>
+            ${!fam && smsHref ? `<a href="${smsHref}" class="pay-btn is-ghost">${uiIcon('message', 'w-4 h-4')} Text</a>` : ''}
+            ${fam ? '' : `<a href="${mailHref}" class="pay-btn is-ghost">${uiIcon('mail', 'w-4 h-4')} Email</a>`}
             <button type="button" onclick="downloadReceiptPdf(this)" class="pay-btn is-ghost">${uiIcon('download', 'w-4 h-4')} PDF</button>
             <button type="button" onclick="copyReceipt()" class="pay-btn is-ghost">${uiIcon('copy', 'w-4 h-4')} Copy</button>
           </div>
@@ -18047,10 +18067,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.99.3';
+    const APP_VERSION = 'v3.100.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-02T17:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.100.0", "date": "2026-12-03", "title": "Billing: History and Receipts", "items": ["Athlete Billing has three tabs: Balance (due and upcoming), History (every charge by month), and Receipts (one per paid payment, with View, Share, PDF and Copy)", "The receipt sheet for families hides the coach-only text, email and business-info options"] },
       { "version": "v3.99.3", "date": "2026-12-03", "title": "Payments: lesson date on stand-alone charges", "items": ["A stand-alone charge named like Individual lesson (Tue, Dec 8) now uses that lesson date: it shows the real date instead of Today, and counts as Upcoming (not Due) until the lesson happens"] },
       { "version": "v3.99.2", "date": "2026-12-03", "title": "Fix: paid status not sticking", "items": ["Marking a payment paid or unpaid, and deleting a payment due, now saves right away and syncs to the cloud. Before, the change only lived in memory until some other action happened to save it, so it could disappear on refresh or when another device synced."] },
       { "version": "v3.99.1", "date": "2026-12-03", "title": "Billing header cleanup", "items": ["Removed the Book a session button from the athlete Billing header."] },
@@ -18453,7 +18474,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Stand-alone charges use the lesson date in their title';
+    const APP_RELEASE_NOTES = 'Athlete Billing now has History and Receipts';
 
     function reloadLatestAppVersion() {
       try {
