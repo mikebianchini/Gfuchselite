@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.113.13' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.113.15' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3126,6 +3126,11 @@
 
     /* ---- Apple HIG pass: hit areas, accessibility fallbacks, quieter cards ---- */
     .theme-icon-btn { display: none !important; }
+    .theme-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 3px; margin: 0 0 10px; border-radius: 14px; background: var(--glass-soft); border: 1px solid var(--glass-border); }
+    .theme-seg button { padding: 8px 0; border-radius: 11px; font-size: 13px; font-weight: 800; color: var(--text-muted); cursor: pointer; transition: background .2s ease, color .2s ease, transform .12s ease; }
+    .theme-seg button:active { transform: scale(.96); }
+    .theme-seg button[aria-checked="true"] { background: #010101; color: #D5FF5F; }
+    html.dark .theme-seg button[aria-checked="true"] { background: #D5FF5F; color: #010101; }
     .card-white, .card-mist, .surface-soft { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
     :root { --card-solid: rgba(255,255,255,0.95); }
     html.dark { --card-solid: rgba(25,32,42,0.96); }
@@ -3546,6 +3551,10 @@
     .hm-greet-txt { min-width: 0; flex: 1; }
     .hm-greet-logo { flex: none; width: 54px; height: 54px; --lg-a: #34495e; --lg-b: #010101; }
     html.dark .hm-greet-logo { --lg-a: #FFFFFF; --lg-b: #8FA3BA; }
+    .rv-hide { opacity: 0; transform: translate3d(0,18px,0); }
+    .rv-in { animation: rvIn .6s cubic-bezier(.22,1,.36,1) both; }
+    @keyframes rvIn { 0% { opacity: 0; transform: translate3d(0,18px,0); } 100% { opacity: 1; transform: translate3d(0,0,0); } }
+    @media (prefers-reduced-motion: reduce) { .rv-hide { opacity: 1; transform: none; } .rv-in { animation: none; } }
     @keyframes hmLogoIn { 0% { opacity: 0; transform: translate3d(0,0,0) scale(.82); } 100% { opacity: 1; transform: translate3d(0,0,0) scale(1); } }
     @keyframes hmRise { 0% { opacity: 0; transform: translate3d(0,8px,0); } 100% { opacity: 1; transform: translate3d(0,0,0); } }
     @keyframes hmSun { 0% { opacity: 0; transform: translate3d(0,5px,0); } 100% { opacity: 1; transform: translate3d(0,0,0); } }
@@ -3735,6 +3744,11 @@
         </div>
 
         <div class="flex flex-col">
+        <div class="theme-seg" role="radiogroup" aria-label="Appearance">
+          <button type="button" role="radio" data-pref="auto" onclick="setThemePref('auto')">Auto</button>
+          <button type="button" role="radio" data-pref="light" onclick="setThemePref('light')">Light</button>
+          <button type="button" role="radio" data-pref="dark" onclick="setThemePref('dark')">Dark</button>
+        </div>
         <button type="button" onclick="checkForAppUpdate(true)" class="drawer-check">Check for updates</button>
         <button type="button" id="drawer-version" onclick="closeMobileDrawer(); openChangelogSheet();" class="drawer-version" aria-label="App version and what's new">
           <span class="dv-badge" id="drawer-version-num">v—</span>
@@ -3887,14 +3901,51 @@
       syncThemeChrome(isDark);
     }
 
-    // Follow the phone's light/dark setting (no app-specific appearance switch)
+    // Scroll reveal: sections below the fold fade up the first time they scroll into view (once per page load)
+    (function initScrollReveal() {
+      if (!('IntersectionObserver' in window)) return;
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const seen = new Set();
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach(en => {
+          if (!en.isIntersecting) return;
+          const el = en.target; io.unobserve(el);
+          seen.add(el.dataset.rv);
+          el.classList.remove('rv-hide'); el.classList.add('rv-in');
+          setTimeout(() => el.classList.remove('rv-in'), 800);
+        });
+      }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+      const scan = () => {
+        document.querySelectorAll('[data-rv]:not([data-rv-ok])').forEach(el => {
+          el.setAttribute('data-rv-ok', '1');
+          if (seen.has(el.dataset.rv)) return;
+          const r = el.getBoundingClientRect();
+          if (r.top < window.innerHeight * 0.92) { seen.add(el.dataset.rv); return; }
+          el.classList.add('rv-hide'); io.observe(el);
+        });
+      };
+      let t = 0;
+      const mo = new MutationObserver(() => { cancelAnimationFrame(t); t = requestAnimationFrame(scan); });
+      const start = () => { const root = document.getElementById('app-root') || document.body; mo.observe(root, { childList: true, subtree: true }); scan(); };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+    })();
+
+    // Appearance: Auto (follow phone) / Light / Dark. Choice is remembered on this device.
+    function getThemePref() { try { const v = localStorage.getItem('gfe_theme_pref'); return (v === 'light' || v === 'dark') ? v : 'auto'; } catch (_) { return 'auto'; } }
+    function applyThemePref() {
+      const pref = getThemePref();
+      const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      const isDark = pref === 'dark' || (pref === 'auto' && !!(mq && mq.matches));
+      document.documentElement.classList.toggle('dark', isDark);
+      syncThemeChrome(isDark);
+      document.querySelectorAll('.theme-seg button').forEach(b => b.setAttribute('aria-checked', b.dataset.pref === pref ? 'true' : 'false'));
+    }
+    function setThemePref(pref) { try { localStorage.setItem('gfe_theme_pref', pref); } catch (_) {} applyThemePref(); }
     (function initSystemTheme() {
       try { localStorage.removeItem('gfuchs_theme'); } catch (_) {}
+      applyThemePref();
       const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-      if (!mq) return;
-      const apply = () => { document.documentElement.classList.toggle('dark', mq.matches); syncThemeChrome(mq.matches); };
-      apply();
-      if (mq.addEventListener) mq.addEventListener('change', apply);
+      if (mq && mq.addEventListener) mq.addEventListener('change', () => { if (getThemePref() === 'auto') applyThemePref(); });
     })();
 
     // Global Escape-key modal close (auto-saves recap draft if open)
@@ -10243,7 +10294,7 @@
       const renderedSections = sectionOrder.map((secId, idx) => {
         const content = sectionHtmlMap[secId] || '';
         if (!content) return '';
-        if (!isReordering) return content;
+        if (!isReordering) return content.replace(/^\s*<div/, `<div data-rv="${secId}"`);
         const meta = sectionMeta[secId] || { label: secId, sub: '' };
         const isFirst = idx === 0;
         const isLast = idx === sectionOrder.length - 1;
@@ -19673,19 +19724,21 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.113.13';
+    const APP_VERSION = 'v3.113.15';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T12:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T13:30:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.113.13", "date": "2026-12-04", "title": "Smoother greeting animation", "items": ["Removed the blur and bounce from the greeting intro; it now fades and glides in with GPU-friendly motion and tighter timing."] },
-      { "version": "v3.113.13", "date": "2026-12-04", "title": "Greeting animates in", "items": ["On page load the logo pops in, the time-of-day icon rises, and the date, greeting and session count slide up in sequence. Plays once per load and respects reduced-motion."] },
-      { "version": "v3.113.13", "date": "2026-12-04", "title": "Darker greeting date", "items": ["Date and time-of-day icon in the Home greeting are a darker navy in light mode."] },
-      { "version": "v3.113.13", "date": "2026-12-04", "title": "Flat greeting logo", "items": ["Removed the drop shadow from the Home greeting logo."] },
-      { "version": "v3.113.13", "date": "2026-12-04", "title": "Ink gradient greeting", "items": ["Good morning, Gina now uses the same ink gradient as the logo (white to steel in dark mode)."] },
-      { "version": "v3.113.13", "date": "2026-12-04", "title": "Ink gradient logo", "items": ["Home greeting logo is now an ink gradient with a soft shadow (white to steel in dark mode)."] },
-      { "version": "v3.113.13", "date": "2026-12-04", "title": "Session count under the greeting", "items": ["Home now says how many sessions you have today under Good morning (canceled ones not counted)."] },
-      { "version": "v3.113.13", "date": "2026-12-04", "title": "Logo tile in the Home greeting", "items": ["The GFE logo now sits on the left of the date and greeting, as a volt-gradient mark on a dark rounded tile."] },
-      { "version": "v3.113.13", "date": "2026-12-04", "title": "Logo in the Home greeting", "items": ["The simple Gina Fuchs Elite mark now sits at the right of the Home greeting."] },
+      { "version": "v3.113.15", "date": "2026-12-04", "title": "Sections animate as you scroll", "items": ["Home sections below the fold fade up the first time you scroll to them. Plays once per load and respects reduced-motion."] },
+      { "version": "v3.113.15", "date": "2026-12-04", "title": "Appearance switch is back", "items": ["Menu now has Auto / Light / Dark. Auto follows your phone; your choice is remembered on this device."] },
+      { "version": "v3.113.15", "date": "2026-12-04", "title": "Smoother greeting animation", "items": ["Removed the blur and bounce from the greeting intro; it now fades and glides in with GPU-friendly motion and tighter timing."] },
+      { "version": "v3.113.15", "date": "2026-12-04", "title": "Greeting animates in", "items": ["On page load the logo pops in, the time-of-day icon rises, and the date, greeting and session count slide up in sequence. Plays once per load and respects reduced-motion."] },
+      { "version": "v3.113.15", "date": "2026-12-04", "title": "Darker greeting date", "items": ["Date and time-of-day icon in the Home greeting are a darker navy in light mode."] },
+      { "version": "v3.113.15", "date": "2026-12-04", "title": "Flat greeting logo", "items": ["Removed the drop shadow from the Home greeting logo."] },
+      { "version": "v3.113.15", "date": "2026-12-04", "title": "Ink gradient greeting", "items": ["Good morning, Gina now uses the same ink gradient as the logo (white to steel in dark mode)."] },
+      { "version": "v3.113.15", "date": "2026-12-04", "title": "Ink gradient logo", "items": ["Home greeting logo is now an ink gradient with a soft shadow (white to steel in dark mode)."] },
+      { "version": "v3.113.15", "date": "2026-12-04", "title": "Session count under the greeting", "items": ["Home now says how many sessions you have today under Good morning (canceled ones not counted)."] },
+      { "version": "v3.113.15", "date": "2026-12-04", "title": "Logo tile in the Home greeting", "items": ["The GFE logo now sits on the left of the date and greeting, as a volt-gradient mark on a dark rounded tile."] },
+      { "version": "v3.113.15", "date": "2026-12-04", "title": "Logo in the Home greeting", "items": ["The simple Gina Fuchs Elite mark now sits at the right of the Home greeting."] },
       { "version": "v3.113.4", "date": "2026-12-04", "title": "Merge duplicate athletes", "items": ["Athlete page → Manage → Merge with another athlete. Pick the athlete to keep: all sessions, notes, payments and clips move over, missing details are filled in, and the duplicate is removed on every device."] },
       { "version": "v3.113.3", "date": "2026-12-04", "title": "Simpler greeting icon", "items": ["The Home greeting uses a small line icon (sunrise, sun, sunset or moon) next to the date, instead of the big colored tile."] },
       { "version": "v3.113.2", "date": "2026-12-04", "title": "Home greeting and cleaner Session Notes", "items": ["Home: the date and “Good morning, Gina” now sit above the header card with a time-of-day icon (sunrise, sun, sunset or moon).", "Session Notes: sessions that have not started yet are hidden automatically.", "Home to-do sheet: dismiss a note you do not need (or all of them)."] },
@@ -20147,7 +20200,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Smoother greeting animation';
+    const APP_RELEASE_NOTES = 'Home sections animate in as you scroll';
 
     function reloadLatestAppVersion() {
       try {
