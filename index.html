@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.104.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.104.4' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -18280,10 +18280,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.104.3';
+    const APP_VERSION = 'v3.104.4';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-03T12:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.104.4", "date": "2026-12-03", "title": "Messages no longer disappear", "items": ["Fixed: a message could vanish after sending when the app synced. Messages from both sides are now combined instead of one copy replacing the other."] },
       { "version": "v3.104.3", "date": "2026-12-03", "title": "Athletes can see messages again", "items": ["Fixed: athletes had no way to open messages from Coach Gina. There is now a Messages item in the menu, shown in the bottom bar with a count when something is unread.", "Sending a message also adds a notification (and push, if on) for the family."] },
       { "version": "v3.104.2", "date": "2026-12-03", "title": "No zoom when typing", "items": ["The page no longer zooms in when you tap a text field on iPhone."] },
       { "version": "v3.104.1", "date": "2026-12-03", "title": "Athlete picker fix", "items": ["After choosing an athlete in the New Message picker, the list now closes so the choice is clear instead of showing the whole roster again. Tapping the field reopens the full list."] },
@@ -18703,7 +18704,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Fix: athletes can open messages from Gina again';
+    const APP_RELEASE_NOTES = 'Fix: sent messages no longer vanish after sync';
 
     function reloadLatestAppVersion() {
       try {
@@ -19217,7 +19218,31 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       return [...bySessionKey.values(), ...out];
     }
 
+    // A thread's _modifiedAt must never be older than its newest message, or a stale copy wins the sync merge and the message vanishes.
+    function normalizeThreadStamps() {
+      (state.threads || []).forEach(th => {
+        const last = (th.messages || []).reduce((m, x) => Math.max(m, Number(x && x.at) || 0), 0);
+        if (last > (Number(th._modifiedAt) || 0)) th._modifiedAt = last;
+      });
+    }
+    function mergeThreads(localArr, cloudArr, deletedList, preferCloud) {
+      const merged = mergeArraysById(localArr, cloudArr, deletedList, preferCloud);
+      const lm = new Map((localArr || []).map(x => [x && x.id, x])), cm = new Map((cloudArr || []).map(x => [x && x.id, x]));
+      return merged.map(th => {
+        const l = lm.get(th.id), c = cm.get(th.id);
+        if (!l || !c) return th;
+        const seen = new Set(), msgs = [];
+        [...(c.messages || []), ...(l.messages || [])].forEach(m => {
+          const k = `${m.at}|${m.from}|${m.text}`;
+          if (!seen.has(k)) { seen.add(k); msgs.push(m); }
+        });
+        msgs.sort((a, b) => (Number(a.at) || 0) - (Number(b.at) || 0));
+        return Object.assign({}, th, { messages: msgs });
+      });
+    }
+
     function serializeDataOnly() {
+      normalizeThreadStamps();
       state.deletedIds = ensureDeletedIdsShape(state.deletedIds);
       return {
         athletes: state.athletes,
@@ -19407,7 +19432,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
 
       state.videos = mergeArraysById(state.videos, cloudData.videos, state.deletedIds.videos, preferCloud);
       state.payments = mergeArraysById(state.payments, cloudData.payments, state.deletedIds.payments, preferCloud);
-      state.threads = mergeArraysById(state.threads, cloudData.threads, state.deletedIds.threads, preferCloud);
+      normalizeThreadStamps();
+      state.threads = mergeThreads(state.threads, cloudData.threads, state.deletedIds.threads, preferCloud);
       state.waitlist = mergeArraysById(state.waitlist, cloudData.waitlist, state.deletedIds.waitlist, preferCloud);
       state.notifications = mergeArraysById(state.notifications || [], cloudData.notifications, state.deletedIds.notifications, preferCloud);
 
