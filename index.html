@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.102.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.102.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3185,6 +3185,11 @@
     .rs-time { padding: 11px 0; border-radius: 12px; border: 1px solid var(--ad-line); background: var(--ad-card); color: var(--text-main); font-weight: 700; font-size: 14px; cursor: pointer; }
     .rs-time.on { background: #0a0a0a; border-color: #0a0a0a; color: #fff; }
     .rs-hint { color: var(--text-muted); font-size: 13px; padding: 6px 0; }
+    .sc-foot-left { gap: 8px; flex: 1; min-width: 0; }
+    .ah-sc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 44px; padding: 0 16px; border-radius: 12px; font-size: 14px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+    .ah-sc-resched { background: #0a0a0a; color: var(--volt); border: 1px solid #0a0a0a; flex: 1; max-width: 170px; }
+    .ah-sc-cancel { background: transparent; color: var(--text-muted); border: 1px solid var(--ad-line); }
+    html.dark .ah-sc-resched { background: var(--volt); color: #0a0a0a; border-color: var(--volt); }
 </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -4601,7 +4606,7 @@
       { key: 'email', label: 'Email', sub: 'Coming soon', live: false },
       { key: 'push', label: 'Push', sub: 'Alerts on this phone', live: true }
     ];
-    const NTF_TYPE_LABEL = { recap: 'New recap', moved: 'Session moved', canceled: 'Session canceled', athlete_cancel: 'Athlete canceled', booking: 'New booking', reminder: 'Reminder' };
+    const NTF_TYPE_LABEL = { recap: 'New recap', moved: 'Session moved', canceled: 'Session canceled', athlete_cancel: 'Athlete canceled', athlete_reschedule: 'Athlete rescheduled', booking: 'New booking', reminder: 'Reminder' };
     function getNtfDefaults() { return Object.assign({ inapp: true, email: true, push: true }, state.cal.notifDefaults || {}); }
     function getNtfPrefs(ath) { return Object.assign({}, getNtfDefaults(), (ath && ath.notifPrefs) || {}); }
     function ntfAgo(ts) {
@@ -5072,7 +5077,7 @@
             <div class="sc-body">${whenBox(x, lab(x))}${mainBox(x)}</div>
             ${x.preNote ? `<div class="sc-cue">${uiIcon('message', 'w-4 h-4')}<span><b>Coach Gina:</b> ${ahEsc(x.preNote)}</span></div>` : ''}
             <div class="sc-foot">
-              <span class="sc-foot-left"><button type="button" onclick="cancelSessionParent('${x.id}')" class="ah-sc-quiet">Cancel</button>${sessionAthletesList(x).length === 1 ? `<button type="button" onclick="openRescheduleSheet('${x.id}')" class="ah-sc-quiet ah-sc-resched">Reschedule</button>` : ''}</span>
+              <span class="sc-foot-left">${sessionAthletesList(x).length === 1 ? `<button type="button" onclick="openRescheduleSheet('${x.id}')" class="ah-sc-btn ah-sc-resched">${uiIcon('clock', 'w-4 h-4')}Reschedule</button>` : ''}<button type="button" onclick="cancelSessionParent('${x.id}')" class="ah-sc-btn ah-sc-cancel">Cancel</button></span>
               <span class="sc-foot-actions">
                 <button type="button" onclick="ahDownloadIcs('${x.id}')" class="sc-icon" aria-label="Add to calendar" title="Add to calendar">${uiIcon('calendar', 'w-[18px] h-[18px]')}</button>
                 ${sessionJoinUrl(x) ? `<a href="${ahEsc(sessionJoinUrl(x))}" target="_blank" rel="noopener" class="sc-notes">${uiIcon('eye', 'w-4 h-4')} Join video call</a>` : ''}
@@ -18182,10 +18187,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.102.0';
+    const APP_VERSION = 'v3.102.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-03T12:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.102.1", "date": "2026-12-03", "title": "Reschedule stands out", "items": ["Reschedule and Cancel are now real buttons, with Reschedule highlighted first.", "Gina gets a push notification when a family reschedules."] },
       { "version": "v3.102.0", "date": "2026-12-03", "title": "Reschedule a session", "items": ["Athletes and families can now reschedule an upcoming 1-on-1 session from the Hub, not just cancel it. They pick from open times and Coach Gina gets an alert."] },
       { "version": "v3.101.0", "date": "2026-12-03", "title": "Simpler Billing page", "items": ["Removed the three tabs. Billing is one page: Due, Upcoming, then History & receipts (paid payments by month, each with a View receipt button)."] },
       { "version": "v3.100.5", "date": "2026-12-03", "title": "Notifications in the nav", "items": ["A Notifications item (with a count) now appears in the bottom bar on phones and in the side menu on desktop, only while something is new. The desktop bell on the Hub card is gone."] },
@@ -18596,7 +18602,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Families can reschedule an upcoming session, not just cancel';
+    const APP_RELEASE_NOTES = 'Reschedule is now a highlighted button next to Cancel';
 
     function reloadLatestAppVersion() {
       try {
