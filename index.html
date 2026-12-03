@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.109.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.109.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2978,10 +2978,16 @@
     .ah-seg { margin-bottom: 12px; }
     .ah-rc { width: 100%; text-align: left; cursor: pointer; color: inherit; font: inherit; }
     .ah-rc .sc-body { align-items: center; }
-    .ah-rc-more { display: flex; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid rgba(15,23,42,.1); font-size: 14px; font-weight: 800; color: var(--text-main); }
+    .ah-rc-more { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-top: 12px; border-top: 1px solid rgba(15,23,42,.1); }
     html.dark .ah-rc-more { border-top-color: rgba(255,255,255,.1); }
-    .ah-rc-more-s { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .ah-rc-more svg { width: 16px; height: 16px; flex-shrink: 0; margin-left: auto; }
+    .ah-rc-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+    .ah-rc-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 999px; background: rgba(15,23,42,.07); color: var(--text-muted); font-size: 12.5px; font-weight: 700; }
+    html.dark .ah-rc-chip { background: rgba(255,255,255,.1); }
+    .ah-rc-chip svg { width: 14px; height: 14px; }
+    .ah-rc-cta { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding: 9px 12px 9px 16px; border-radius: 999px; background: #0a0a0a; color: var(--volt); font-size: 14px; font-weight: 800; white-space: nowrap; transition: transform .2s ease; }
+    html.dark .ah-rc-cta { background: var(--volt); color: #0a0a0a; }
+    .ah-rc:hover .ah-rc-cta { transform: translateX(2px); }
+    .ah-rc-cta svg { width: 16px; height: 16px; flex-shrink: 0; }
     .ah-rc-go { flex-shrink: 0; opacity: .45; display: inline-flex; }
     .ah-rc-n { font-weight: 800; color: var(--text-main); }
     .ah-rc-up { padding: 1px 8px; border-radius: 999px; background: #D5FF5F; color: #010101; font-size: 11.5px; font-weight: 800; }
@@ -6278,7 +6284,14 @@
         return `<button type="button" onclick="openParentRecap('${r.id}')" class="sc-card card-white ah-sc ah-rc">
           <div class="sc-body">${when}<div class="sc-main"><div class="sc-who">${esc(r.sessionTitle || (ses && ses.lessonTitle) || 'Session')}</div>${ses && (ses.time || ses.location) ? `<div class="sc-line sc-line-soft">${ses.time ? `<span>${uiIcon('clock', 'w-3.5 h-3.5')} ${esc(ses.time)}</span>` : ''}${ses.location ? `<span>${uiIcon('pin', 'w-3.5 h-3.5')} ${esc(ses.location)}</span>` : ''}</div>` : ''}<div class="sc-line sc-line-soft"><span class="ah-rc-n">Lesson ${recaps.length - i}</span>${nClips ? `<span>${uiIcon('video', 'w-3.5 h-3.5')} ${nClips} clip${nClips === 1 ? '' : 's'}</span>` : ''}${isRecentlyUpdatedNote(r) ? '<span class="ah-rc-up">Updated</span>' : ''}</div></div></div>
           ${cue ? `<div class="sc-cue">${uiIcon('note', 'w-4 h-4')}<span>${esc(cue.length > 140 ? cue.slice(0, 137) + '…' : cue)}</span></div>` : ''}
-          <div class="ah-rc-more"><span>View full recap</span><span class="ah-rc-more-s">${nClips ? 'notes, drills & ' + nClips + (nClips === 1 ? ' clip' : ' clips') : 'notes, drills & homework'}</span>${uiIcon('chevronRight', 'w-4 h-4')}</div>
+          <div class="ah-rc-more">
+            <div class="ah-rc-chips">${[
+              (r.warmup || r.tee || r.ft || r.machine) ? [uiIcon('target', 'w-3.5 h-3.5'), 'Drills'] : null,
+              r.homework ? [uiIcon('checkCircle', 'w-3.5 h-3.5'), 'Homework'] : null,
+              nClips ? [uiIcon('eye', 'w-3.5 h-3.5'), nClips + (nClips === 1 ? ' clip' : ' clips')] : null
+            ].filter(Boolean).map(([ic, tx]) => `<span class="ah-rc-chip">${ic}${tx}</span>`).join('') || `<span class="ah-rc-chip">${uiIcon('note', 'w-3.5 h-3.5')}Full notes</span>`}</div>
+            <span class="ah-rc-cta">View full recap${uiIcon('chevronRight', 'w-4 h-4')}</span>
+          </div>
         </button>`;
       };
       return `
@@ -18531,10 +18544,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.109.0';
+    const APP_VERSION = 'v3.109.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-03T12:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.109.1", "date": "2026-12-03", "title": "Clearer recap cards", "items": ["Recap cards show what is inside (Drills, Homework, clips) and a View full recap button, so athletes know there is more to see."] },
       { "version": "v3.109.0", "date": "2026-12-03", "title": "Icons slide out their name", "items": ["On a computer, hovering an icon-only button slides out what it does, like Add to calendar."] },
       { "version": "v3.108.1", "date": "2026-12-03", "title": "New default recap message", "items": ["Shared recap links now say: Great work today {athlete}! Here is a recap of our {date} session with some homework."] },
       { "version": "v3.108.0", "date": "2026-12-03", "title": "Edit the recap share message", "items": ["Settings → Recap share message lets Gina change the wording that goes with a private recap link. Tags: {athlete} {parent} {date} {link}. There is also an edit link in the share sheet."] },
@@ -18965,7 +18979,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Icon buttons slide out a label on hover';
+    const APP_RELEASE_NOTES = 'Recap cards show what is inside plus a clear button';
 
     function reloadLatestAppVersion() {
       try {
