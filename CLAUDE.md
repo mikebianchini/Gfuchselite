@@ -5,7 +5,7 @@ Coaching web app for Gina Fuchs, a fastpitch softball instructor. Owner/develope
 - Live app: https://app.gfuchselite.com (GitHub Pages, deploys from `main`; the landing page at https://gfuchselite.com is separate; the old https://mikebianchini.github.io/Gfuchselite/ address still exists)
 - Domain gotchas: localStorage is per-origin, so each device starts fresh on a new domain (data re-syncs from Supabase). Workers' `ALLOWED_ORIGINS` must list `https://app.gfuchselite.com` (redeploy with wrangler after editing). Supabase Auth → URL Configuration must allow `https://app.gfuchselite.com` for magic-link sign-in.
 - Repo: `mikebianchini/Gfuchselite`
-- Private recap links for families: `https://recap.gfelite.workers.dev/<code>` (Cloudflare worker in `cloudflare/recap/`)
+- Private recap links for families: `https://recap.gfuchselite.com/<code>` (Cloudflare worker in `cloudflare/recap/`, GF Elite account `3fa75c40b9e6c110c4d8591aa2cf7ebe`; deploy with `CLOUDFLARE_ACCOUNT_ID=3fa75c40b9e6c110c4d8591aa2cf7ebe npx wrangler deploy`). Old `recap.gfelite.workers.dev` links still work.
 
 ## How Mike wants changes shipped
 
