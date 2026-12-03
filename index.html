@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.104.4' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.104.5' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4941,7 +4941,12 @@
       try {
         const u = new URL(location.href);
         const t = u.searchParams.get('f');
-        if (t) {
+        if (u.searchParams.has('coach')) {
+          // escape hatch: open the site with ?coach=1 to leave a family link and return to Gina's view
+          localStorage.removeItem('gfe.family'); window._forceCoach = true;
+          u.searchParams.delete('coach');
+          history.replaceState(null, '', u.pathname + (u.search || '') + u.hash);
+        } else if (t) {
           localStorage.setItem('gfe.family', t);
           u.searchParams.delete('f');
           history.replaceState(null, '', u.pathname + (u.search || '') + u.hash);
@@ -4953,7 +4958,7 @@
       try { t = localStorage.getItem('gfe.family') || ''; } catch (e) {}
       window._familyMode = !!t;
       document.documentElement.classList.toggle('family-mode', !!t);
-      if (!t) return;
+      if (!t) { if (window._forceCoach) state.role = 'coach'; return; }
       state.role = 'parent';
       const ath = (state.athletes || []).find(a => a.famToken === t);
       if (ath) state.activeSiblingId = ath.id;
@@ -18280,10 +18285,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.104.4';
+    const APP_VERSION = 'v3.104.5';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-03T12:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.104.5", "date": "2026-12-03", "title": "Way back to the coach view", "items": ["If a device is stuck on a family link, open the site with ?coach=1 on the end to return to the coach view."] },
       { "version": "v3.104.4", "date": "2026-12-03", "title": "Messages no longer disappear", "items": ["Fixed: a message could vanish after sending when the app synced. Messages from both sides are now combined instead of one copy replacing the other."] },
       { "version": "v3.104.3", "date": "2026-12-03", "title": "Athletes can see messages again", "items": ["Fixed: athletes had no way to open messages from Coach Gina. There is now a Messages item in the menu, shown in the bottom bar with a count when something is unread.", "Sending a message also adds a notification (and push, if on) for the family."] },
       { "version": "v3.104.2", "date": "2026-12-03", "title": "No zoom when typing", "items": ["The page no longer zooms in when you tap a text field on iPhone."] },
@@ -18704,7 +18710,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Fix: sent messages no longer vanish after sync';
+    const APP_RELEASE_NOTES = 'Add ?coach=1 escape from a stuck family link';
 
     function reloadLatestAppVersion() {
       try {
