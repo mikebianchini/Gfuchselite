@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.113.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.113.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3540,6 +3540,21 @@
     .np-empty { padding: 36px 16px; text-align: center; display: flex; flex-direction: column; gap: 4px; border-radius: 20px; background: var(--card-white-bg, #fff); border: 1px dashed var(--border-subtle); }
     .np-empty b { font-size: 17px; font-weight: 800; } .np-empty span { font-size: 14px; color: var(--text-muted); }
     @media (min-width: 900px) { .np { max-width: 820px; } }
+    .hm-greet-desk { display: none !important; }
+    @media (min-width: 1024px) { .hm-greet-desk { display: flex !important; } .hm-greet-mob { display: none !important; } }
+    .hm-greet { display: flex; align-items: center; gap: 14px; padding: 4px 4px 12px; }
+    .hg-ic { width: 54px; height: 54px; flex-shrink: 0; border-radius: 18px; display: inline-flex; align-items: center; justify-content: center; color: #fff; box-shadow: inset 0 1.5px 1px rgba(255,255,255,.55), 0 8px 20px rgba(20,40,64,.22); }
+    .hg-morning { background: linear-gradient(160deg, #FDBA74 0%, #F97316 100%); }
+    .hg-day { background: linear-gradient(160deg, #FDE047 0%, #F59E0B 100%); }
+    .hg-evening { background: linear-gradient(160deg, #FB923C 0%, #BE185D 100%); }
+    .hg-night { background: linear-gradient(160deg, #6366F1 0%, #1E1B4B 100%); }
+    .hm-greet-date { font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }
+    .hm-greet-title { font-size: 27px; line-height: 1.12; font-weight: 800; letter-spacing: -.03em; color: var(--text-main); margin-top: 2px; }
+    @media (min-width: 900px) { .hm-greet-title { font-size: 32px; } .hg-ic { width: 60px; height: 60px; } }
+    .hn-row { display: flex !important; align-items: center; padding: 0 !important; }
+    .hn-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 12px 6px 12px 14px; cursor: pointer; text-align: left; }
+    .hn-x { width: 44px; height: 44px; margin-right: 4px; flex-shrink: 0; border-radius: 9999px; display: flex; align-items: center; justify-content: center; color: var(--text-muted); cursor: pointer; }
+    .hn-x:active { background: var(--bg-elevated, rgba(1,1,1,.08)); }
     .sm-hint { font-size: 13px; color: var(--text-muted); text-align: center; padding: 0 12px; }
     #sm-pill { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; transform: translateX(-50%); z-index: 60; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 9999px; background: #010101; color: #fff; font-size: 14px; font-weight: 800; box-shadow: 0 8px 22px rgba(0,0,0,.28); max-width: calc(100vw - 24px); white-space: nowrap; cursor: pointer; }
     #sm-pill span { overflow: hidden; text-overflow: ellipsis; }
@@ -9556,6 +9571,7 @@
         const ids = (typeof sessionAthletesList === 'function' ? sessionAthletesList(s) : []).map(a => a.id);
         (ids.length ? ids : (s.athleteId ? [s.athleteId] : [])).forEach(aid => {
           const ath = (state.athletes || []).find(a => a.id === aid); if (!ath) return;
+          if ((state.cal.dismissedNotes || []).includes(s.id + ':' + aid)) return;
           const rec = findBestRecapForSession(aid, s.id);
           const has = rec && Boolean(['warmup', 'focus', 'tee', 'ft', 'machine', 'homework', 'sessionNotes'].some(k => String(rec[k] || '').trim()) || (rec.clips && rec.clips.length));
           const row = { ses: s, ath, rec };
@@ -9580,6 +9596,17 @@
       return row('write', t.write, t.write.length === 1 ? 'session note to write' : 'session notes to write') + row('publish', t.publish, t.publish.length === 1 ? 'draft ready to publish' : 'drafts ready to publish');
     }
     function renderHeroActions() { return renderHeroOverdue() + renderHeroNotesTodo(); }
+    function homeNoteDismiss(sesId, athId, kind) {
+      if (!Array.isArray(state.cal.dismissedNotes)) state.cal.dismissedNotes = [];
+      const k = sesId + ':' + athId; if (!state.cal.dismissedNotes.includes(k)) state.cal.dismissedNotes.push(k);
+      render(); const t = homeNoteTodos(); if ((kind === 'publish' ? t.publish : t.write).length) openHomeNotesSheet(kind); else closeModal();
+    }
+    function homeNoteDismissAll(kind) {
+      const t = homeNoteTodos(); const list = kind === 'publish' ? t.publish : t.write;
+      if (!Array.isArray(state.cal.dismissedNotes)) state.cal.dismissedNotes = [];
+      list.forEach(x => { const k = x.ses.id + ':' + x.ath.id; if (!state.cal.dismissedNotes.includes(k)) state.cal.dismissedNotes.push(k); });
+      closeModal(); render(); showToast('Dismissed.');
+    }
     function openHomeNotesSheet(kind) {
       const t = homeNoteTodos(); const list = kind === 'publish' ? t.publish : t.write;
       if (!list.length) { closeModal(); return; }
@@ -9588,8 +9615,9 @@
       openSheetModal({
         eyebrow: 'Needs action',
         title: kind === 'publish' ? `${list.length} draft${list.length === 1 ? '' : 's'} ready to publish` : `${list.length} session note${list.length === 1 ? '' : 's'} to write`,
-        subtitle: 'Last 3 weeks. Tap one to open its note.',
-        bodyHtml: `<div class="pay-month">${list.map(x => `<button type="button" onclick="closeModal(); openSessionRecapModal('${x.ath.id}', '${x.ses.id}')" class="od-home-row"><span class="min-w-0 flex-1 text-left"><b class="block">${esc(x.ath.name)}</b><span class="block text-[13px] text-[var(--text-muted)]">${esc(fmt(x.ses.dateIso))}${x.ses.time ? ' · ' + esc(x.ses.time) : ''}</span></span><span class="text-[13px] font-extrabold">${kind === 'publish' ? 'Publish' : 'Write'} ›</span></button>`).join('')}</div>`
+        subtitle: 'Last 3 weeks. Tap one to open its note, or dismiss ones you do not need.',
+        bodyHtml: `<div class="pay-month">${list.map(x => `<div class="od-home-row hn-row"><button type="button" class="hn-main" onclick="closeModal(); openSessionRecapModal('${x.ath.id}', '${x.ses.id}')"><span class="min-w-0 flex-1 text-left"><b class="block">${esc(x.ath.name)}</b><span class="block text-[13px] text-[var(--text-muted)]">${esc(fmt(x.ses.dateIso))}${x.ses.time ? ' · ' + esc(x.ses.time) : ''}</span></span><span class="text-[13px] font-extrabold">${kind === 'publish' ? 'Publish' : 'Write'} ›</span></button><button type="button" class="hn-x" aria-label="Dismiss" onclick="homeNoteDismiss('${x.ses.id}', '${x.ath.id}', '${kind}')">${uiIcon('x', 'w-4 h-4')}</button></div>`).join('')}</div>`,
+        footerHtml: list.length > 1 ? `<button type="button" onclick="homeNoteDismissAll('${kind}')" class="w-full h-12 rounded-2xl surface-soft text-sm font-extrabold cursor-pointer">Dismiss all</button>` : ''
       });
     }
     function renderHomeOverdueCard() {
@@ -10474,6 +10502,19 @@
       return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
     }
 
+    function homeTimeIcon() {
+      const h = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'America/New_York' })) % 24;
+      const sun = '<circle cx="12" cy="12" r="4.2" fill="currentColor" stroke="none"/><path stroke-linecap="round" d="M12 2.5v2.3M12 19.2v2.3M2.5 12h2.3M19.2 12h2.3M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/>';
+      const rise = '<path stroke-linecap="round" d="M3 18h18M7 18a5 5 0 0 1 10 0M12 6.5v2.2M4.6 11.6l1.6 1.2M19.4 11.6l-1.6 1.2"/>';
+      const moon = '<path fill="currentColor" stroke="none" d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/>';
+      const set = '<path stroke-linecap="round" d="M3 18h18M7 18a5 5 0 0 1 10 0M12 8v-2.2M12 8l-1.4 1.4M12 8l1.4 1.4"/>';
+      const [kind, body] = h < 5 ? ['night', moon] : h < 11 ? ['morning', rise] : h < 17 ? ['day', sun] : h < 20 ? ['evening', set] : ['night', moon];
+      return `<span class="hg-ic hg-${kind}" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2">${body}</svg></span>`;
+    }
+    function homeGreetBlock(dateLabel, which) {
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      return `<div class="hm-greet hm-greet-${which}">${homeTimeIcon()}<div class="min-w-0"><div class="hm-greet-date">${esc(dateLabel)}</div><h1 class="hm-greet-title">${homeGreeting()}, Gina</h1></div></div>`;
+    }
     function renderHomeHeroMobile(today, todaySessions, next7Days, summaryHtml, next7Count, recentCount) {
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const nowHm = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'America/New_York' });
@@ -10487,14 +10528,9 @@
       const dateLabel = new Date(today.iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
       const q = (state.homeQuickSearch || '').replace(/"/g, '&quot;');
       return `
+        ${homeGreetBlock(dateLabel, 'mob')}
         <section class="home-hero-mob">
           <svg class="hm-mark" viewBox="14 42 168 168" fill="none" aria-hidden="true"><polygon fill="currentColor" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="currentColor" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/></svg>
-          <div class="hm-top">
-            <div class="min-w-0">
-              <div class="hh-date">${esc(dateLabel)}</div>
-              <h1 class="hm-title">${homeGreeting()}, Gina</h1>
-            </div>
-          </div>
           ${(() => { const acts = renderHeroActions(); return `<p class="hm-brief">${acts ? 'Here’s what needs your attention.' : 'You’re all caught up.'}</p>${acts}`; })()}
         </section>
 `;
@@ -10516,11 +10552,10 @@
       const who = next ? (grp.isGroup ? grp.name : ((next.athletes && next.athletes[0]) || 'Open session')) : '';
       const stat = (n, label, action) => `<button type="button" onclick="${action}" class="hh-stat"><b>${n}</b><span>${label}</span></button>`;
       return `
+        ${homeGreetBlock(dateLabel, 'desk')}
         <section class="home-hero-desk" id="home-hero-desk">
           <svg class="hh-mark" viewBox="14 42 168 168" fill="none" aria-hidden="true"><polygon fill="currentColor" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="currentColor" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/></svg>
           <div class="hh-left">
-            <div class="hh-date">${esc(dateLabel)}</div>
-            <h1 class="hh-title">${homeGreeting()}, Gina</h1>
             ${(() => { const acts = renderHeroActions(); return `<p class="hh-brief">${acts ? 'Here’s what needs your attention.' : 'You’re all caught up.'}</p>${acts}`; })()}
           </div>
           <div class="hh-right">
@@ -14224,6 +14259,12 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     function npSortSet(v) { _npSort = v; render(false); }
     const NP_FIELDS = ['focus', 'warmup', 'tee', 'ft', 'machine', 'sessionNotes', 'homework'];
     function npHasContent(r) { return !!r && (NP_FIELDS.some(k => String(r[k] || '').trim()) || (Array.isArray(r.clips) && r.clips.length)); }
+    function npNotStarted(ses) {
+      const today = getTodayIsoEst(); if (!ses || !ses.dateIso) return false;
+      if (ses.dateIso > today) return true;
+      if (ses.dateIso < today) return false;
+      try { return smPhase(ses) === 'before'; } catch (e) { return false; }
+    }
     function npRows() {
       const today = getTodayIsoEst();
       const from = (() => { const d = new Date(today + 'T12:00:00'); d.setDate(d.getDate() - 120); return d.toLocaleDateString('en-CA'); })();
@@ -14233,6 +14274,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         const ath = (state.athletes || []).find(a => a.id === r.athleteId); if (!ath) return;
         const ses = r.sessionId ? (state.sessions || []).find(x => x.id === r.sessionId) : null;
         if (ses) seen.add(ses.id + ':' + ath.id);
+        if (ses && npNotStarted(ses)) return;
         let d = ses && ses.dateIso ? ses.dateIso : '';
         if (!d) { const ts = getRecapSortTimestamp(r.isDraft ? { ...r, isDraft: false, createdAt: r.createdAt || undefined } : r); d = ts && ts < Number.MAX_SAFE_INTEGER ? iso(ts) : today; }
         const has = npHasContent(r);
@@ -19539,11 +19581,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.113.1';
+    const APP_VERSION = 'v3.113.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T05:40:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T06:20:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.113.1", "date": "2026-12-04", "title": "Sort and default view for Session Notes", "items": ["Session Notes can be sorted by session date, newest or oldest first.", "Save as default remembers your sort, filter and athlete picker, and it syncs across your devices. Tap Default view to clear it."] },
+      { "version": "v3.113.2", "date": "2026-12-04", "title": "Home greeting and cleaner Session Notes", "items": ["Home: the date and “Good morning, Gina” now sit above the header card with a time-of-day icon (sunrise, sun, sunset or moon).", "Session Notes: sessions that have not started yet are hidden automatically.", "Home to-do sheet: dismiss a note you do not need (or all of them)."] },
+      { "version": "v3.113.1", "date": "2026-12-04", "title": "Sort and default view for Session Notes", "items": ["Session Notes can be sorted by session date, newest or oldest first.", "Save as default remembers your sort, filter and athlete picker, and it syncs across your devices. Tap Default view to clear it.", "Sessions that have not started yet no longer show up on the Session Notes page."] },
       { "version": "v3.113.0", "date": "2026-12-04", "title": "Session Notes page", "items": ["New Session Notes page in the menu: every lesson note in one timeline by month, with search across notes, drills and homework, filters (To do, Drafts, Published, With clips) and an athlete picker. Tap ▾ to read a whole note in place, tap a card to open it, and Back returns to the list.", "Lessons that still need a note show up in the list too, so nothing slips.", "Home: the header now says what needs your attention, and you can dismiss the session notes to write / drafts to publish rows. They come back when something new needs action.", "Payments: unpaid leftover payments from deleted sessions (old bookings that were not linked to their session) are cleaned up, and new bookings now link their payment to the session."] },
       { "version": "v3.112.3", "date": "2026-12-04", "title": "Home header shows what needs action", "items": ["The Home header now lists anything that needs you: overdue payments, session notes still to write, and drafts ready to publish. Tap one to jump straight in."] },
       { "version": "v3.112.2", "date": "2026-12-04", "title": "Recap: no summary, homework first", "items": ["Session recaps (in the app and on the private family link) no longer have the Session Summary card. Homework now comes first."] },
@@ -20001,7 +20044,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Session Notes sorting and default view';
+    const APP_RELEASE_NOTES = 'Home greeting outside header, hide unstarted notes';
 
     function reloadLatestAppVersion() {
       try {
@@ -20583,6 +20626,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           recapShareTemplate: state.cal.recapShareTemplate || '',
           sessionMode: state.cal.sessionMode || null,
           notesView: state.cal.notesView || null,
+          dismissedNotes: Array.isArray(state.cal.dismissedNotes) ? state.cal.dismissedNotes : [],
           notifDefaults: state.cal.notifDefaults || null,
           coachNotifSeenAt: Number(state.cal.coachNotifSeenAt) || 0,
           groupNames: Array.isArray(state.cal.groupNames) ? state.cal.groupNames : [],
@@ -20780,6 +20824,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         if (Number(cloudData.cal.coachNotifSeenAt) > (Number(state.cal.coachNotifSeenAt) || 0)) state.cal.coachNotifSeenAt = Number(cloudData.cal.coachNotifSeenAt);
         if (cloudData.cal.notifDefaults && typeof cloudData.cal.notifDefaults === 'object' && (preferCloud || !state.cal.notifDefaults)) state.cal.notifDefaults = cloudData.cal.notifDefaults;
         if (cloudData.cal.sessionMode && typeof cloudData.cal.sessionMode === 'object' && (preferCloud || !state.cal.sessionMode)) state.cal.sessionMode = cloudData.cal.sessionMode;
+        if (Array.isArray(cloudData.cal.dismissedNotes)) state.cal.dismissedNotes = Array.from(new Set([...(Array.isArray(state.cal.dismissedNotes) ? state.cal.dismissedNotes : []), ...cloudData.cal.dismissedNotes]));
         if (cloudData.cal.notesView && typeof cloudData.cal.notesView === 'object' && (preferCloud || !state.cal.notesView)) state.cal.notesView = cloudData.cal.notesView;
         if (typeof cloudData.cal.recapShareTemplate === 'string' && (preferCloud || !state.cal.recapShareTemplate)) state.cal.recapShareTemplate = cloudData.cal.recapShareTemplate;
         if (typeof cloudData.cal.reminderTemplate === 'string' && (preferCloud || !state.cal.reminderTemplate)) state.cal.reminderTemplate = cloudData.cal.reminderTemplate;
