@@ -19548,6 +19548,19 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       }
     }
 
+    // Exact copy of everything this device has saved (same document the cloud holds). Use this to restore the cloud if it is ever lost.
+    function exportFullLocalCopy() {
+      try {
+        const raw = localStorage.getItem(LOCAL_STATE_KEY) || JSON.stringify(serializeSyncedState());
+        const blob = new Blob([raw], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `gfe-full-data-${getTodayIsoEst()}.json`;
+        document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+        showToast('Full data copy downloaded');
+      } catch (_) { showToast('Unable to export on this browser.'); }
+    }
+
     function exportAppBackup() {
       try {
         const payload = JSON.stringify({
@@ -19778,8 +19791,9 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
 
     const APP_VERSION = 'v3.114.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-03T18:20:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T22:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.114.1", "date": "2026-12-04", "title": "Full data copy download", "items": ["Settings has a new button that downloads an exact copy of everything saved on this device, for restoring the cloud."] },
       { "version": "v3.114.1", "date": "2026-12-03", "title": "Sync moved to Cloudflare", "items": ["App data now syncs through data.gfuchselite.com (Supabase is over its free limits)", "Rolling safety copies every 30 minutes"] },
       { "version": "v3.114.0", "date": "2026-12-04", "title": "Cloudflare data backend (not switched on yet)", "items": ["Added a Cloudflare backend for synced data, live updates and the calendar feed. It stays off until it is switched on, so nothing changes for now."] },
       { "version": "v3.113.31", "date": "2026-12-04", "title": "Clear message when cloud sync is paused", "items": ["If Supabase is over its plan limits, the app now says so instead of silently showing no data."] },
@@ -20270,7 +20284,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'App data now syncs through Cloudflare';
+    const APP_RELEASE_NOTES = 'Full data copy download for restoring';
 
     function reloadLatestAppVersion() {
       try {
@@ -20552,6 +20566,9 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
                 </button>
                 <button onclick="exportAppBackup()" class="w-full py-3 px-4 rounded-2xl surface-soft text-[13px] font-extrabold cursor-pointer hover:border-[#010101] transition">
                   Download JSON Backup (${state.athletes.length} Athletes • ${state.sessions.length} Sessions)
+                </button>
+                <button onclick="exportFullLocalCopy()" class="w-full py-3 px-4 rounded-2xl surface-soft text-[13px] font-extrabold cursor-pointer hover:border-[#010101] transition">
+                  Download full data copy (for restoring everything)
                 </button>
               </div>
             </div>

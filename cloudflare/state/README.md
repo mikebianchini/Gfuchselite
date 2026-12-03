@@ -30,3 +30,11 @@ Undo with `localStorage.setItem('gfe.backend','supabase')`. When happy, change `
 - **Sign-in (email code)** and the unused messages/staff tables. Sign-in locks nothing today, so the Account card just shows signed out.
 - **Calendar feed address** changes to `https://gf-elite-media.gfelite.workers.dev/calendar/schedule.ics`; anyone subscribed to the old Supabase address must re-subscribe.
 - **Access control:** like the Supabase anon key before, this protects only by allowed origin, not by login. Real per-family access needs the sign-in step.
+
+## Rescue from a device's own saved copy (if Supabase stays locked)
+Every device keeps a full copy of the data in its browser under the key `gfuchs_elite_state_v2`.
+- **New (v3.114.1):** Settings → "Download full data copy". Then `node scripts/import-file.mjs <that file>` (see the file header).
+- **Older builds / no button:** open the app in that browser, open the console, run:
+  `a=document.createElement('a');a.href=URL.createObjectURL(new Blob([localStorage.getItem('gfuchs_elite_state_v2')]));a.download='gfe-local.json';a.click()`
+  - Your Mac's local copy at http://localhost:8000 is the most likely place to still have everything.
+  - Copies inside the iPhone home-screen app, or on the old github.io address, can't be reached any more (different storage / that address now redirects). Those come back through the cloud once Supabase is readable.
