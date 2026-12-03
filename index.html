@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.104.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.104.3' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4337,13 +4337,14 @@
             { id: 'home', label: 'Hub', fullLabel: 'Hub', hl: 'home' },
             { id: 'book', label: 'Book', fullLabel: 'Book Session', hl: 'circle-plus' },
             { id: 'video', label: 'Recaps', fullLabel: 'Session Recaps', hl: 'notepad-text' },
-            { id: 'packages', label: 'Billing', fullLabel: 'Billing & Receipts', hl: 'wallet' }
+            { id: 'packages', label: 'Billing', fullLabel: 'Billing & Receipts', hl: 'wallet' },
+            { id: 'msgs', label: 'Messages', fullLabel: 'Messages', hl: 'message-circle', badge: ath ? (ahUnreadMsgs(ath).length || 0) : 0, msg: true }
           ];
       // notifications show up in the nav only while something is new
       const notifN = isCoach ? ntfCoachUnread() : (ath ? ntfUnread(ath) : 0);
       const notifItem = notifN > 0 ? { id: 'notif', label: 'Alerts', fullLabel: 'Notifications', hl: 'bell', badge: notifN > 9 ? '9+' : notifN, notif: true } : null;
       if (notifItem) navItems.push(notifItem);
-      const navGo = (item) => item.notif ? (isCoach ? `closeMobileDrawer(); openCoachNotifSheet()` : `closeMobileDrawer(); openNotifSheet('${ath.id}')`) : `setTab('${item.id}')`;
+      const navGo = (item) => item.msg ? `closeMobileDrawer(); ahOpenMessages('${ath.id}')` : item.notif ? (isCoach ? `closeMobileDrawer(); openCoachNotifSheet()` : `closeMobileDrawer(); openNotifSheet('${ath.id}')`) : `setTab('${item.id}')`;
 
       const activeTab = isCoach ? state.coachTab : state.parentTab;
 
@@ -4370,7 +4371,7 @@
       // Mobile bottom dock: primary tabs pill (Home, Schedule, Athletes) + separate Menu Liquid Glass pill
       const mobileDockItems = isCoach
         ? [...navItems.filter(item => ['today', 'schedule', 'athletes'].includes(item.id)), ...(notifItem ? [notifItem] : [])]
-        : [...navItems.slice(0, 3), ...(notifItem ? [notifItem] : [])];
+        : [...navItems.slice(0, 3), ...(navItems.find(i => i.msg && i.badge) ? [navItems.find(i => i.msg)] : []), ...(notifItem ? [notifItem] : [])];
       document.getElementById('mobile-bottom-nav').innerHTML = mobileDockItems.map(item => {
         const active = item.id === activeTab;
         return `
@@ -4536,7 +4537,7 @@
       openSheetModal({
         eyebrow: 'Messages',
         title: 'From Coach Gina',
-        bodyHtml: `<div class="space-y-2">${msgs.slice(0, 6).map(m => `<div class="ah-msg ${m.from === 'coach' ? '' : 'is-me'}${m.from === 'coach' && Number(m.at) > seen ? ' is-new' : ''}"><div class="ah-msg-who">${m.from === 'coach' ? 'Coach Gina' : 'You'}</div>${ahEsc(m.text).replace(/\n/g, '<br>')}</div>`).join('') || '<p class="text-sm text-[var(--text-muted)]">No messages yet.</p>'}</div>
+        bodyHtml: `<div class="space-y-2">${msgs.slice(0, 20).map(m => `<div class="ah-msg ${m.from === 'coach' ? '' : 'is-me'}${m.from === 'coach' && Number(m.at) > seen ? ' is-new' : ''}"><div class="ah-msg-who">${m.from === 'coach' ? 'Coach Gina' : 'You'}</div>${ahEsc(m.text).replace(/\n/g, '<br>')}</div>`).join('') || '<p class="text-sm text-[var(--text-muted)]">No messages yet.</p>'}</div>
           <textarea id="ah-reply" rows="2" class="ah-reply" placeholder="Write a reply to Coach Gina"></textarea>`,
         footerHtml: `<div class="flex gap-2"><button type="button" onclick="ahMarkRead('${ath.id}')" class="px-4 py-3 rounded-2xl surface-soft font-extrabold text-[14px] cursor-pointer">Mark as read</button><button type="button" onclick="ahSendReply('${ath.id}')" class="ap-save flex-1">Send reply</button></div>`
       });
@@ -4619,7 +4620,7 @@
       { key: 'email', label: 'Email', sub: 'Coming soon', live: false },
       { key: 'push', label: 'Push', sub: 'Alerts on this phone', live: true }
     ];
-    const NTF_TYPE_LABEL = { recap: 'New recap', moved: 'Session moved', canceled: 'Session canceled', athlete_cancel: 'Athlete canceled', athlete_reschedule: 'Athlete rescheduled', booking: 'New booking', reminder: 'Reminder' };
+    const NTF_TYPE_LABEL = { message: 'New message', recap: 'New recap', moved: 'Session moved', canceled: 'Session canceled', athlete_cancel: 'Athlete canceled', athlete_reschedule: 'Athlete rescheduled', booking: 'New booking', reminder: 'Reminder' };
     function getNtfDefaults() { return Object.assign({ inapp: true, email: true, push: true }, state.cal.notifDefaults || {}); }
     function getNtfPrefs(ath) { return Object.assign({}, getNtfDefaults(), (ath && ath.notifPrefs) || {}); }
     function ntfAgo(ts) {
@@ -4679,6 +4680,9 @@
         const lines = items.map(i => `${i.evt.title} · ${i.dayNice} at ${i.timeDisplay}`).join('\n');
         addNotification({ type: 'booking', audience: 'coach', athleteId: items[0] && items[0].athleteId || '', athleteName: names, title: `New booking: ${names}`, body: lines });
       } catch (e) {}
+    }
+    function ntfNewMessage(ath, text) {
+      try { if (ath) addNotification({ type: 'message', audience: 'family', athleteId: ath.id, title: 'New message from Coach Gina', body: String(text || '').slice(0, 120), tab: 'messages' }); } catch (e) {}
     }
     function ntfRecapPublished(ath) {
       try { addNotification({ type: 'recap', audience: 'family', athleteId: ath.id, title: 'New session recap', body: `Coach Gina posted ${String(ath.name || '').split(' ')[0]}'s recap.`, tab: 'video' }); } catch (e) {}
@@ -4799,7 +4803,7 @@
       closeModal(); state.parentTab = 'profile'; render(false);
       setTimeout(() => { const el = document.getElementById('pf-notif'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
     }
-    function ntfGo(tab) { closeModal(); state.parentTab = tab || 'home'; render(false); }
+    function ntfGo(tab) { closeModal(); if (tab === 'messages') { const a = getActiveAthlete(); if (a) { setTimeout(() => ahOpenMessages(a.id), 50); return; } } state.parentTab = tab || 'home'; render(false); }
 
     function renderNotifSettingsCard() {
       const all = state.notifications || [];
@@ -17151,6 +17155,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       }
       thread.messages.push({ at: Date.now(), from: 'coach', time: nowTime, text });
       thread._modifiedAt = Date.now();
+      ntfNewMessage(ath, text);
       state.activeThreadId = thread.id;
       state.mobileMsgOpen = true;
       closeModal();
@@ -17553,6 +17558,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const nowTime = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
       t.messages.push({ at: Date.now(), from: 'coach', time: nowTime, text });
       t._modifiedAt = Date.now();
+      ntfNewMessage(state.athletes.find(a => a.id === t.athleteId || (a.parentName || a.name) === t.parent), text);
       render();
     }
     function bookSlot(slotId, payMode) {
@@ -18274,10 +18280,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.104.2';
+    const APP_VERSION = 'v3.104.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-03T12:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.104.3", "date": "2026-12-03", "title": "Athletes can see messages again", "items": ["Fixed: athletes had no way to open messages from Coach Gina. There is now a Messages item in the menu, shown in the bottom bar with a count when something is unread.", "Sending a message also adds a notification (and push, if on) for the family."] },
       { "version": "v3.104.2", "date": "2026-12-03", "title": "No zoom when typing", "items": ["The page no longer zooms in when you tap a text field on iPhone."] },
       { "version": "v3.104.1", "date": "2026-12-03", "title": "Athlete picker fix", "items": ["After choosing an athlete in the New Message picker, the list now closes so the choice is clear instead of showing the whole roster again. Tapping the field reopens the full list."] },
       { "version": "v3.104.0", "date": "2026-12-03", "title": "Swipe actions", "items": ["Swipe an upcoming session left to Reschedule or Cancel. Swipe an unread notification left to mark it read."] },
@@ -18696,7 +18703,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'No zoom when tapping text fields';
+    const APP_RELEASE_NOTES = 'Fix: athletes can open messages from Gina again';
 
     function reloadLatestAppVersion() {
       try {
