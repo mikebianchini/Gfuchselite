@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.100.5' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.101.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2973,6 +2973,7 @@
     html.dark .bh-rc { background: rgba(255,255,255,.07); }
     .bh-rc.is-pay { background: #D5FF5F; color: #010101; border-color: #D5FF5F; }
     .bh-rc svg { width: 16px; height: 16px; flex-shrink: 0; }
+    .bh-hist-h { margin: 18px 4px 2px; font-size: 18px; font-weight: 800; letter-spacing: -.01em; color: var(--text-main); }
     .pay-note svg { width: 12px; height: 12px; flex-shrink: 0; }
     .ah-seg { margin-bottom: 12px; }
     .ah-rc { width: 100%; text-align: left; cursor: pointer; color: inherit; font: inherit; }
@@ -5953,7 +5954,6 @@
       showToast('Availability updated on live booking calendar!');
     }
 
-    function setBillTab(t) { state.billTab = t; render(false); }
     function renderParentPackages() {
       const ath = getActiveAthlete();
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -5963,12 +5963,11 @@
       const paid = rows.filter(r => r.paid).sort((a, b) => (b.iso || '').localeCompare(a.iso || ''));
       const sum = (l) => l.reduce((n, r) => n + Number(r.amount || 0), 0);
       const first = ath ? String(ath.name).split(' ')[0] : '';
-      const tab = ['now', 'history', 'receipts'].includes(state.billTab) ? state.billTab : 'now';
-      const block = (label, list) => list.length ? `<section class="space-y-2"><div class="pay-month-head" style="border:0;padding:0 4px"><span>${label}</span><span>$${sum(list).toLocaleString()}</span></div><div class="pay-month">${list.map(r => renderPayRow(r, { readonly: true, compact: true })).join('')}</div></section>` : '';
       const monthName = (iso) => { const d = new Date(String(iso).slice(0, 7) + '-15T12:00:00'); return isNaN(d) ? 'Earlier' : d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }); };
       const byMonth = (list, keyOf) => { const m = new Map(); list.forEach(r => { const k = String(keyOf(r) || '').slice(0, 7) || '0000-00'; if (!m.has(k)) m.set(k, []); m.get(k).push(r); }); return [...m.entries()].sort((a, b) => b[0].localeCompare(a[0])); };
       const lessonName = (r) => String(r.title || 'Session').replace(/\s*\([^)]*\)\s*$/, '').trim() || 'Session';
       const lessonWhen = (r) => { const d = /^\d{4}-\d{2}-\d{2}$/.test(r.iso || '') ? new Date(r.iso + 'T12:00:00') : null; if (!d || isNaN(d)) return ''; const o = { weekday: 'short', month: 'short', day: 'numeric' }; if (d.getFullYear() !== new Date().getFullYear()) o.year = 'numeric'; return d.toLocaleDateString('en-US', o) + (r.time ? ' · ' + r.time : ''); };
+      const paidOnIso = (r) => { const e = r.payId ? state.payments.find(p => p.id === r.payId) : null; if (!e || !e.paidAt) return ''; try { return payPaidIsoEst({ paidAt: e.paidAt }) || ''; } catch (x) { return ''; } };
       const paidOn = (r) => { const e = r.payId ? state.payments.find(p => p.id === r.payId) : null; if (!e || !e.paidAt) return ''; let iso = ''; try { iso = payPaidIsoEst({ paidAt: e.paidAt }); } catch (x) {} const d = /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? new Date(iso + 'T12:00:00') : null; return d && !isNaN(d) ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }) : ''; };
       const histRow = (r) => {
         const rec = r.paid && r.payId ? `<button type="button" onclick="openReceiptSheet('${r.payId}')" class="bh-rc">${uiIcon('receipt', 'w-4 h-4')} View receipt</button>` : '';
@@ -5977,16 +5976,8 @@
           : `<span class="pay-pill is-up">Upcoming · pay at session</span>${r.payUrl ? `<a href="${esc(r.payUrl)}" target="_blank" rel="noopener noreferrer" class="bh-rc is-pay">Pay online</a>` : ''}`;
         return `<div class="bh-row"><div class="bh-top"><div class="bh-t">${esc(lessonName(r))}</div><div class="bh-amt">$${Number(r.amount || 0).toLocaleString()}</div></div><div class="bh-line">${uiIcon('calendar', 'w-4 h-4')}<span>${esc(lessonWhen(r) || 'Date not set')}</span></div><div class="bh-foot"><span class="bh-st">${status}</span>${rec}</div></div>`;
       };
-      // history: every charge, newest first, grouped by month
-      const history = rows.slice().sort((a, b) => (b.iso || '').localeCompare(a.iso || ''));
-      const histHtml = history.length ? byMonth(history, r => r.iso).map(([k, list]) => `<section class="space-y-2"><div class="pay-month-head" style="border:0;padding:0 4px"><span>${esc(monthName(k + '-15'))}</span><span>$${sum(list.filter(r => r.paid)).toLocaleString()} paid</span></div><div class="pay-month">${list.map(histRow).join('')}</div></section>`).join('') : '<div class="pay-empty"><p>No billing history yet.</p></div>';
-      // receipts: one per payment that has been paid
-      const recRows = paid.filter(r => r.payId).map(r => ({ r, e: state.payments.find(p => p.id === r.payId) })).filter(x => x.e);
-      const paidIso = (x) => { try { return payPaidIsoEst({ paidAt: x.e.paidAt }) || x.r.iso || ''; } catch (e) { return x.r.iso || ''; } };
-      const recHtml = recRows.length ? byMonth(recRows, paidIso).map(([k, list]) => `<section class="space-y-2"><div class="pay-month-head" style="border:0;padding:0 4px"><span>${esc(monthName(k + '-15'))}</span><span>$${sum(list.map(x => x.r)).toLocaleString()}</span></div><div class="pay-month">${list.sort((a, b) => paidIso(b).localeCompare(paidIso(a))).map(x => {
-        const pd = paidIso(x); const dd = /^\d{4}-\d{2}-\d{2}$/.test(pd) ? new Date(pd + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
-        return `<div class="bh-row"><div class="bh-top"><div class="bh-t">${esc(lessonName(x.r))}</div><div class="bh-amt">$${Number(x.r.amount || 0).toLocaleString()}</div></div><div class="bh-line">${uiIcon('calendar', 'w-4 h-4')}<span>Lesson: ${esc(lessonWhen(x.r) || 'date not set')}</span></div><div class="bh-line is-soft">${uiIcon('receipt', 'w-4 h-4')}<span>${esc(x.e.receiptNo || 'Receipt')}${dd ? ' · Paid ' + esc(dd) : ''}${x.r.method ? ' · ' + esc(x.r.method) : ''}</span></div><div class="bh-foot"><button type="button" onclick="openReceiptSheet('${x.e.id}')" class="bh-rc">${uiIcon('receipt', 'w-4 h-4')} View receipt</button></div></div>`;
-      }).join('')}</div></section>`).join('') : '<div class="pay-empty"><p>Receipts show up here after a payment is marked paid.</p></div>';
+      const sectionHtml = (label, list, rightText) => list.length ? `<section class="space-y-2"><div class="pay-month-head" style="border:0;padding:0 4px"><span>${label}</span><span>${rightText}</span></div><div class="pay-month">${list.map(histRow).join('')}</div></section>` : '';
+      const histHtml = paid.length ? byMonth(paid, r => paidOnIso(r) || r.iso).map(([k, list]) => sectionHtml(esc(monthName(k + '-15')), list, '$' + sum(list).toLocaleString() + ' paid')).join('') : '';
       return `
         ${renderSiblingBar()}
         <section class="pay-hero" style="display:block">
@@ -5999,12 +5990,10 @@
             <div class="pay-stat"><b>$${sum(up).toLocaleString()}</b><span>Upcoming sessions</span></div>
           </div>
         </section>
-        <div class="ah-seg" role="tablist" aria-label="Billing sections">
-          <button type="button" role="tab" aria-selected="${tab === 'now'}" class="${tab === 'now' ? 'is-on' : ''}" onclick="setBillTab('now')">Balance</button>
-          <button type="button" role="tab" aria-selected="${tab === 'history'}" class="${tab === 'history' ? 'is-on' : ''}" onclick="setBillTab('history')">History</button>
-          <button type="button" role="tab" aria-selected="${tab === 'receipts'}" class="${tab === 'receipts' ? 'is-on' : ''}" onclick="setBillTab('receipts')">Receipts${recRows.length ? ` · ${recRows.length}` : ''}</button>
-        </div>
-        ${tab === 'now' ? `${block('Due', due)}${block('Upcoming', up)}${!due.length && !up.length ? '<div class="pay-empty"><p>Nothing due or coming up. Your past payments are under History and Receipts.</p></div>' : ''}` : tab === 'history' ? histHtml : recHtml}
+        ${sectionHtml('Due', due, '$' + sum(due).toLocaleString())}
+        ${sectionHtml('Upcoming', up, '$' + sum(up).toLocaleString())}
+        ${paid.length ? `<div class="bh-hist-h">History &amp; receipts</div>${histHtml}` : ''}
+        ${!rows.length ? '<div class="pay-empty"><p>No sessions yet. Book one to get started.</p></div>' : ''}
       `;
     }
 
@@ -18103,10 +18092,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.100.5';
+    const APP_VERSION = 'v3.101.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-02T17:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.101.0", "date": "2026-12-03", "title": "Simpler Billing page", "items": ["Removed the three tabs. Billing is one page: Due, Upcoming, then History & receipts (paid payments by month, each with a View receipt button)."] },
       { "version": "v3.100.5", "date": "2026-12-03", "title": "Notifications in the nav", "items": ["A Notifications item (with a count) now appears in the bottom bar on phones and in the side menu on desktop, only while something is new. The desktop bell on the Hub card is gone."] },
       { "version": "v3.100.4", "date": "2026-12-03", "title": "Desktop bell in the top row", "items": ["On desktop the notification bell now sits at the far right of a slim top row above the page, on every athlete page, instead of inside the Hub card."] },
       { "version": "v3.100.3", "date": "2026-12-03", "title": "Desktop bell placement", "items": ["On desktop the notification bell now sits at the top right of the greeting column instead of overlapping the Next up card."] },
@@ -18515,7 +18505,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Notifications appear in the nav bar when something is new';
+    const APP_RELEASE_NOTES = 'Billing is one simple page again, with history and receipts at the bottom';
 
     function reloadLatestAppVersion() {
       try {
