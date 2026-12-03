@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.105.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.106.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4352,8 +4352,7 @@
             { id: 'home', label: 'Hub', fullLabel: 'Hub', hl: 'home' },
             { id: 'book', label: 'Book', fullLabel: 'Book Session', hl: 'circle-plus' },
             { id: 'video', label: 'Recaps', fullLabel: 'Session Recaps', hl: 'notepad-text' },
-            { id: 'packages', label: 'Billing', fullLabel: 'Billing & Receipts', hl: 'wallet' },
-            { id: 'messages', label: 'Messages', fullLabel: 'Messages', hl: 'message-circle', badge: ath ? (ahUnreadMsgs(ath).length || 0) : 0, msg: true, has: !!(ath && ahThreads(ath).some(th => (th.messages || []).length)) }
+            { id: 'packages', label: 'Billing', fullLabel: 'Billing & Receipts', hl: 'wallet' }
           ];
       // notifications show up in the nav only while something is new
       const notifN = isCoach ? ntfCoachUnread() : (ath ? ntfUnread(ath) : 0);
@@ -4731,6 +4730,7 @@
       } catch (e) {}
     }
     function ntfNewMessage(ath, text) {
+      return; // in-app messaging is on hold
       try { if (ath) addNotification({ type: 'message', audience: 'family', athleteId: ath.id, title: 'New message from Coach Gina', body: String(text || '').slice(0, 120), tab: 'messages' }); } catch (e) {}
     }
     function ntfRecapPublished(ath) {
@@ -9330,7 +9330,7 @@
       business: { title: 'Business', icon: 'business', sub: 'How your business is doing, in plain English' },
       profile: { title: 'Your profile', icon: 'user', sub: 'About you, your credentials and contact details' },
       payments: { title: 'Payments', icon: 'wallet', sub: 'Track who owes, mark payments paid and send reminders', action: ['Log Payment', 'openLogPaymentModal()'] },
-      messaging: { title: 'Messages', icon: 'chat', sub: 'Read and send messages with your families', action: ['New Message', 'openNewMessageModal()'] },
+      messaging: { title: 'Messages', icon: 'chat', sub: 'Text or email your families. Past conversations are kept here', action: ['New Message', 'openNewMessageModal()'] },
       settings: { title: 'Settings', icon: 'settings', sub: 'Manage locations, payment links, sync and backups' },
       video: { title: 'Practice Clips', icon: 'video', sub: 'Watch and review clips your athletes send in' }
     };
@@ -17183,17 +17183,57 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         </div>
       `;
       const footerHtml = `
-        <button type="submit" class="w-full h-12 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer shadow-md hover:brightness-95 inline-flex items-center justify-center gap-2 transition">${uiIcon('send', 'w-4 h-4')} Send Message</button>
+        <div class="flex gap-2"><button type="button" onclick="msgHandoff('sms','one')" class="flex-1 h-12 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer inline-flex items-center justify-center gap-2 transition">${uiIcon('message', 'w-4 h-4')} Text</button><button type="button" onclick="msgHandoff('email','one')" class="flex-1 h-12 rounded-2xl surface-soft text-sm font-extrabold cursor-pointer inline-flex items-center justify-center gap-2 transition">${uiIcon('send', 'w-4 h-4')} Email</button></div>
       `;
       openSheetModal({
         eyebrow: 'New Message',
-        title: 'Message an Athlete / Family',
-        formOnsubmit: 'submitNewMessage(event)',
+        title: 'Text or email a family',
+        subtitle: 'Opens your Messages or Mail app with this ready to send. Nothing sends until you tap Send there.',
+        formOnsubmit: 'event.preventDefault()',
         bodyHtml,
         footerHtml
       });
     }
 
+    // Gina texts or emails from her own phone. The app only opens Messages/Mail with the text filled in.
+    function msgContacts(a) {
+      const clean = v => String(v || '').replace(/[^\d+]/g, '');
+      return { phone: clean(a.parentPhone) || clean(a.playerPhone), emails: [a.parentEmail, a.playerEmail].map(x => String(x || '').trim()).filter(Boolean) };
+    }
+    function msgBroadcastTargets(audience) {
+      const todayIso = getTodayIsoEst();
+      const days7 = new Set(getRolling7Days().map(d => d.iso));
+      const pick = (days) => { const ids = new Set(state.sessions.filter(s => s.status !== 'Canceled' && days(s.dateIso)).flatMap(s => [s.athleteId, ...(s.athleteIds || [])]).filter(Boolean)); return state.athletes.filter(a => !a.archived && ids.has(a.id)); };
+      if (audience === 'today') return pick(d => d === todayIso);
+      if (audience === 'week') return pick(d => days7.has(d));
+      return state.athletes.filter(a => !a.archived);
+    }
+    function msgHandoff(kind, mode) {
+      const subj = 'Gina Fuchs Elite';
+      let phones = [], emails = [], text = '';
+      if (mode === 'one') {
+        const a = state.athletes.find(x => x.id === (document.getElementById('newmsg-ath-hidden') || {}).value);
+        text = ((document.getElementById('new-msg-body') || {}).value || '').trim();
+        if (!a) { showToast('Pick an athlete first.'); return; }
+        const c = msgContacts(a); if (c.phone) phones = [c.phone]; emails = c.emails;
+        if (kind === 'sms' && !phones.length) { showToast(`No phone number for ${a.name}. Add one on their profile.`); return; }
+        if (kind === 'email' && !emails.length) { showToast(`No email for ${a.name}. Add one on their profile.`); return; }
+      } else {
+        const sel = document.querySelector('#modal-root select[name="audience"]');
+        text = ((document.getElementById('broadcast-body') || {}).value || '').trim();
+        const seen = new Set();
+        msgBroadcastTargets(sel ? sel.value : 'today').forEach(a => { const k = a.parentName || a.name; if (seen.has(k)) return; seen.add(k); const c = msgContacts(a); if (c.phone) phones.push(c.phone); c.emails.forEach(e => emails.push(e)); });
+        if (kind === 'sms' && !phones.length) { showToast('No phone numbers for that group.'); return; }
+        if (kind === 'email' && !emails.length) { showToast('No emails for that group.'); return; }
+      }
+      if (!text) { showToast('Write a message first.'); return; }
+      const enc = encodeURIComponent;
+      const href = kind === 'sms'
+        ? `sms:${phones.join(',')}?&body=${enc(text)}`
+        : (mode === 'one' ? `mailto:${emails.join(',')}?subject=${enc(subj)}&body=${enc(text)}` : `mailto:?bcc=${emails.join(',')}&subject=${enc(subj)}&body=${enc(text)}`);
+      closeModal();
+      window.location.href = href;
+    }
     function submitNewMessage(e) {
       e.preventDefault();
       const athId = e.target.athleteId?.value;
@@ -17246,12 +17286,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         </div>
       `;
       const footerHtml = `
-        <button type="submit" class="w-full h-12 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer shadow-md hover:brightness-95 inline-flex items-center justify-center gap-2 transition">${uiIcon('bell', 'w-4 h-4')} Send Broadcast</button>
+        <div class="flex gap-2"><button type="button" onclick="msgHandoff('sms','many')" class="flex-1 h-12 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer inline-flex items-center justify-center gap-2 transition">${uiIcon('message', 'w-4 h-4')} Text</button><button type="button" onclick="msgHandoff('email','many')" class="flex-1 h-12 rounded-2xl surface-soft text-sm font-extrabold cursor-pointer inline-flex items-center justify-center gap-2 transition">${uiIcon('send', 'w-4 h-4')} Email</button></div>
       `;
       openSheetModal({
         eyebrow: 'Group Broadcast',
         title: 'Send Update to Multiple Families',
-        formOnsubmit: 'submitBroadcastMessage(event)',
+        formOnsubmit: 'event.preventDefault()',
         bodyHtml,
         footerHtml
       });
@@ -17452,17 +17492,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
                   `).join('')}
                 </div>
 
-                <!-- 1-Tap Quick Replies + Composer -->
-                <div class="p-3.5 sm:p-4 border-t border-[var(--border-subtle)] space-y-2.5">
-                  <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                    ${COACH_QUICK_REPLIES.map(q => `
-                      <button type="button" onclick="insertQuickReply('${q.replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-full surface-soft text-[13px] font-bold whitespace-nowrap shrink-0 cursor-pointer hover:bg-[#D5FF5F] hover:text-[#010101]">${esc(q.slice(0, 34))}${q.length > 34 ? '…' : ''}</button>
-                    `).join('')}
-                  </div>
-                  <form onsubmit="sendCoachReply(event,'${thread.id}')" class="flex gap-2">
-                    <input id="coach-reply-input" name="text" class="flex-1 px-4 py-2.5 rounded-2xl surface-soft text-[16px] sm:text-sm font-medium" placeholder="Reply to ${esc(thread.parent)}..." required />
-                    <button type="submit" class="px-5 py-2.5 rounded-2xl bg-[#010101] text-[#D5FF5F] text-[13px] font-extrabold cursor-pointer inline-flex items-center gap-1.5 shrink-0">${uiIcon('send', 'w-3.5 h-3.5')} Send</button>
-                  </form>
+                <div class="p-3.5 sm:p-4 border-t border-[var(--border-subtle)] flex gap-2">
+                  <button type="button" onclick="openNewMessageModal(); setTimeout(() => selectAthletePickerItem('newmsg-ath', '${linkedAth ? linkedAth.id : ''}', '${linkedAth ? formatAthleteLastFirst(linkedAth).replace(/'/g, "\\'") : ''}'), 0)" class="flex-1 h-11 rounded-2xl bg-[#D5FF5F] text-[#010101] text-[13px] font-extrabold cursor-pointer inline-flex items-center justify-center gap-2">${uiIcon('message', 'w-4 h-4')} Text or email ${esc(String(thread.parent || '').split(' ')[0])}</button>
                 </div>
               </div>
             ` : ''}
@@ -18334,10 +18365,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.105.0';
+    const APP_VERSION = 'v3.106.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-03T12:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.106.0", "date": "2026-12-03", "title": "Text or email instead of in-app messages", "items": ["In-app messaging is on hold. Gina taps Text or Email to open her Messages or Mail app with the message ready, and sends it herself.", "Group updates open a text or a blind-copied email to the families picked.", "The athlete Messages button is gone for now. Past conversations stay on Gina's Messages page."] },
       { "version": "v3.105.0", "date": "2026-12-03", "title": "Messages page for athletes", "items": ["Athletes now have a Messages page with the whole conversation with Coach Gina. Every message stays until it is deleted.", "Messages can be deleted by Gina or the athlete. Deleted messages stay deleted when the app syncs."] },
       { "version": "v3.104.6", "date": "2026-12-03", "title": "Messages stay in the menu", "items": ["Fixed: the Messages button vanished from the bottom bar once everything was read. It now stays whenever there are messages, with a count only for unread ones."] },
       { "version": "v3.104.5", "date": "2026-12-03", "title": "Way back to the coach view", "items": ["If a device is stuck on a family link, open the site with ?coach=1 on the end to return to the coach view."] },
@@ -18761,7 +18793,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Athlete Messages page; messages stay until deleted';
+    const APP_RELEASE_NOTES = 'Messages now open text or email on Gina\'s phone';
 
     function reloadLatestAppVersion() {
       try {
