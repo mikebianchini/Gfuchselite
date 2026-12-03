@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.107.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.107.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4877,7 +4877,7 @@
             <div class="lg:col-span-2 card-white rounded-[28px] p-5 sm:p-6 space-y-3">
               <div>
                 <h2 class="text-base font-extrabold">Account</h2>
-                <p class="text-sm text-[var(--text-muted)] mt-0.5">Sign in with your email. We send a one-time code, no password. Signing in does not lock anything yet.</p>
+                <p class="text-sm text-[var(--text-muted)] mt-0.5">Sign in with your email, no password. We email you a link: tap it to sign in. If the email shows a code instead, type it here. Signing in does not lock anything yet.</p>
               </div>
               ${body}
               ${a.msg ? `<p class="ntf-note">${esc(a.msg)}</p>` : ''}
@@ -4886,8 +4886,10 @@
     async function acctLoad() {
       try {
         if (!_sbClient || !_sbClient.auth) return;
+        const fromLink = /access_token=|type=(signup|magiclink)/.test(location.hash || '');
         const { data } = await _sbClient.auth.getSession();
         await acctApply(data && data.session ? data.session.user : null);
+        if (fromLink && data && data.session) { showToast('Signed in as ' + data.session.user.email); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
         _sbClient.auth.onAuthStateChange((_e, s) => { acctApply(s ? s.user : null); });
       } catch (e) {}
     }
@@ -18440,10 +18442,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.107.0';
+    const APP_VERSION = 'v3.107.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-03T12:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.107.1", "date": "2026-12-03", "title": "Sign in by email link", "items": ["Tapping the link in the sign-in email now signs you in and shows a confirmation. The Account card explains link or code."] },
       { "version": "v3.107.0", "date": "2026-12-03", "title": "Sign in (first step)", "items": ["Settings has an Account card: sign in with your email and a one-time code. It shows your role (admin or coach). Nothing is locked behind it yet."] },
       { "version": "v3.106.0", "date": "2026-12-03", "title": "Text or email instead of in-app messages", "items": ["In-app messaging is on hold. Gina taps Text or Email to open her Messages or Mail app with the message ready, and sends it herself.", "Group updates open a text or a blind-copied email to the families picked.", "The athlete Messages button is gone for now. Past conversations stay on Gina's Messages page."] },
       { "version": "v3.105.0", "date": "2026-12-03", "title": "Messages page for athletes", "items": ["Athletes now have a Messages page with the whole conversation with Coach Gina. Every message stays until it is deleted.", "Messages can be deleted by Gina or the athlete. Deleted messages stay deleted when the app syncs."] },
@@ -18869,7 +18872,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Account card: sign in with an emailed code';
+    const APP_RELEASE_NOTES = 'Sign-in email link now works';
 
     function reloadLatestAppVersion() {
       try {
