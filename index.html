@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.108.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.109.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3218,6 +3218,11 @@
     .mp-empty span { font-size: 13px; }
     .mp-compose { display: grid; gap: 8px; position: sticky; bottom: calc(86px + env(safe-area-inset-bottom)); }
     @media (min-width: 1024px) { .mp-compose { bottom: 12px; } }
+    /* icon-only buttons slide out their label on hover (mouse devices only) */
+    .slide-lbl { width: auto !important; padding-inline: 10px; overflow: hidden; display: inline-flex !important; align-items: center; justify-content: center; transition: background-color .3s ease, border-color .3s ease, color .3s ease; }
+    .slide-lbl > svg, .slide-lbl > span { flex: none; }
+    .slide-lbl::after { content: attr(data-lbl); display: inline-block; max-width: 0; opacity: 0; margin-left: 0; white-space: nowrap; font-size: 13px; font-weight: 700; line-height: 1; transition: max-width .5s cubic-bezier(.4, 0, .2, 1), opacity .4s ease .05s, margin-left .5s cubic-bezier(.4, 0, .2, 1); }
+    .slide-lbl.slide-go:hover::after, .slide-lbl.slide-go:focus-visible::after { max-width: var(--lw, 200px); opacity: 1; margin-left: 8px; }
 </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -4741,6 +4746,33 @@
     }
     function ntfUnread(ath) { const seen = Number(ath.notifSeenAt) || 0; return ntfForAthlete(ath).filter(n => !n.read && n.at > seen).length; }
     // ---- swipe-to-reveal actions (touch) ----
+    // Slide-out labels: the first time the mouse reaches an icon-only button, freeze its size and let its aria-label slide out on hover
+    (function initIconLabels() {
+      if (!window.matchMedia || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+      let ruler = null;
+      const labelWidth = (txt, ref) => {
+        if (!ruler) { ruler = document.createElement('span'); ruler.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:700 13px/1 inherit;left:-9999px;top:0'; document.body.appendChild(ruler); }
+        ruler.style.fontFamily = getComputedStyle(ref).fontFamily; ruler.textContent = txt;
+        return Math.ceil(ruler.getBoundingClientRect().width) + 2;
+      };
+      document.addEventListener('mouseover', (e) => {
+        const b = e.target.closest && e.target.closest('button, a');
+        if (!b || b._sl) return;
+        b._sl = true;
+        const lbl = (b.getAttribute('aria-label') || b.getAttribute('title') || '').trim();
+        if (!lbl || b.textContent.trim() || !b.querySelector('svg') || b.querySelector('img, input, select')) return;
+        if (b.offsetWidth > 64 || b.offsetHeight > 64) return;
+        const cs = getComputedStyle(b);
+        if (cs.position === 'absolute' || cs.position === 'fixed') return;
+        b.dataset.lbl = lbl;
+        b.style.setProperty('--lw', labelWidth(lbl, b) + 'px');
+        b.style.minWidth = b.offsetWidth + 'px';
+        if (parseFloat(cs.borderTopLeftRadius) >= b.offsetHeight / 2 - 1 || /%/.test(cs.borderTopLeftRadius)) b.style.borderRadius = '9999px';
+        b.classList.add('slide-lbl');
+        void b.offsetWidth; // settle the resting style first so the first hover animates too
+        requestAnimationFrame(() => requestAnimationFrame(() => b.classList.add('slide-go')));
+      });
+    })();
     function swWrap(front, actionsHtml) {
       if (!actionsHtml) return front;
       return `<div class="sw-wrap"><div class="sw-actions">${actionsHtml}</div><div class="sw-front">${front}</div></div>`;
@@ -18499,10 +18531,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.108.1';
+    const APP_VERSION = 'v3.109.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-03T12:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.109.0", "date": "2026-12-03", "title": "Icons slide out their name", "items": ["On a computer, hovering an icon-only button slides out what it does, like Add to calendar."] },
       { "version": "v3.108.1", "date": "2026-12-03", "title": "New default recap message", "items": ["Shared recap links now say: Great work today {athlete}! Here is a recap of our {date} session with some homework."] },
       { "version": "v3.108.0", "date": "2026-12-03", "title": "Edit the recap share message", "items": ["Settings → Recap share message lets Gina change the wording that goes with a private recap link. Tags: {athlete} {parent} {date} {link}. There is also an edit link in the share sheet."] },
       { "version": "v3.107.2", "date": "2026-12-03", "title": "Sign-in link returns to the app", "items": ["The sign-in email link now always sends you back to this app."] },
@@ -18932,7 +18965,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'New default message for shared recap links';
+    const APP_RELEASE_NOTES = 'Icon buttons slide out a label on hover';
 
     function reloadLatestAppVersion() {
       try {
