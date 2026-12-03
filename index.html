@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.107.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.108.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -13588,6 +13588,62 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     // =========================================================================
     // PUBLISH & SHARE SHEET (v3.31.0) — nothing is sent unless a share option is tapped
     // =========================================================================
+    // Message that goes with the private recap link when Gina taps Share. Blank = the built-in subject line.
+    const RECAP_TAGS = [['{athlete}', 'Athlete first name (or group name)'], ['{parent}', 'Parent first name'], ['{date}', 'Session date, e.g. Tuesday, December 1'], ['{link}', 'The private link (added at the end if you leave it out)']];
+    const DEFAULT_RECAP_TEMPLATE = 'Session Recap for {athlete} — {date}';
+    function getRecapTemplate() { return (state.cal.recapShareTemplate || '').trim() || DEFAULT_RECAP_TEMPLATE; }
+    function fillRecapTemplate(tpl, info, when, link) {
+      return String(tpl).replace(/\{athlete\}/g, info.first || '').replace(/\{parent\}/g, info.parentFirst || info.first || '').replace(/\{date\}/g, when || '').replace(/\{link\}/g, link || '');
+    }
+    function recapShareMessage(r, info, url) {
+      const when = (sessionNoteDateParts(r)?.long) || r.date || 'today';
+      const tpl = (state.cal.recapShareTemplate || '').trim();
+      if (!tpl) return { text: info.subject || 'Session Recap', url, inline: false };
+      const hasLink = /\{link\}/.test(tpl);
+      return { text: fillRecapTemplate(tpl, info, when, url).trim(), url, inline: hasLink };
+    }
+    function openRecapTemplateSheet() {
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      openSheetModal({
+        eyebrow: 'Settings', title: 'Recap share message', subtitle: 'The wording that goes with the private link when you tap Share. You can still edit it in your Messages app before sending.',
+        bodyHtml: `
+          <textarea id="rc-text" rows="6" class="sr-text" oninput="updateRecapPreview()">${esc(getRecapTemplate())}</textarea>
+          <div><div class="text-[13px] font-bold mb-1.5">Tap to insert</div>
+            <div class="tg-chips">${RECAP_TAGS.map(([tg, l]) => `<button type="button" class="tg-chip" title="${esc(l)}" onclick="insertRecapTag('${tg}')">${tg}</button>`).join('')}</div>
+            <p class="text-[12px] font-semibold text-[var(--text-muted)] mt-2">${RECAP_TAGS.map(([tg, l]) => `${tg} = ${esc(l)}`).join(' · ')}</p>
+          </div>
+          <div>
+            <div class="text-[13px] font-bold mb-1.5 flex items-center gap-1.5">${uiIcon('eye', 'w-4 h-4')} Preview <span class="font-semibold text-[var(--text-muted)]">with sample data</span></div>
+            <div class="rt-preview"><div id="rc-preview" class="rt-bubble"></div></div>
+          </div>`,
+        footerHtml: `<div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="document.getElementById('rc-text').value = DEFAULT_RECAP_TEMPLATE; updateRecapPreview()" class="pay-btn is-ghost" style="height:48px">Reset to original</button>
+          <button type="button" onclick="saveRecapTemplate()" class="pay-btn" style="height:48px">Save</button>
+        </div>`
+      });
+      setTimeout(updateRecapPreview, 0);
+    }
+    function updateRecapPreview() {
+      const ta = document.getElementById('rc-text'), out = document.getElementById('rc-preview'); if (!ta || !out) return;
+      const demo = { first: 'Natalie', parentFirst: 'Dana' };
+      let s = fillRecapTemplate(ta.value || ' ', demo, 'Tuesday, December 1', 'https://recap.gfelite.workers.dev/AbC123xyz');
+      if (!/\{link\}/.test(ta.value || '')) s += '\nhttps://recap.gfelite.workers.dev/AbC123xyz';
+      out.textContent = s;
+    }
+    function insertRecapTag(tg) {
+      const ta = document.getElementById('rc-text'); if (!ta) return;
+      const a = ta.selectionStart ?? ta.value.length, b = ta.selectionEnd ?? a;
+      ta.value = ta.value.slice(0, a) + tg + ta.value.slice(b); ta.focus(); ta.selectionStart = ta.selectionEnd = a + tg.length; updateRecapPreview();
+    }
+    function saveRecapTemplate() {
+      const v = (document.getElementById('rc-text')?.value || '').trim();
+      state.cal.recapShareTemplate = v === DEFAULT_RECAP_TEMPLATE ? '' : v;
+      state.cal._recapTplAt = Date.now();
+      if (typeof saveLocalState === 'function') saveLocalState();
+      if (typeof pushStateToSupabase === 'function') pushStateToSupabase(true);
+      closeModal(); render(false); showToast('Recap message saved');
+    }
+
     function getSessionNoteShareInfo(r) {
       const ath = state.athletes.find(a => a.id === r.athleteId) || {};
       const grp = r.sessionId ? getSessionGroupInfo(r.sessionId) : { isGroup: false };
@@ -13642,6 +13698,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             <p class="ps-link-note">Share opens Messages, Mail, AirDrop &amp; more. Only this note is visible — no private notes or contact info.</p>
           </div>
           <p class="text-[12.5px] text-[var(--text-muted)] mt-3 flex items-center gap-1.5">${uiIcon('lock', 'w-3 h-3')} Your private coach note is never shared.</p>
+          <button type="button" onclick="openRecapTemplateSheet()" class="mt-2 text-[13px] font-bold underline cursor-pointer">Edit the message that goes with the link</button>
         `,
         footerHtml: isPublish
           ? `<button type="button" onclick="runSessionNoteShare('${r.id}', 'none', true)" class="ap-save">${rePub ? 'Re-publish Only' : 'Publish Only'}</button>`
@@ -13685,7 +13742,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           closeModal(); render(false); return;
         }
         try {
-          await navigator.share({ title, text: `${title}`, url });
+          const m = recapShareMessage(r, info, url);
+          await navigator.share(m.inline ? { title, text: m.text } : { title, text: m.text, url });
           logShare('share', `${info.parentName || info.first} (Link)`);
           closeModal(); render(false); showToast('Link shared');
         } catch (err) {
@@ -18442,10 +18500,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.107.2';
+    const APP_VERSION = 'v3.108.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-03T12:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.108.0", "date": "2026-12-03", "title": "Edit the recap share message", "items": ["Settings → Recap share message lets Gina change the wording that goes with a private recap link. Tags: {athlete} {parent} {date} {link}. There is also an edit link in the share sheet."] },
       { "version": "v3.107.2", "date": "2026-12-03", "title": "Sign-in link returns to the app", "items": ["The sign-in email link now always sends you back to this app."] },
       { "version": "v3.107.1", "date": "2026-12-03", "title": "Sign in by email link", "items": ["Tapping the link in the sign-in email now signs you in and shows a confirmation. The Account card explains link or code."] },
       { "version": "v3.107.0", "date": "2026-12-03", "title": "Sign in (first step)", "items": ["Settings has an Account card: sign in with your email and a one-time code. It shows your role (admin or coach). Nothing is locked behind it yet."] },
@@ -18873,7 +18932,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Sign-in link returns to the app';
+    const APP_RELEASE_NOTES = 'Editable message for shared recap links';
 
     function reloadLatestAppVersion() {
       try {
@@ -19009,6 +19068,16 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
                 <div class="text-[var(--text-muted)] font-semibold">${[getBusinessInfo().phone, getBusinessInfo().email, getBusinessInfo().address].filter(Boolean).join(' · ') || 'No phone or email yet'}</div>
               </div>
               <button onclick="openBusinessInfoSheet()" class="w-full py-2.5 px-4 rounded-2xl bg-[#010101] text-[#D5FF5F] text-[13px] font-extrabold cursor-pointer hover:opacity-90 transition">Edit receipt details</button>
+            </div>
+
+            <!-- Recap share message -->
+            <div class="card-white rounded-[28px] p-5 sm:p-6 space-y-3">
+              <div>
+                <h2 class="text-base font-extrabold">Recap share message</h2>
+                <p class="text-sm text-[var(--text-muted)] mt-0.5">The wording that goes with a private recap link when you tap Share</p>
+              </div>
+              <div class="surface-soft rounded-2xl p-3 text-[13px] font-semibold text-[var(--text-muted)] whitespace-pre-line line-clamp-4">${getRecapTemplate().replace(/&/g, '&amp;').replace(/</g, '&lt;')}</div>
+              <button onclick="openRecapTemplateSheet()" class="w-full py-2.5 px-4 rounded-2xl bg-[#010101] text-[#D5FF5F] text-[13px] font-extrabold cursor-pointer hover:opacity-90 transition">Edit recap message</button>
             </div>
 
             <!-- Reminder message -->
@@ -19441,6 +19510,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           rosterFilters: Array.isArray(state.cal.rosterFilters) ? state.cal.rosterFilters : [],
           business: state.cal.business || null,
           reminderTemplate: state.cal.reminderTemplate || '',
+          recapShareTemplate: state.cal.recapShareTemplate || '',
           notifDefaults: state.cal.notifDefaults || null,
           coachNotifSeenAt: Number(state.cal.coachNotifSeenAt) || 0,
           groupNames: Array.isArray(state.cal.groupNames) ? state.cal.groupNames : [],
@@ -19637,6 +19707,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         if (cloudData.cal.business && (preferCloud || !state.cal.business)) state.cal.business = cloudData.cal.business;
         if (Number(cloudData.cal.coachNotifSeenAt) > (Number(state.cal.coachNotifSeenAt) || 0)) state.cal.coachNotifSeenAt = Number(cloudData.cal.coachNotifSeenAt);
         if (cloudData.cal.notifDefaults && typeof cloudData.cal.notifDefaults === 'object' && (preferCloud || !state.cal.notifDefaults)) state.cal.notifDefaults = cloudData.cal.notifDefaults;
+        if (typeof cloudData.cal.recapShareTemplate === 'string' && (preferCloud || !state.cal.recapShareTemplate)) state.cal.recapShareTemplate = cloudData.cal.recapShareTemplate;
         if (typeof cloudData.cal.reminderTemplate === 'string' && (preferCloud || !state.cal.reminderTemplate)) state.cal.reminderTemplate = cloudData.cal.reminderTemplate;
         if (Array.isArray(cloudData.cal.rosterFilters) && (preferCloud || !Array.isArray(state.cal.rosterFilters) || !state.cal.rosterFilters.length)) {
           state.cal.rosterFilters = cloudData.cal.rosterFilters;
