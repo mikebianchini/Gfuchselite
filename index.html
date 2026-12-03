@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.106.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.107.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4853,6 +4853,81 @@
       setTimeout(() => { const el = document.getElementById('pf-notif'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
     }
     function ntfGo(tab) { closeModal(); if (tab === 'messages') { const a = getActiveAthlete(); if (a) { setTimeout(() => ahOpenMessages(a.id), 50); return; } } state.parentTab = tab || 'home'; render(false); }
+
+    // ---- account sign-in (step 1: sign in with an emailed code; nothing is locked behind it yet) ----
+    window._acct = window._acct || { step: 'out', email: '', user: null, role: '', msg: '', busy: false };
+    function renderAccountCard() {
+      const a = window._acct;
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      let body;
+      if (a.user) {
+        body = `<div class="text-sm">Signed in as <b>${esc(a.user.email)}</b>${a.role ? ` · <b>${esc(a.role)}</b>` : ''}</div>
+          ${a.roleNote ? `<p class="ntf-note">${esc(a.roleNote)}</p>` : ''}
+          <div><button type="button" class="ntf-btn ghost" onclick="acctSignOut()">Sign out</button></div>`;
+      } else if (a.step === 'code') {
+        body = `<p class="text-sm text-[var(--text-muted)]">We emailed a code to <b>${esc(a.email)}</b>. Enter it below.</p>
+          <div class="flex gap-2"><input id="acct-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Code" class="flex-1 px-3.5 py-2.5 rounded-2xl surface-soft font-semibold" />
+          <button type="button" class="ntf-btn" onclick="acctVerify()">${a.busy ? 'Checking…' : 'Verify'}</button></div>
+          <div><button type="button" class="ntf-btn ghost" onclick="window._acct.step='out';render(false)">Use a different email</button></div>`;
+      } else {
+        body = `<div class="flex gap-2"><input id="acct-email" type="email" autocomplete="email" value="${esc(a.email)}" placeholder="you@email.com" class="flex-1 px-3.5 py-2.5 rounded-2xl surface-soft font-semibold" />
+          <button type="button" class="ntf-btn" onclick="acctSendCode()">${a.busy ? 'Sending…' : 'Send code'}</button></div>`;
+      }
+      return `
+            <div class="lg:col-span-2 card-white rounded-[28px] p-5 sm:p-6 space-y-3">
+              <div>
+                <h2 class="text-base font-extrabold">Account</h2>
+                <p class="text-sm text-[var(--text-muted)] mt-0.5">Sign in with your email. We send a one-time code, no password. Signing in does not lock anything yet.</p>
+              </div>
+              ${body}
+              ${a.msg ? `<p class="ntf-note">${esc(a.msg)}</p>` : ''}
+            </div>`;
+    }
+    async function acctLoad() {
+      try {
+        if (!_sbClient || !_sbClient.auth) return;
+        const { data } = await _sbClient.auth.getSession();
+        await acctApply(data && data.session ? data.session.user : null);
+        _sbClient.auth.onAuthStateChange((_e, s) => { acctApply(s ? s.user : null); });
+      } catch (e) {}
+    }
+    async function acctApply(user) {
+      const a = window._acct; a.user = user || null; a.role = ''; a.roleNote = '';
+      if (user) {
+        try { await _sbClient.rpc('claim_access'); } catch (e) {}
+        try {
+          const { data, error } = await _sbClient.from('staff').select('role').eq('user_id', user.id).maybeSingle();
+          if (error) a.roleNote = 'Signed in. The database setup has not been run yet, so roles are not available.';
+          else if (data) a.role = data.role;
+          else a.roleNote = 'Signed in, but this account has no coach or admin role yet.';
+        } catch (e) {}
+      }
+      if (state.role === 'coach' && state.coachTab === 'settings') render(false);
+    }
+    async function acctSendCode() {
+      const a = window._acct;
+      const email = String((document.getElementById('acct-email') || {}).value || '').trim().toLowerCase();
+      if (!/^\S+@\S+\.\S+$/.test(email)) { a.msg = 'Enter a valid email.'; render(false); return; }
+      a.email = email; a.busy = true; a.msg = ''; render(false);
+      const { error } = await _sbClient.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+      a.busy = false;
+      if (error) a.msg = 'Could not send the code: ' + error.message; else a.step = 'code';
+      render(false);
+    }
+    async function acctVerify() {
+      const a = window._acct;
+      const token = String((document.getElementById('acct-code') || {}).value || '').trim();
+      if (!token) return;
+      a.busy = true; a.msg = ''; render(false);
+      const { data, error } = await _sbClient.auth.verifyOtp({ email: a.email, token, type: 'email' });
+      a.busy = false;
+      if (error) { a.msg = 'That code did not work: ' + error.message; render(false); return; }
+      a.step = 'out'; await acctApply(data.user); showToast('Signed in.');
+    }
+    async function acctSignOut() {
+      try { await _sbClient.auth.signOut(); } catch (e) {}
+      window._acct.step = 'out'; await acctApply(null); render(false);
+    }
 
     function renderNotifSettingsCard() {
       const all = state.notifications || [];
@@ -18365,10 +18440,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.106.0';
+    const APP_VERSION = 'v3.107.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-03T12:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.107.0", "date": "2026-12-03", "title": "Sign in (first step)", "items": ["Settings has an Account card: sign in with your email and a one-time code. It shows your role (admin or coach). Nothing is locked behind it yet."] },
       { "version": "v3.106.0", "date": "2026-12-03", "title": "Text or email instead of in-app messages", "items": ["In-app messaging is on hold. Gina taps Text or Email to open her Messages or Mail app with the message ready, and sends it herself.", "Group updates open a text or a blind-copied email to the families picked.", "The athlete Messages button is gone for now. Past conversations stay on Gina's Messages page."] },
       { "version": "v3.105.0", "date": "2026-12-03", "title": "Messages page for athletes", "items": ["Athletes now have a Messages page with the whole conversation with Coach Gina. Every message stays until it is deleted.", "Messages can be deleted by Gina or the athlete. Deleted messages stay deleted when the app syncs."] },
       { "version": "v3.104.6", "date": "2026-12-03", "title": "Messages stay in the menu", "items": ["Fixed: the Messages button vanished from the bottom bar once everything was read. It now stays whenever there are messages, with a count only for unread ones."] },
@@ -18793,7 +18869,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Messages now open text or email on Gina\'s phone';
+    const APP_RELEASE_NOTES = 'Account card: sign in with an emailed code';
 
     function reloadLatestAppVersion() {
       try {
@@ -18840,6 +18916,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
               <span class="text-[var(--text-muted)]">${uiIcon('chevronRight', 'w-5 h-5')}</span>
             </button>
 
+            ${renderAccountCard()}
             ${renderNotifSettingsCard()}
 
             <!-- Facility Locations Card -->
@@ -19708,6 +19785,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       }
       try {
         _sbClient = window.supabase.createClient(url, key);
+        setTimeout(() => { try { acctLoad(); } catch (e) {} }, 0);
         window._sb = _sbClient;
 
         let { data, error } = await _sbClient.from('gfuchs_state').select('data').eq('id', CLOUD_ROW_ID).maybeSingle();
