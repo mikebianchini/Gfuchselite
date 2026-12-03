@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.98.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.99.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2958,6 +2958,12 @@
     .ah-sess .ah-sc .sc-icon svg, .ah-sess .ah-sc .sc-notes svg, .ah-sess .ah-sc .sc-line-soft svg, .ah-sess .ah-sc .sc-cue svg, .ah-sc-status svg { width: 16px; height: 16px; flex-shrink: 0; }
     .ah-sess .ah-sc .sc-line-soft svg { width: 14px; height: 14px; }
     .ah-sess .ah-sc .sc-notes { text-decoration: none; }
+    .ah-rc { width: 100%; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+    .ah-rc .sc-body { align-items: center; }
+    .ah-rc-go { flex-shrink: 0; opacity: .45; display: inline-flex; }
+    .ah-rc-n { font-weight: 800; color: var(--text-main); }
+    .ah-rc-up { padding: 1px 8px; border-radius: 999px; background: #D5FF5F; color: #010101; font-size: 11.5px; font-weight: 800; }
+    .ah-rc .sc-cue span { white-space: normal; }
     .ah-sc-quiet { background: none; border: 0; padding: 8px 4px; font-size: 14px; font-weight: 700; color: var(--text-muted); cursor: pointer; }
     .ah-sc-status { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700; color: var(--text-muted); }
     .ah-sc-status.is-ok { color: #4F7A00; }
@@ -4061,6 +4067,7 @@
         role: state.role,
         coachTab: state.coachTab,
         parentTab: state.parentTab,
+        parentRecapId: state.parentRecapId || null,
         rosterView: state.rosterView || 'list',
         selectedAthleteId: state.selectedAthleteId || null,
         selectedRecapId: state.selectedRecapId || null,
@@ -4072,7 +4079,7 @@
       if (_isPoppingNav) return;
       const snap = captureNavSnapshot();
       const prev = _navHistory[_navHistory.length - 1];
-      if (prev && prev.role === snap.role && prev.coachTab === snap.coachTab && prev.parentTab === snap.parentTab && prev.rosterView === snap.rosterView && prev.selectedAthleteId === snap.selectedAthleteId && prev.selectedRecapId === snap.selectedRecapId && prev.mobileMsgOpen === snap.mobileMsgOpen) {
+      if (prev && prev.role === snap.role && prev.coachTab === snap.coachTab && prev.parentTab === snap.parentTab && (prev.parentRecapId || null) === snap.parentRecapId && prev.rosterView === snap.rosterView && prev.selectedAthleteId === snap.selectedAthleteId && prev.selectedRecapId === snap.selectedRecapId && prev.mobileMsgOpen === snap.mobileMsgOpen) {
         return;
       }
       _navHistory.push(snap);
@@ -4141,6 +4148,7 @@
           state.role = prev.role;
           state.coachTab = prev.coachTab;
           state.parentTab = prev.parentTab;
+          state.parentRecapId = prev.parentRecapId || null;
           state.rosterView = prev.rosterView;
           state.selectedAthleteId = prev.selectedAthleteId;
           state.selectedRecapId = prev.selectedRecapId || null;
@@ -4192,6 +4200,7 @@
       else {
         if (tab === 'book' && currentTab !== 'book' && !state.cal._keepStep && !(state.cal.cart && state.cal.cart.length)) state.cal.bkStep = 'type';
         state.cal._keepStep = false;
+        state.parentRecapId = null;
         state.parentTab = tab;
       }
       closeMobileDrawer();
@@ -5045,7 +5054,7 @@
             ${cue ? `<div class="sc-cue">${uiIcon('note', 'w-4 h-4')}<span>${ahEsc(cue)}</span></div>` : ''}
             <div class="sc-foot">
               <span class="ah-sc-status${r ? ' is-ok' : ''}">${uiIcon(r ? 'checkCircle' : 'clock', 'w-4 h-4')} ${r ? 'Recap ready' : 'No recap yet'}</span>
-              ${r ? `<button type="button" onclick="openRecapViewerModal('${r.id}')" class="sc-notes">${uiIcon('eye', 'w-4 h-4')} Recap</button>` : ''}
+              ${r ? `<button type="button" onclick="openParentRecap('${r.id}')" class="sc-notes">${uiIcon('eye', 'w-4 h-4')} Recap</button>` : ''}
             </div>
           </div>`; }).join('')}</div><div class="ah-actions"><button type="button" onclick="setTab('video')" class="ah-btn is-ghost">All recaps</button></div>`
           : `<p class="ah-empty">Your past lessons and Coach Gina’s notes will show up here.</p>`;
@@ -5103,7 +5112,7 @@
           <div class="ah-last-title">${ahEsc(title)}</div>
           <div class="ah-last-when">${ahEsc(when)}</div>
           ${snippet ? `<p class="ah-last-note">${ahEsc(snippet.length > 160 ? snippet.slice(0, 157) + '…' : snippet)}</p>` : ''}
-          ${recap ? `<div class="ah-actions"><button type="button" onclick="openRecapViewerModal('${recap.id}')" class="ah-btn">${uiIcon('eye', 'w-4 h-4')} Read notes${recap.videoUrl || (recap.clips || []).length ? ' &amp; watch clips' : ''}</button><button type="button" onclick="setTab('video')" class="ah-btn is-ghost">All recaps</button></div>` : ''}
+          ${recap ? `<div class="ah-actions"><button type="button" onclick="openParentRecap('${recap.id}')" class="ah-btn">${uiIcon('eye', 'w-4 h-4')} Read notes${recap.videoUrl || (recap.clips || []).length ? ' &amp; watch clips' : ''}</button><button type="button" onclick="setTab('video')" class="ah-btn is-ghost">All recaps</button></div>` : ''}
         </section>`;
     }
 
@@ -5949,6 +5958,21 @@
     function renderParentVideo() {
       const ath = getActiveAthlete();
       const recaps = getSortedRecapsForAthlete(ath.id, false);
+      const openR = state.parentRecapId ? recaps.find(x => x.id === state.parentRecapId) : null;
+      if (openR) return renderParentRecapPage(ath, openR);
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const row = (r, i) => {
+        let iso = ''; try { iso = parseFlexibleDateToIso(r.date) || ''; } catch (e) {}
+        const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(iso + 'T12:00:00') : null;
+        const ses = r.sessionId ? state.sessions.find(x => x.id === r.sessionId) : null;
+        const when = d && !isNaN(d) ? `<div class="sc-when is-date"><span class="sc-when-day">${d.toLocaleDateString('en-US', { month: 'short' }).toUpperCase()}${d.getFullYear() !== new Date().getFullYear() ? `<span class="sc-when-yr">’${String(d.getFullYear()).slice(2)}</span>` : ''}</span><span class="sc-when-time">${d.getDate()}</span><span class="sc-when-ampm">${d.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase()}</span></div>` : `<div class="sc-when"><span class="sc-when-day">${esc(sessionNoteDmy(r) || r.date || 'Lesson')}</span></div>`;
+        const cue = String(r.focus || r.note || '').replace(/\s+/g, ' ').trim();
+        const nClips = typeof sessionNoteClips === 'function' ? sessionNoteClips(r).length : 0;
+        return `<button type="button" onclick="openParentRecap('${r.id}')" class="sc-card card-white ah-sc ah-rc">
+          <div class="sc-body">${when}<div class="sc-main"><div class="sc-who">${esc(r.sessionTitle || (ses && ses.lessonTitle) || 'Session')}</div>${ses && (ses.time || ses.location) ? `<div class="sc-line sc-line-soft">${ses.time ? `<span>${uiIcon('clock', 'w-3.5 h-3.5')} ${esc(ses.time)}</span>` : ''}${ses.location ? `<span>${uiIcon('pin', 'w-3.5 h-3.5')} ${esc(ses.location)}</span>` : ''}</div>` : ''}<div class="sc-line sc-line-soft"><span class="ah-rc-n">Lesson ${recaps.length - i}</span>${nClips ? `<span>${uiIcon('video', 'w-3.5 h-3.5')} ${nClips} clip${nClips === 1 ? '' : 's'}</span>` : ''}${isRecentlyUpdatedNote(r) ? '<span class="ah-rc-up">Updated</span>' : ''}</div></div><span class="ah-rc-go">${uiIcon('chevronRight', 'w-5 h-5')}</span></div>
+          ${cue ? `<div class="sc-cue">${uiIcon('note', 'w-4 h-4')}<span>${esc(cue.length > 140 ? cue.slice(0, 137) + '…' : cue)}</span></div>` : ''}
+        </button>`;
+      };
       return `
         ${state.role === 'parent' && !window._familyMode ? ahViewAsBanner(ath) : ''}
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -5958,32 +5982,9 @@
           </div>
         </div>
         <div class="max-w-3xl">
-          <div class="space-y-4">
+          <div class="space-y-3 ah-sess">
             ${renderUpdatingNoticesHtml(ath.id)}
-            ${recaps.length ? recaps.map(r => `
-              <div class="card-white rounded-[28px] overflow-hidden">
-                ${(r.videoUrl || (typeof sessionNoteClips === 'function' && sessionNoteClips(r).length)) ? `
-                <div onclick="openRecapViewerModal('${r.id}')" class="relative h-48 cursor-pointer group">
-                  <img src="${r.videoImg}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" / alt="Fastpitch softball training" loading="lazy" decoding="async">
-                  <div class="absolute inset-0 bg-[#010101]/45 flex items-center justify-center">
-                    <div class="w-12 h-12 rounded-full bg-[#D5FF5F] text-[#010101] flex items-center justify-center shadow-lg text-base">▶</div>
-                  </div>
-                  <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#010101]/80 text-[#D5FF5F] text-xs font-extrabold">${sessionNoteDmy(r) || r.date}${isRecentlyUpdatedNote(r) ? ' · Updated' : ''}</span>
-                  <span class="absolute bottom-3 left-3 right-3 text-white text-[13px] font-extrabold truncate">${r.videoTitle}</span>
-                </div>
-                ` : `<button type="button" onclick="openRecapViewerModal('${r.id}')" class="w-full flex items-center justify-between gap-3 px-5 pt-5 text-left cursor-pointer"><span class="px-2.5 py-1 rounded-full bg-[#010101] text-[#D5FF5F] text-xs font-extrabold">${sessionNoteDmy(r) || r.date}${isRecentlyUpdatedNote(r) ? ' · Updated' : ''}</span><span class="text-[13px] font-extrabold text-[var(--text-muted)]">Open ›</span></button>`}
-                <div class="p-5 space-y-3">
-                  <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="font-extrabold text-sm">${r.sessionTitle}</div>
-                    <div class="flex flex-wrap gap-1">
-                      ${r.tags.map(t => `<span class="px-2.5 py-0.5 rounded-full surface-soft text-xs font-extrabold">${t}</span>`).join('')}
-                    </div>
-                  </div>
-                  ${renderSessionSummaryHtml(r)}
-                  ${renderRecapTemplateBody(r)}
-                </div>
-              </div>
-            `).join('') : `<div class="card-white rounded-[28px] p-6 text-[13px] text-[var(--text-muted)]">No session recaps yet.</div>`}
+            ${recaps.length ? recaps.map(row).join('') : `<div class="card-white rounded-[28px] p-6 text-[13px] text-[var(--text-muted)]">No session recaps yet.</div>`}
           </div>
         </div>
       `;
@@ -13129,6 +13130,49 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       scrollAppToTop();
     }
 
+    // athlete / family view of a recap: same page the coach sees, read only
+    function openParentRecap(recapId) {
+      const r = state.sessionRecaps.find(x => x.id === recapId);
+      if (!r) return;
+      pushNavHistory();
+      state.parentTab = 'video'; state.parentRecapId = recapId;
+      closeModal(); render(false); scrollAppToTop();
+    }
+    function stepParentRecap(recapId, dir = '') {
+      state.parentRecapId = recapId; state._noteSlide = dir === 'newer' ? 'sn-in-right' : dir === 'older' ? 'sn-in-left' : '';
+      render(false); scrollAppToTop(); setTimeout(() => { state._noteSlide = ''; }, 0);
+    }
+    function closeParentRecap() { state.parentRecapId = null; render(false); scrollAppToTop(); }
+    function renderParentRecapPage(ath, r) {
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const first = ath.firstName || String(ath.name || '').split(' ')[0] || 'Athlete';
+      const list = getSortedRecapsForAthlete(ath.id, false);
+      const idx = list.findIndex(x => x.id === r.id);
+      const newer = idx > 0 ? list[idx - 1] : null;
+      const older = idx >= 0 && idx < list.length - 1 ? list[idx + 1] : null;
+      const clipsAll = sessionNoteClips(r).map((c, i) => ({ ...c, _idx: i }));
+      const stationKeys = ['tee', 'ft', 'machine'];
+      const clips = clipsAll.filter(c => !stationKeys.includes(c.station));
+      const placed = clipsAll.length - clips.length;
+      const navCard = (n, dir) => n ? `<button type="button" onclick="stepParentRecap('${n.id}', '${dir}')" class="sn-nav ${dir === 'newer' ? 'sn-nav-right' : ''}"><span class="sn-nav-dir">${dir === 'newer' ? 'Next ›' : '‹ Previous'}</span><span class="sn-nav-title">${esc(sessionNoteDmy(n) || n.date || '')}</span></button>` : '<span></span>';
+      return `
+        <div class="ad-page sn-page max-w-3xl mx-auto ${state._noteSlide || ''}" id="sn-page">
+          ${state.role === 'parent' && !window._familyMode ? ahViewAsBanner(ath) : ''}
+          <div class="flex items-center justify-between gap-2">
+            <button onclick="closeParentRecap()" class="ad-back"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 18l-6-6 6-6"/></svg>Recaps</button>
+            ${idx >= 0 ? `<span class="sn-lesson-count">Lesson <b>${list.length - idx}</b> of ${list.length}</span>` : ''}
+          </div>
+          ${(newer || older) ? `<nav class="sn-nav-wrap sn-nav-top" aria-label="Other session recaps">${navCard(older, 'older')}${navCard(newer, 'newer')}</nav>` : ''}
+          <header class="sn-header">${renderNoteHeroHtml(r, ath, first, String(r.sessionTitle || 'Session'), { family: true })}</header>
+          <section class="mt-6"><div class="sn-body sn-sectioned">${renderSessionSummaryHtml(r)}${renderRecapTemplateBody(r, true, { stationClips: true })}</div></section>
+          ${clips.length ? `<section class="mt-6">
+            <div class="ad-caption"><span>${placed ? 'Session Clips' : 'Clips'} · ${clips.length}</span></div>
+            <div class="sn-clips no-scrollbar">${clips.map((c, i) => `<button type="button" onclick="openRecapViewerModal('${r.id}', ${c._idx})" class="sn-clip" aria-label="Play clip ${i + 1}"><img src="${esc(c.img || r.videoImg || 'assets/images/fastpitch-fielding.jpg')}" alt="" loading="lazy" decoding="async" /><span class="sn-clip-play">▶</span><span class="sn-clip-label">${esc(formatClipLabel(c.title, c._idx))}</span></button>`).join('')}</div>
+          </section>` : ''}
+          ${(newer || older) ? `<nav class="sn-nav-wrap" aria-label="Other session recaps">${navCard(older, 'older')}${navCard(newer, 'newer')}</nav>` : ''}
+        </div>`;
+    }
+
     function stepSessionNote(recapId, dir = '') {
       // Swap notes in place (no extra back-stack entries)
       const r = state.sessionRecaps.find(x => x.id === recapId);
@@ -13754,14 +13798,14 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               const grp = r.sessionId ? getSessionGroupInfo(r.sessionId) : { isGroup: false };
               const timeRange = ses && ses.time ? formatSessionTimeRange(ses.time, ses.duration) : '';
               const dur = ses ? durLabelFor(ses) : '';
-              const whoLine = grp.isGroup ? `${esc(grp.name)} · ${grp.count} athletes <button type="button" onclick="openRenameGroupModal('${r.sessionId}')" aria-label="Rename group" class="grp-edit grp-edit-sm">${uiIcon('edit', 'w-3 h-3')}</button>` : esc(sel.name);
+              const whoLine = grp.isGroup ? `${esc(grp.name)} · ${grp.count} athletes${opts.family ? '' : ` <button type="button" onclick="openRenameGroupModal('${r.sessionId}')" aria-label="Rename group" class="grp-edit grp-edit-sm">${uiIcon('edit', 'w-3 h-3')}</button>`}` : esc(sel.name);
               const infoRows = [timeRange ? ['clock', `${timeRange}${dur ? ` · ${dur}` : ''}`] : null, ses && ses.location ? ['pin', ses.location] : null, ses && ses.type ? ['users', ses.type] : null].filter(Boolean);
               return `
               <div class="sn-hero">
                 <svg class="sn-hero-mark" viewBox="14 42 168 168" fill="none" aria-hidden="true"><polygon fill="currentColor" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="currentColor" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/></svg>
                 <div class="sn-hero-top">
                   <span class="sn-hero-eyebrow">${r.isDraft ? 'Session Notes' : 'Session Recap'}</span>
-                  ${r.isDraft
+                  ${opts.family ? '' : r.isDraft
                     ? `<span class="sn-hero-status is-draft">${uiIcon('lock', 'w-3 h-3')} ${r.editingFromPublished ? `Editing · ${esc(firstName)} sees “Coach is updating”` : `Draft · hidden from ${esc(firstName)}`}</span>`
                     : `<span class="sn-hero-status is-live">${uiIcon('eye', 'w-3 h-3')} Published${isRecentlyUpdatedNote(r) ? ' · Updated' : ''}</span>`}
                 </div>
@@ -17991,10 +18035,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.98.3';
+    const APP_VERSION = 'v3.99.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-02T17:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.99.0", "date": "2026-12-03", "title": "Athlete recaps match the coach view", "items": ["Tapping a recap now opens the same session recap page Coach Gina sees (date hero, time and location, sectioned notes, drill clips), read only", "Recaps tab is now a list of dated cards; Previous and Next buttons flip between recaps"] },
       { "version": "v3.98.3", "date": "2026-12-03", "title": "Previous sessions: date first", "items": ["Previous session cards now show the date big (month, day, weekday) with the time underneath", "Fixed long lesson names pushing session cards wider than the screen"] },
       { "version": "v3.98.2", "date": "2026-12-03", "title": "Athlete pages: top bar removed", "items": ["Removed the profile chip and + Book Session button from the top of every athlete page. Profile is still in the menu, and the Book page keeps its own Cart button."] },
       { "version": "v3.98.1", "date": "2026-12-03", "title": "Recaps page cleanup", "items": ["Removed the profile chip and + Book Session button from the top of the Session Recaps page."] },
@@ -18393,7 +18438,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Previous sessions lead with the date; fixed card overflow';
+    const APP_RELEASE_NOTES = 'Athlete recaps now use the same session recap page as Coach Gina';
 
     function reloadLatestAppVersion() {
       try {
