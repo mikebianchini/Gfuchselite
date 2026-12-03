@@ -2,9 +2,15 @@
 -- Also enable: Authentication -> Providers -> Email (magic link / one-time code).
 -- Nothing here changes the existing gfuchs_state row; the app keeps working until it is switched over.
 
--- Who is Gina (the coach). Add her auth user after she first signs in:
---   insert into coaches (user_id) select id from auth.users where email = 'GINA_EMAIL';
-create table if not exists coaches (user_id uuid primary key references auth.users(id) on delete cascade);
+-- Staff accounts. 'coach' (Gina) sees and manages every athlete. 'admin' (Mike) can do everything
+-- a coach can AND add or remove staff. Add each person after they first sign in:
+--   insert into staff (user_id, role) select id, 'admin' from auth.users where email = 'MIKE_EMAIL';
+--   insert into staff (user_id, role) select id, 'coach' from auth.users where email = 'GINA_EMAIL';
+create table if not exists staff (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  role    text not null check (role in ('coach','admin')),
+  created_at timestamptz not null default now()
+);
 
 -- Who may see which athlete. Gina adds rows by email BEFORE the person signs in;
 -- claim_access() fills in user_id the first time that email signs in.
@@ -32,7 +38,11 @@ create index if not exists messages_athlete on messages (athlete_id, created_at)
 
 create or replace function is_coach() returns boolean
   language sql stable security definer set search_path = public
-  as $$ select exists (select 1 from coaches where user_id = auth.uid()) $$;
+  as $$ select exists (select 1 from staff where user_id = auth.uid()) $$;   -- coach or admin
+
+create or replace function is_admin() returns boolean
+  language sql stable security definer set search_path = public
+  as $$ select exists (select 1 from staff where user_id = auth.uid() and role = 'admin') $$;
 
 create or replace function has_access(a text) returns boolean
   language sql stable security definer set search_path = public
@@ -50,11 +60,13 @@ create or replace function claim_access() returns int
     return n;
   end $$;
 
-alter table coaches enable row level security;
+alter table staff enable row level security;
 alter table athlete_access enable row level security;
 alter table messages enable row level security;
 
--- coaches: no direct access (checked through is_coach())
+-- staff: only an admin can add, change or remove staff; staff can read their own row
+create policy staff_admin_all on staff for all using (is_admin()) with check (is_admin());
+create policy staff_self_read on staff for select using (user_id = auth.uid());
 -- athlete_access: Gina manages everything; a person can see their own rows
 create policy access_coach_all on athlete_access for all using (is_coach()) with check (is_coach());
 create policy access_self_read on athlete_access for select using (user_id = auth.uid());
