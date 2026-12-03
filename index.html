@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.110.7' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.110.8' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3313,6 +3313,15 @@
       .sc-coach:not(.is-open) .sc-foot-actions { display: inline-flex; }
       .sc-coach .sc-when { align-self: stretch; }
       .sc-coach.is-open .sc-chip { display: none; }
+    }
+
+    .sc-w-mob { display: none; }
+    .st-tile { cursor: pointer; }
+    .st-time em { padding: 2px 8px; border-radius: 9999px; background: rgba(255,255,255,0.12); }
+    .st-tile.is-off .st-time em { background: transparent; padding: 0; }
+    @media (max-width: 640px) {
+      .sc-w-desk { display: none; }
+      .sc-w-mob { display: block; }
     }
 </style>
 </head>
@@ -9043,7 +9052,13 @@
         </button>`;
     }
 
+    // Phones get the Schedule-week tile (tap = notes); wider screens keep the full card
     function renderCoachSessionRow(s, showDate = false) {
+      let tile = '';
+      try { tile = renderScheduleTile(s, s.dateIso || getTodayIsoEst()); } catch (e) { tile = ''; }
+      return `<div class="sc-w"><div class="sc-w-desk">${renderCoachSessionRowFull(s, showDate)}</div>${tile ? `<div class="sc-w-mob">${tile}</div>` : ''}</div>`;
+    }
+    function renderCoachSessionRowFull(s, showDate = false) {
       const lessonLabel = s.lessonTitle || s.focus || 'Training Session';
       const customFocus = s.lessonTitle && s.focus && s.focus !== s.lessonTitle ? s.focus : '';
       const hasAthletes = Boolean(s.athletes && s.athletes.length);
@@ -18664,10 +18679,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.110.7';
+    const APP_VERSION = 'v3.110.8';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-03T18:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-03T19:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.110.8", "date": "2026-12-03", "title": "Session tiles match the week view", "items": ["On phones, Home and day views use the same dark tile as the Schedule week. Tap anywhere on a tile to open that athlete's session note; the pencil edits the session."] },
       { "version": "v3.110.7", "date": "2026-12-03", "title": "Cleaner session cards", "items": ["The note to athlete only shows on a session card once it has been filled in.", "To add or edit one, open the session's Edit sheet and tap Add a note to athlete."] },
       { "version": "v3.110.6", "date": "2026-12-03", "title": "Home session tiles match Schedule", "items": ["Collapsed phone tiles now keep the time box and show name, lesson and location, then payment and note chips with an edit button. Tap to expand."] },
       { "version": "v3.110.5", "date": "2026-12-03", "title": "Tap to expand session cards", "items": ["On phones, session cards start compact (time, name, details, payment). Tap a card to expand notes, athlete note and actions; tap again to collapse.", "Open Notes with the Notes button when expanded, or swipe right."] },
@@ -19108,7 +19124,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Note to athlete only shows on cards when filled in';
+    const APP_RELEASE_NOTES = 'Phone session cards use the Schedule week tile; tap opens notes';
 
     function reloadLatestAppVersion() {
       try {
@@ -20765,13 +20781,13 @@ create policy "Allow media delete" on storage.objects
       const recap = aths[0] ? (state.sessionRecaps || []).filter(r => r.sessionId === s.id).sort((a, b) => (a.isDraft ? 1 : 0) - (b.isDraft ? 1 : 0))[0] : null;
       const noteChip = recap ? (recap.isDraft ? `<span class="st-chip">${uiIcon('note', 'w-3 h-3')} Draft</span>` : `<span class="st-chip is-ok">${uiIcon('eye', 'w-3 h-3')} Recap</span>`) : '';
       const openNotes = aths[0] ? `openSessionRecapModal('${aths[0].id}', '${s.id}')` : `scheduleSelectDate('${iso}', 'day')`;
-      return `<div class="st-tile ${canceled ? 'is-off' : ''}">
-        <button type="button" onclick="${canceled ? `openManageSessionModal('${s.id}')` : openNotes}" class="st-body">
+      return `<div class="st-tile ${canceled ? 'is-off' : ''}" onclick="${canceled ? `openManageSessionModal('${s.id}')` : openNotes}">
+        <button type="button" onclick="event.stopPropagation(); ${canceled ? `openManageSessionModal('${s.id}')` : openNotes}" class="st-body">
           <span class="st-time">${m ? esc(m[1]) : esc(s.time || '—')}<small>${m ? esc((m[2] || '').toUpperCase()) : ''}</small>${dur ? `<em>${esc(dur)}</em>` : ''}</span>
           <span class="st-who ${canceled ? 'line-through' : ''}">${esc(who)}</span>
           <span class="st-sub">${esc([s.lessonTitle || s.focus || s.type, s.location].filter(Boolean).join(' · '))}</span>
         </button>
-        <div class="st-foot">
+        <div class="st-foot" onclick="if (event.target.closest('button')) event.stopPropagation()">
           ${canceled ? '<span class="st-chip is-bad">Canceled</span>' : `${flag ? `<span class="st-chip is-bad">${esc(flag)}</span>` : ''}${sessionPayPillHtml(s)}${noteChip}`}
           <button type="button" onclick="openManageSessionModal('${s.id}')" class="st-edit" aria-label="Edit session" title="Edit session">${uiIcon('edit', 'w-4 h-4')}</button>
         </div>
