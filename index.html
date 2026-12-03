@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.104.5' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.104.6' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4338,7 +4338,7 @@
             { id: 'book', label: 'Book', fullLabel: 'Book Session', hl: 'circle-plus' },
             { id: 'video', label: 'Recaps', fullLabel: 'Session Recaps', hl: 'notepad-text' },
             { id: 'packages', label: 'Billing', fullLabel: 'Billing & Receipts', hl: 'wallet' },
-            { id: 'msgs', label: 'Messages', fullLabel: 'Messages', hl: 'message-circle', badge: ath ? (ahUnreadMsgs(ath).length || 0) : 0, msg: true }
+            { id: 'msgs', label: 'Messages', fullLabel: 'Messages', hl: 'message-circle', badge: ath ? (ahUnreadMsgs(ath).length || 0) : 0, msg: true, has: !!(ath && ahThreads(ath).some(th => (th.messages || []).length)) }
           ];
       // notifications show up in the nav only while something is new
       const notifN = isCoach ? ntfCoachUnread() : (ath ? ntfUnread(ath) : 0);
@@ -4371,7 +4371,7 @@
       // Mobile bottom dock: primary tabs pill (Home, Schedule, Athletes) + separate Menu Liquid Glass pill
       const mobileDockItems = isCoach
         ? [...navItems.filter(item => ['today', 'schedule', 'athletes'].includes(item.id)), ...(notifItem ? [notifItem] : [])]
-        : [...navItems.slice(0, 3), ...(navItems.find(i => i.msg && i.badge) ? [navItems.find(i => i.msg)] : []), ...(notifItem ? [notifItem] : [])];
+        : [...navItems.slice(0, 3), ...(navItems.find(i => i.msg && i.has) ? [navItems.find(i => i.msg)] : []), ...(notifItem ? [notifItem] : [])];
       document.getElementById('mobile-bottom-nav').innerHTML = mobileDockItems.map(item => {
         const active = item.id === activeTab;
         return `
@@ -18285,10 +18285,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.104.5';
+    const APP_VERSION = 'v3.104.6';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-03T12:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.104.6", "date": "2026-12-03", "title": "Messages stay in the menu", "items": ["Fixed: the Messages button vanished from the bottom bar once everything was read. It now stays whenever there are messages, with a count only for unread ones."] },
       { "version": "v3.104.5", "date": "2026-12-03", "title": "Way back to the coach view", "items": ["If a device is stuck on a family link, open the site with ?coach=1 on the end to return to the coach view."] },
       { "version": "v3.104.4", "date": "2026-12-03", "title": "Messages no longer disappear", "items": ["Fixed: a message could vanish after sending when the app synced. Messages from both sides are now combined instead of one copy replacing the other."] },
       { "version": "v3.104.3", "date": "2026-12-03", "title": "Athletes can see messages again", "items": ["Fixed: athletes had no way to open messages from Coach Gina. There is now a Messages item in the menu, shown in the bottom bar with a count when something is unread.", "Sending a message also adds a notification (and push, if on) for the family."] },
@@ -18710,7 +18711,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Add ?coach=1 escape from a stuck family link';
+    const APP_RELEASE_NOTES = 'Messages button stays after reading';
 
     function reloadLatestAppVersion() {
       try {
