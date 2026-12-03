@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.103.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.103.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4675,21 +4675,30 @@
     function ntfForAthlete(ath) {
       return (state.notifications || []).filter(n => n.audience === 'family' && n.athleteId === ath.id && n.channels && n.channels.inapp);
     }
-    function ntfUnread(ath) { const seen = Number(ath.notifSeenAt) || 0; return ntfForAthlete(ath).filter(n => n.at > seen).length; }
+    function ntfUnread(ath) { const seen = Number(ath.notifSeenAt) || 0; return ntfForAthlete(ath).filter(n => !n.read && n.at > seen).length; }
+    function ntfRead(id) {
+      const n = (state.notifications || []).find(x => x.id === id);
+      if (!n || n.read) return;
+      n.read = true; n._modifiedAt = Date.now();
+      saveLocalState(); pushStateToSupabase();
+    }
+    function ntfMarkAll(who) {
+      const list = who === 'coach' ? ntfForCoach() : ntfForAthlete(state.athletes.find(a => a.id === who) || { id: '' });
+      list.forEach(n => { if (!n.read) { n.read = true; n._modifiedAt = Date.now(); } });
+      saveLocalState(); pushStateToSupabase();
+      closeModal(); who === 'coach' ? openCoachNotifSheet() : openNotifSheet(who);
+    }
     function ntfForCoach() { return (state.notifications || []).filter(n => n.audience === 'coach'); }
-    function ntfCoachUnread() { const seen = Number(state.cal.coachNotifSeenAt) || 0; return ntfForCoach().filter(n => n.at > seen).length; }
+    function ntfCoachUnread() { const seen = Number(state.cal.coachNotifSeenAt) || 0; return ntfForCoach().filter(n => !n.read && n.at > seen).length; }
     function openCoachNotifSheet() {
       const seen = Number(state.cal.coachNotifSeenAt) || 0;
       const list = ntfForCoach().slice(0, 30);
       const rows = list.length ? list.map(n => `
-        <button type="button" class="ntf-row${n.at > seen ? ' is-new' : ''}" onclick="closeModal(); setTab('${n.type === 'booking' || n.type === 'athlete_cancel' || n.type === 'athlete_reschedule' ? 'schedule' : 'today'}')">
+        <button type="button" class="ntf-row${!n.read && n.at > seen ? ' is-new' : ''}" onclick="ntfRead('${n.id}'); closeModal(); setTab('${n.type === 'booking' || n.type === 'athlete_cancel' || n.type === 'athlete_reschedule' ? 'schedule' : 'today'}')">
           <span class="ntf-dot"></span>
           <span class="min-w-0"><b>${ahEsc(n.title)}</b><small>${ahEsc(n.body)}</small><em>${ntfAgo(n.at)}</em></span>
         </button>`).join('') : `<div class="ntf-empty">Nothing yet. Bookings, cancellations and reschedules from families show up here.</div>`;
-      openSheetModal({ eyebrow: 'Coach', title: 'Notifications', bodyHtml: `<div class="ntf-list">${rows}</div>` });
-      state.cal.coachNotifSeenAt = Date.now();
-      saveLocalState(); pushStateToSupabase();
-      render(false);
+      openSheetModal({ eyebrow: 'Coach', title: 'Notifications', bodyHtml: `<div class="ntf-list">${rows}</div>${ntfCoachUnread() ? `<button type="button" class="ntf-set" onclick="ntfMarkAll('coach')"><span>Mark all as read</span></button>` : ''}` });
     }
     function ntfBellHtml(ath) {
       const n = ntfUnread(ath);
@@ -4717,7 +4726,7 @@
       const seen = Number(ath.notifSeenAt) || 0;
       const list = ntfForAthlete(ath).slice(0, 30);
       const rows = list.length ? list.map(n => `
-        <button type="button" class="ntf-row${n.at > seen ? ' is-new' : ''}" onclick="ntfGo('${n.tab || 'home'}')">
+        <button type="button" class="ntf-row${!n.read && n.at > seen ? ' is-new' : ''}" onclick="ntfRead('${n.id}'); ntfGo('${n.tab || 'home'}')">
           <span class="ntf-dot"></span>
           <span class="min-w-0"><b>${ahEsc(n.title)}</b><small>${ahEsc(n.body)}</small><em>${ntfAgo(n.at)}</em></span>
         </button>`).join('') : `<div class="ntf-empty">Nothing yet. Recaps and schedule changes from Coach Gina show up here.</div>`;
@@ -4725,11 +4734,9 @@
         eyebrow: ahEsc(String(ath.name || '').split(' ')[0]), title: 'Notifications',
         bodyHtml: `
           <div class="ntf-list">${rows}</div>
+          ${ntfUnread(ath) ? `<button type="button" class="ntf-set" onclick="ntfMarkAll('${ath.id}')"><span>Mark all as read</span></button>` : ''}
           <button type="button" class="ntf-set" onclick="ntfGoSettings()">${uiIcon('sliders', 'w-4 h-4')}<span>Notification settings</span>${uiIcon('chevronRight', 'w-4 h-4')}</button>`
       });
-      ath.notifSeenAt = Date.now(); ath._modifiedAt = Date.now();
-      saveLocalState(); pushStateToSupabase();
-      render(false);
     }
     function ntfGoSettings() {
       closeModal(); state.parentTab = 'profile'; render(false);
@@ -18204,10 +18211,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.103.0';
+    const APP_VERSION = 'v3.103.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-03T12:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.103.1", "date": "2026-12-03", "title": "Notifications stay until read", "items": ["Opening the notifications list no longer clears everything. Each one is marked read when tapped, and there is a Mark all as read button."] },
       { "version": "v3.103.0", "date": "2026-12-03", "title": "Notifications for Gina", "items": ["Bookings, cancellations and reschedules now show in the app too. A Notifications item with a count appears in the bottom menu while something is new.", "Anything sent as a push is also saved in the app."] },
       { "version": "v3.102.2", "date": "2026-12-03", "title": "Softer session buttons", "items": ["Reschedule and Cancel on upcoming sessions are quieter: soft tinted button and a plain text Cancel."] },
       { "version": "v3.102.1", "date": "2026-12-03", "title": "Reschedule stands out", "items": ["Reschedule and Cancel are now real buttons, with Reschedule highlighted first.", "Gina gets a push notification when a family reschedules."] },
@@ -18621,7 +18629,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Gina gets in-app notifications with a bottom-menu alert';
+    const APP_RELEASE_NOTES = 'Notifications stay until tapped or marked read';
 
     function reloadLatestAppVersion() {
       try {
