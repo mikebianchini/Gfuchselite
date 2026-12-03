@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.113.27' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.113.28' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5582,7 +5582,11 @@
       }
       return ath.famToken;
     }
-    function familyLinkUrl(ath) { return location.origin + location.pathname.replace(/index\.html$/, '') + '?f=' + ensureFamToken(ath); }
+    // Public address for links handed to families: always the app domain, even if Gina opens the old github.io address or a local copy
+    function appBaseUrl() {
+      return /(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname) ? 'https://app.gfuchselite.com/' : (location.origin + location.pathname.replace(/index\.html$/, ''));
+    }
+    function familyLinkUrl(ath) { return appBaseUrl() + '?f=' + ensureFamToken(ath); }
     function captureFamilyLink() {
       try {
         const u = new URL(location.href);
@@ -15068,7 +15072,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     function getNoteShareUrl(r) {
       if (!r || !r.shareToken) return '';
       if (_recapLinksLive) return `${RECAP_LINK_BASE}/${r.shareToken}`;
-      return new URL('note.html#' + r.shareToken, location.href.split('#')[0]).href;
+      return appBaseUrl() + 'note.html#' + r.shareToken;
     }
     function cleanPayUrl(v) {
       const t = String(v || '').trim();
@@ -19772,10 +19776,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.113.27';
+    const APP_VERSION = 'v3.113.28';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T19:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T20:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.113.28", "date": "2026-12-04", "title": "Family links use app.gfuchselite.com", "items": ["Family links and fallback recap links always point to app.gfuchselite.com, even if the app is opened from the old github.io address."] },
       { "version": "v3.113.27", "date": "2026-12-04", "title": "Recap pages use app.gfuchselite.com", "items": ["Family recap pages load from app.gfuchselite.com, and their tab icon now loads correctly from the recap link."] },
       { "version": "v3.113.26", "date": "2026-12-04", "title": "App address is app.gfuchselite.com", "items": ["Booking links copied from a test or local copy now point to app.gfuchselite.com."] },
       { "version": "v3.113.25", "date": "2026-12-04", "title": "Changelog numbers fixed", "items": ["Recent changelog entries had all been labeled with the same version number; each now shows its own."] },
@@ -20260,7 +20265,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Recap pages use the app domain';
+    const APP_RELEASE_NOTES = 'Family links use app.gfuchselite.com';
 
     function reloadLatestAppVersion() {
       try {
