@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.110.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.110.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -8781,9 +8781,27 @@
       }
       recordDeletedId('sessions', sessionId);
       state.sessions = state.sessions.filter(x => x.id !== sessionId);
+      purgeDeletedSessionLeftovers();
       closeModal();
       render();
       showToast('Session permanently deleted.');
+    }
+
+    // Remove recaps and unpaid payment rows that belonged to a deleted session (paid rows stay as financial records)
+    function purgeDeletedSessionLeftovers() {
+      const gone = new Set((state.deletedIds && state.deletedIds.sessions) || []);
+      if (!gone.size) return false;
+      let changed = false;
+      state.sessionRecaps = (state.sessionRecaps || []).filter(r => {
+        if (r && r.sessionId && gone.has(r.sessionId)) { recordDeletedId('sessionRecaps', r.id); changed = true; return false; }
+        return true;
+      });
+      const unpaid = new Set(['Pending', 'Pending Cash', 'Unpaid', 'Due', 'Scheduled', 'Waived']);
+      state.payments = (state.payments || []).filter(p => {
+        if (p && p.sessionId && gone.has(p.sessionId) && unpaid.has(p.status)) { recordDeletedId('payments', p.id); changed = true; return false; }
+        return true;
+      });
+      return changed;
     }
 
     function hasStartedSessionNote(athId, sessionId = null) {
@@ -18557,10 +18575,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.110.0';
+    const APP_VERSION = 'v3.110.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-03T12:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-03T13:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.110.1", "date": "2026-12-03", "title": "Deleted sessions fully gone", "items": ["Deleting a session now also removes its recap and unpaid payment rows, so it no longer shows in Previous sessions or billing.", "Leftovers from sessions deleted earlier are cleaned up automatically."] },
       { "version": "v3.110.0", "date": "2026-12-03", "title": "Motion polish", "items": ["Buttons and cards press in slightly when tapped.", "Swipe actions snap with a smoother curve and open on a quick flick.", "Hover labels use a more responsive curve. Respects reduced-motion settings."] },
       { "version": "v3.109.2", "date": "2026-12-03", "title": "No slide-out on the bottom bar", "items": ["The bottom bar icons (menu, search) no longer slide out a label on hover."] },
       { "version": "v3.109.1", "date": "2026-12-03", "title": "Clearer recap cards", "items": ["Recap cards show what is inside (Drills, Homework, clips) and a View full recap button, so athletes know there is more to see."] },
@@ -18994,7 +19013,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Motion polish: press feedback, smoother swipes';
+    const APP_RELEASE_NOTES = 'Deleted sessions no longer linger in recaps or billing';
 
     function reloadLatestAppVersion() {
       try {
@@ -21022,6 +21041,7 @@ create policy "Allow media delete" on storage.objects
 
     function normalizeAthleteStats() {
       clearAllMessagesOnce();
+      try { purgeDeletedSessionLeftovers(); } catch (e) {}
       ensureVirtualLocation();
       (state.athletes || []).forEach(a => {
         if (!a) return;
