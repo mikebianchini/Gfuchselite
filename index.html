@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.110.5' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.110.6' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3296,6 +3296,24 @@
       .sc-coach.is-open .sc-more { margin-top: 0; }
     }
     @media (max-width: 640px) and (prefers-reduced-motion: reduce) { .sc-coach .sc-more, .sc-coach .sc-chev { transition: none; } }
+
+    .sc-sub-m { display: none; }
+    .sc-foot-left-m { display: inline-flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+    .sc-chip { display: inline-flex; align-items: center; gap: 3px; height: 26px; padding: 0 9px; border-radius: 9999px; font-size: 12.5px; font-weight: 800; color: var(--text-muted); background: var(--bg-elevated, rgba(1,1,1,0.06)); }
+    .sc-chip.is-ok { color: #047857; background: rgba(16,185,129,0.14); }
+    @media (max-width: 640px) {
+      /* compact tile: time box + name + one line, then chips and edit; tap for the rest */
+      .sc-coach .sc-sub-full, .sc-coach .sc-line-soft { display: none; }
+      .sc-coach .sc-sub-m { display: block; }
+      .sc-coach.is-open .sc-sub-full { display: block; }
+      .sc-coach.is-open .sc-sub-m { display: none; }
+      .sc-coach.is-open .sc-line-soft { display: flex; }
+      .sc-coach .sc-foot { margin-top: 8px; }
+      .sc-coach:not(.is-open) .sc-foot-actions > :not(:first-child) { display: none; }
+      .sc-coach:not(.is-open) .sc-foot-actions { display: inline-flex; }
+      .sc-coach .sc-when { align-self: stretch; }
+      .sc-coach.is-open .sc-chip { display: none; }
+    }
 </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-[#D5FF5F] selection:text-[#010101]">
@@ -9087,7 +9105,8 @@
                 <div class="sc-main">
                   <div class="sc-who ${isCanceled ? 'line-through' : ''}">${who}${isGroupSes ? ` <button type="button" onclick="event.stopPropagation(); openRenameGroupModal('${s.id}')" aria-label="Rename group" class="grp-edit">${uiIcon('edit', 'w-3.5 h-3.5')}</button>` : ''}</div>
                   ${isGroupSes ? `<div class="sc-line">${esc(groupInfo.names.join(', '))}</div>` : ''}
-                  <div class="sc-line">${sub}</div>
+                  <div class="sc-line sc-sub-full">${sub}</div>
+                  <div class="sc-line sc-sub-m">${[esc(lessonLabel), s.location ? esc(s.location) : ''].filter(Boolean).join(' · ')}</div>
                   <div class="sc-line sc-line-soft">
                     ${endPart ? `<span>${uiIcon('clock', 'w-3.5 h-3.5')} until ${esc(endPart)}</span>` : ''}
                     ${s.location ? `<span>${uiIcon('pin', 'w-3.5 h-3.5')} ${esc(s.location)}</span>` : ''}
@@ -9104,7 +9123,7 @@
               </div></div>
               ${!isCanceled ? `
                 <div class="sc-foot">
-                  ${sessionPayPillHtml(s) || `<span class="sc-pay">${uiIcon('dollar', 'w-3.5 h-3.5')} ${esc(payText)}</span>`}
+                  <span class="sc-foot-left-m">${sessionPayPillHtml(s) || `<span class="sc-pay">${uiIcon('dollar', 'w-3.5 h-3.5')} ${esc(payText)}</span>`}${(() => { const rc = s.athleteId ? (state.sessionRecaps || []).filter(r => r.sessionId === s.id).sort((a, b) => (a.isDraft ? 1 : 0) - (b.isDraft ? 1 : 0))[0] : null; return rc ? (rc.isDraft ? `<span class="sc-chip">${uiIcon('note', 'w-3 h-3')} Draft</span>` : `<span class="sc-chip is-ok">${uiIcon('eye', 'w-3 h-3')} Recap</span>`) : ''; })()}</span>
                   <span class="sc-foot-actions">
                     <button type="button" onclick="event.stopPropagation(); openManageSessionModal('${s.id}')" class="sc-icon" aria-label="Edit session" title="Edit session">${uiIcon('edit', 'w-[18px] h-[18px]')}<span class="sc-icon-label">Edit</span></button>
                     ${s.athleteId && !isGroupSes ? `<button type="button" onclick="event.stopPropagation(); openPreviousSessionsModal('${s.athleteId}', '${s.id}')" class="sc-icon" aria-label="Last session" title="Last session">${uiIcon('history', 'w-[18px] h-[18px]')}<span class="sc-icon-label">Last session</span></button>` : ''}
@@ -18644,10 +18663,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.110.5';
+    const APP_VERSION = 'v3.110.6';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-03T17:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-03T18:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.110.6", "date": "2026-12-03", "title": "Home session tiles match Schedule", "items": ["Collapsed phone tiles now keep the time box and show name, lesson and location, then payment and note chips with an edit button. Tap to expand."] },
       { "version": "v3.110.5", "date": "2026-12-03", "title": "Tap to expand session cards", "items": ["On phones, session cards start compact (time, name, details, payment). Tap a card to expand notes, athlete note and actions; tap again to collapse.", "Open Notes with the Notes button when expanded, or swipe right."] },
       { "version": "v3.110.4", "date": "2026-12-03", "title": "Compact session tiles, touch effects", "items": ["Session tiles are tighter on phones: smaller time box, less padding, location stays on one line.", "On touch screens, session cards and buttons now react under your finger (a gentle press and glow)."] },
       { "version": "v3.110.3", "date": "2026-12-03", "title": "Easier-to-read session cards", "items": ["Details, last-session note and payment text on session cards are larger; the last note now wraps to two lines."] },
@@ -19086,7 +19106,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Session cards start compact and expand on tap (phone)';
+    const APP_RELEASE_NOTES = 'Compact session tiles match the Schedule style';
 
     function reloadLatestAppVersion() {
       try {
