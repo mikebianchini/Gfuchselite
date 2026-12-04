@@ -74,7 +74,7 @@ export default {
     const canUse = (originOk && keyOk) || isAdmin;
     const parts = url.pathname.split('/').filter(Boolean);
 
-    if (parts[0] === 'health') return json({ ok: true, v: 1 }, 200, h);
+    if (parts[0] === 'health') return json({ ok: true, v: 1, hdr: 1 }, 200, h);
     if (!canUse) return json({ error: 'forbidden' }, 403, h);
 
     if (parts[0] === 'row' && parts.length === 2 && ID_RE.test(parts[1])) {

@@ -32,6 +32,8 @@ export default {
     const keyOk = !env.APP_KEY || req.headers.get('x-gfe-key') === env.APP_KEY;
     const canWrite = (originOk && keyOk) || isAdmin;
 
+    if (url.pathname === '/health') return json({ ok: true, hdr: 1 }, 200, h);
+
     if (url.pathname === '/list' && req.method === 'GET') {
       if (!canWrite) return json({ error: 'forbidden' }, 403, h);
       const prefix = url.searchParams.get('prefix') || '';
