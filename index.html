@@ -3490,6 +3490,8 @@
     body.sm-typing #sm-bar { display: none; }
     body.sm-typing .sm-snap { display: none; }
     body.sm-typing #app-root { padding-bottom: 24px; }
+    /* keyboard open: extra room at the bottom so the box being typed in can always scroll above the keyboard */
+    body.kb-open #app-main-scroll #app-root { padding-bottom: 300px !important; }
     .hm-sm { white-space: nowrap; flex-shrink: 0; }
     /* ---- Session Notes page ---- */
     .np { display: flex; flex-direction: column; gap: 12px; padding-bottom: 24px; }
@@ -20857,6 +20859,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-04T14:50:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.126.1", "date": "2026-12-05", "title": "Typing stays visible", "items": ["On the phone, the text box you are typing in now scrolls above the keyboard and its arrow bar instead of hiding behind them (session notes, homework, and other fields)."] },
       { "version": "v3.129.1", "date": "2026-12-04", "title": "Refund next steps", "items": ["After recording a refund, the app shows what to do next: Void (paid today) or Refund (earlier) in Clover with an Open Clover button, or hand back cash."] },
       { "version": "v3.129.0", "date": "2026-12-04", "title": "Refunds", "items": ["Open a paid session → Record a refund. Full or partial, with a note.", "Choose whether they still owe for the session (moves it back to Who owes) or not.", "Refunds show in Payments → History, lower the collected totals, and appear on the receipt."] },
       { "version": "v3.128.0", "date": "2026-12-04", "title": "Online card payments, start to finish", "items": ["Booking with card no longer marks the session paid. It reserves the spot and offers Pay now (real Clover checkout).", "Each booked session gets its own payment line, so multi-session bookings are no longer counted twice.", "Families see Paid as soon as Clover confirms, even if Gina's app is closed.", "Old pay links only charge what is still owed, at today's price.", "After paying, families come back to a Gina Fuchs Elite thank-you page; their name and email are filled in at checkout.", "Payments page flags checkouts Clover never confirmed, and earlier card bookings to double-check in Clover."] },
@@ -24727,16 +24730,24 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         dockWrap.classList.toggle('dock-keyboard-hidden', hidden);
       };
 
-      const scrollFocusedFieldIntoView = (el) => {
+      const scrollFocusedFieldIntoView = (el, instant) => {
         if (!el || !scroller || window.innerWidth >= 1024) return;
         try {
           const sRect = scroller.getBoundingClientRect();
           const eRect = el.getBoundingClientRect();
+          const vv = window.visualViewport;
+          // Real bottom of the visible area: above the keyboard plus iOS's ^ v check bar (~56px)
+          const kbOpen = vv && vv.height < window.innerHeight * 0.82;
+          const visBottom = Math.min(sRect.bottom, vv ? vv.offsetTop + vv.height - (kbOpen ? 56 : 0) : sRect.bottom);
           const topPad = 210; // clear sticky header + quick-jump strip
-          const botPad = 28;
-          if (eRect.top < sRect.top + 150 || eRect.bottom > sRect.bottom - botPad) {
-            const targetTop = scroller.scrollTop + (eRect.top - sRect.top) - topPad;
-            scroller.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+          const botPad = 24;
+          const tooLow = eRect.bottom > visBottom - botPad || eRect.top > visBottom - 90;
+          if (eRect.top < sRect.top + 150 || tooLow) {
+            // put the top of the box under the header, but keep its bottom (and the cursor line) on screen
+            const room = visBottom - botPad - (sRect.top + 150);
+            const want = Math.min(topPad, Math.max(150, sRect.top + 150 + Math.max(0, room - Math.min(eRect.height, room))));
+            const targetTop = scroller.scrollTop + (eRect.top - sRect.top) - Math.min(want, topPad);
+            scroller.scrollTo({ top: Math.max(0, targetTop), behavior: instant ? 'auto' : 'smooth' });
           }
         } catch (_) {}
       };
@@ -24791,6 +24802,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           ? (vv.height < window.innerHeight * 0.82 && activeIsInput)
           : activeIsInput;
         setKeyboardHidden(keyboardOpen);
+        document.body.classList.toggle('kb-open', !!keyboardOpen);
+        if (keyboardOpen && isTextField(document.activeElement)) scrollFocusedFieldIntoView(document.activeElement, true);
       };
 
       document.addEventListener('focusin', (e) => {
@@ -24805,6 +24818,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
             scrollFocusedFieldIntoView(e.target);
             keepModalFieldVisible(e.target);
           }, 300);
+          setTimeout(() => { syncDockForViewport(); scrollFocusedFieldIntoView(e.target, true); }, 650);
         }
       }, { passive: true });
 
