@@ -38,3 +38,19 @@ Every device keeps a full copy of the data in its browser under the key `gfuchs_
   `a=document.createElement('a');a.href=URL.createObjectURL(new Blob([localStorage.getItem('gfuchs_elite_state_v2')]));a.download='gfe-local.json';a.click()`
   - Your Mac's local copy at http://localhost:8000 is the most likely place to still have everything.
   - Copies inside the iPhone home-screen app, or on the old github.io address, can't be reached any more (different storage / that address now redirects). Those come back through the cloud once Supabase is readable.
+
+## Clover online payments (v3.127.0)
+
+Routes on this worker:
+- `GET/POST /pay/<token>` (public): payment summary page; POST creates a Clover Hosted Checkout and redirects to it.
+- `POST /pay/webhook` (public, signed): Clover Hosted Checkout webhook. Verified with `CLOVER_WEBHOOK_SECRET` (HMAC-SHA256 of `t.body`).
+- `PUT /payapi/intent/<token>`, `GET /payapi/events?since=`, `GET /payapi/status` (app only: origin + `x-gfe-key`).
+
+Settings (Worker → Settings → Variables and Secrets):
+- Secret `CLOVER_PRIVATE_KEY`: Clover Ecommerce **private** token.
+- Secret `CLOVER_WEBHOOK_SECRET`: signing secret from Clover's Hosted Checkout webhook settings.
+- Text `CLOVER_MERCHANT_ID`: the 13-character merchant ID.
+- Text `CLOVER_API_HOST` (optional): defaults to `https://api.clover.com`; use `https://apisandbox.dev.clover.com` for sandbox testing.
+
+Webhook URL to paste in Clover: `https://data.gfuchselite.com/pay/webhook`.
+Data lives under `pay/` in the same R2 bucket (intents, checkouts, events, raw webhooks, errors).
