@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.121.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.121.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -8354,9 +8354,9 @@
           <div class="ph-list">${g.items.map(t => `
             <div class="ph-row">
               <span class="ph-ic is-${t.type}">${uiIcon(t.type === 'paid' ? 'check' : t.type === 'waived' ? 'x' : t.type === 'updated' ? 'edit' : 'history', 'w-4 h-4')}</span>
-              <span class="ph-main"><b>${esc(t.name)}</b><span>${esc(lbl[t.type] || t.type)} · ${esc(t.title)}${t.sessionIso ? ` (${new Date(t.sessionIso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})` : ''}</span><em>${new Date(t.at).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' })}${t.method ? ` · ${esc(payMethodShort(t.method) || t.method)}` : ''}${t.receiptNo ? ` · ${esc(t.receiptNo)}` : ''}</em></span>
+              <span class="ph-main"><b>${esc(t.name)}</b><span>${esc(t.type === 'updated' && t.current ? 'Updated, still paid' : (lbl[t.type] || t.type))} · ${esc(t.title)}${t.sessionIso ? ` (${new Date(t.sessionIso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})` : ''}</span><em>${new Date(t.at).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' })}${t.method ? ` · ${esc(payMethodShort(t.method) || t.method)}` : ''}${t.receiptNo ? ` · ${esc(t.receiptNo)}` : ''}</em></span>
               <span class="ph-amt ${t.type === 'paid' || t.type === 'updated' ? '' : 'is-muted'}">${t.type === 'paid' ? '+' : ''}$${Number(t.amount || 0)}</span>
-              ${t.type === 'paid' && t.current ? `<button type="button" onclick="openReceiptSheet('${t.payId}')" class="ph-rc" aria-label="View receipt">${uiIcon('receipt', 'w-4 h-4')}</button>` : '<span class="ph-rc-sp"></span>'}
+              ${(t.type === 'paid' || t.type === 'updated') && t.current ? `<button type="button" onclick="openReceiptSheet('${t.payId}')" class="ph-rc" aria-label="View receipt">${uiIcon('receipt', 'w-4 h-4')}</button>` : '<span class="ph-rc-sp"></span>'}
             </div>`).join('')}</div>
         </section>`;
       }).join('');
@@ -20299,12 +20299,13 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.121.0';
+    const APP_VERSION = 'v3.121.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-05T09:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.121.1", "date": "2026-12-05", "title": "Clearer payment history", "items": ["An edited payment that is still paid now reads Updated, still paid and keeps its receipt button"] },
       { "version": "v3.121.0", "date": "2026-12-05", "title": "Waive a payment", "items": ["Payment sheet now has Waive payment (tap twice). The family no longer owes it and it drops out of reminders and totals", "Waived payments stay in Payments, History with the amount that was waived"] },
-      { "version": "v3.121.0", "date": "2026-12-05", "title": "Payments by type", "items": ["Business now shows a Payments by type breakdown (card, cash, check, other) with amount, number of payments and share, on Overview, Profit and Taxes. On Taxes each type is tagged reported or not reported."] },
+      { "version": "v3.121.1", "date": "2026-12-05", "title": "Payments by type", "items": ["Business now shows a Payments by type breakdown (card, cash, check, other) with amount, number of payments and share, on Overview, Profit and Taxes. On Taxes each type is tagged reported or not reported."] },
       { "version": "v3.120.1", "date": "2026-12-05", "title": "Taxes leave out cash", "items": ["Business → Taxes and the tax-preparer export now count only card, check and other non-cash payments. Cash is left out because it is not reported. Facility fees are scaled to the reported share. A switch under Tax set-aside can count cash again."] },
       { "version": "v3.120.0", "date": "2026-12-05", "title": "Settings redesigned", "items": ["Settings is now a short list of 8 groups (Profile & account, Sessions & booking, Payments & receipts, Messages & notifications, Calendar & sync, Display & time zone, Data & backup, About & updates). Tap one to open only those options, with a Back button.", "Nothing was removed; every setting moved into a group."] },
       { "version": "v3.119.2", "date": "2026-12-05", "title": "Calendar subscribe link fixed", "items": ["Subscribe in Apple Calendar works again (the secure-link change made iPhones say the address was invalid). Added a tip for the Insecure Connection prompt: tap Continue."] },
@@ -20829,7 +20830,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Waive a payment.';
+    const APP_RELEASE_NOTES = 'Clearer payment history for edited payments.';
 
     function reloadLatestAppVersion() {
       try {
