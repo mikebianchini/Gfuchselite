@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.135.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.135.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3953,6 +3953,10 @@
     .rf-note { padding: 10px 12px; border-radius: 14px; border: 1px solid var(--ad-line); background: var(--ad-card); color: inherit; font: inherit; }
         .rf-go { padding: 14px; border-radius: 16px; border: 0; background: #010101; color: #D5FF5F; font-weight: 800; font-size: 15px; cursor: pointer; }
     html.dark .rf-go { background: #D5FF5F; color: #010101; }
+    .sch-pop .sch-day { border: 0; padding: 0; background: transparent; box-shadow: none; }
+    .sch-pop .sch-day-head > div:first-child { display: none; }
+    .sch-pop .sch-day-head { justify-content: flex-start; }
+    .sch-month-hint { text-align: center; font-size: 13px; font-weight: 700; color: var(--text-muted); margin: 10px 0 0; }
     .clv-alerts { display: grid; gap: 10px; margin-bottom: 14px; }
     .clv-alert { border: 1px solid #fcd34d; background: #fffbeb; border-radius: 20px; padding: 14px; font-size: 13.5px; }
     html.dark .clv-alert { background: rgba(252, 211, 77, .08); border-color: rgba(252, 211, 77, .35); }
@@ -20942,10 +20946,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.135.1';
+    const APP_VERSION = 'v3.135.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T23:10:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T16:45:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.135.2", "date": "2026-12-04", "title": "Month view day popup", "items": ["On Schedule → Month, tapping a day opens its lessons, hours and actions in a popup instead of below the calendar."] },
       { "version": "v3.135.1", "date": "2026-12-04", "title": "Deleted clips stay deleted", "items": ["Removing a clip inside a session note now sticks: it no longer comes back after sync, and the family recap page updates.", "Saving a note after removing every clip no longer leaves an empty clip behind."] },
       { "version": "v3.135.0", "date": "2026-12-04", "title": "Availability works like a calendar", "items": ["Each day has two simple things: open it for all lessons (set hours), or add an Event for one lesson at a set time.", "Events can be a time window or one start time, and can repeat every day, week or month with an optional end date. Delete one day or all of them.", "The Repeating times section was replaced by Events, and the day card lists them. Lesson chips and exact-time blocks no longer appear when setting day hours."] },
       { "version": "v3.134.0", "date": "2026-12-04", "title": "Repeating lesson times", "items": ["Weekly hours has a new Repeating times section: pick lessons, then repeat them every day, every week (chosen weekdays) or every month (a date like the 12th, or a weekday like the first Saturday) at a time range or an exact start time, with optional start and end dates.", "The Schedule page day card now lists each lesson offered that day and its time. Tap the day's hours to customize just that day."] },
@@ -21500,7 +21505,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Deleted clips stay deleted from session notes and family recap pages.';
+    const APP_RELEASE_NOTES = 'Schedule month view: tapping a day opens it as a popup.';
 
     function reloadLatestAppVersion() {
       try {
@@ -22912,9 +22917,19 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       state.schedule.anchorDate = iso;
       if (switchToView) state.schedule.view = switchToView;
       render(false);
-      if (state.schedule.view === 'month' && !switchToView && window.innerWidth < 768) {
-        setTimeout(() => { const el = document.getElementById('sch-sel'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60);
-      }
+      if (state.schedule.view === 'month' && !switchToView) scheduleOpenDayPopup(iso);
+    }
+    // Month view: a tapped day opens as a popup instead of a panel below the calendar (it was easy to miss on a phone).
+    function scheduleOpenDayPopup(iso) {
+      state.schedule.popIso = iso;
+      const live = getSessionsForIso(iso).filter(x => x.status !== 'Canceled');
+      const dt = parseIsoLocal(iso);
+      openSheetModal({
+        eyebrow: iso === getTodayIsoEst() ? 'Today' : 'Schedule',
+        title: dt.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }),
+        subtitle: live.length ? `${live.length} lesson${live.length === 1 ? '' : 's'} booked` : 'Nothing booked',
+        bodyHtml: `<div id="sch-day-pop" class="sch-pop">${schedDayCardHtml(iso)}</div>`
+      });
     }
 
     function scheduleStep(dir) {
@@ -23743,8 +23758,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
             </div>
           </div>
 
-          <!-- Selected day panel -->
-          ${state.schedule.multi ? '' : schedDayCardHtml(anchorIso)}
+          <p class="sch-month-hint">Tap a day to see its lessons and hours.</p>
         `;
       } else {
         // YEAR VIEW (12-Month Overview)
@@ -24479,6 +24493,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       }
       _wasWideLayout = layoutBucket();
       if (state.role === 'coach' && typeof cloverQueuePublish === 'function') cloverQueuePublish();
+      { const pop = document.getElementById('sch-day-pop'); if (pop && state.schedule && state.schedule.popIso) pop.innerHTML = schedDayCardHtml(state.schedule.popIso); }
       const dvn = document.getElementById('drawer-version-num'); if (dvn) dvn.textContent = APP_VERSION;
       const dvs = document.getElementById('drawer-version-sub'); if (dvs) { const ud = new Date(APP_UPDATED_AT); dvs.textContent = Number.isNaN(ud.getTime()) ? `Updated ${APP_BUILD_DATE}` : `Updated ${ud.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${ud.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`; }
       applyDesktopPageHero(root);
