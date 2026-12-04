@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.125.4' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.126.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2007,6 +2007,9 @@
     .st-who { margin-top: 3px; font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .st-sub { font-size: 13px; font-weight: 600; color: rgba(226,236,246,0.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .st-tile.is-off .st-sub { color: inherit; }
+    .wh-def { margin-bottom: 12px; padding: 12px; border-radius: 16px; background: var(--ad-card, rgba(127,127,127,0.08)); border: 1px solid var(--ad-line, rgba(127,127,127,0.2)); }
+    .wh-def b { display: block; font-size: 14px; font-weight: 800; }
+    .wh-def small { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 8px; }
     .st-names { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; font-weight: 700; line-height: 1.25; }
     .st-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 4px 8px 8px 12px; }
     .st-foot .sc-pay { height: 26px; padding: 0 8px; font-size: 12.5px; background: rgba(255,255,255,0.12); color: #fff; }
@@ -7465,7 +7468,7 @@
       } else {
         days.push(dow);
         if (!state.cal.availability.weeklyBlocks[dow]?.length) {
-          state.cal.availability.weeklyBlocks[dow] = [{ id: 'b-' + Date.now(), start: '15:30', end: '19:00' }];
+          state.cal.availability.weeklyBlocks[dow] = [defaultOpenBlock('b-')];
         }
       }
       render();
@@ -20593,10 +20596,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.125.4';
+    const APP_VERSION = 'v3.126.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-05T11:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-05T12:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.126.0", "date": "2026-12-05", "title": "Default open hours", "items": ["Weekly hours has a new Default open hours setting (starts at 6 to 9 PM). Any day you turn on, or open from the Schedule page, starts with those hours."] },
       { "version": "v3.125.4", "date": "2026-12-05", "title": "Booking matches the schedule", "items": ["Open booking times are now worked out from the real schedule: a session blocks its whole length, so a 60 minute group no longer leaves a 30 minute slot open inside it.", "Times held by deleted or moved sessions no longer stay hidden from families."] },
       { "version": "v3.125.3", "date": "2026-12-05", "title": "First names on group session cards", "items": ["On the phone home page, group sessions now list each athlete's first name under the group name."] },
       { "version": "v3.125.2", "date": "2026-12-05", "title": "Fixed a note date", "items": ["Brynlee Colbert's 9/30/26 note showed 9-3026; it now shows 9-30-26 and sorts in the right place"] },
@@ -21134,7 +21138,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Booking availability now matches the real schedule.';
+    const APP_RELEASE_NOTES = 'New Default open hours setting in Weekly hours.';
 
     function reloadLatestAppVersion() {
       try {
@@ -22392,7 +22396,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const isos = (state.schedule.picked || []).slice().sort();
       if (!isos.length) return;
       const eff = getEffectiveDayAvailability(isos[0]);
-      _dayAvailDraft = { iso: isos[0], isos, isOverride: true, off: eff.off, blocks: eff.blocks.length ? eff.blocks.map(b => ({ id: 'ov-' + Math.random().toString(36).slice(2, 7), start: b.start, end: b.end })) : [{ id: 'ov-' + Date.now(), start: '15:30', end: '19:30' }] };
+      _dayAvailDraft = { iso: isos[0], isos, isOverride: true, off: eff.off, blocks: eff.blocks.length ? eff.blocks.map(b => ({ id: 'ov-' + Math.random().toString(36).slice(2, 7), start: b.start, end: b.end })) : [defaultOpenBlock('ov-')] };
       if (_dayAvailDraft.off) _dayAvailDraft.off = false;
       renderDayAvailabilityModal();
     }
@@ -22434,6 +22438,19 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       render(false);
     }
 
+    // Hours a day starts with when Gina turns it on (Weekly hours -> Default open hours)
+    function defaultOpenBlock(prefix) {
+      const d = state.cal?.availability?.defaultOpen || {};
+      return { id: (prefix || 'b-') + Date.now(), start: d.start || '18:00', end: d.end || '21:00' };
+    }
+    function whSetDefault(field, v) {
+      if (!v) return;
+      const av = state.cal.availability;
+      av.defaultOpen = Object.assign({ start: '18:00', end: '21:00' }, av.defaultOpen || {}, { [field]: v });
+      showToast('Default open hours saved.');
+      render(true);
+    }
+
     // Weekly hours sheet (opened from Schedule): Gina's regular open days and times, edited in one place
     function openWeeklyHoursSheet() {
       const av = state.cal.availability;
@@ -22462,7 +22479,15 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         eyebrow: 'Availability',
         title: 'Weekly hours',
         subtitle: 'Your regular open days and times. Families can only book inside these hours.',
-        bodyHtml: `<div class="wh-list">${rows}</div>
+        bodyHtml: `<div class="wh-def">
+            <div><b>Default open hours</b><small>Hours a day starts with when you turn it on</small></div>
+            <div class="wh-blk">
+              <input type="time" value="${(av.defaultOpen && av.defaultOpen.start) || '18:00'}" onchange="whSetDefault('start',this.value)" />
+              <span>to</span>
+              <input type="time" value="${(av.defaultOpen && av.defaultOpen.end) || '21:00'}" onchange="whSetDefault('end',this.value)" />
+            </div>
+          </div>
+          <div class="wh-list">${rows}</div>
           ${first !== undefined ? `<button type="button" onclick="whCopyToAll(${first})" class="wh-copy">Copy ${names[first]}'s hours to every open day</button>` : ''}
           <div class="wh-note">Need a different schedule for one date? Tap a day on the Schedule page, then its hours chip.</div>`,
         footerHtml: `<button type="button" onclick="closeModal(); render();" class="w-full h-12 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer shadow-md">Done</button>`
@@ -22474,7 +22499,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       if (av.days.includes(dow)) av.days = av.days.filter(d => d !== dow);
       else {
         av.days.push(dow);
-        if (!(av.weeklyBlocks[dow] || []).length) av.weeklyBlocks[dow] = [{ id: 'b-' + Date.now(), start: '15:30', end: '19:30' }];
+        if (!(av.weeklyBlocks[dow] || []).length) av.weeklyBlocks[dow] = [defaultOpenBlock('b-')];
       }
       whSync();
     }
@@ -22577,7 +22602,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       if (!_dayAvailDraft) return;
       _dayAvailDraft.off = !isOpen;
       if (isOpen && !_dayAvailDraft.blocks.length) {
-        _dayAvailDraft.blocks.push({ id: 'ov-' + Date.now(), start: '15:30', end: '19:30' });
+        _dayAvailDraft.blocks.push(defaultOpenBlock('ov-'));
       }
       renderDayAvailabilityModal();
     }
