@@ -77,7 +77,9 @@ export default {
     }
 
     if (req.method === 'GET' || req.method === 'HEAD') {
-      const obj = await env.MEDIA.get(key, { range: req.headers, onlyIf: req.headers });
+      // Only answer 206 when the client actually sent a Range header. iPhone Calendar rejects a 206 reply to a plain subscribe request.
+      const wantsRange = req.headers.has('Range');
+      const obj = await env.MEDIA.get(key, wantsRange ? { range: req.headers, onlyIf: req.headers } : { onlyIf: req.headers });
       if (!obj) return json({ error: 'not found' }, 404, h);
       const headers = new Headers(h);
       obj.writeHttpMetadata(headers);
@@ -86,7 +88,7 @@ export default {
       headers.set('Cache-Control', key.startsWith('share/') ? 'no-store' : 'public, max-age=3600');
       if (!obj.body) return new Response(null, { status: 304, headers });
       let status = 200;
-      if (obj.range) {
+      if (wantsRange && obj.range) {
         status = 206;
         const { offset = 0, length = obj.size - offset } = obj.range;
         headers.set('Content-Range', `bytes ${offset}-${offset + length - 1}/${obj.size}`);
