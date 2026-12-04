@@ -45,6 +45,9 @@ Routes on this worker:
 - `GET/POST /pay/<token>` (public): payment summary page; POST creates a Clover Hosted Checkout and redirects to it.
 - `POST /pay/webhook` (public, signed): Clover Hosted Checkout webhook. Verified with `CLOVER_WEBHOOK_SECRET` (HMAC-SHA256 of `t.body`).
 - `PUT /payapi/intent/<token>`, `GET /payapi/events?since=`, `GET /payapi/status` (app only: origin + `x-gfe-key`).
+- `PUT /payapi/open` (Gina's app publishes every ledger key it knows plus the open ones with today's card price; pay pages only charge what is still open).
+- `GET /payapi/unconfirmed`, `POST /payapi/unconfirmed/<sid>/dismiss`: checkouts the family finished (Clover redirected back) but Clover never confirmed by webhook within 15 min.
+- Clover redirects back to `/pay/<token>?done={CHECKOUT_SESSION_ID}` (success) or `?failed=1`. Customer name/email are prefilled from the athlete record.
 
 Settings (Worker → Settings → Variables and Secrets):
 - Secret `CLOVER_PRIVATE_KEY`: Clover Ecommerce **private** token.

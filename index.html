@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.127.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.128.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3893,6 +3893,19 @@
     .clv-hook code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; }
     .clv-btn { padding: 7px 12px; border-radius: 12px; font-weight: 800; font-size: 12.5px; background: var(--card-white-bg); border: 1px solid var(--ad-line); color: inherit; cursor: pointer; }
     .clv-btn.is-wide { width: 100%; padding: 10px; }
+    .clv-alerts { display: grid; gap: 10px; margin-bottom: 14px; }
+    .clv-alert { border: 1px solid #fcd34d; background: #fffbeb; border-radius: 20px; padding: 14px; font-size: 13.5px; }
+    html.dark .clv-alert { background: rgba(252, 211, 77, .08); border-color: rgba(252, 211, 77, .35); }
+    .clv-alert-h { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 14.5px; }
+    .clv-alert p { color: var(--text-muted); margin: 4px 0 8px; }
+    .clv-alert-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--ad-line); }
+    .clv-alert-row em { display: block; font-style: normal; color: var(--text-muted); font-size: 12.5px; }
+    .clv-alert-btns { display: flex; gap: 6px; flex-shrink: 0; }
+    .clv-btn.is-dark { background: #010101; color: #D5FF5F; border-color: #010101; }
+    html.dark .clv-btn.is-dark { background: #D5FF5F; color: #010101; border-color: #D5FF5F; }
+    .clv-paynow { width: 100%; padding: 16px; border-radius: 18px; background: #D5FF5F; color: #010101; font-weight: 800; font-size: 16px; border: 0; cursor: pointer; box-shadow: 0 8px 20px rgba(0,0,0,.12); }
+    .clv-paid { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 12px; border-radius: 16px; background: rgba(21,128,61,.1); color: #15803d; font-weight: 800; }
+    html.dark .clv-paid { color: #86efac; }
     .clv-switch { position: relative; flex-shrink: 0; width: 52px; height: 32px; border-radius: 999px; background: var(--ad-line); border: 0; cursor: pointer; transition: background .2s; }
     .clv-switch span { position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
     .clv-switch.is-on { background: #010101; } .clv-switch.is-on span { transform: translateX(20px); background: #D5FF5F; }
@@ -6549,7 +6562,7 @@
             js.spotsMax = lessonCapacity(_liveEvt);
             js._modifiedAt = Date.now();
             bookedSesIds.push(js.id);
-            confirmedItems.push({ ...item, payLabel: isCash ? `$${itemPrice} Cash Due` : `$${itemPrice} Clover` });
+            confirmedItems.push({ ...item, sesId: js.id, price: itemPrice, payLabel: isCash ? `$${itemPrice} cash at lesson` : `$${itemPrice} card` });
             return;
           }
         }
@@ -6578,35 +6591,37 @@
           athleteId: item.athleteId,
           spotsMax: lessonCapacity(item.evt),
           status: 'Confirmed',
-          payment: isCash ? `Cash Due ($${itemPrice})` : `Clover Paid ($${itemPrice})`,
+          payment: isCash ? `Cash Due ($${itemPrice})` : `Card Due ($${itemPrice})`,
           price: itemPrice,
           img: item.evt.img,
           _modifiedAt: Date.now()
         });
 
         confirmedItems.push({
-          ...item,
-          payLabel: isCash ? `$${itemPrice} Cash Due` : `$${itemPrice} Clover`
+          ...item, sesId: _bookSesId, price: itemPrice,
+          payLabel: isCash ? `$${itemPrice} cash at lesson` : `$${itemPrice} card`
         });
       });
 
-      if (activeTotal > 0) {
+      // One payment line per athlete per session, so each one shows up (and gets paid) on its own.
+      const payKeys = [];
+      confirmedItems.forEach((it, i) => {
+        if (!(it.price > 0) || !it.sesId) return;
+        const now = Date.now() + i;
         state.payments.unshift({
-          id: 'pay-' + Date.now(),
-          date: 'Today',
-          family: parentName || 'Family',
-          item: confirmedItems.length === 1 ? `${confirmedItems[0].evt.title} (${confirmedItems[0].dayNice})` : `Multi-Session Booking (${confirmedItems.length} sessions)`,
-          amount: activeTotal,
-          method: isCash ? 'Cash (Due at Lesson)' : 'Clover • Card / Apple Pay',
-          status: isCash ? 'Pending Cash' : 'Paid',
-          ...(confirmedItems.length === 1 && bookedSesIds[0] ? { sessionId: bookedSesIds[0], athleteId: confirmedItems[0].athleteId || null, dateIso: confirmedItems[0].iso } : {})
+          id: 'pay-' + now + Math.random().toString(36).slice(2, 4), createdAt: now, _modifiedAt: now,
+          sessionId: it.sesId, athleteId: it.athleteId || null, dateIso: it.iso, date: it.dayNice,
+          family: parentName || 'Family', item: `${it.evt.title} (${it.dayNice})`, amount: getCashPrice(it.evt), // unpaid amounts are kept at the cash price; the card price adds the lesson's card fee
+          method: isCash ? 'Cash at Session' : 'Card', status: isCash ? 'Pending Cash' : 'Pending', paidAt: null
         });
-      }
+        if (it.athleteId) payKeys.push(`s:${it.sesId}:${it.athleteId}`);
+      });
 
       state.cal.lastBooking = {
         items: confirmedItems,
         cardTotal: activeTotal,
         checkoutMethod: state.cal.checkoutMethod,
+        payKeys, payOnline: !isCash && cloverAuto(),
         parentName,
         email,
         phone,
@@ -6684,7 +6699,7 @@
             <div class="w-16 h-16 rounded-full bg-[#D5FF5F] text-[#010101] mx-auto flex items-center justify-center text-2xl font-extrabold shadow-lg">✓</div>
             <div class="space-y-1">
               <h1 class="text-2xl font-extrabold tracking-tight">${b.items.length === 1 ? 'Session Scheduled!' : `${b.items.length} Sessions Scheduled!`}</h1>
-              <p class="text-sm text-[var(--text-muted)]">Confirmation &amp; 24-hour SMS reminders sent to <strong>${fmtPhone(b.phone)}</strong> &amp; <strong>${b.email}</strong>.</p>
+              <p class="text-sm text-[var(--text-muted)]">${b.payOnline ? 'Your spot is reserved. Pay now, or any time before the lesson.' : b.checkoutMethod === 'cash' ? 'Your spot is reserved. Bring cash to the lesson.' : 'Your spot is reserved. Pay Gina by card at the lesson.'}</p>
             </div>
             <div class="space-y-2 text-left">
               ${b.items.map(item => `
@@ -6699,8 +6714,10 @@
             </div>
             <div class="surface-soft rounded-2xl p-3.5 flex items-center justify-between text-[13px] font-extrabold">
               <span class="text-[var(--text-muted)]">Total Applied</span>
-              <span>$${b.cardTotal} (${b.checkoutMethod === 'cash' ? 'Cash Due at Lesson' : 'Paid via Clover'})</span>
+              <span>$${b.cardTotal} (${b.checkoutMethod === 'cash' ? 'cash at lesson' : b.payOnline ? 'card · not paid yet' : 'card at lesson'})</span>
             </div>
+            ${b.payOnline && (b.payKeys || []).length && findLedgerRows(b.payKeys.join(',')).some(r => !r.paid) ? `<button type="button" onclick="cloverPayNow('${b.payKeys.join(',')}')" class="clv-paynow">Pay $${b.cardTotal} now by card</button>
+            <div class="text-xs text-[var(--text-muted)] -mt-2">Secure checkout by Clover · card, Apple Pay or Google Pay</div>` : b.payOnline && (b.payKeys || []).length ? `<div class="clv-paid">${uiIcon('check', 'w-4 h-4')} Paid — thank you!</div>` : ''}
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button onclick="downloadIcs()" class="py-3 rounded-2xl bg-[#D5FF5F] text-[#010101] text-[13px] font-extrabold cursor-pointer">📅 Add All to Calendar (.ics)</button>
               <button onclick="state.cal.step='calendar'; state.cal.selectedTime=null; render();" class="py-3 rounded-2xl surface-soft text-[13px] font-extrabold cursor-pointer">Book More Sessions</button>
@@ -6774,10 +6791,10 @@
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <button type="button" onclick="state.cal.checkoutMethod='clover'; render(false);" class="p-3.5 rounded-2xl border text-left cursor-pointer transition ${!isCashSelected ? 'bg-[#010101] text-white border-[#010101] shadow-md' : 'surface-soft'}">
                       <div class="flex items-center justify-between">
-                        <span class="font-extrabold">Clover Card • $${cardTotal}</span>
+                        <span class="font-extrabold">${cloverAuto() ? 'Card · pay online now' : 'Card at lesson'} • $${cardTotal}</span>
                         ${!isCashSelected ? `<span class="px-2 py-0.5 rounded-full bg-[#D5FF5F] text-[#010101] text-xs font-extrabold">Selected</span>` : ''}
                       </div>
-                      <div class="text-[13px] opacity-75 mt-1">Card, Apple Pay, or Google Pay via Clover</div>
+                      <div class="text-[13px] opacity-75 mt-1">${cloverAuto() ? 'Secure Clover checkout right after you book · card, Apple Pay, Google Pay' : 'Reserve now • Pay Gina by card (Clover) at the lesson'}</div>
                     </button>
                     <button type="button" onclick="state.cal.checkoutMethod='cash'; render(false);" class="p-3.5 rounded-2xl border text-left cursor-pointer transition ${isCashSelected ? 'bg-[#010101] text-white border-[#010101] shadow-md' : 'surface-soft'}">
                       <div class="flex items-center justify-between">
@@ -6794,7 +6811,7 @@
                 <span class="text-[13px] text-[var(--text-muted)]">I agree to the 24-hour reschedule &amp; cancellation policy for all sessions in my cart.</span>
               </label>
               <button type="submit" class="w-full py-3.5 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer shadow-lg hover:brightness-95 transition">
-                Confirm ${state.cal.cart.length} ${state.cal.cart.length === 1 ? 'Session' : 'Sessions'} • ${isCashSelected ? `$${cashTotal} Cash at Lesson` : `Pay $${cardTotal} w/ Clover`} →
+                ${isCashSelected ? `Book ${state.cal.cart.length === 1 ? 'session' : state.cal.cart.length + ' sessions'} • $${cashTotal} cash at lesson` : cloverAuto() ? `Book & continue to payment • $${cardTotal}` : `Book ${state.cal.cart.length === 1 ? 'session' : state.cal.cart.length + ' sessions'} • $${cardTotal} card at lesson`} →
               </button>
             </form>
           </div>
@@ -15802,30 +15819,137 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       if (total < 50) return '';
       const tok = cloverTok(cloverPayKey() + '|' + items.map(i => i.key).sort().join(',') + '|' + total);
       if (!_cloverPut.has(tok)) {
-        _cloverPut.set(tok, gfeFetch(`${STATE_WORKER_URL}/payapi/intent/${tok}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ athleteId: list[0].athleteId, athleteName: list[0].name || '', items }) })
+        const ath = state.athletes.find(a => a.id === list[0].athleteId) || {};
+        const payerName = String(ath.parentName || '').replace(/\s+family$/i, '').trim();
+        const payerEmail = String(ath.parentEmail || ath.email || '').trim();
+        _cloverPut.set(tok, gfeFetch(`${STATE_WORKER_URL}/payapi/intent/${tok}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ athleteId: list[0].athleteId, athleteName: list[0].name || '', payerName, payerEmail, items }) })
           .then(r => { if (!r.ok) throw new Error(r.status); }).catch(() => _cloverPut.delete(tok)));
       }
       return `${STATE_WORKER_URL}/pay/${tok}`;
     }
     function rowPayUrl(r) { return (r && !r.paid && cloverPayLink([r])) || (r && r.payUrl) || ''; }
-    function cloverApplyEvent(ev) {
-      const rows = findLedgerRows((Array.isArray(ev.keys) ? ev.keys : []).join(',')).filter(r => !r.paid);
-      if (!rows.length) return 0;
-      const at = Number(ev.at) || Date.now();
+    function cloverMarkPaid(keys, at, ref) {
+      const rows = findLedgerRows((keys || []).join(',')).filter(r => !r.paid);
       let total = 0;
       rows.forEach(r => {
         const e = ensurePayEntry(r);
         e.amount = payRowPrices(r).card; total += e.amount;
-        e.status = 'Paid'; e.method = 'Clover • Card'; e.paidAt = at;
-        e.cloverPaymentId = String(ev.paymentId || ''); e.externalNote = 'Paid online with Clover';
+        e.status = 'Paid'; e.method = 'Clover • Card'; e.paidAt = at || Date.now();
+        e.cloverPaymentId = String(ref || ''); e.externalNote = 'Paid online with Clover';
         payReceiptNo(e); logPayEvent(e, 'paid'); e._modifiedAt = Date.now();
         if (e.sessionId) syncSessionPayString(e.sessionId);
       });
-      refreshShareSnapshotsForAthletes(rows.map(r => r.athleteId));
-      const first = String(rows[0].name || '').split(' ')[0] || 'A family';
-      addNotification({ type: 'payment', audience: 'coach', athleteId: rows[0].athleteId, title: `${first} paid $${total} online`, body: `${rows.length === 1 ? '1 session' : rows.length + ' sessions'} marked paid (Clover card)` });
-      showToast(`${first} paid $${total} online · marked paid`);
+      if (rows.length) refreshShareSnapshotsForAthletes(rows.map(r => r.athleteId));
+      return { rows, total };
+    }
+    function cloverApplyEvent(ev) {
+      const ref = String(ev.paymentId || ev.id || '');
+      const { rows, total } = cloverMarkPaid(Array.isArray(ev.keys) ? ev.keys : [], Number(ev.at) || Date.now(), ref);
+      if (!rows.length) return 0;
+      if (!(state.notifications || []).some(n => n.payRef === ref)) {
+        const first = String(rows[0].name || ev.athleteName || '').split(' ')[0] || 'A family';
+        addNotification({ type: 'payment', audience: 'coach', athleteId: rows[0].athleteId, title: `${first} paid $${total} online`, body: `${rows.length === 1 ? '1 session' : rows.length + ' sessions'} marked paid (Clover card)` });
+        if (state.notifications[0]) state.notifications[0].payRef = ref;
+        showToast(`${first} paid $${total} online · marked paid`);
+      }
       return rows.length;
+    }
+    // Family pays at Clover → "Paid" right away on every device, even before Gina's app records it.
+    window._cloverPaidKeys = window._cloverPaidKeys || new Set();
+    async function cloverFetchPaidKeys() {
+      if (!cloverAuto()) return;
+      try {
+        const res = await gfeFetch(`${STATE_WORKER_URL}/payapi/events?since=${Date.now() - 90 * 86400000}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const before = window._cloverPaidKeys.size;
+        (await res.json()).forEach(ev => (ev.keys || []).forEach(k => window._cloverPaidKeys.add(k)));
+        if (window._cloverPaidKeys.size !== before) render(false);
+      } catch (e) {}
+    }
+    // Gina's app tells the payment server what is still owed, so an old link never charges for something already paid.
+    let _cloverPubTimer = null, _cloverPubLast = '';
+    function cloverQueuePublish() {
+      if (!cloverAuto() || state.role !== 'coach') return;
+      clearTimeout(_cloverPubTimer);
+      _cloverPubTimer = setTimeout(() => {
+        try {
+          const rows = buildPaymentLedger();
+          const open = {};
+          rows.forEach(r => { if (!r.paid) open[r.key] = Math.round(payRowPrices(r).card * 100); });
+          const body = JSON.stringify({ known: rows.map(r => r.key).sort(), open });
+          if (body === _cloverPubLast) return;
+          gfeFetch(`${STATE_WORKER_URL}/payapi/open`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body })
+            .then(r => { if (r.ok) _cloverPubLast = body; }).catch(() => {});
+        } catch (e) {}
+      }, 2500);
+    }
+    async function cloverPayNow(keysCsv) {
+      const rows = findLedgerRows(keysCsv).filter(r => !r.paid);
+      const link = cloverPayLink(rows);
+      if (!link) { showToast('Online payment isn’t available. You can pay at the lesson.'); return; }
+      showToast('Opening secure checkout…');
+      try { await _cloverPut.get(link.split('/').pop()); } catch (e) {}
+      window.location.href = link;
+    }
+    window._clvUnconfirmed = window._clvUnconfirmed || [];
+    function cloverConfirmReturn(sid, paid) {
+      const u = window._clvUnconfirmed.find(x => x.sid === sid);
+      if (!u) return;
+      if (paid) {
+        const { rows, total } = cloverMarkPaid(u.keys, Number(u.at) || Date.now(), 'return:' + sid);
+        if (rows.length) showToast(`Marked $${total} paid (Clover card)`);
+      }
+      window._clvUnconfirmed = window._clvUnconfirmed.filter(x => x.sid !== sid);
+      gfeFetch(`${STATE_WORKER_URL}/payapi/unconfirmed/${encodeURIComponent(sid)}/dismiss`, { method: 'POST' }).catch(() => {});
+      render();
+    }
+    // Card bookings made before v3.128 were saved as "Paid" without charging anyone.
+    function cloverBookingReview() {
+      const out = [];
+      (state.payments || []).forEach(e => {
+        if (!e.sessionId || !/Card \/ Apple Pay/.test(e.method || '') || !payIsPaidEntry(e) || e.verifiedAt) return;
+        out.push({ kind: 'p', id: e.id, label: e.item || 'Booking', who: e.family || '', amount: Number(e.amount || 0) });
+      });
+      (state.sessions || []).forEach(s => {
+        if (!/clover paid/i.test(s.payment || '') || s.payVerified) return;
+        if ((state.payments || []).some(e => e.sessionId === s.id)) return;
+        out.push({ kind: 's', id: s.id, label: `${s.lessonTitle || s.focus || 'Session'} (${s.day || s.dateIso || ''})`, who: (s.athletes || []).join(', '), amount: Number(s.price || 0) });
+      });
+      return out;
+    }
+    function cloverReviewSet(kind, id, wasPaid) {
+      if (kind === 'p') {
+        const e = state.payments.find(x => x.id === id); if (!e) return;
+        if (wasPaid) { e.verifiedAt = Date.now(); e.method = 'Clover • Card'; e.paidAt = e.paidAt || e.createdAt || Number(String(e.id).replace(/\D/g, '').slice(0, 13)) || Date.now(); payReceiptNo(e); }
+        else { e.status = 'Pending'; e.method = 'Card'; e.paidAt = null; e.verifiedAt = Date.now(); }
+        e._modifiedAt = Date.now();
+        if (e.sessionId) { const ss = state.sessions.find(x => x.id === e.sessionId); if (ss && /clover paid/i.test(ss.payment || '')) { ss.payment = wasPaid ? ss.payment : ss.payment.replace(/clover paid/i, 'Card Due'); ss.payVerified = true; ss._modifiedAt = Date.now(); } }
+      } else {
+        const ss = state.sessions.find(x => x.id === id); if (!ss) return;
+        if (!wasPaid) ss.payment = ss.payment.replace(/clover paid/i, 'Card Due');
+        ss.payVerified = true; ss._modifiedAt = Date.now();
+      }
+      render();
+      showToast(wasPaid ? 'Kept as paid' : 'Moved to owed');
+    }
+    function cloverAlertsHtml() {
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const un = window._clvUnconfirmed || [];
+      const rev = cloverBookingReview();
+      if (!un.length && !rev.length) return '';
+      const money = (n) => '$' + Number(n || 0).toLocaleString();
+      return `<div class="clv-alerts">
+        ${un.length ? `<div class="clv-alert"><div class="clv-alert-h">${uiIcon('alertTriangle', 'w-4 h-4')} Check Clover for ${un.length === 1 ? 'this payment' : 'these payments'}</div>
+          <p>The family finished Clover checkout but Clover never sent the confirmation. Find it in Clover → Transactions, then mark it.</p>
+          ${un.map(u => `<div class="clv-alert-row"><span><b>${esc(u.athleteName || 'Family')}</b> · ${money((u.amountCents || 0) / 100)}<em>${new Date(Number(u.at)).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</em></span>
+            <span class="clv-alert-btns"><button type="button" class="clv-btn" onclick="cloverConfirmReturn('${esc(u.sid)}', false)">Not in Clover</button><button type="button" class="clv-btn is-dark" onclick="cloverConfirmReturn('${esc(u.sid)}', true)">Mark paid</button></span></div>`).join('')}
+        </div>` : ''}
+        ${rev.length ? `<div class="clv-alert"><div class="clv-alert-h">${uiIcon('alertTriangle', 'w-4 h-4')} Card bookings to double-check</div>
+          <p>Before this update, choosing “card” when booking saved the session as paid without charging anyone. Check Clover for each one.</p>
+          ${rev.map(x => `<div class="clv-alert-row"><span><b>${esc(x.who || 'Family')}</b> · ${money(x.amount)}<em>${esc(x.label)}</em></span>
+            <span class="clv-alert-btns"><button type="button" class="clv-btn" onclick="cloverReviewSet('${x.kind}', '${esc(x.id)}', false)">Not paid</button><button type="button" class="clv-btn is-dark" onclick="cloverReviewSet('${x.kind}', '${esc(x.id)}', true)">Paid in Clover</button></span></div>`).join('')}
+        </div>` : ''}
+      </div>`;
     }
     let _cloverPolling = false;
     async function cloverPollPayments(manual) {
@@ -15839,14 +15963,18 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         let max = since, applied = 0;
         (Array.isArray(evs) ? evs : []).forEach(ev => { max = Math.max(max, Number(ev.at) || 0); applied += cloverApplyEvent(ev); });
         localStorage.setItem('gfe_clover_since', String(max));
+        try {
+          const ur = await gfeFetch(`${STATE_WORKER_URL}/payapi/unconfirmed`, { cache: 'no-store' });
+          if (ur.ok) { const list = await ur.json(); const changed = JSON.stringify(list) !== JSON.stringify(window._clvUnconfirmed); window._clvUnconfirmed = Array.isArray(list) ? list : []; if (changed && !applied) render(false); }
+        } catch (e) {}
         if (applied) render();
         else if (manual) showToast('No new online payments');
       } catch (e) { if (manual) showToast('Couldn’t reach the payment server'); }
       finally { _cloverPolling = false; }
     }
-    setTimeout(() => cloverPollPayments(), 15000);
+    setTimeout(() => { cloverPollPayments(); if (state.role !== 'coach') cloverFetchPaidKeys(); }, 15000);
     setInterval(() => { if (document.visibilityState === 'visible') cloverPollPayments(); }, 120000);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(() => cloverPollPayments(), 3000); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(() => { cloverPollPayments(); if (state.role !== 'coach') cloverFetchPaidKeys(); }, 3000); });
     async function cloverLoadStatus() {
       const el = document.getElementById('clv-status');
       if (!el) return;
@@ -18068,6 +18196,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           payUrl: e.sessionId ? getSessionPayUrl(state.sessions.find(x => x.id === e.sessionId)) : getDefaultPayUrl()
         });
       });
+      const ck = window._cloverPaidKeys;
+      if (ck && ck.size) rows.forEach(r => { if (!r.paid && ck.has(r.key)) { r.paid = true; r.state = 'paid'; r.method = 'Card'; } });
       return rows;
     }
     function payDateLabel(iso, withYear = false) {
@@ -19043,6 +19173,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           </div>
         </section>
 
+        ${cloverAlertsHtml()}
         ${insightsHtml ? `<details class="pi-wrap" ${window.matchMedia && window.matchMedia('(min-width: 768px)').matches ? 'open' : ''}><summary>${uiIcon('dollar', 'w-4 h-4')} Insights: overdue, collected, coming up</summary>${insightsHtml}</details>` : ''}
         <div class="pay-toolbar">
           <div class="pay-tabs" role="tablist">
@@ -20615,10 +20746,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.127.1';
+    const APP_VERSION = 'v3.128.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T12:45:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T14:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.128.0", "date": "2026-12-04", "title": "Online card payments, start to finish", "items": ["Booking with card no longer marks the session paid. It reserves the spot and offers Pay now (real Clover checkout).", "Each booked session gets its own payment line, so multi-session bookings are no longer counted twice.", "Families see Paid as soon as Clover confirms, even if Gina's app is closed.", "Old pay links only charge what is still owed, at today's price.", "After paying, families come back to a Gina Fuchs Elite thank-you page; their name and email are filled in at checkout.", "Payments page flags checkouts Clover never confirmed, and earlier card bookings to double-check in Clover."] },
       { "version": "v3.127.1", "date": "2026-12-04", "title": "Simpler Clover settings", "items": ["Settings → Payments now has one switch for online pay links, with Clover connection status.", "Removed the old Clover fields (merchant ID, pay link URL, public key, environment, cash and auto-receipt toggles) that the app no longer uses."] },
       { "version": "v3.127.0", "date": "2026-12-04", "title": "Online card payments mark sessions paid", "items": ["New option in Clover settings: reminders, recap pages and family views get a pay link with the exact card total.", "When a family pays through Clover, those sessions are marked paid (Clover • Card), a receipt number is assigned, and Gina gets an alert.", "Off until the Clover keys are added on the payment server."] },
       { "version": "v3.126.0", "date": "2026-12-05", "title": "Default open hours", "items": ["Weekly hours has a new Default open hours setting (starts at 6 to 9 PM). Any day you turn on, or open from the Schedule page, starts with those hours."] },
@@ -21159,7 +21291,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Simpler Clover settings: one switch for online pay links.';
+    const APP_RELEASE_NOTES = 'Card bookings now go to real Clover checkout; payments show as paid right away.';
 
     function reloadLatestAppVersion() {
       try {
@@ -23952,6 +24084,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         else if (state.parentTab === 'profile') root.innerHTML = renderAthleteProfile();
       }
       _wasWideLayout = layoutBucket();
+      if (state.role === 'coach' && typeof cloverQueuePublish === 'function') cloverQueuePublish();
       const dvn = document.getElementById('drawer-version-num'); if (dvn) dvn.textContent = APP_VERSION;
       const dvs = document.getElementById('drawer-version-sub'); if (dvs) { const ud = new Date(APP_UPDATED_AT); dvs.textContent = Number.isNaN(ud.getTime()) ? `Updated ${APP_BUILD_DATE}` : `Updated ${ud.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${ud.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`; }
       applyDesktopPageHero(root);
