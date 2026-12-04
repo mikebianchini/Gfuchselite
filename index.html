@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.121.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.122.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3824,6 +3824,24 @@
     .pt-total { border-top: 1.5px solid var(--text-muted); }
     .pt-total .pt-name { color: var(--text-muted); font-weight: 700; }
     .dark .pt-dot.is-cash { background: #f8fafc; }
+    .pw-row { display: flex; align-items: center; gap: 10px; padding: 11px 12px; background: var(--glass-bg, rgba(255,255,255,0.65)); border-bottom: 1px solid var(--ad-line, rgba(0,0,0,.06)); }
+    .pw-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .pw-main b { font-size: 15px; font-weight: 800; }
+    .pw-main span { font-size: 13px; color: var(--text-muted, #64748b); }
+    .pw-amt { font-weight: 800; font-size: 16px; color: #92400e; }
+    html.dark .pw-amt { color: #fcd34d; }
+    .pw-undo { font-size: 13px; font-weight: 700; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--ad-line, rgba(0,0,0,.12)); background: transparent; color: inherit; }
+    .pr2-done { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 16px; background: rgba(34,197,94,.12); border: 1px solid rgba(34,197,94,.35); margin-bottom: 12px; }
+    .pr2-done-ic { width: 40px; height: 40px; border-radius: 999px; background: #16a34a; color: #fff; display: grid; place-items: center; flex-shrink: 0; }
+    .pr2-done-main { display: flex; flex-direction: column; min-width: 0; }
+    .pr2-done-main b { font-size: 20px; font-weight: 800; }
+    .pr2-done-main span { font-size: 14px; color: var(--text-muted, #64748b); }
+    .pr2-done-main em { font-size: 12px; font-style: normal; color: var(--text-muted, #64748b); }
+    .pr2-edit { margin-top: 12px; border: 1px solid var(--ad-line, rgba(0,0,0,.12)); border-radius: 14px; padding: 0 12px; }
+    .pr2-edit summary { list-style: none; cursor: pointer; padding: 13px 0; font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+    .pr2-edit summary::-webkit-details-marker { display: none; }
+    .pr2-edit-in { padding-bottom: 12px; }
+    .pr2-save.is-done { background: var(--ad-card, #f1f5f9); color: inherit; border: 1px solid var(--ad-line, rgba(0,0,0,.12)); box-shadow: none; }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -18504,6 +18522,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             <div><b>${money(-T.exp)}</b><span>Other costs</span></div>
             <div><b>${money(T.owed)}</b><span>Still owed to you</span></div>
           </div>
+          ${(() => { const wv = waivedRows().filter(r => r.iso >= R.s && r.iso <= R.e), wt = wv.reduce((n, r) => n + r.amount, 0); return wv.length ? `<button type="button" onclick="state.payView='waived'; setTab('payments')" class="bz-owed">${money(wt)} waived in ${esc(R.label.toLowerCase())} (${wv.length}) <span>See waived ›</span></button>` : ''; })()}
         </section>` : emptyMsg;
       // ---- detailed hero (Profit tab) ----
       const detailHero = hasData ? `
@@ -18527,6 +18546,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           </div>
           <p class="bz-hero-foot">* after facility fees, before other costs</p>
           ${T.owed ? `<button type="button" onclick="state.payView='due'; setTab('payments')" class="bz-owed">${money(T.owed)} still owed for these sessions <span>See who owes ›</span></button>` : ''}
+          ${(() => { const wv = waivedRows().filter(r => r.iso >= R.s && r.iso <= R.e), wt = wv.reduce((n, r) => n + r.amount, 0); return wv.length ? `<button type="button" onclick="state.payView='waived'; setTab('payments')" class="bz-owed">${money(wt)} waived in ${esc(R.label.toLowerCase())} (${wv.length}) <span>See waived ›</span></button>` : ''; })()}
         </section>` : emptyMsg;
       const cap = (t) => `<p class="bz-cap">${t}</p>`;
       let body;
@@ -18573,7 +18593,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       let view = state.payView || (due.length ? 'due' : 'all');
       const q = (state.paymentSearch || '').trim().toLowerCase();
       const match = (r) => !q || `${r.name} ${r.family} ${r.title} ${r.method}`.toLowerCase().includes(q);
-      const tabs = [['due', 'Who owes', due.length], ['upcoming', 'Upcoming', upcoming.length], ['paid', 'Paid', paid.length], ['all', 'All', all.length], ['profit', 'Profit', 0], ['history', 'History', 0]];
+      const waived = waivedRows();
+      const tabs = [['due', 'Who owes', due.length], ['upcoming', 'Upcoming', upcoming.length], ['paid', 'Paid', paid.length], ['all', 'All', all.length], ['waived', 'Waived', waived.length], ['profit', 'Profit', 0], ['history', 'History', 0]];
       // ---- Insights ----
       const dayDiff = (iso) => iso ? Math.max(0, Math.round((new Date(today + 'T12:00:00') - new Date(iso + 'T12:00:00')) / 86400000)) : 0;
       const aging = [[0, 7, 'This week'], [8, 30, '8–30 days'], [31, 1e9, '30+ days']].map(([lo, hi, label]) => ({ label, amt: sum(due.filter(r => { const d = dayDiff(r.iso); return d >= lo && d <= hi; })) }));
@@ -18613,13 +18634,13 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const period = state.payPeriod || 'all';
       const prevMonth = monthKey(1);
       const inPeriod = (iso) => period === 'all' ? true : period === 'month' ? (iso || '').startsWith(month) : (iso || '').startsWith(prevMonth);
-      const periodChips = ['paid', 'all', 'history', 'profit'].includes(view) ? `<div class="pay-period">${[['month', `This month`], ['last', new Date(prevMonth + '-15T12:00:00').toLocaleDateString('en-US', { month: 'long' })], ['all', 'All time']].map(([id, l]) => `<button type="button" onclick="state.payPeriod='${id}'; render(false)" class="${period === id ? 'is-on' : ''}">${l}</button>`).join('')}</div>` : '';
+      const periodChips = ['paid', 'all', 'waived', 'history', 'profit'].includes(view) ? `<div class="pay-period">${[['month', `This month`], ['last', new Date(prevMonth + '-15T12:00:00').toLocaleDateString('en-US', { month: 'long' })], ['all', 'All time']].map(([id, l]) => `<button type="button" onclick="state.payPeriod='${id}'; render(false)" class="${period === id ? 'is-on' : ''}">${l}</button>`).join('')}</div>` : '';
       const oweSort = state.payOweSort || 'amount';
       const netMonthList = buildSessionEconomics(all).filter(x => (x.iso || '').startsWith(month));
       const netMonth = Math.round(netMonthList.reduce((n, x) => n + x.net, 0) * 100) / 100;
 
       let body = '';
-      if (!all.length) {
+      if (!all.length && view !== 'waived') {
         body = `<div class="pay-empty">
           <div class="pay-empty-ic">${uiIcon('dollar', 'w-5 h-5')}</div>
           <div class="text-[15px] font-extrabold">No payments yet</div>
@@ -18630,6 +18651,16 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         body = renderSessionProfit(all, inPeriod);
       } else if (view === 'history') {
         body = renderPayHistory(q, period === 'all' ? '' : period === 'month' ? month : prevMonth);
+      } else if (view === 'waived') {
+        const wl = waived.filter(r => !q || `${r.name} ${r.family} ${r.title}`.toLowerCase().includes(q)).filter(r => inPeriod(r.iso)).sort((a, b) => (b.iso || '').localeCompare(a.iso || ''));
+        const wTot = wl.reduce((n, r) => n + r.amount, 0);
+        body = wl.length ? `<div class="pay-month-head"><span>${wl.length} waived</span><span><b>$${wTot.toLocaleString()} waived</b></span></div><div class="pay-list">${wl.map(r => `
+          <div class="pw-row">
+            <span class="pay-av">${avInnerById(r.athleteId, esc(String(r.name).split(' ').map(x => x[0]).join('').slice(0, 2)))}</span>
+            <span class="pw-main"><b>${esc(r.name)}</b><span>${esc(r.title)}${r.iso ? ' · ' + new Date(r.iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''}</span></span>
+            <span class="pw-amt">$${r.amount.toLocaleString()}</span>
+            <button type="button" class="pw-undo" onclick="restoreWaived('${r.payId}')">Restore</button>
+          </div>`).join('')}</div>` : `<div class="pay-empty"><p>${q ? 'No matches.' : 'No waived payments.'}</p></div>`;
       } else if (view === 'due') {
         const list = due.filter(match);
         const groups = {};
@@ -18686,6 +18717,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <div class="pay-stats">
             <div class="pay-stat"><b>$${sum(paidMonth).toLocaleString()}</b><span>Collected this month</span></div>
             <div class="pay-stat"><b>$${sum(upcoming).toLocaleString()}</b><span>Upcoming</span></div>
+            ${waived.length ? `<div class="pay-stat"><b>$${waived.reduce((n, r) => n + r.amount, 0).toLocaleString()}</b><span>Waived</span></div>` : ''}
           </div>
           <button type="button" onclick="state.payView='profit'; state.payPeriod='month'; render(false);" class="pay-netlink" aria-label="See profit per day">
             <span>Net profit this month, after facility fees</span>
@@ -18710,7 +18742,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         </div>
 
         ${periodChips}
-        ${view !== 'due' && view !== 'history' && view !== 'profit' && all.length ? `<div class="pay-cols" aria-hidden="true"><span></span><span>Athlete &amp; session</span><span>Date</span><span>Amount</span><span>Status</span></div>` : ''}
+        ${view !== 'due' && view !== 'history' && view !== 'profit' && view !== 'waived' && all.length ? `<div class="pay-cols" aria-hidden="true"><span></span><span>Athlete &amp; session</span><span>Date</span><span>Amount</span><span>Status</span></div>` : ''}
         <div class="pay-body">${body}</div>
       `;
     }
@@ -18795,12 +18827,22 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           ${one ? '' : `<span class="pr2-ses-amt">$${prices[i].cash}${prices[i].card !== prices[i].cash ? `<em>$${prices[i].card} card</em>` : ''}</span>`}
         </div>`).join('');
       const link = one ? one.payUrl : ([...new Set(rows.map(r => r.payUrl).filter(Boolean))].length === 1 ? rows[0].payUrl : '');
+      const isPaid1 = !!(one && one.paid);
+      const pe = isPaid1 && one.payId ? state.payments.find(x => x.id === one.payId) : null;
+      const paidAtMs = pe ? (Number(pe.paidAt) || Date.parse(pe.paidAt) || 0) : 0;
+      const paidWhen = paidAtMs ? new Date(paidAtMs).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+      const paidSummary = isPaid1 ? `<div class="pr2-done">
+          <span class="pr2-done-ic">${uiIcon('check', 'w-5 h-5')}</span>
+          <div class="pr2-done-main"><b>Paid $${Number(one.amount || 0).toLocaleString()}</b><span>${esc([one.method, paidWhen].filter(Boolean).join(' · '))}</span>${pe && pe.receiptNo ? `<em>Receipt ${esc(pe.receiptNo)}</em>` : ''}</div>
+        </div>` : '';
       openSheetModal({
-        eyebrow: one ? (one.paid ? 'Payment received' : one.state === 'upcoming' ? 'Upcoming session' : 'Payment due') : 'Mark sessions paid',
+        eyebrow: one ? (one.paid ? 'Paid' : one.state === 'upcoming' ? 'Upcoming session' : 'Payment due') : 'Mark sessions paid',
         title: one ? one.name : `${rows[0].name}`,
         subtitle: one ? (one.family || '') : `${rows.length} sessions`,
-        bodyHtml: `<div class="pr2" data-cash="${cashTotal}" data-card="${cardTotal}">
+        bodyHtml: `<div class="pr2" data-cash="${cashTotal}" data-card="${cardTotal}" data-paid="${isPaid1 ? '1' : ''}">
+          ${paidSummary}
           <div class="pr2-list">${sesCards}</div>
+          ${isPaid1 ? `<details class="pr2-edit"><summary>${uiIcon('edit', 'w-4 h-4')} Edit payment details</summary><div class="pr2-edit-in">` : ''}
 
           <div class="pr2-price">
             <button type="button" class="pr2-pick ${curMethod.kind === 'cash' ? 'is-on' : ''}" data-kind="cash" onclick="pr2PickKind('cash')">
@@ -18826,11 +18868,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             <div class="min-w-0 flex-1"><b>${uiIcon('link', 'w-3.5 h-3.5')} Online payment link</b><span>${esc(link.replace(/^https?:\/\//, ''))}</span></div>
             <button type="button" onclick="copyPayLink('${esc(link).replace(/'/g, '%27')}')" class="pay-btn is-ghost">Copy</button>
           </div>` : ''}
+          ${isPaid1 ? `<button type="button" id="pr2-save" onclick="pr2Save('${k}')" class="pr2-save" style="margin-top:12px"></button></div></details>` : ''}
         </div>`,
         footerHtml: `<div class="pr2-foot">
-          <button type="button" id="pr2-save" onclick="pr2Save('${k}')" class="pr2-save"></button>
+          ${isPaid1 ? (one.payId ? `<button type="button" onclick="openReceiptSheet('${one.payId}')" class="pr2-save is-done">${uiIcon('receipt', 'w-4 h-4')} View receipt</button>` : `<button type="button" onclick="closeModal()" class="pr2-save is-done">Done</button>`) : `<button type="button" id="pr2-save" onclick="pr2Save('${k}')" class="pr2-save"></button>`}
           <div class="pr2-sub">
-            ${one && one.paid && one.payId ? `<button type="button" onclick="openReceiptSheet('${one.payId}')" class="pr2-text">${uiIcon('receipt', 'w-4 h-4')} Receipt</button>` : ''}
             ${one && one.paid ? `<button type="button" onclick="applyPayRows('${k}', false)" class="pr2-text">Mark as unpaid</button>` : `<button type="button" onclick="openSendReminderSheet('${k}')" class="pr2-text">${uiIcon('message', 'w-4 h-4')} Send reminder</button>`}
             ${rows.some(r => !r.paid) ? `<button type="button" id="pr2-del" ${one ? '' : `data-many="${rows.length}"`} onclick="removePaymentDue('${k}', this)" class="pr2-text">${uiIcon('check', 'w-4 h-4')} ${one ? 'Waive payment' : `Waive ${rows.length} payments`}</button>`
               : one && one.key.startsWith('p:') ? `<button type="button" onclick="closeModal(); deletePayment('${one.payId}')" class="pr2-text is-danger">Delete</button>` : ''}
@@ -18865,7 +18907,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const amtEl = document.getElementById('prs-amount');
       const amt = amtEl ? amtEl.value : (pr2Kind() === 'card' ? box.dataset.card : box.dataset.cash);
       const label = PAY_METHODS_V2.find(x => x.value === m?.value)?.label || 'Cash';
-      btn.innerHTML = `${uiIcon('check', 'w-4 h-4')} Mark paid · $${amt || 0} ${label === 'Check / Other' ? 'other' : label.toLowerCase()}`;
+      btn.innerHTML = `${uiIcon('check', 'w-4 h-4')} ${box.dataset.paid ? 'Save changes' : 'Mark paid'} · $${amt || 0} ${label === 'Check / Other' ? 'other' : label.toLowerCase()}`;
     }
     function pr2Save(keysCsv) {
       const m = document.querySelector('input[name="pr2Method"]:checked');
@@ -18902,6 +18944,32 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       if (paid) { openReceiptSheet(paidIds.join(',')); return; }
       showToast(`${rows[0].name.split(' ')[0]}: marked unpaid`);
     }
+    // Waived payments: kept in state.payments with status 'Waived' (amount zeroed); the waived amount lives in waivedAmount / history.
+    function waivedRows() {
+      return (state.payments || []).filter(e => e && e.status === 'Waived').map(e => {
+        const ev = (Array.isArray(e.history) ? e.history : []).filter(h => h.type === 'waived').pop();
+        const amount = Number(e.waivedAmount || (ev && ev.amount) || 0);
+        const a = state.athletes.find(x => x.id === e.athleteId);
+        const ss = e.sessionId ? state.sessions.find(x => x.id === e.sessionId) : null;
+        return {
+          payId: e.id, athleteId: e.athleteId, amount,
+          name: a ? a.name : (e.family || 'Payment'), family: e.family || '',
+          title: ss ? (ss.lessonTitle || ss.focus || ss.type || 'Session') : String(e.item || 'Payment').replace(/\s*\([^)]*\)\s*$/, ''),
+          iso: (ss && ss.dateIso) || e.dateIso || '', at: Number(e.waivedAt || (ev && ev.at) || e._modifiedAt || 0)
+        };
+      });
+    }
+    function restoreWaived(payId) {
+      const e = state.payments.find(p => p.id === payId);
+      if (!e || e.status !== 'Waived') return;
+      const amt = Number(e.waivedAmount || 0);
+      logPayEvent(e, 'updated', { amount: amt });
+      e.status = 'Pending Cash'; e.method = 'Cash at Session'; e.amount = amt; e.waivedAmount = 0; e._modifiedAt = Date.now();
+      if (e.sessionId) syncSessionPayString(e.sessionId);
+      refreshShareSnapshotsForAthletes([e.athleteId]);
+      render();
+      showToast('Restored. It is owed again');
+    }
     function removePaymentDue(keysCsv, btn) {
       // Waive: two taps. First arms the button, second waives the charge(s). Kept in History (type 'waived').
       const idle = () => `${uiIcon('check', 'w-4 h-4')} ${btn && btn.dataset.many ? 'Waive ' + btn.dataset.many + ' payments' : 'Waive payment'}`;
@@ -18920,6 +18988,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         const e = ensurePayEntry(r);
         total += Number(e.amount || r.amount || 0);
         logPayEvent(e, 'waived', { amount: Number(e.amount || r.amount || 0) });
+        e.waivedAmount = Number(e.amount || r.amount || 0); e.waivedAt = Date.now();
         e.status = 'Waived'; e.method = 'No charge'; e.amount = 0; e.paidAt = null; e._modifiedAt = Date.now();
         if (e.sessionId) touched.add(e.sessionId);
       });
@@ -20299,13 +20368,14 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.121.1';
+    const APP_VERSION = 'v3.122.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-05T09:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.122.0", "date": "2026-12-05", "title": "Waived payments view", "items": ["New Waived tab on Payments lists every waived payment with its amount and a Restore button", "Waived total shown on Payments and on Business for the chosen period", "Paid payments now open with a clear Paid summary (amount, method, time, receipt), a View receipt button, and the edit fields tucked under Edit payment details"] },
       { "version": "v3.121.1", "date": "2026-12-05", "title": "Clearer payment history", "items": ["An edited payment that is still paid now reads Updated, still paid and keeps its receipt button"] },
       { "version": "v3.121.0", "date": "2026-12-05", "title": "Waive a payment", "items": ["Payment sheet now has Waive payment (tap twice). The family no longer owes it and it drops out of reminders and totals", "Waived payments stay in Payments, History with the amount that was waived"] },
-      { "version": "v3.121.1", "date": "2026-12-05", "title": "Payments by type", "items": ["Business now shows a Payments by type breakdown (card, cash, check, other) with amount, number of payments and share, on Overview, Profit and Taxes. On Taxes each type is tagged reported or not reported."] },
+      { "version": "v3.122.0", "date": "2026-12-05", "title": "Payments by type", "items": ["Business now shows a Payments by type breakdown (card, cash, check, other) with amount, number of payments and share, on Overview, Profit and Taxes. On Taxes each type is tagged reported or not reported."] },
       { "version": "v3.120.1", "date": "2026-12-05", "title": "Taxes leave out cash", "items": ["Business → Taxes and the tax-preparer export now count only card, check and other non-cash payments. Cash is left out because it is not reported. Facility fees are scaled to the reported share. A switch under Tax set-aside can count cash again."] },
       { "version": "v3.120.0", "date": "2026-12-05", "title": "Settings redesigned", "items": ["Settings is now a short list of 8 groups (Profile & account, Sessions & booking, Payments & receipts, Messages & notifications, Calendar & sync, Display & time zone, Data & backup, About & updates). Tap one to open only those options, with a Back button.", "Nothing was removed; every setting moved into a group."] },
       { "version": "v3.119.2", "date": "2026-12-05", "title": "Calendar subscribe link fixed", "items": ["Subscribe in Apple Calendar works again (the secure-link change made iPhones say the address was invalid). Added a tip for the Insecure Connection prompt: tap Continue."] },
@@ -20830,7 +20900,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Clearer payment history for edited payments.';
+    const APP_RELEASE_NOTES = 'Waived tab, waived totals and a clearer paid payment sheet.';
 
     function reloadLatestAppVersion() {
       try {
