@@ -121,9 +121,10 @@ async function payPage(env, req, token) {
   const intent = await getJSON(env, `pay/intents/${token}.json`);
   if (!intent) return page('Payment link', `${brand}<h1>This link isn't active</h1><p>Ask Coach Gina to send a new payment link.</p>`, 404);
   const who = intent.athleteName || '';
-  const done = url.searchParams.get('done');
+  let done = url.searchParams.get('done');
   if (done && req.method === 'GET') {
-    const map = /^[A-Za-z0-9-]{3,80}$/.test(done) ? await getJSON(env, `pay/checkouts/${done}.json`) : null;
+    if (!/^[A-Za-z0-9-]{3,80}$/.test(done) || done === '1') done = intent.lastSid || '';   // Clover doesn't fill in {CHECKOUT_SESSION_ID}
+    const map = done ? await getJSON(env, `pay/checkouts/${done}.json`) : null;
     if (map && !map.paidAt && map.token === token) await putJSON(env, `pay/returns/${done}.json`, { sid: done, token, keys: map.keys || [], amountCents: map.totalCents, athleteId: intent.athleteId, athleteName: who, at: Date.now() });
     const paid = map && map.paidAt;
     return page('Thank you', `${brand}<h1>${paid ? 'Paid — thank you!' : 'Thank you!'}</h1><p>${paid ? `${money(map.totalCents)} was received by card.` : 'Clover is confirming your payment. Coach Gina will see it shortly — you can close this page.'}</p>${backLink}`);
@@ -153,7 +154,7 @@ async function payPage(env, req, token) {
     if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(intent.payerEmail || ''))) customer.email = String(intent.payerEmail).slice(0, 120);
     const body = {
       customer,
-      redirectUrls: { success: `${self}?done={CHECKOUT_SESSION_ID}`, failure: `${self}?failed=1` },
+      redirectUrls: { success: `${self}?done=1`, failure: `${self}?failed=1` },
       shoppingCart: { lineItems: items.map(i => ({ name: `${i.title}${i.date ? ' – ' + i.date : ''}`.slice(0, 127), price: Math.round(Number(i.amountCents || 0)), unitQty: 1, note: String(who).slice(0, 127) })) }
     };
     const call = (b) => fetch(`${host}/invoicingcheckoutservice/v1/checkouts`, { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json', 'X-Clover-Merchant-Id': env.CLOVER_MERCHANT_ID, authorization: `Bearer ${env.CLOVER_PRIVATE_KEY}` }, body: JSON.stringify(b) });
@@ -169,6 +170,8 @@ async function payPage(env, req, token) {
     }
     const sid = out.checkoutSessionId || String(out.href).split('/').pop();
     await putJSON(env, `pay/checkouts/${sid}.json`, { token, keys: items.map(i => i.key), totalCents: total, created: Date.now() });
+    intent.lastSid = sid;
+    await putJSON(env, `pay/intents/${token}.json`, intent);
     return Response.redirect(out.href, 303);
   }
   return page('Pay by card', `${brand}<h1>${money(total)} by card</h1><p>${who ? `For ${escH(who)}. ` : ''}You'll pay on Clover's secure page.</p>
@@ -188,16 +191,22 @@ async function payWebhook(env, req) {
     return new Response(!parts.t || !parts.v1 ? 'missing signature' : 'bad signature', { status: 401 });
   }
   let msg; try { msg = JSON.parse(raw); } catch (_) { return new Response('bad json', { status: 400 }); }
+  await putJSON(env, `pay/webhooks/${Date.now()}-${String(pick(msg, 'Id', 'id') || 'x')}.json`, msg);
+  await applyWebhook(env, msg);
+  return new Response('ok');
+}
+
+// Clover sends { type, id, merchantId, created, status, message, checkoutSessionId } (older docs: Type/Id/Data).
+async function applyWebhook(env, msg) {
   const status = String(pick(msg, 'Status', 'status') || '').toUpperCase();
   const type = String(pick(msg, 'Type', 'type') || 'PAYMENT').toUpperCase();
   const paymentId = String(pick(msg, 'Id', 'id') || '');
-  const sid = String(pick(msg, 'Data', 'data') || '');
-  await putJSON(env, `pay/webhooks/${Date.now()}-${paymentId || 'x'}.json`, msg);
-  if (type !== 'PAYMENT' || status !== 'APPROVED' || !sid) return new Response('ok');
+  const sid = String(pick(msg, 'checkoutSessionId', 'CheckoutSessionId', 'Data', 'data') || '');
+  if (type !== 'PAYMENT' || status !== 'APPROVED' || !sid) return false;
   const map = await getJSON(env, `pay/checkouts/${sid}.json`);
-  if (!map || map.paidAt) return new Response('ok');
+  if (!map || map.paidAt) return false;
   const intent = await getJSON(env, `pay/intents/${map.token}.json`);
-  if (!intent) return new Response('ok');
+  if (!intent) return false;
   const at = Date.now();
   const keys = Array.isArray(map.keys) ? map.keys : (intent.items || []).map(i => i.key).filter(Boolean);
   map.paidAt = at; map.paymentId = paymentId;
@@ -211,7 +220,7 @@ async function payWebhook(env, req) {
     athleteId: intent.athleteId, athleteName: intent.athleteName || '', keys, amountCents: map.totalCents
   });
   await env.STATE.delete(`pay/returns/${sid}.json`);
-  return new Response('ok');
+  return true;
 }
 
 export default {
@@ -274,6 +283,12 @@ export default {
       if (parts[1] === 'unconfirmed' && /^[A-Za-z0-9-]{3,80}$/.test(parts[2] || '') && parts[3] === 'dismiss' && req.method === 'POST') {
         await env.STATE.delete(`pay/returns/${parts[2]}.json`);
         return json({ ok: true }, 200, h);
+      }
+      if (parts[1] === 'replay' && req.method === 'POST') {          // re-run stored webhooks (idempotent: paid checkouts are skipped)
+        const l = await env.STATE.list({ prefix: 'pay/webhooks/', limit: 1000 });
+        let applied = 0;
+        for (const o of l.objects) { const m = await getJSON(env, o.key); if (m && await applyWebhook(env, m)) applied++; }
+        return json({ ok: true, applied }, 200, h);
       }
       if (parts[1] === 'debug' && req.method === 'GET') {
         const out = {};
