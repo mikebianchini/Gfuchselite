@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.115.7' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.115.8' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -9874,6 +9874,12 @@
     }
     function smSpan(s) { const t = parseTime12To24(s.time); if (!t) return null; const p = t.split(':').map(Number); const start = p[0] * 60 + p[1]; const dur = Number(s.durationMin) || parseInt(s.duration, 10) || 30; return { start, end: start + dur }; }
     function smToday() { const t = getTodayIsoEst(); return sortSessionsByTimeAsc((state.sessions || []).filter(x => x && x.dateIso === t && !['Canceled', 'No-Show', 'Late Cancel'].includes(x.status))); }
+    // Session mode is offered only on the day of the session, until it has finished.
+    function smCanEnter(s) {
+      if (!s || !s.dateIso || s.dateIso !== getTodayIsoEst() || s.status === 'Completed' || s.status === 'Canceled') return false;
+      let ph = null; try { ph = smPhase(s); } catch (e) {}
+      return ph !== 'after';
+    }
     function smPhase(s, n) { const sp = smSpan(s); if (!sp) return null; const t = getTodayIsoEst(); if (s.dateIso && s.dateIso < t) return 'after'; if (s.dateIso && s.dateIso > t) return 'before'; n = n == null ? smNowMin() : n; return n < sp.start ? 'before' : n < sp.end ? 'live' : 'after'; }
     function smCurrent() {
       const cfg = smCfg(), n = smNowMin(); let before = null, after = null;
@@ -16782,7 +16788,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             </div>
             ${ses ? renderComposerPayRows(ses, groupAthletes.length ? groupAthletes : [ath]) : ''}
             ${ses ? `<button type="button" onclick="composerEditSession('${ses.id}')" class="cm-edit-ses">${uiIcon('edit', 'w-4 h-4')} Edit session</button>` : ''}
-            ${ses ? `<button type="button" onclick="smEnterFor('${ses.id}', '${ath.id}')" class="cm-edit-ses cm-sm-enter">${uiIcon('clock', 'w-4 h-4')} Enter session mode</button>` : ''}
+            ${ses && smCanEnter(ses) ? `<button type="button" onclick="smEnterFor('${ses.id}', '${ath.id}')" class="cm-edit-ses cm-sm-enter">${uiIcon('clock', 'w-4 h-4')} Enter session mode</button>` : ''}
           </section>
 
           ${renderComposerPrevNotes(ath)}
@@ -19929,10 +19935,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.115.7';
+    const APP_VERSION = 'v3.115.8';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-05T02:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-05T03:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.115.8", "date": "2026-12-05", "title": "Session mode button", "items": ["Enter session mode on a note now only shows on the day of the session, until the session is over"] },
       { "version": "v3.115.7", "date": "2026-12-05", "title": "Previous vs upcoming sessions", "items": ["Previous sessions now use a light date chip with the time on the details line, so they are easy to tell apart from the navy upcoming-session tiles"] },
       { "version": "v3.115.6", "date": "2026-12-05", "title": "Not needed in the editor", "items": ["The note editor bar has a Not needed icon (next to Save and Trash). It asks twice before taking the lesson off your to-do list; anything typed stays as a draft"] },
       { "version": "v3.115.5", "date": "2026-12-05", "title": "Athlete hub time tile", "items": ["Upcoming Sessions on the athlete hub use the same compact time tile: date on one line, time and AM/PM together, length as a small chip"] },
@@ -20441,7 +20448,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Previous sessions look different from upcoming ones.';
+    const APP_RELEASE_NOTES = 'Enter session mode only on the day, before the session ends.';
 
     function reloadLatestAppVersion() {
       try {
