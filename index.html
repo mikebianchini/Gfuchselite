@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.129.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.130.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2007,6 +2007,8 @@
     .st-who { margin-top: 3px; font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .st-sub { font-size: 13px; font-weight: 600; color: rgba(226,236,246,0.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .st-tile.is-off .st-sub { color: inherit; }
+    #class-custom-avail .wh-blk input[type=time] { flex: 1 1 0; min-width: 0; padding: 8px 6px 8px 10px; font-size: 14px; }
+    #class-custom-avail .wh-blk input[type=time]::-webkit-calendar-picker-indicator { margin-left: 2px; }
     .wh-def { margin-bottom: 12px; padding: 12px; border-radius: 16px; background: var(--ad-card, rgba(127,127,127,0.08)); border: 1px solid var(--ad-line, rgba(127,127,127,0.2)); }
     .wh-def b { display: block; font-size: 14px; font-weight: 800; }
     .wh-def small { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 8px; }
@@ -6388,16 +6390,15 @@
 
       let blocks = [];
       if (evt.availabilityMode === 'custom') {
-        const allowedDays = Array.isArray(evt.availableDays) ? evt.availableDays : [];
-        if (!allowedDays.includes(dow)) return [];
-        const eff = getEffectiveDayAvailability(iso);
-        // If coach explicitly marked this specific date as Day Off via override, respect Day Off
-        if (eff.isOverride && eff.off) return [];
-        if (evt.availableStart && evt.availableEnd) {
-          blocks = [{ start: evt.availableStart, end: evt.availableEnd }];
-        } else {
-          blocks = eff.off ? [] : eff.blocks;
+        // The lesson has its own weekly hours and its own date changes, like the coach schedule.
+        const le = lessonDayAvailability(evt, iso);
+        if (le.off || !le.blocks.length) return [];
+        // an explicit Day Off on the coach schedule still wins, unless this lesson set that date itself
+        if (!le.isOverride) {
+          const eff = getEffectiveDayAvailability(iso);
+          if (eff.isOverride && eff.off) return [];
         }
+        blocks = le.blocks;
       } else {
         const eff = getEffectiveDayAvailability(iso);
         if (eff.off || !eff.blocks.length) return [];
@@ -7579,6 +7580,128 @@
       showToast('Removed time block.');
     }
 
+    // ---- Per-lesson availability (same model as the coach schedule: weekly hours + date changes) ----
+    function lessonDayAvailability(evt, iso) {
+      const ov = (evt && evt.dateOverrides) || {};
+      if (Object.prototype.hasOwnProperty.call(ov, iso)) {
+        const o = ov[iso] || {};
+        const bl = o.off ? [] : (Array.isArray(o.blocks) ? o.blocks : []);
+        return { isOverride: true, off: !!o.off || !bl.length, blocks: bl };
+      }
+      const [y, m, d] = iso.split('-').map(Number);
+      const dow = new Date(y, m - 1, d).getDay();
+      if (evt && evt.weeklyBlocks) {
+        const bl = evt.weeklyBlocks[dow] || [];
+        return { isOverride: false, off: !bl.length, blocks: bl };
+      }
+      // older lessons: a list of days with one start/end (or the coach's hours when none was set)
+      const days = Array.isArray(evt && evt.availableDays) ? evt.availableDays : [];
+      if (!days.includes(dow)) return { isOverride: false, off: true, blocks: [] };
+      if (evt.availableStart && evt.availableEnd) return { isOverride: false, off: false, blocks: [{ start: evt.availableStart, end: evt.availableEnd }] };
+      const eff = getEffectiveDayAvailability(iso);
+      return { isOverride: false, off: eff.off, blocks: eff.off ? [] : eff.blocks };
+    }
+    let _laDraft = null;
+    function laInitDraft(existing) {
+      const weekly = { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
+      if (existing && existing.weeklyBlocks) {
+        for (let d = 0; d < 7; d++) weekly[d] = (existing.weeklyBlocks[d] || []).map(b => ({ id: b.id || ('lb-' + Math.random().toString(36).slice(2, 7)), start: b.start, end: b.end }));
+      } else {
+        const days = Array.isArray(existing && existing.availableDays) ? existing.availableDays : [1, 2, 3, 4, 5, 6];
+        days.forEach(d => { weekly[d] = [{ id: 'lb-' + d + Math.random().toString(36).slice(2, 5), start: (existing && existing.availableStart) || '15:30', end: (existing && existing.availableEnd) || '19:30' }]; });
+      }
+      const over = {};
+      const today = getTodayIsoEst();
+      Object.keys((existing && existing.dateOverrides) || {}).filter(k => k >= today).forEach(k => {
+        const o = existing.dateOverrides[k] || {};
+        over[k] = { off: !!o.off, blocks: (o.blocks || []).map(b => ({ id: b.id || ('lo-' + Math.random().toString(36).slice(2, 7)), start: b.start, end: b.end })) };
+      });
+      _laDraft = { weekly, over };
+    }
+    function laHtml() {
+      if (!_laDraft) laInitDraft(null);
+      const names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      const blk = (kind, key, b) => `<div class="wh-blk">
+          <input type="time" value="${b.start}" onchange="laSet('${kind}','${key}','${b.id}','start',this.value)" />
+          <span>to</span>
+          <input type="time" value="${b.end}" onchange="laSet('${kind}','${key}','${b.id}','end',this.value)" />
+          <button type="button" onclick="laRemove('${kind}','${key}','${b.id}')" aria-label="Remove hours" class="wh-x">✕</button>
+        </div>`;
+      const weekRows = [1, 2, 3, 4, 5, 6, 0].map(dow => {
+        const bl = _laDraft.weekly[dow] || [], open = bl.length > 0;
+        return `<div class="wh-day ${open ? '' : 'is-closed'}">
+          <div class="wh-top">
+            <button type="button" onclick="laToggleDay(${dow})" class="wh-sw ${open ? 'is-on' : ''}" aria-label="${names[dow]} ${open ? 'open' : 'closed'}"><i></i></button>
+            <span class="wh-name">${names[dow]}</span>
+            ${open ? `<button type="button" onclick="laAdd('w','${dow}')" class="wh-link">+ Add hours</button>` : `<span class="wh-off">Closed</span>`}
+          </div>
+          ${bl.map(b => blk('w', dow, b)).join('')}
+        </div>`;
+      }).join('');
+      const dates = Object.keys(_laDraft.over).sort();
+      const dateRows = dates.map(iso => {
+        const o = _laDraft.over[iso], open = !o.off && o.blocks.length > 0;
+        return `<div class="wh-day ${open ? '' : 'is-closed'}">
+          <div class="wh-top">
+            <button type="button" onclick="laToggleDate('${iso}')" class="wh-sw ${open ? 'is-on' : ''}" aria-label="${calDateLabel(iso)} ${open ? 'open' : 'closed'}"><i></i></button>
+            <span class="wh-name">${calDateLabel(iso)}</span>
+            ${open ? `<button type="button" onclick="laAdd('o','${iso}')" class="wh-link">+ Add hours</button>` : `<span class="wh-off">Closed</span>`}
+            <button type="button" onclick="laRemoveDate('${iso}')" class="wh-link" aria-label="Remove this date">Remove</button>
+          </div>
+          ${open ? o.blocks.map(b => blk('o', iso, b)).join('') : ''}
+        </div>`;
+      }).join('');
+      const anyOpen = Object.values(_laDraft.weekly).some(b => b.length) || dates.some(k => !_laDraft.over[k].off && _laDraft.over[k].blocks.length);
+      return `<div>
+          <div class="font-extrabold mb-1">Weekly hours for this lesson</div>
+          <div class="wh-list">${weekRows}</div>
+        </div>
+        <div>
+          <div class="font-extrabold mb-1">Specific dates</div>
+          <div class="text-xs text-[var(--text-muted)] mb-2">Open a one-off date, or close a day, just for this lesson.</div>
+          ${dateRows ? `<div class="wh-list mb-2">${dateRows}</div>` : ''}
+          <div class="flex gap-2">
+            <input type="date" id="la-newdate" min="${getTodayIsoEst()}" class="flex-1 px-3 py-2 rounded-xl card-white font-bold" />
+            <button type="button" onclick="laAddDate()" class="px-4 rounded-xl bg-[#010101] text-[#D5FF5F] font-extrabold cursor-pointer">Add date</button>
+          </div>
+        </div>
+        ${anyOpen ? '' : '<div class="text-xs font-bold text-[var(--text-muted)]">No open days yet, so families cannot book this lesson.</div>'}`;
+    }
+    function laRender() { const el = document.getElementById('class-custom-avail'); if (el) el.innerHTML = laHtml(); }
+    function laToggleDay(dow) {
+      const w = _laDraft.weekly;
+      w[dow] = w[dow].length ? [] : [defaultOpenBlock('lb-')];
+      laRender();
+    }
+    function laToggleDate(iso) {
+      const o = _laDraft.over[iso]; if (!o) return;
+      if (!o.off && o.blocks.length) { o.off = true; } else { o.off = false; if (!o.blocks.length) o.blocks = [defaultOpenBlock('lo-')]; }
+      laRender();
+    }
+    function laAdd(kind, key) {
+      const blk = defaultOpenBlock(kind === 'w' ? 'lb-' : 'lo-');
+      if (kind === 'w') _laDraft.weekly[key].push(blk); else { _laDraft.over[key].blocks.push(blk); _laDraft.over[key].off = false; }
+      laRender();
+    }
+    function laSet(kind, key, id, field, v) {
+      const list = kind === 'w' ? _laDraft.weekly[key] : (_laDraft.over[key] || {}).blocks;
+      const b = (list || []).find(x => x.id === id);
+      if (b && v) b[field] = v;
+    }
+    function laRemove(kind, key, id) {
+      if (kind === 'w') _laDraft.weekly[key] = _laDraft.weekly[key].filter(b => b.id !== id);
+      else { const o = _laDraft.over[key]; o.blocks = o.blocks.filter(b => b.id !== id); if (!o.blocks.length) o.off = true; }
+      laRender();
+    }
+    function laAddDate() {
+      const el = document.getElementById('la-newdate'); const iso = el && el.value;
+      if (!iso) { showToast('Pick a date first.'); return; }
+      if (iso < getTodayIsoEst()) { showToast('Pick today or a later date.'); return; }
+      if (!_laDraft.over[iso]) _laDraft.over[iso] = { off: false, blocks: [defaultOpenBlock('lo-')] };
+      laRender();
+    }
+    function laRemoveDate(iso) { delete _laDraft.over[iso]; laRender(); }
+
     function openClassTypeModal(editId = null) {
       const existing = editId ? state.cal.eventTypes.find(e => e.id === editId) : null;
       const durations = [15, 30, 45, 60, 75, 90, 120, 180];
@@ -7586,7 +7709,7 @@
       const availDays = Array.isArray(existing?.availableDays) ? existing.availableDays : [1, 2, 3, 4, 5, 6];
       const availStart = existing?.availableStart || '15:30';
       const availEnd = existing?.availableEnd || '19:30';
-      const dowLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      laInitDraft(existing);
 
       openModal(`
         <div class="flex items-center justify-between">
@@ -7661,29 +7784,7 @@
               </label>
             </div>
 
-            <div id="class-custom-avail" class="${availMode === 'custom' ? '' : 'hidden'} space-y-2.5 p-3 rounded-2xl card-mist">
-              <div>
-                <div class="font-extrabold mb-1.5">Available Days</div>
-                <div class="grid grid-cols-7 gap-1">
-                  ${dowLabels.map((lbl, i) => `
-                    <label class="flex flex-col items-center gap-1 py-1.5 rounded-xl card-white cursor-pointer text-xs font-extrabold">
-                      <span>${lbl}</span>
-                      <input type="checkbox" name="availDay" value="${i}" ${availDays.includes(i) ? 'checked' : ''} class="w-4 h-4 accent-[#010101]" />
-                    </label>
-                  `).join('')}
-                </div>
-              </div>
-              <div class="grid grid-cols-2 gap-2">
-                <div>
-                  <label class="block font-bold text-[var(--text-muted)] mb-1">Start Time (EST)</label>
-                  <input type="time" name="availableStart" value="${availStart}" class="w-full px-3 py-2 rounded-xl card-white font-bold" />
-                </div>
-                <div>
-                  <label class="block font-bold text-[var(--text-muted)] mb-1">End Time (EST)</label>
-                  <input type="time" name="availableEnd" value="${availEnd}" class="w-full px-3 py-2 rounded-xl card-white font-bold" />
-                </div>
-              </div>
-            </div>
+            <div id="class-custom-avail" class="${availMode === 'custom' ? '' : 'hidden'} space-y-3 p-3 rounded-2xl card-mist">${laHtml()}</div>
           </div>
 
           <button type="submit" class="w-full py-3 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer shadow-lg hover:brightness-95 transition">
@@ -7711,7 +7812,8 @@
       const dur = Number(f.duration.value);
       const durationLabel = `${dur} min`;
       const availabilityMode = f.availabilityMode?.value === 'custom' ? 'custom' : 'coach';
-      const checkedDays = Array.from(f.querySelectorAll('input[name="availDay"]:checked')).map(el => Number(el.value));
+      const laW = (_laDraft && _laDraft.weekly) || {};
+      const checkedDays = [0, 1, 2, 3, 4, 5, 6].filter(d => (laW[d] || []).length);
       const cashPrice = Number(f.cashPrice.value);
       const cardPrice = Number(f.cardPrice.value);
       const payload = {
@@ -7729,8 +7831,12 @@
         allowCredit: false,
         availabilityMode,
         availableDays: availabilityMode === 'custom' ? checkedDays : [1, 2, 3, 4, 5, 6],
-        availableStart: availabilityMode === 'custom' ? (f.availableStart?.value || '') : '',
-        availableEnd: availabilityMode === 'custom' ? (f.availableEnd?.value || '') : '',
+        availableStart: '',
+        availableEnd: '',
+        ...(availabilityMode === 'custom' ? {
+          weeklyBlocks: JSON.parse(JSON.stringify(laW)),
+          dateOverrides: (() => { const o = {}; Object.keys(_laDraft.over || {}).sort().forEach(k => { const v = _laDraft.over[k]; o[k] = { off: !!v.off || !v.blocks.length, blocks: v.off ? [] : v.blocks.map(b => ({ id: b.id, start: b.start, end: b.end })) }; }); return o; })()
+        } : {}),
         img: (() => {
           const t = (f.title.value + ' ' + f.type.value).toLowerCase();
           if (t.includes('small group')) return 'assets/images/fastpitch-group.jpg';
@@ -7857,6 +7963,12 @@
     function formatSessionAvailabilitySummary(t) {
       if (t.availabilityMode !== 'custom') return 'Matches Coach Gina’s Schedule';
       const dowNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      if (t.weeklyBlocks) {
+        const parts = [1, 2, 3, 4, 5, 6, 0].filter(d => (t.weeklyBlocks[d] || []).length).map(d => `${dowNames[d]} ${t.weeklyBlocks[d].map(b => `${fmt24To12Short(b.start)}–${fmt24To12Short(b.end)}`).join(', ')}`);
+        const today = getTodayIsoEst();
+        const nOv = Object.keys(t.dateOverrides || {}).filter(k => k >= today).length;
+        return (parts.join(' • ') || 'No open days') + (nOv ? ` • ${nOv} date change${nOv === 1 ? '' : 's'}` : '') + ' EST';
+      }
       const days = (Array.isArray(t.availableDays) ? t.availableDays : []).map(i => dowNames[i]).filter(Boolean);
       const dayText = days.length ? days.join(', ') : 'No days selected';
       const timeText = t.availableStart && t.availableEnd
@@ -20855,10 +20967,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.129.1';
+    const APP_VERSION = 'v3.130.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T14:50:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T16:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.130.0", "date": "2026-12-04", "title": "Lesson availability like the coach schedule", "items": ["Lessons set to Custom now have their own Weekly hours (turn days on or off, add several time blocks) and Specific dates (open a one-off date or close a day for just that lesson)."] },
       { "version": "v3.126.1", "date": "2026-12-05", "title": "Typing stays visible", "items": ["On the phone, the text box you are typing in now scrolls above the keyboard and its arrow bar instead of hiding behind them (session notes, homework, and other fields)."] },
       { "version": "v3.129.1", "date": "2026-12-04", "title": "Refund next steps", "items": ["After recording a refund, the app shows what to do next: Void (paid today) or Refund (earlier) in Clover with an Open Clover button, or hand back cash."] },
       { "version": "v3.129.0", "date": "2026-12-04", "title": "Refunds", "items": ["Open a paid session → Record a refund. Full or partial, with a note.", "Choose whether they still owe for the session (moves it back to Who owes) or not.", "Refunds show in Payments → History, lower the collected totals, and appear on the receipt."] },
@@ -21403,7 +21516,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Refunds now show the next steps (void or refund in Clover, or hand back cash).';
+    const APP_RELEASE_NOTES = 'Each lesson can now have its own weekly hours and specific dates.';
 
     function reloadLatestAppVersion() {
       try {
