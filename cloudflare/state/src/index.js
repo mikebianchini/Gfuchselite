@@ -182,9 +182,11 @@ async function payWebhook(env, req) {
   if (!env.CLOVER_WEBHOOK_SECRET) return new Response('not configured', { status: 503 });
   const hdr = req.headers.get('Clover-Signature') || req.headers.get('clover-signature') || '';
   const parts = Object.fromEntries(hdr.split(',').map(x => x.trim().split('=')).filter(x => x.length === 2));
-  if (!parts.t || !parts.v1) return new Response('missing signature', { status: 401 });
-  const want = await hmacHex(env.CLOVER_WEBHOOK_SECRET, `${parts.t}.${raw}`);
-  if (want !== parts.v1) return new Response('bad signature', { status: 401 });
+  const want = parts.t ? await hmacHex(env.CLOVER_WEBHOOK_SECRET, `${parts.t}.${raw}`) : '';
+  if (!parts.t || !parts.v1 || want !== parts.v1) {
+    await putJSON(env, `pay/webhook-rejected/${Date.now()}.json`, { why: !parts.t || !parts.v1 ? 'missing signature' : 'bad signature', headers: Object.fromEntries([...req.headers].filter(([k]) => !/cookie|authorization/i.test(k))), body: raw.slice(0, 4000) });
+    return new Response(!parts.t || !parts.v1 ? 'missing signature' : 'bad signature', { status: 401 });
+  }
   let msg; try { msg = JSON.parse(raw); } catch (_) { return new Response('bad json', { status: 400 }); }
   const status = String(pick(msg, 'Status', 'status') || '').toUpperCase();
   const type = String(pick(msg, 'Type', 'type') || 'PAYMENT').toUpperCase();
@@ -272,6 +274,16 @@ export default {
       if (parts[1] === 'unconfirmed' && /^[A-Za-z0-9-]{3,80}$/.test(parts[2] || '') && parts[3] === 'dismiss' && req.method === 'POST') {
         await env.STATE.delete(`pay/returns/${parts[2]}.json`);
         return json({ ok: true }, 200, h);
+      }
+      if (parts[1] === 'debug' && req.method === 'GET') {
+        const out = {};
+        for (const pre of ['pay/webhooks/', 'pay/webhook-rejected/', 'pay/checkouts/', 'pay/returns/', 'pay/errors/']) {
+          const l = await env.STATE.list({ prefix: pre, limit: 1000 });
+          const last = l.objects.slice(-6);
+          out[pre] = [];
+          for (const o of last) out[pre].push({ key: o.key.slice(pre.length), uploaded: o.uploaded, v: await getJSON(env, o.key) });
+        }
+        return json(out, 200, h);
       }
       if (parts[1] === 'events' && req.method === 'GET') {
         const since = Math.max(0, Number(url.searchParams.get('since') || 0));
