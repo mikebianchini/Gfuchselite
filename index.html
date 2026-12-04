@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.115.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.115.5' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3688,6 +3688,13 @@
     .npr-st.sk { color: var(--text-muted); }
     .npr-stcol { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
     .npr-skip { height: 36px; padding: 0; margin-top: -2px; font-size: 13.5px; font-weight: 700; color: var(--text-muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+    /* Athlete hub upcoming-session tile: same compact look as the coach tile (v3.115.5) */
+    .ah-sc .sc-when:not(.is-date) { align-self: flex-start; width: auto; min-width: 76px; padding: 9px 10px 8px; border-radius: 14px; }
+    .ah-sc .sc-when:not(.is-date) .sc-when-day { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; margin-bottom: 3px; }
+    .ah-sc .sc-when:not(.is-date) .sc-when-time { font-size: 21px; }
+    .ah-sc .sc-when:not(.is-date) .sc-when-ampm { margin-top: 0; font-size: 11.5px; }
+    .ah-sc .sc-when:not(.is-date) .sc-when-dur { margin-top: 5px; padding: 1px 8px; font-size: 11.5px; }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -5848,7 +5855,7 @@
       const whenBox = (x, dayTxt) => {
         const m = String((x && x.time) || '').trim().match(/^(\d{1,2}:\d{2})\s*(AM|PM)?/i);
         const dur = x ? formatDurationShort(Number(x.durationMin) || x.duration) : '';
-        return `<div class="sc-when">${dayTxt ? `<span class="sc-when-day">${ahEsc(dayTxt)}</span>` : ''}${m ? `<span class="sc-when-time">${ahEsc(m[1])}</span><span class="sc-when-ampm">${ahEsc((m[2] || '').toUpperCase())}</span>` : ''}${dur ? `<span class="sc-when-dur">${ahEsc(dur)}</span>` : ''}</div>`;
+        return `<div class="sc-when">${dayTxt ? `<span class="sc-when-day">${ahEsc(dayTxt)}</span>` : ''}${m ? `<span class="sc-when-t"><span class="sc-when-time">${ahEsc(m[1])}</span><span class="sc-when-ampm">${ahEsc((m[2] || '').toUpperCase())}</span></span>` : ''}${dur ? `<span class="sc-when-dur">${ahEsc(dur)}</span>` : ''}</div>`;
       };
       const dateBox = (iso, timeChip, fallbackTxt) => {
         const d = /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? new Date(iso + 'T12:00:00') : null;
@@ -14754,6 +14761,15 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       };
       go(); requestAnimationFrame(go); setTimeout(go, 60);
     }
+    function noteSkipKeyForRecap(r) { return r.sessionId ? r.sessionId + ':' + r.athleteId : 'r:' + r.id; }
+    function noteSkipFromPage(recapId, on) {
+      const r = state.sessionRecaps.find(x => x.id === recapId); if (!r) return;
+      noteSetSkipped(noteSkipKeyForRecap(r), on);
+      closeModal();
+      if (on) { npBack(); }
+      render();
+      showToast(on ? 'Marked not needed. It is out of your to-do list.' : 'Back on your to-do list.');
+    }
     function openNoteMoreMenu(recapId) {
       const r = state.sessionRecaps.find(x => x.id === recapId);
       if (!r) return;
@@ -14761,6 +14777,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         eyebrow: r.isDraft ? 'Session Notes' : 'Session Recap',
         title: 'More actions',
         bodyHtml: `<div class="grid gap-2">
+          ${r.isDraft ? (noteIsSkipped(noteSkipKeyForRecap(r)) ? `<button type="button" onclick="noteSkipFromPage('${r.id}', false)" class="ms-act" style="justify-content:flex-start;padding:0 16px;height:52px">${uiIcon('history', 'w-4 h-4')} Put back on my to-do list</button>` : `<button type="button" onclick="noteSkipFromPage('${r.id}', true)" class="ms-act" style="justify-content:flex-start;padding:0 16px;height:52px">${uiIcon('check', 'w-4 h-4')} Not needed — take off my to-do list</button>`) : ''}
           ${r.isDraft ? '' : `<button type="button" onclick="closeModal(); unpublishSessionNote('${r.id}')" class="ms-act" style="justify-content:flex-start;padding:0 16px;height:52px">${uiIcon('lock', 'w-4 h-4')} Unpublish — hide from athlete</button>`}
           <button type="button" onclick="closeModal(); confirmDeleteSessionNote('${r.id}')" class="ms-act is-danger" style="justify-content:flex-start;padding:0 16px;height:52px">${uiIcon('trash', 'w-4 h-4')} ${r.isDraft ? 'Discard draft' : 'Delete note'}</button>
         </div>`,
@@ -15608,6 +15625,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             ${r.isDraft ? `
               <button type="button" onclick="openPublishShareSheet('${r.id}', 'publish')" class="sn-continue">${uiIcon('send', 'w-4 h-4')} ${wasNotePublished(r) ? 'Re-publish' : 'Publish'} to ${esc(firstName)}</button>
               <p class="sn-hint">You’ll choose how to share it next — nothing is sent unless you pick an option.</p>
+              ${noteIsSkipped(noteSkipKeyForRecap(r)) ? `<button type="button" class="npr-skip" style="margin:-4px auto 6px;display:block" onclick="noteSkipFromPage('${r.id}', false)">Marked not needed · Put back on my to-do list</button>` : `<button type="button" class="npr-skip" style="margin:-4px auto 6px;display:block" onclick="noteSkipFromPage('${r.id}', true)">Not needed · take off my to-do list</button>`}
               <div class="sn-toolbar sn-toolbar-2 sn-toolbar-more">
                 <button type="button" onclick="openNoteInEditor('${r.id}')" class="sn-tool">${uiIcon('edit', 'w-4 h-4')}<span>Edit</span></button>
                 <button type="button" onclick="openNoteMoreMenu('${r.id}')" class="sn-tool sn-tool-more" aria-label="More actions">${'<svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>'}<span>More</span></button>
@@ -19882,10 +19900,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.115.3';
+    const APP_VERSION = 'v3.115.5';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T22:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-05T00:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.115.5", "date": "2026-12-05", "title": "Athlete hub time tile", "items": ["Upcoming Sessions on the athlete hub use the same compact time tile: date on one line, time and AM/PM together, length as a small chip"] },
+      { "version": "v3.115.4", "date": "2026-12-04", "title": "Not needed on the note", "items": ["A draft session note now has a Not needed link (and the same in its More menu) that takes it off your to-do list; you can put it back from the same place"] },
       { "version": "v3.115.3", "date": "2026-12-04", "title": "Notes in the bottom menu", "items": ["On phones the bottom menu is now Home, Session Notes and Athletes. Schedule moved to the side menu (it is still on the desktop sidebar)"] },
       { "version": "v3.115.2", "date": "2026-12-04", "title": "Not needed", "items": ["Session Notes: tap Not needed on a note you don't plan to write or publish and it leaves your To do list and the Home reminders. Find it under All and tap Undo to bring it back"] },
       { "version": "v3.115.1", "date": "2026-12-04", "title": "Compact time tiles", "items": ["The time tile on session cards no longer stretches to the full height of the card: the day is one line, the time and AM/PM sit together, and the length is a small chip"] },
@@ -20390,7 +20410,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Bottom menu now has Notes; Schedule is in the side menu.';
+    const APP_RELEASE_NOTES = 'Compact time tile on the athlete hub.';
 
     function reloadLatestAppVersion() {
       try {
