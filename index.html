@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.120.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.120.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -17778,12 +17778,13 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         if (rows.every(r => r.state === 'upcoming')) return; // hasn't happened yet
         const fac = sessionFacilityInfo(sess);
         const collected = rows.filter(r => r.paid).reduce((n, r) => n + Number(r.amount || 0), 0);
+        const collectedCash = rows.filter(r => r.paid && /cash/i.test(String(r.method || ''))).reduce((n, r) => n + Number(r.amount || 0), 0);
         const owed = rows.filter(r => !r.paid).reduce((n, r) => n + Number(r.amount || 0), 0);
         out.push({
           sessionId: sid, iso: rows[0].iso, time: sess.time || '', title: rows[0].title, flag: rows[0].flag, location: String(sess.location || '').trim(),
           names: rows.map(r => String(r.name || '').split(' ')[0]).filter(Boolean),
           minutes: fac.minutes, rate: fac.rate, defaultRate: fac.defaultRate,
-          facility: fac.cost, collected, owed, net: Math.round((collected - fac.cost) * 100) / 100,
+          facility: fac.cost, collected, collectedCash, owed, net: Math.round((collected - fac.cost) * 100) / 100,
           margin: collected > 0 ? Math.round((collected - fac.cost) / collected * 100) : null
         });
       });
@@ -17868,6 +17869,19 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       return e.kind === 'mileage' ? Math.round((Number(e.miles) || 0) * (Number(e.rate) || 0) * 100) / 100 : Math.round((Number(e.amount) || 0) * 100) / 100;
     }
     // Next IRS estimated-tax due date (Apr 15, Jun 15, Sep 15, Jan 15). Weekend dates move to Monday; holidays aren't modelled.
+    // Gina does not report cash, so taxes count only non-cash payments (card, check, other). Facility fees are scaled to the reported share of each session.
+    function taxCountsCash() { return !!(state.cal.finance && state.cal.finance.countCash); }
+    function taxReportable(econList) {
+      const withCash = taxCountsCash();
+      let income = 0, fac = 0, cash = 0;
+      econList.forEach(x => {
+        const c = Number(x.collected) || 0, cc = Number(x.collectedCash) || 0;
+        const rep = withCash ? c : c - cc;
+        income += rep; cash += withCash ? 0 : cc;
+        fac += c > 0 ? (Number(x.facility) || 0) * (rep / c) : 0;
+      });
+      return { income: Math.round(income * 100) / 100, facility: Math.round(fac * 100) / 100, cash: Math.round(cash * 100) / 100 };
+    }
     function nextEstimatedTaxDue(todayIso) {
       const y = Number(todayIso.slice(0, 4));
       const shift = (iso) => { const d = new Date(iso + 'T12:00:00'); const dow = d.getDay(); if (dow === 6) d.setDate(d.getDate() + 2); else if (dow === 0) d.setDate(d.getDate() + 1); return d.toLocaleDateString('en-CA'); };
@@ -17979,6 +17993,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         bodyHtml: `<div class="space-y-3 text-[13px]">
           <div><label class="${lbl}">Percent of net profit to set aside</label><input name="taxPct" type="number" inputmode="decimal" step="0.5" min="0" max="70" value="${Number(f.taxPct)}" class="${inp}" required />
             <p class="text-[12px] text-[var(--text-muted)] mt-1">Covers self-employment tax (15.3% on 92.35% of net earnings) plus income tax. Ask your tax preparer for the right percentage for you.</p></div>
+          <label class="flex items-center justify-between gap-3 p-3 rounded-2xl surface-soft cursor-pointer"><span><span class="block text-[13px] font-extrabold">Count cash as income</span><span class="block text-[12px] text-[var(--text-muted)]">Off: cash lessons are left out of taxes (not reported).</span></span><input type="checkbox" name="countCash" ${taxCountsCash() ? 'checked' : ''} class="w-5 h-5 accent-[#010101]" /></label>
           <div><label class="${lbl}">Estimated tax already paid this year ($)</label><input name="taxPaid" type="number" inputmode="decimal" step="0.01" min="0" value="${Number(f.taxPaid)}" class="${inp}" required />
             <p class="text-[12px] text-[var(--text-muted)] mt-1">Add up your quarterly payments to the IRS (and state) so far.</p></div>
         </div>`,
@@ -17990,7 +18005,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       e.preventDefault();
       ensureFinance();
       const f = e.target;
-      state.cal.finance = { ...state.cal.finance, taxPct: Math.min(70, Math.max(0, Number(f.taxPct.value) || 0)), taxPaid: Math.max(0, Number(f.taxPaid.value) || 0), _modifiedAt: Date.now() };
+      state.cal.finance = { ...state.cal.finance, taxPct: Math.min(70, Math.max(0, Number(f.taxPct.value) || 0)), taxPaid: Math.max(0, Number(f.taxPaid.value) || 0), countCash: !!(f.countCash && f.countCash.checked), _modifiedAt: Date.now() };
       closeModal();
       render();
       showToast('Tax set-aside saved.');
@@ -18004,9 +18019,15 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const ledger = buildPaymentLedger();
       const econ = buildSessionEconomics(ledger).filter(x => x.iso >= R.s && x.iso <= R.e);
       const ids = new Set(econ.map(x => x.sessionId));
-      ledger.filter(r => r.paid && ids.has(r.sessionId)).sort((a, b) => a.iso.localeCompare(b.iso)).forEach(r => rows.push(['Income', r.iso, `${r.name} — ${r.title}`, r.method || '', Number(r.amount || 0).toFixed(2)]));
-      econ.slice().sort((a, b) => a.iso.localeCompare(b.iso)).forEach(x => rows.push(['Facility fee', x.iso, x.title, `${x.location || 'No location'} · ${x.minutes} min @ $${x.rate}/hr`, '-' + x.facility.toFixed(2)]));
+      const _withCash = taxCountsCash();
+      ledger.filter(r => r.paid && ids.has(r.sessionId) && (_withCash || !/cash/i.test(String(r.method || '')))).sort((a, b) => a.iso.localeCompare(b.iso)).forEach(r => rows.push(['Income', r.iso, `${r.name} — ${r.title}`, r.method || '', Number(r.amount || 0).toFixed(2)]));
+      econ.slice().sort((a, b) => a.iso.localeCompare(b.iso)).forEach(x => {
+        const share = (_withCash || !(x.collected > 0)) ? 1 : (x.collected - x.collectedCash) / x.collected;
+        if (!(share > 0)) return;
+        rows.push(['Facility fee', x.iso, x.title, `${x.location || 'No location'} · ${x.minutes} min @ $${x.rate}/hr${share < 1 ? ' · reported share ' + Math.round(share * 100) + '%' : ''}`, '-' + (x.facility * share).toFixed(2)]);
+      });
       state.cal.expenses.filter(x => x.dateIso >= R.s && x.dateIso <= R.e).sort((a, b) => a.dateIso.localeCompare(b.dateIso)).forEach(x => rows.push([x.kind === 'mileage' ? 'Mileage' : 'Expense', x.dateIso, x.kind === 'mileage' ? `${x.miles} mi @ $${x.rate}/mi` : x.category, x.note || '', '-' + expenseAmount(x).toFixed(2)]));
+      if (!_withCash) rows.push(['Note', '', 'Cash payments are not included (not reported).', '', '']);
       const csv = rows.map(r => r.map(q).join(',')).join('\n');
       try {
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -18267,7 +18288,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         </section>` : '';
       // ---- tax set-aside (always calendar year to date) ----
       const ytdS = yr + '-01-01';
-      const Y = tot(econAll.filter(x => inR(x, ytdS, today)), exIn(ytdS, today));
+      const Y0 = tot(econAll.filter(x => inR(x, ytdS, today)), exIn(ytdS, today));
+      const YR = taxReportable(econAll.filter(x => inR(x, ytdS, today)));
+      const Y = { ...Y0, collected: YR.income, facility: YR.facility, cash: YR.cash, net: Math.round((YR.income - YR.facility - Y0.other - Y0.miles) * 100) / 100 };
       const fin = state.cal.finance;
       const taxPct = Number(fin.taxPct) || 0, taxPaid = Number(fin.taxPaid) || 0;
       const setAside = Math.max(0, Y.net) * taxPct / 100;
@@ -18278,12 +18301,14 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         <section class="bz-card">
           <div class="bz-h">Taxes · ${yr} so far</div>
           <div class="sp-grid">
+            <div><b>${money(Y.collected)}</b><span>Reported income${taxCountsCash() ? '' : ' (no cash)'}</span></div>
             <div><b>${money(Y.net)}</b><span>Net profit so far</span></div>
             <div><b>${money(Math.round(setAside * 100) / 100)}</b><span>Set aside (${num(taxPct)}%)</span></div>
             <div><b>${money(taxPaid)}</b><span>Paid to IRS so far</span></div>
             <div><b>${money(Math.round(stillHold * 100) / 100)}</b><span>Still to hold back</span></div>
           </div>
           <div class="bz-tax-due"><div><b>Next estimated payment · ${esc(due.label)}</b><span>${esc(dueLabel)} · ${due.days === 0 ? 'due today' : due.days === 1 ? 'tomorrow' : 'in ' + due.days + ' days'}</span></div><button type="button" onclick="openTaxSheet()" class="bz-btn is-ghost">Edit</button></div>
+          ${!taxCountsCash() && Y.cash > 0 ? `<p class="bz-muted mt-2">Cash payments (${money(Y.cash)} this year) are not counted here. Change this under Tax set-aside.</p>` : ''}
           <p class="bz-muted mt-2">A planning estimate, not tax advice. IRS estimated payments for 2026 are due Apr 15, Jun 15, Sep 15 and Jan 15; weekend dates move to Monday. Ask your tax preparer for the right percentage.</p>
         </section>`;
       // ---- expenses ----
@@ -20244,10 +20269,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.120.0';
+    const APP_VERSION = 'v3.120.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-05T08:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.120.1", "date": "2026-12-05", "title": "Taxes leave out cash", "items": ["Business → Taxes and the tax-preparer export now count only card, check and other non-cash payments. Cash is left out because it is not reported. Facility fees are scaled to the reported share. A switch under Tax set-aside can count cash again."] },
       { "version": "v3.120.0", "date": "2026-12-05", "title": "Settings redesigned", "items": ["Settings is now a short list of 8 groups (Profile & account, Sessions & booking, Payments & receipts, Messages & notifications, Calendar & sync, Display & time zone, Data & backup, About & updates). Tap one to open only those options, with a Back button.", "Nothing was removed; every setting moved into a group."] },
       { "version": "v3.119.2", "date": "2026-12-05", "title": "Calendar subscribe link fixed", "items": ["Subscribe in Apple Calendar works again (the secure-link change made iPhones say the address was invalid). Added a tip for the Insecure Connection prompt: tap Continue."] },
       { "version": "v3.119.1", "date": "2026-12-05", "title": "Secure calendar subscribe link", "items": ["Subscribe in Apple Calendar now uses a secure link, so iPhones no longer show the Insecure Connection warning."] },
@@ -20771,7 +20797,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Settings redesigned into a simple list.';
+    const APP_RELEASE_NOTES = 'Taxes no longer count cash.';
 
     function reloadLatestAppVersion() {
       try {
