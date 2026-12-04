@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.122.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.123.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -9285,6 +9285,7 @@
           ${!isCanceled ? `
             <button type="button" onclick="rebookSessionNextWeek('${s.id}')" class="ms-act">${uiIcon('repeat', 'w-4 h-4')} Rebook next week</button>
             <button type="button" onclick="cancelSessionCoach('${s.id}')" class="ms-act is-danger">${uiIcon('x', 'w-4 h-4')} Cancel session</button>
+            ${canDeleteSessionRecords() ? `<button type="button" onclick="deleteSessionCoach('${s.id}', false, true)" class="ms-act is-danger">${uiIcon('trash', 'w-4 h-4')} Delete session and records</button>` : ''}
           ` : `
             <button type="button" onclick="restoreSessionCoach('${s.id}')" class="ms-act">${uiIcon('repeat', 'w-4 h-4')} Restore session</button>
             <button type="button" onclick="deleteSessionCoach('${s.id}')" class="ms-act is-danger">${uiIcon('trash', 'w-4 h-4')} Delete permanently</button>
@@ -9519,20 +9520,34 @@
       showToast('Session restored to schedule!');
     }
 
-    function deleteSessionCoach(sessionId, confirmed = false) {
+    // Only Gina (coach mode) or an admin may erase a session and its money records. Family-link devices never can.
+    function canDeleteSessionRecords() {
+      if (window._familyMode || state.role !== 'coach') return false;
+      const a = window._acct;
+      if (a && a.user && a.role && !['coach', 'admin'].includes(String(a.role).toLowerCase())) return false;
+      return true;
+    }
+    // wipe = also remove paid payments, receipts and recaps tied to this session (used for completed sessions).
+    function deleteSessionCoach(sessionId, confirmed = false, wipe = false) {
       const s = state.sessions.find(x => x.id === sessionId);
       if (!s) return;
+      if (wipe && !canDeleteSessionRecords()) { showToast('Only Gina or an admin can delete session records.'); return; }
       if (!confirmed) {
         const label = s.lessonTitle || s.focus || 'this session';
+        const pays = wipe ? (state.payments || []).filter(x => x && x.sessionId === sessionId && x.status !== 'Waived') : [];
+        const paidAmt = pays.filter(payIsPaidEntry).reduce((n, x) => n + Number(x.amount || 0), 0);
+        const recapN = wipe ? (state.sessionRecaps || []).filter(r => r && r.sessionId === sessionId).length : 0;
         openDoubleConfirmModal({
           tag: 'Delete Session',
           title: `Permanently delete ${label}?`,
-          detail: `This will completely erase the session on ${s.day || s.dateIso} at ${s.time} from all synced devices.`,
+          detail: wipe
+            ? `This erases the session on ${s.day || s.dateIso} at ${s.time} and everything tied to it: ${pays.length} ${pays.length === 1 ? 'payment' : 'payments'}${paidAmt ? ` ($${paidAmt.toLocaleString()} collected)` : ''}, ${recapN} ${recapN === 1 ? 'recap' : 'recaps'}, and its place in totals, Business and Payments, on all synced devices.`
+            : `This will completely erase the session on ${s.day || s.dateIso} at ${s.time} from all synced devices.`,
           step1Label: 'Continue to Delete',
           step2Title: 'Final Confirmation — Permanent Delete',
           step2Detail: 'This cannot be undone. Confirm one more time to permanently delete this session.',
           step2Label: 'Yes, Delete Permanently',
-          onConfirm: () => deleteSessionCoach(sessionId, true)
+          onConfirm: () => deleteSessionCoach(sessionId, true, wipe)
         });
         return;
       }
@@ -9540,12 +9555,20 @@
       if (oldSlotKey) {
         state.cal.bookedSlots = (state.cal.bookedSlots || []).filter(k => k !== oldSlotKey);
       }
+      const affected = [...new Set(sessionAthletesList(s).map(a => a.id))];
+      if (wipe) {
+        (state.payments || []).filter(x => x && x.sessionId === sessionId).forEach(x => { try { recordDeletedId('payments', x.id); } catch (e) {} });
+        state.payments = (state.payments || []).filter(x => !(x && x.sessionId === sessionId));
+        (state.sessionRecaps || []).filter(r => r && r.sessionId === sessionId).forEach(r => { try { recordDeletedId('sessionRecaps', r.id); } catch (e) {} });
+        state.sessionRecaps = (state.sessionRecaps || []).filter(r => !(r && r.sessionId === sessionId));
+      }
       recordDeletedId('sessions', sessionId);
       state.sessions = state.sessions.filter(x => x.id !== sessionId);
       purgeDeletedSessionLeftovers();
+      if (wipe && typeof refreshShareSnapshotsForAthletes === 'function') { try { refreshShareSnapshotsForAthletes(affected); } catch (e) {} }
       closeModal();
       render();
-      showToast('Session permanently deleted.');
+      showToast(wipe ? 'Session and its payments deleted.' : 'Session permanently deleted.');
     }
 
     // Remove recaps and unpaid payment rows that belonged to a deleted session (paid rows stay as financial records)
@@ -20368,14 +20391,15 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.122.0';
+    const APP_VERSION = 'v3.123.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-05T09:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.123.0", "date": "2026-12-05", "title": "Delete a completed session", "items": ["Edit session now has Delete session and records. It removes the session plus its payments, receipts and recaps, so it leaves Payments, Business and all totals", "Two-step confirm shows how many payments and how much collected will be erased", "Only Gina (coach mode) or an admin can do it; family links never see the button"] },
       { "version": "v3.122.0", "date": "2026-12-05", "title": "Waived payments view", "items": ["New Waived tab on Payments lists every waived payment with its amount and a Restore button", "Waived total shown on Payments and on Business for the chosen period", "Paid payments now open with a clear Paid summary (amount, method, time, receipt), a View receipt button, and the edit fields tucked under Edit payment details"] },
       { "version": "v3.121.1", "date": "2026-12-05", "title": "Clearer payment history", "items": ["An edited payment that is still paid now reads Updated, still paid and keeps its receipt button"] },
       { "version": "v3.121.0", "date": "2026-12-05", "title": "Waive a payment", "items": ["Payment sheet now has Waive payment (tap twice). The family no longer owes it and it drops out of reminders and totals", "Waived payments stay in Payments, History with the amount that was waived"] },
-      { "version": "v3.122.0", "date": "2026-12-05", "title": "Payments by type", "items": ["Business now shows a Payments by type breakdown (card, cash, check, other) with amount, number of payments and share, on Overview, Profit and Taxes. On Taxes each type is tagged reported or not reported."] },
+      { "version": "v3.123.0", "date": "2026-12-05", "title": "Payments by type", "items": ["Business now shows a Payments by type breakdown (card, cash, check, other) with amount, number of payments and share, on Overview, Profit and Taxes. On Taxes each type is tagged reported or not reported."] },
       { "version": "v3.120.1", "date": "2026-12-05", "title": "Taxes leave out cash", "items": ["Business → Taxes and the tax-preparer export now count only card, check and other non-cash payments. Cash is left out because it is not reported. Facility fees are scaled to the reported share. A switch under Tax set-aside can count cash again."] },
       { "version": "v3.120.0", "date": "2026-12-05", "title": "Settings redesigned", "items": ["Settings is now a short list of 8 groups (Profile & account, Sessions & booking, Payments & receipts, Messages & notifications, Calendar & sync, Display & time zone, Data & backup, About & updates). Tap one to open only those options, with a Back button.", "Nothing was removed; every setting moved into a group."] },
       { "version": "v3.119.2", "date": "2026-12-05", "title": "Calendar subscribe link fixed", "items": ["Subscribe in Apple Calendar works again (the secure-link change made iPhones say the address was invalid). Added a tip for the Insecure Connection prompt: tap Continue."] },
@@ -20900,7 +20924,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Waived tab, waived totals and a clearer paid payment sheet.';
+    const APP_RELEASE_NOTES = 'Delete a completed session and its records.';
 
     function reloadLatestAppVersion() {
       try {
