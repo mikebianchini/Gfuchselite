@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.118.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.118.3' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -9049,7 +9049,7 @@
 
     function removeRecapDraftClip(idx) {
       if (idx < 0 || idx >= _recapDraftClips.length) return;
-      _recapDraftClips.splice(idx, 1);
+      { const gone = _recapDraftClips.splice(idx, 1)[0]; const gk = clipKeyOf(gone); if (gk) _recapRemovedKeys.push(gk); }
       _recapDraftVideoUrl = _recapDraftClips[0]?.url || null;
       _recapDraftVideoName = _recapDraftClips.length === 0 ? null
         : _recapDraftClips.length === 1 ? _recapDraftClips[0].title
@@ -16161,6 +16161,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     }
 
     let _recapDraftClips = [];
+    let _recapRemovedKeys = [];
     let _recapActiveAthId = null;
     let _recapActiveSesId = null;
     let _recapAutoSaveTimer = null;
@@ -16278,15 +16279,18 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         if (hasContent) {
           const vidImg = getAthleteCoverImg(ath);
           const vidTitle = _recapDraftVideoName || `${ath.name.split(' ')[0]} Session Clip — Draft`;
-          const clips = _recapDraftClips.length ? _recapDraftClips.map(c => ({ ...c, img: vidImg })) : [{ title: vidTitle, img: vidImg, url: _recapDraftVideoUrl }];
+          let clips = _recapDraftClips.length ? _recapDraftClips.map(c => ({ ...c, img: vidImg })) : (_recapDraftVideoUrl ? [{ title: vidTitle, img: vidImg, url: _recapDraftVideoUrl }] : []);
           const draftId = getSessionNoteDraftId(athId, ses ? ses.id : null);
           const bestPrev = (_recapEditRecapId && state.sessionRecaps.find(r => r.id === _recapEditRecapId)) || findBestRecapForSession(athId, ses ? ses.id : null);
           const existingIdx = bestPrev
             ? state.sessionRecaps.findIndex(r => r.id === bestPrev.id)
             : state.sessionRecaps.findIndex(r => r.id === draftId || (ses && r.athleteId === athId && r.sessionId === ses.id));
           const prevObj = existingIdx >= 0 ? state.sessionRecaps[existingIdx] : null;
+          const _rmKeys = [...new Set([...(prevObj?.removedClipKeys || []), ..._recapRemovedKeys])];
+          if (prevObj) clips = mergeClipLists(clips, prevObj.clips, _rmKeys);
           const draftRecap = {
             ...(prevObj || {}),
+            removedClipKeys: _rmKeys,
             id: prevObj ? prevObj.id : draftId,
             isDraft: prevObj ? prevObj.isDraft : true,
             athleteId: athId,
@@ -16354,6 +16358,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       _recapDraftVideoUrl = null;
       _recapDraftVideoName = null;
       _recapDraftClips = [];
+      _recapRemovedKeys = [];
       render();
       showToast('Draft cleared');
     }
@@ -16412,6 +16417,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       if (ses && ath) ensureSessionNoteForSession(ses, ath);
       const saved = loadSavedRecapDraft(ath.id, ses ? ses.id : null);
       _recapDraftTags = saved?.tags ? [...saved.tags] : [];
+      _recapRemovedKeys = [];
       _recapDraftClips = Array.isArray(saved?.clips)
         ? saved.clips.filter(c => c && c.url && !String(c.url).startsWith('blob:')).map(c => ({ ...c, cloud: true, uploading: false }))
         : [];
@@ -17288,11 +17294,14 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         const focus = personalCue ? `${baseFocus}\nPersonal note: ${personalCue}` : baseFocus;
         const vidTitle = _recapDraftVideoName || `${targetAth.name.split(' ')[0]} Session Clip — Today (0:14)`;
         const vidImg = getAthleteCoverImg(targetAth);
-        const clips = _recapDraftClips.length ? _recapDraftClips.map(c => ({ ...c, img: vidImg })) : [{ title: vidTitle, img: vidImg, url: _recapDraftVideoUrl }];
+        let clips = _recapDraftClips.length ? _recapDraftClips.map(c => ({ ...c, img: vidImg })) : [{ title: vidTitle, img: vidImg, url: _recapDraftVideoUrl }];
 
         const editedOld = (_recapEditRecapId && targets.length === 1) ? state.sessionRecaps.find(r => r.id === _recapEditRecapId && r.athleteId === targetAth.id) : null;
+        const _rmKeys2 = [...new Set([...(editedOld?.removedClipKeys || []), ..._recapRemovedKeys])];
+        if (editedOld) clips = mergeClipLists(clips, editedOld.clips, _rmKeys2);
         const newRecap = {
           ...(editedOld || {}),
+          removedClipKeys: _rmKeys2,
           id: editedOld ? editedOld.id : 'rec-' + (Date.now() + idx),
           isDraft: false,
           athleteId: targetAth.id,
@@ -20169,10 +20178,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.118.2';
+    const APP_VERSION = 'v3.118.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-05T08:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.118.3", "date": "2026-12-05", "title": "Clips no longer drop off notes", "items": ["Fixed a bug where a video clip could disappear from a session note when the note was auto-saved or synced from another screen. Clips are now merged instead of replaced; clips Gina removes on purpose stay removed."] },
       { "version": "v3.118.2", "date": "2026-12-05", "title": "Slimmer Day view", "items": ["Day view now uses the same compact day panel as Week and Month: hours chip, lessons, Add session. The big availability and sessions cards are gone.", "Short date in the toolbar so it no longer gets cut off."] },
       { "version": "v3.118.1", "date": "2026-12-05", "title": "Month view day panel", "items": ["Tapping a day in Month view now scrolls to a bigger day panel with the hours, lessons, Open this day, Add session and Edit weekly hours buttons."] },
       { "version": "v3.118.0", "date": "2026-12-05", "title": "Set availability from Schedule", "items": ["New Weekly hours sheet: turn days on or off, set open times, add more blocks, copy one day's hours to all open days.", "Closed days now show an Open this day button, and every day has Edit weekly hours.", "Desktop toolbar has a Weekly hours button."] },
@@ -20689,7 +20699,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Slimmer Day view.';
+    const APP_RELEASE_NOTES = 'Fix for clips dropping off session notes.';
 
     function reloadLatestAppVersion() {
       try {
@@ -21457,6 +21467,32 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       if (lbl) lbl.textContent = labelText || (connected ? 'Synced' : 'Cloud Sync');
     }
 
+    // Clips are never lost to a sync or autosave race: when two copies of a recap differ, keep every cloud clip from both,
+    // except ones Gina removed on purpose (removedClipKeys).
+    function clipKeyOf(c) { return String((c && (c.fileName || c.url)) || '').split('?')[0]; }
+    function mergeClipLists(primary, extra, removed) {
+      const rm = new Set(removed || []);
+      const out = []; const seen = new Set();
+      (Array.isArray(primary) ? primary : []).forEach(c => { if (!c) return; const k = clipKeyOf(c); if (k && seen.has(k)) return; if (k) seen.add(k); out.push(c); });
+      (Array.isArray(extra) ? extra : []).forEach(c => {
+        if (!c || !c.url || String(c.url).startsWith('blob:')) return;
+        const k = clipKeyOf(c); if (!k || seen.has(k) || rm.has(k)) return;
+        seen.add(k); out.push(c);
+      });
+      return out;
+    }
+    function unionRecapClips(winner, loser) {
+      if (!winner || !loser || winner === loser) return;
+      const removed = [...new Set([...(winner.removedClipKeys || []), ...(loser.removedClipKeys || [])])];
+      const merged = mergeClipLists(winner.clips, loser.clips, removed);
+      const before = Array.isArray(winner.clips) ? winner.clips.length : 0;
+      if (removed.length && (winner.removedClipKeys || []).length !== removed.length) winner.removedClipKeys = removed;
+      if (merged.length !== before) {
+        winner.clips = merged;
+        if (!winner.videoUrl || String(winner.videoUrl).startsWith('blob:')) winner.videoUrl = (merged.find(c => c.url && !String(c.url).startsWith('blob:')) || {}).url || winner.videoUrl;
+        winner._modifiedAt = Date.now();
+      }
+    }
     function mergeArraysById(localArr, cloudArr, deletedList, preferCloud = false) {
       const deletedSet = new Set(Array.isArray(deletedList) ? deletedList : []);
       const localMap = new Map();
@@ -21506,6 +21542,10 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       state.athletes = mergeArraysById(state.athletes, cloudData.athletes, state.deletedIds.athletes, preferCloud);
       state.sessions = mergeArraysById(state.sessions, cloudData.sessions, state.deletedIds.sessions, preferCloud);
 
+      try {
+        const _cm = new Map((Array.isArray(cloudData.sessionRecaps) ? cloudData.sessionRecaps : []).filter(r => r && r.id).map(r => [r.id, r]));
+        (state.sessionRecaps || []).forEach(l => { const c = _cm.get(l && l.id); if (c && c !== l) { const lm = Number(l._modifiedAt || 0), cm = Number(c._modifiedAt || 0); const lh = l.clips || [], ch = c.clips || []; const lk = new Set(lh.map(clipKeyOf)), ck = new Set(ch.map(clipKeyOf)); const diff = [...lk].some(k => k && !ck.has(k)) || [...ck].some(k => k && !lk.has(k)); if (diff) { if (cm > lm) unionRecapClips(c, l); else unionRecapClips(l, c); } } });
+      } catch (e) {}
       const mergedRecaps = mergeArraysById(state.sessionRecaps, cloudData.sessionRecaps, state.deletedIds.sessionRecaps, preferCloud);
       state.sessionRecaps = dedupeSessionRecaps(mergedRecaps);
 
@@ -22753,6 +22793,16 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           state.sessionRecaps = state.sessionRecaps.filter(r => !(r && r.id === 'rec-imp-1795752889806-18-2'));
           recordDeletedId('sessionRecaps', 'rec-imp-1795752889806-18-2');
         }
+        // Jules Ditoro's Clip 1 (Dec 3) was uploaded but dropped from his note by a sync race; re-attach it.
+        (state.sessionRecaps || []).forEach(r => {
+          if (!r || r.sessionId !== 'ses-1796157318378' || r.athleteId !== 'ath-imp-1795752941698-27') return;
+          const u = 'https://gf-elite-media.gfelite.workers.dev/session-videos-jules-ditoro-tee/Jules_Ditoro_2026-12-03_Tee_Clip1_gbr4.mov';
+          if (!Array.isArray(r.clips)) r.clips = [];
+          if (r.clips.some(c => c && c.url === u)) return;
+          const c2 = r.clips[0] || {};
+          r.clips.unshift({ title: 'Jules Ditoro • Tee Clip 1', fileName: 'Jules_Ditoro_2026-12-03_Tee_Clip1.mov', station: 'tee', stationLabel: 'Tee', stationClipNum: 1, isVideo: true, url: u, img: c2.img || r.videoImg || '', note: '', uploading: false, cloud: true });
+          r._modifiedAt = Date.now();
+        });
         // Duplicate athlete from a second import ("Mckenna Onyshko 2030"): merge into the real profile (Mike, Dec 2026).
         if ((state.athletes || []).some(a => a.id === 'ath-imp-1796173766717-0') && (state.athletes || []).some(a => a.id === 'ath-imp-1795752824846-0')) confirmMergeAthlete('ath-imp-1796173766717-0', 'ath-imp-1795752824846-0', true);
         // Imported recaps whose date field also held a label ("11-3-26- group", "11-12- 70mph PR!!!!"): keep the date, move the label to the private coach note.
