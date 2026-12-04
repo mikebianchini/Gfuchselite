@@ -3,7 +3,7 @@
 Coaching web app for Gina Fuchs, a fastpitch softball instructor. Owner/developer: Mike (Gina's twin brother).
 
 - Live app: https://app.gfuchselite.com (GitHub Pages, deploys from `main`; the landing page at https://gfuchselite.com is separate; the old https://mikebianchini.github.io/Gfuchselite/ address still exists)
-- Domain gotchas: localStorage is per-origin, so each device starts fresh on a new domain (data re-syncs from Supabase). Workers' `ALLOWED_ORIGINS` must list `https://app.gfuchselite.com` (redeploy with wrangler after editing). Supabase Auth → URL Configuration must allow `https://app.gfuchselite.com` for magic-link sign-in.
+- Domain gotchas: localStorage is per-origin, so each device starts fresh on a new domain (data re-syncs from the Cloudflare state worker). Workers' `ALLOWED_ORIGINS` must list `https://app.gfuchselite.com` (redeploy with wrangler after editing).
 - Repo: `mikebianchini/Gfuchselite`
 - Private recap links for families: `https://recap.gfuchselite.com/<code>` (Cloudflare worker in `cloudflare/recap/`, GF Elite account `3fa75c40b9e6c110c4d8591aa2cf7ebe`; deploy with `CLOUDFLARE_ACCOUNT_ID=3fa75c40b9e6c110c4d8591aa2cf7ebe npx wrangler deploy`). Old `recap.gfelite.workers.dev` links still work.
 
@@ -38,7 +38,8 @@ Coaching web app for Gina Fuchs, a fastpitch softball instructor. Owner/develope
 - `note.html` is the family-facing private recap page. It renders a snapshot JSON (`buildNoteShareSnapshot`), including billing/overdue info.
 - `render(shouldSync)` redraws. `normalizeAthleteStats()` runs on every render and does one-time cleanups.
 - **App data** (since Dec 3, 2026): Cloudflare worker `gf-elite-state` at `https://data.gfuchselite.com`, private R2 bucket `gf-elite-state` (rows `main_v2`, `backup_athletes`; rolling snapshots). `STATE_BACKEND = 'cf'` in `index.html`; per-device override `localStorage gfe.backend`. Worker was set up in the Cloudflare dashboard (code = `cloudflare/state/src/index.js`); no `ADMIN_KEY` secret yet, so snapshot reads/import script need one added. It was seeded from Mike's Chrome copy (54 athletes, 289 recaps, 24 payments) because Supabase was restricted.
-- **Supabase** (project `tetrgebzdhwvgxpdzwkf`, now restricted for going over free limits) previously stored app data as JSON rows in `gfuchs_state`. Sign-in still lives there.
+- **Supabase** (project `tetrgebzdhwvgxpdzwkf`) is no longer used by the app (removed Dec 2026). Email sign-in was not migrated. The project can be deleted after a safety period.
+- **Worker access key**: the state and media workers also check an `x-gfe-key` header against the `APP_KEY` secret (`wrangler secret put APP_KEY`; the value is `GFE_KEY` in `index.html`). The repo is public, so this only stops scripts that forge `Origin`. Unset secret = origin-only. Media `/list` needs the key. State worker keeps rolling snapshots (96 × 30 min) plus one daily snapshot for 60 days (`daily/<id>/`).
   - Sync merge: `mergeCloudIntoLocal` → `mergeArraysById(local, cloud, state.deletedIds.<coll>, preferCloud)`.
   - **Deleting anything must call `recordDeletedId(collection, id)`.** Otherwise the cloud merge brings it back. This bit us with messages.
   - Settings-like data lives in `state.cal` (e.g. `business`, `reminderTemplate`, `rosterFilters`). New `state.cal` fields must be added to the payload builder *and* to the merge, or they won't sync.
@@ -66,6 +67,4 @@ Coaching web app for Gina Fuchs, a fastpitch softball instructor. Owner/develope
 
 ## Open items (as of Dec 1, 2026)
 
-- In the Supabase dashboard → Storage → Policies → `gfuchs-media`, delete the **"Allow media delete"** policy. The public key can currently delete files. Keep read/upload/update; the app uses them for the calendar file.
-- Supabase went over its free-plan limits in November. The grace period ends Dec 2, 2026. The duplicate videos were deleted (7.9 GB) and all videos now load from R2. Check the Usage page to confirm storage and egress drop back under the limits.
-- Settings → Receipt details: Gina's business phone/email aren't filled in yet, so receipts show no contact info.
+- Receipt contact details default to Gina's email/phone in `getBusinessInfo()` (v3.114.3).

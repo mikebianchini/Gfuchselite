@@ -23,7 +23,7 @@ function cors(env, req) {
     h: {
       'Access-Control-Allow-Origin': ok ? origin : 'null',
       'Access-Control-Allow-Methods': 'GET,HEAD,PUT,OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type,x-admin-key',
+      'Access-Control-Allow-Headers': 'Content-Type,x-admin-key,x-gfe-key',
       'Access-Control-Expose-Headers': 'x-updated-at,etag',
       'Access-Control-Max-Age': '86400',
       'Vary': 'Origin',
@@ -35,10 +35,24 @@ const json = (obj, status, h) => new Response(JSON.stringify(obj), { status, hea
 
 // Keep a rolling history: before overwriting, copy the PREVIOUS version into snaps/ (at most one per
 // SNAP_EVERY_MIN minutes, newest SNAP_KEEP kept), so a bad write can always be rolled back.
+// One snapshot per UTC day, kept for DAILY_KEEP days (default 60), separate from the rolling ones.
+async function dailySnapshot(env, id) {
+  const day = new Date().toISOString().slice(0, 10);
+  const key = `daily/${id}/${day}.json`;
+  if (await env.STATE.head(key)) return;
+  const src = await env.STATE.get(`rows/${id}.json`);
+  if (!src) return;
+  await env.STATE.put(key, src.body, { httpMetadata: { contentType: 'application/json' } });
+  const l = await env.STATE.list({ prefix: `daily/${id}/`, limit: 1000 });
+  const extra = l.objects.length - Number(env.DAILY_KEEP || 60);
+  if (extra > 0) await env.STATE.delete(l.objects.slice(0, extra).map(o => o.key));
+}
+
 async function snapshotPrevious(env, id) {
   const every = Number(env.SNAP_EVERY_MIN || 30) * 60000;
   const listed = await env.STATE.list({ prefix: `snaps/${id}/`, limit: 1000 });
   const newest = listed.objects.length ? listed.objects[listed.objects.length - 1].uploaded.getTime() : 0;
+  await dailySnapshot(env, id);
   if (Date.now() - newest < every) return;
   const src = await env.STATE.get(`rows/${id}.json`);
   if (!src) return;
@@ -55,7 +69,9 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
     const url = new URL(req.url);
     const isAdmin = !!env.ADMIN_KEY && req.headers.get('x-admin-key') === env.ADMIN_KEY;
-    const canUse = originOk || isAdmin;
+    // App key: when the APP_KEY secret is set, requests must also carry it (x-gfe-key). Unset = origin-only (old behavior).
+    const keyOk = !env.APP_KEY || req.headers.get('x-gfe-key') === env.APP_KEY;
+    const canUse = (originOk && keyOk) || isAdmin;
     const parts = url.pathname.split('/').filter(Boolean);
 
     if (parts[0] === 'health') return json({ ok: true, v: 1 }, 200, h);

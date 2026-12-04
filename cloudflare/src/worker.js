@@ -9,7 +9,7 @@ function cors(env, req) {
   const allowed = (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
   const h = {
     'Access-Control-Allow-Methods': 'GET,HEAD,PUT,DELETE,OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type,x-admin-key,Range',
+    'Access-Control-Allow-Headers': 'Content-Type,x-admin-key,x-gfe-key,Range',
     'Access-Control-Expose-Headers': 'Content-Length,Content-Range,Accept-Ranges,ETag',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin'
@@ -28,9 +28,12 @@ export default {
 
     const url = new URL(req.url);
     const isAdmin = !!env.ADMIN_KEY && req.headers.get('x-admin-key') === env.ADMIN_KEY;
-    const canWrite = originOk || isAdmin;
+    // When the APP_KEY secret is set, writes and /list also need x-gfe-key. Unset = origin-only (old behavior).
+    const keyOk = !env.APP_KEY || req.headers.get('x-gfe-key') === env.APP_KEY;
+    const canWrite = (originOk && keyOk) || isAdmin;
 
     if (url.pathname === '/list' && req.method === 'GET') {
+      if (!canWrite) return json({ error: 'forbidden' }, 403, h);
       const prefix = url.searchParams.get('prefix') || '';
       if (prefix.startsWith('share')) return json([], 200, h);
       const out = [];
