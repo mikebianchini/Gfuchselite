@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.118.4' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.118.5' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3774,6 +3774,8 @@
     .wh-copy { width: 100%; margin-top: 10px; height: 42px; border-radius: 14px; font-size: 13px; font-weight: 800; border: 1.5px dashed var(--border-subtle); color: var(--text-main); cursor: pointer; }
     .wh-note { margin-top: 10px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); text-align: center; }
     .sch-daywrap { max-width: 640px; }
+    .sm-clipchip.is-failed { outline: 1.5px solid #ef4444; background: rgba(239,68,68,.12); }
+    .sm-clipchip.is-failed button { font-weight: 800; color: #ef4444; }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -10251,15 +10253,42 @@
       if (_smTest) { added.forEach(a => { a.clip.uploading = false; }); return; }
       let ok = 0;
       for (const { file, clip } of added) {
-        try { const res = await uploadMediaToSupabase(file, `session-videos-${ath.name}-${p.sec}`, null, clip.fileName); clip.uploading = false; if (res.cloud && res.url) { const was = clip.url; clip.url = res.url; if (!clip.isVideo) clip.img = res.url; clip.cloud = true; ok++; if (rec.videoUrl === was) rec.videoUrl = res.url; } } catch (e) { clip.uploading = false; }
+        _smClipFiles.set(clip, { file, folder: `session-videos-${ath.name}-${p.sec}` });
+        if (await smUploadClip(rec, clip)) ok++;
       }
       rec._modifiedAt = Date.now(); render();
-      showToast(ok === added.length ? 'Clip uploaded' : 'Clip saved on this device only. Check your connection.');
+      showToast(ok === added.length ? 'Clip uploaded' : 'Upload failed. The clip is NOT saved yet. Tap Retry on the clip.');
+    }
+    // keep each clip's file in memory so a failed upload can be retried without re-picking the video
+    const _smClipFiles = new WeakMap();
+    async function smUploadClip(rec, clip) {
+      const info = _smClipFiles.get(clip); if (!info) return false;
+      clip.uploading = true;
+      try {
+        const res = await uploadMediaToSupabase(info.file, info.folder, null, clip.fileName);
+        clip.uploading = false;
+        if (res.cloud && res.url) { const was = clip.url; clip.url = res.url; if (!clip.isVideo) clip.img = res.url; clip.cloud = true; if (rec.videoUrl === was) rec.videoUrl = res.url; _smClipFiles.delete(clip); return true; }
+      } catch (e) { clip.uploading = false; }
+      clip.cloud = false;
+      return false;
+    }
+    async function smClipRetry(i) {
+      const s = smTarget(), ath = smAthlete(s); const rec = s && ath ? smRecFor(s, ath, false) : null;
+      const clip = rec && rec.clips && rec.clips[i]; if (!clip) return;
+      render(false); showToast('Uploading…');
+      const ok = await smUploadClip(rec, clip);
+      rec._modifiedAt = Date.now(); render();
+      showToast(ok ? 'Clip uploaded' : 'Still could not upload. Check your connection and try again.');
+    }
+    function smClipDrop(i) {
+      const s = smTarget(), ath = smAthlete(s); const rec = s && ath ? smRecFor(s, ath, false) : null;
+      if (!rec || !rec.clips || !rec.clips[i]) return;
+      rec.clips.splice(i, 1); rec._modifiedAt = Date.now(); render(false);
     }
     function smClipListHtml(rec, k) {
       const list = (rec && Array.isArray(rec.clips) ? rec.clips : []).map((c, i) => ({ c, i })).filter(x => x.c.station === k);
       if (!list.length) return '';
-      return `<div class="sm-clips">${list.map(({ c, i }) => `<div class="sm-clipchip"><span>${uiIcon('video', 'w-4 h-4')} Clip ${c.stationClipNum || ''}${c.uploading ? ' · uploading' : ''}${c.note ? ' · ' + ahEsc(c.note) : ''}</span><button type="button" onclick="smClipMove(${i})">Move</button></div>`).join('')}</div>`;
+      return `<div class="sm-clips">${list.map(({ c, i }) => `<div class="sm-clipchip${!c.uploading && c.cloud === false ? ' is-failed' : ''}"><span>${uiIcon('video', 'w-4 h-4')} Clip ${c.stationClipNum || ''}${c.uploading ? ' · uploading' : (c.cloud === false ? ' · NOT UPLOADED' : '')}${c.note ? ' · ' + ahEsc(c.note) : ''}</span>${!c.uploading && c.cloud === false ? (_smClipFiles.has(c) ? `<button type="button" onclick="smClipRetry(${i})">Retry</button>` : `<button type="button" onclick="smClipDrop(${i})">Remove</button>`) : `<button type="button" onclick="smClipMove(${i})">Move</button>`}</div>`).join('')}</div>`;
     }
     function smBarHtml() {
       const s = smTarget(); const { pv, nx } = smNeighbors(s);
@@ -20181,10 +20210,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.118.4';
+    const APP_VERSION = 'v3.118.5';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-05T08:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.118.5", "date": "2026-12-05", "title": "Failed clip uploads are visible", "items": ["If a clip does not upload, session mode now marks it NOT UPLOADED in red with a Retry button, instead of quietly saving only the comment."] },
       { "version": "v3.118.4", "date": "2026-12-05", "title": "Clip uploads fixed", "items": ["Session clip uploads were being refused by the video server after the security key was turned on (the upload step did not send the key). Fixed. Clips that failed need to be added again."] },
       { "version": "v3.118.3", "date": "2026-12-05", "title": "Clips no longer drop off notes", "items": ["Fixed a bug where a video clip could disappear from a session note when the note was auto-saved or synced from another screen. Clips are now merged instead of replaced; clips Gina removes on purpose stay removed."] },
       { "version": "v3.118.2", "date": "2026-12-05", "title": "Slimmer Day view", "items": ["Day view now uses the same compact day panel as Week and Month: hours chip, lessons, Add session. The big availability and sessions cards are gone.", "Short date in the toolbar so it no longer gets cut off."] },
@@ -20703,7 +20733,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Fixed clip uploads being refused.';
+    const APP_RELEASE_NOTES = 'Failed clip uploads now show and can be retried.';
 
     function reloadLatestAppVersion() {
       try {
