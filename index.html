@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.115.8' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.115.9' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3702,6 +3702,19 @@
     .ah-sc .sc-when.is-past-tile .sc-when-time { font-size: 24px; color: var(--text-main); }
     .ah-sc .sc-when.is-past-tile .sc-when-ampm { margin-top: 1px; font-size: 11px; letter-spacing: .06em; color: var(--text-muted); }
     .ah-sc.is-past .sc-who { font-weight: 700; }
+
+    /* Home: Today's Schedule header (v3.115.9) */
+    .hm-th { display: flex; align-items: center; gap: 12px; }
+    .hm-th-t { flex: 1; min-width: 0; }
+    .hm-th-t h2 { font-size: 19px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hm-th-t p { margin-top: 2px; font-size: 13.5px; font-weight: 600; color: var(--text-muted); }
+    .hm-smbar { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-radius: 18px; text-align: left; background: var(--card-white-bg, #fff); border: 1px solid var(--border-subtle, rgba(1,1,1,.1)); color: var(--text-main); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s ease; }
+    .hm-smbar:active { transform: scale(.985); }
+    .hm-smbar > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .hm-smbar b { font-size: 15.5px; font-weight: 800; }
+    .hm-smbar em { font-style: normal; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+    .hm-smbar > svg:first-child { color: #4d7a0a; } html.dark .hm-smbar > svg:first-child { color: #D5FF5F; }
+    @media (prefers-reduced-motion: reduce) { .hm-smbar { transition: none; } }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -10328,17 +10341,15 @@
         `,
         today: `
           <div class="space-y-3.5">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-3 min-w-0">
-                ${sectionBadge('calendar')}
-                <div class="min-w-0">
-                  <h2 class="text-lg font-extrabold tracking-tight leading-tight">Today’s Schedule</h2>
-                  <p class="section-sub">${todayFullLabel}</p>
-                </div>
+            <div class="hm-th">
+              ${sectionBadge('calendar')}
+              <div class="hm-th-t">
+                <h2>Today’s Schedule</h2>
+                <p>${todayFullLabel}${todaySessions.length ? ` · ${todaySessions.length} session${todaySessions.length === 1 ? '' : 's'}` : ''}</p>
               </div>
-              ${todaySessions.length ? `<button type="button" onclick="smStart()" class="hm-sm" aria-label="Start session mode">${uiIcon('clock', 'w-4 h-4')}<span>Session mode</span></button>` : ''}
               ${todaySessions.length ? `<button type="button" onclick="openAddSessionModal('${today.iso}')" class="hm-plus" aria-label="Book a session today" title="Book a session today">${uiIcon('plus', 'w-5 h-5')}</button>` : ''}
             </div>
+            ${todaySessions.some(smCanEnter) ? `<button type="button" onclick="smStart()" class="hm-smbar" aria-label="Start session mode">${uiIcon('clock', 'w-5 h-5')}<span><b>Start session mode</b><em>Focused screen for today's lessons</em></span>${uiIcon('chevronRight', 'w-4 h-4')}</button>` : ''}
 
             ${todaySessions.length ? `
               <div class="space-y-3">
@@ -19935,10 +19946,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.115.8';
+    const APP_VERSION = 'v3.115.9';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-05T03:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-05T04:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.115.9", "date": "2026-12-05", "title": "Today's Schedule header", "items": ["The title stays on one line with the date and session count under it; Start session mode is its own full-width button and only shows while a session is still to come today"] },
       { "version": "v3.115.8", "date": "2026-12-05", "title": "Session mode button", "items": ["Enter session mode on a note now only shows on the day of the session, until the session is over"] },
       { "version": "v3.115.7", "date": "2026-12-05", "title": "Previous vs upcoming sessions", "items": ["Previous sessions now use a light date chip with the time on the details line, so they are easy to tell apart from the navy upcoming-session tiles"] },
       { "version": "v3.115.6", "date": "2026-12-05", "title": "Not needed in the editor", "items": ["The note editor bar has a Not needed icon (next to Save and Trash). It asks twice before taking the lesson off your to-do list; anything typed stays as a draft"] },
@@ -20448,7 +20460,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Enter session mode only on the day, before the session ends.';
+    const APP_RELEASE_NOTES = 'Cleaner Today schedule header.';
 
     function reloadLatestAppVersion() {
       try {
