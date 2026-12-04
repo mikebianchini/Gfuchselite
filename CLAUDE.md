@@ -51,7 +51,7 @@ Coaching web app for Gina Fuchs, a fastpitch softball instructor. Owner/develope
   - Mark paid sheet: `openPayRowSheet` → `applyPayRows(keys, paid, method, useCard)`.
   - Receipts: `openReceiptSheet(payIds)`, with a PDF via jsPDF loaded on demand. Every change is logged to `payment.history` (`logPayEvent`) and shown on Payments → History.
   - Reminders: `openSendReminderSheet(keys)` uses the template in Settings (`state.cal.reminderTemplate`, placeholders `{family} {athlete} {count} {sessions} {cashTotal} {cardTotal} {payLink}`).
-- **Clover online payments** (v3.127.0): Settings → Clover → "Online pay links that mark sessions paid" (`state.cal.clover.autoCheckout`). `cloverPayLink(rows)` saves a pay intent on the state worker and returns `https://data.gfuchselite.com/pay/<token>`; the worker creates a Clover Hosted Checkout, the signed webhook records an event, and `cloverPollPayments()` marks the rows paid (`Clover • Card`). Worker setup: `cloudflare/state/README.md`.
+- **Clover online payments** (v3.127.0): Settings → Payments → "Clover card payments" switch (`state.cal.clover.autoCheckout`). `cloverPayLink(rows)` saves a pay intent on the state worker and returns `https://data.gfuchselite.com/pay/<token>`; the worker creates a Clover Hosted Checkout, the signed webhook records an event, and `cloverPollPayments()` marks the rows paid (`Clover • Card`). Worker setup: `cloudflare/state/README.md`.
 - Athletes:
   - Tags (`athlete.tags`), saved groups (`rosterFilters`), and natural-language search (`parseRosterQuery`, e.g. "3+ lessons", "owes money", "last seen less than 4 weeks ago", "starts with B").
 - Page headers: `PAGE_HERO_META` (icons match the nav icons, descriptions say what each page does).
