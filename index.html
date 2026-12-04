@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.125.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.125.4' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -6347,14 +6347,22 @@
       const step = Math.max(15, dur + buf);
 
       const slots = [];
+      // Availability comes from the real schedule: every active session blocks its full length
+      // (not just its start time), so a 60-min group blocks the 30-min slot inside it.
+      const busy = (state.sessions || []).filter(x => x && x.status !== 'Canceled' && x.dateIso === iso).map(x => {
+        const st = timeToMins(parseTime12To24(x.time));
+        const len = Number(x.durationMin) || sessionDurationMinutes(x.duration) || Number((state.cal.eventTypes.find(e => e.id === x.lessonId) || {}).duration) || 30;
+        return { st, en: st + len, lessonId: x.lessonId };
+      });
       blocks.forEach(b => {
         let cur = timeToMins(b.start);
         const end = timeToMins(b.end);
         while (cur + dur <= end) {
           const tStr = minsToTime(cur);
-          const _booked = state.cal.bookedSlots.includes(`${iso}@${tStr}`);
-          const _joinable = _booked && lessonCapacity(evt) > 1 && sessionsAtSlot(evt.id, iso, tStr).length > 0;
-          if ((!_booked || _joinable) && !slots.includes(tStr)) {
+          const clash = busy.some(x => cur < x.en + buf && cur + dur + buf > x.st);
+          // a group/camp session of this lesson starting here stays listed (join or waitlist) unless something else overlaps
+          const _joinable = clash && lessonCapacity(evt) > 1 && busy.some(x => x.st === cur && x.lessonId === evt.id) && !busy.some(x => x.st !== cur && cur < x.en + buf && cur + dur + buf > x.st);
+          if ((!clash || _joinable) && !slots.includes(tStr)) {
             slots.push(tStr);
           }
           cur += step;
@@ -20585,10 +20593,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.125.3';
+    const APP_VERSION = 'v3.125.4';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-05T10:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-05T11:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.125.4", "date": "2026-12-05", "title": "Booking matches the schedule", "items": ["Open booking times are now worked out from the real schedule: a session blocks its whole length, so a 60 minute group no longer leaves a 30 minute slot open inside it.", "Times held by deleted or moved sessions no longer stay hidden from families."] },
       { "version": "v3.125.3", "date": "2026-12-05", "title": "First names on group session cards", "items": ["On the phone home page, group sessions now list each athlete's first name under the group name."] },
       { "version": "v3.125.2", "date": "2026-12-05", "title": "Fixed a note date", "items": ["Brynlee Colbert's 9/30/26 note showed 9-3026; it now shows 9-30-26 and sorts in the right place"] },
       { "version": "v3.125.1", "date": "2026-12-05", "title": "Simpler video retry", "items": ["Removed the Save to phone button from the videos-waiting list; Retry and Retry all stay"] },
@@ -21125,7 +21134,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Group sessions on the phone home page now show first names.';
+    const APP_RELEASE_NOTES = 'Booking availability now matches the real schedule.';
 
     function reloadLatestAppVersion() {
       try {
