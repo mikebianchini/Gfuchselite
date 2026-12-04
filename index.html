@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.135.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.135.3' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -7706,7 +7706,7 @@
               ${existing && existing.availabilityMode === 'custom' ? `
                 <b>This lesson still has an older custom schedule:</b> ${formatSessionAvailabilitySummary(existing)}.
                 <button type="button" onclick="convertLessonToSchedule('${existing.id}')" class="mt-2 w-full py-2.5 rounded-xl bg-[#010101] text-[#D5FF5F] font-extrabold cursor-pointer">Move it into the Schedule page</button>`
-              : `Set on the <b>Schedule</b> page. Open a day to make all lessons available, or tap <b>Add event</b> to offer just this lesson at a set time (it can repeat). ${existing ? `<div class="mt-1.5 text-[var(--text-muted)]">Now: ${formatSessionAvailabilitySummary(existing)}</div>` : ''}`}
+              : `Set on the <b>Schedule</b> page. Open a day to make all lessons available, or tap <b>Add lesson</b> to offer just this lesson at a set time (it can repeat). ${existing ? `<div class="mt-1.5 text-[var(--text-muted)]">Now: ${formatSessionAvailabilitySummary(existing)}</div>` : ''}`}
             </div>
           </div>
 
@@ -20946,10 +20946,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.135.2';
+    const APP_VERSION = 'v3.135.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T16:45:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T16:55:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.135.3", "date": "2026-12-04", "title": "Lesson wording", "items": ["On the Schedule, Event is now called Lesson: Add lesson, New lesson time, Save lesson, and Lessons on calendar days."] },
       { "version": "v3.135.2", "date": "2026-12-04", "title": "Month view day popup", "items": ["On Schedule → Month, tapping a day opens its lessons, hours and actions in a popup instead of below the calendar."] },
       { "version": "v3.135.1", "date": "2026-12-04", "title": "Deleted clips stay deleted", "items": ["Removing a clip inside a session note now sticks: it no longer comes back after sync, and the family recap page updates.", "Saving a note after removing every clip no longer leaves an empty clip behind."] },
       { "version": "v3.135.0", "date": "2026-12-04", "title": "Availability works like a calendar", "items": ["Each day has two simple things: open it for all lessons (set hours), or add an Event for one lesson at a set time.", "Events can be a time window or one start time, and can repeat every day, week or month with an optional end date. Delete one day or all of them.", "The Repeating times section was replaced by Events, and the day card lists them. Lesson chips and exact-time blocks no longer appear when setting day hours."] },
@@ -21505,7 +21506,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Schedule month view: tapping a day opens it as a popup.';
+    const APP_RELEASE_NOTES = 'Schedule says Lesson instead of Event.';
 
     function reloadLatestAppVersion() {
       try {
@@ -22750,12 +22751,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         </div>`;
       const rep = !r._isNew && r.repeat !== 'none';
       openSheetModal({
-        eyebrow: 'Event',
-        title: r._isNew ? 'New event' : 'Edit event',
+        eyebrow: 'Lesson',
+        title: r._isNew ? 'New lesson time' : 'Edit lesson time',
         subtitle: 'A lesson families can book at this time.',
         bodyHtml,
-        footerHtml: `<div class="space-y-2"><button type="button" onclick="evSave()" class="w-full h-12 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer shadow-md">Save event</button>
-          ${r._isNew ? '' : `<div class="grid ${rep ? 'grid-cols-2' : 'grid-cols-1'} gap-2">${rep ? `<button type="button" onclick="evDelete(true)" class="h-10 rounded-xl text-[13px] font-extrabold cursor-pointer surface-soft">Delete this day only</button>` : ''}<button type="button" onclick="evDelete(false)" class="h-10 rounded-xl text-[13px] font-extrabold cursor-pointer text-red-600 surface-soft">${rep ? 'Delete all' : 'Delete event'}</button></div>`}</div>`
+        footerHtml: `<div class="space-y-2"><button type="button" onclick="evSave()" class="w-full h-12 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer shadow-md">Save lesson</button>
+          ${r._isNew ? '' : `<div class="grid ${rep ? 'grid-cols-2' : 'grid-cols-1'} gap-2">${rep ? `<button type="button" onclick="evDelete(true)" class="h-10 rounded-xl text-[13px] font-extrabold cursor-pointer surface-soft">Delete this day only</button>` : ''}<button type="button" onclick="evDelete(false)" class="h-10 rounded-xl text-[13px] font-extrabold cursor-pointer text-red-600 surface-soft">${rep ? 'Delete all' : 'Delete lesson'}</button></div>`}</div>`
       });
     }
     function evSet(field, v, quiet) {
@@ -22783,7 +22784,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const i = av.rules.findIndex(x => x.id === r.id);
       if (i >= 0) av.rules[i] = clean; else av.rules.push(clean);
       _evDraft = null; closeModal(); render();
-      showToast('Event saved.');
+      showToast('Lesson saved.');
     }
     function evDelete(thisDayOnly) {
       const r = _evDraft; if (!r) return;
@@ -22793,7 +22794,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         if (ex) { ex.skip = Array.isArray(ex.skip) ? ex.skip : []; if (!ex.skip.includes(r._iso)) ex.skip.push(r._iso); }
       } else av.rules = (av.rules || []).filter(x => x.id !== r.id);
       _evDraft = null; closeModal(); render();
-      showToast(thisDayOnly ? 'Removed from this day.' : 'Event deleted.');
+      showToast(thisDayOnly ? 'Removed from this day.' : 'Lesson deleted.');
     }
     // events on a day, as tappable lines
     function dayEventsHtml(iso, compact) {
@@ -22805,7 +22806,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         const ids = (r.lessons || []).filter(id => types.some(e => e.id === id));
         const name = ids.length ? ids.map(id => types.find(e => e.id === id).title).join(', ') : 'All lessons';
         const when = r.mode === 'exact' ? fmt24To12Short(r.at) : fmt24To12Short(r.start) + '–' + fmt24To12Short(r.end);
-        return `<button type="button" onclick="openEventSheet('${r.id}','${iso}')" class="sch-ev"><span><b>${esc2(name)}</b>${compact ? '' : `<small>${r.repeat === 'none' ? 'Event' : ruleRepeatText(r)}</small>`}</span><em>${when}</em></button>`;
+        return `<button type="button" onclick="openEventSheet('${r.id}','${iso}')" class="sch-ev"><span><b>${esc2(name)}</b>${compact ? '' : `<small>${r.repeat === 'none' ? 'Lesson' : ruleRepeatText(r)}</small>`}</span><em>${when}</em></button>`;
       }).join('')}</div>`;
     }
 
@@ -23030,7 +23031,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           </div>
           <div class="wh-list">${rows}</div>
           ${first !== undefined ? `<button type="button" onclick="whCopyToAll(${first})" class="wh-copy">Copy ${names[first]}'s hours to every open day</button>` : ''}
-          <div class="wh-note">These are the days and hours when <b>all lessons</b> can be booked. For one lesson at a set time, open a day on the Schedule page and tap <b>+ Add event</b>.</div>`,
+          <div class="wh-note">These are the days and hours when <b>all lessons</b> can be booked. For one lesson at a set time, open a day on the Schedule page and tap <b>+ Add lesson</b>.</div>`,
         footerHtml: `<button type="button" onclick="closeModal(); render();" class="w-full h-12 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer shadow-md">Done</button>`
       });
     }
@@ -23593,7 +23594,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <button type="button" onclick="openDayAvailabilityModal('${iso}')" class="sch-hours ${eff.off ? 'is-off' : ''}">${uiIcon('clock', 'w-3.5 h-3.5')}<span>${eff.off ? 'All lessons: closed' : 'All lessons: ' + fmtAvailSummary(eff)}</span></button>
         </div>
         ${dayEventsHtml(iso)}
-        <button type="button" onclick="openEventSheet(null, '${iso}')" class="sch-open">${uiIcon('plus', 'w-4 h-4')} Add event (one lesson at a set time)</button>
+        <button type="button" onclick="openEventSheet(null, '${iso}')" class="sch-open">${uiIcon('plus', 'w-4 h-4')} Add lesson (at a set time)</button>
         <div class="sch-list">
           ${sessions.length ? sessions.map(x => renderScheduleTile(x, iso)).join('') : `<div class="sch-empty">${eff.off && !(eff.events || []).length ? 'Closed. Families cannot book this day.' : 'No lessons booked yet.'}</div>`}
         </div>
@@ -23677,7 +23678,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
                       <div class="text-xl font-extrabold leading-tight group-hover:underline">${d.num}</div>
                     </button>
                     <button onclick="openDayAvailabilityModal('${d.iso}')" title="Set availability for ${d.dow} ${d.num}" class="px-2 py-1 rounded-full text-xs font-extrabold cursor-pointer transition ${d.eff.off ? 'bg-red-500/15 text-red-600 dark:text-red-400' : d.eff.isOverride ? 'bg-amber-400/25 text-amber-900 dark:text-amber-200' : 'bg-[#D5FF5F]/60 text-[#010101]'}">
-                      ${d.eff.off ? ((d.eff.events || []).length ? 'Events' : 'Off') : d.eff.isOverride ? 'Custom' : 'Open'}
+                      ${d.eff.off ? ((d.eff.events || []).length ? 'Lessons' : 'Off') : d.eff.isOverride ? 'Custom' : 'Open'}
                     </button>
                   </div>
 
@@ -23694,7 +23695,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
                 <div class="st-add">
                   <button type="button" onclick="openAddSessionModal('${d.iso}')">${uiIcon('plus', 'w-4 h-4')} Session</button>
                   <button type="button" onclick="openDayAvailabilityModal('${d.iso}')">${uiIcon('clock', 'w-4 h-4')} Hours</button>
-                  <button type="button" onclick="openEventSheet(null, '${d.iso}')">${uiIcon('plus', 'w-4 h-4')} Event</button>
+                  <button type="button" onclick="openEventSheet(null, '${d.iso}')">${uiIcon('plus', 'w-4 h-4')} Lesson</button>
                 </div>
               </div>
             `).join('')}
