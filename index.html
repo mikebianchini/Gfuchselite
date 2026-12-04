@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.118.5' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.119.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3776,6 +3776,21 @@
     .sch-daywrap { max-width: 640px; }
     .sm-clipchip.is-failed { outline: 1.5px solid #ef4444; background: rgba(239,68,68,.12); }
     .sm-clipchip.is-failed button { font-weight: 800; color: #ef4444; }
+
+    .sch-selrow { display: flex; justify-content: flex-end; margin: -2px 0 -4px; }
+    .sch-selbtn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 800; color: var(--text-main); background: var(--card-white-bg, #fff); border: 1px solid var(--border-subtle); cursor: pointer; }
+    @media (min-width: 768px) { .sch-phoneonly { display: none; } }
+    .sch-multi { border-radius: 22px; padding: 12px; background: var(--card-white-bg, #fff); border: 1.5px solid #010101; display: flex; flex-direction: column; gap: 10px; }
+    :root[data-theme="dark"] .sch-multi, .dark .sch-multi { border-color: #D5FF5F; }
+    .sch-multi-top { display: flex; align-items: center; justify-content: space-between; font-size: 15px; color: var(--text-main); }
+    .sch-multi-top button { height: 32px; padding: 0 14px; border-radius: 999px; background: #010101; color: #D5FF5F; font-size: 13px; font-weight: 800; cursor: pointer; }
+    .sch-multi-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .sch-multi-pick span { font-size: 12px; font-weight: 700; color: var(--text-muted); margin-right: 2px; }
+    .sch-multi-pick button { height: 28px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 800; color: var(--text-main); background: rgba(120,150,180,.16); cursor: pointer; }
+    .sch-multi-act { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 6px; }
+    .sch-multi-act button { height: 42px; border-radius: 13px; font-size: 13px; font-weight: 800; color: var(--text-main); background: rgba(120,150,180,.16); display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; }
+    .sch-multi-act button.is-main { background: #D5FF5F; color: #010101; }
+    .sch-multi-act button:disabled { opacity: .4; cursor: default; }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -20210,10 +20225,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.118.5';
+    const APP_VERSION = 'v3.119.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-05T08:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.119.0", "date": "2026-12-05", "title": "Select multiple days", "items": ["Schedule has a Select days button (Week on phones, Month everywhere). Tap several days, then Set hours, Close days or go back to Weekly default for all of them at once.", "Month view has quick picks like every Monday this month."] },
       { "version": "v3.118.5", "date": "2026-12-05", "title": "Failed clip uploads are visible", "items": ["If a clip does not upload, session mode now marks it NOT UPLOADED in red with a Retry button, instead of quietly saving only the comment."] },
       { "version": "v3.118.4", "date": "2026-12-05", "title": "Clip uploads fixed", "items": ["Session clip uploads were being refused by the video server after the security key was turned on (the upload step did not send the key). Fixed. Clips that failed need to be added again."] },
       { "version": "v3.118.3", "date": "2026-12-05", "title": "Clips no longer drop off notes", "items": ["Fixed a bug where a video clip could disappear from a session note when the note was auto-saved or synced from another screen. Clips are now merged instead of replaced; clips Gina removes on purpose stay removed."] },
@@ -20733,7 +20749,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Failed clip uploads now show and can be retried.';
+    const APP_RELEASE_NOTES = 'Select multiple days on Schedule.';
 
     function reloadLatestAppVersion() {
       try {
@@ -21927,7 +21943,59 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       render(false);
     }
 
+    // Select-days mode: tap several days, then set hours / close / reset them all at once
+    function scheduleToggleMulti() {
+      if (!state.schedule) state.schedule = { view: 'week', anchorDate: null };
+      state.schedule.multi = !state.schedule.multi;
+      state.schedule.picked = [];
+      render(false);
+    }
+    function scheduleTogglePicked(iso) {
+      const arr = state.schedule.picked || (state.schedule.picked = []);
+      const i = arr.indexOf(iso);
+      if (i >= 0) arr.splice(i, 1); else arr.push(iso);
+      render(false);
+    }
+    function schedulePickWeekDay(iso) {
+      if (state.schedule.multi) { scheduleTogglePicked(iso); return; }
+      state.schedule.pickIso = iso; render(false);
+    }
+    function schedulePickWeekdaysOfMonth(dow) {
+      const a = parseIsoLocal(getScheduleAnchorIso());
+      const dim = new Date(a.getFullYear(), a.getMonth() + 1, 0).getDate();
+      const today = getTodayIsoEst();
+      state.schedule.picked = state.schedule.picked || [];
+      for (let d = 1; d <= dim; d++) {
+        const iso = toIsoDate(a.getFullYear(), a.getMonth(), d);
+        if (new Date(a.getFullYear(), a.getMonth(), d).getDay() === dow && iso >= today && !state.schedule.picked.includes(iso)) state.schedule.picked.push(iso);
+      }
+      render(false);
+    }
+    function scheduleMultiHours() {
+      const isos = (state.schedule.picked || []).slice().sort();
+      if (!isos.length) return;
+      const eff = getEffectiveDayAvailability(isos[0]);
+      _dayAvailDraft = { iso: isos[0], isos, isOverride: true, off: eff.off, blocks: eff.blocks.length ? eff.blocks.map(b => ({ id: 'ov-' + Math.random().toString(36).slice(2, 7), start: b.start, end: b.end })) : [{ id: 'ov-' + Date.now(), start: '15:30', end: '19:30' }] };
+      if (_dayAvailDraft.off) _dayAvailDraft.off = false;
+      renderDayAvailabilityModal();
+    }
+    function scheduleMultiClose() {
+      const isos = state.schedule.picked || [];
+      if (!isos.length) return;
+      if (!state.cal.availability.dateOverrides) state.cal.availability.dateOverrides = {};
+      isos.forEach(iso => { state.cal.availability.dateOverrides[iso] = { off: true, blocks: [] }; });
+      const n = isos.length; state.schedule.picked = []; state.schedule.multi = false;
+      render(); showToast(`Closed ${n} ${n === 1 ? 'day' : 'days'}. Families cannot book them.`);
+    }
+    function scheduleMultiReset() {
+      const isos = state.schedule.picked || [];
+      if (!isos.length) return;
+      isos.forEach(iso => { if (state.cal.availability.dateOverrides) delete state.cal.availability.dateOverrides[iso]; });
+      const n = isos.length; state.schedule.picked = []; state.schedule.multi = false;
+      render(); showToast(`${n} ${n === 1 ? 'day' : 'days'} back to weekly hours.`);
+    }
     function scheduleSelectDate(iso, switchToView = null) {
+      if (state.schedule && state.schedule.multi && !switchToView && (state.schedule.view === 'month')) { scheduleTogglePicked(iso); return; }
       if (!state.schedule) state.schedule = { view: 'week', anchorDate: iso };
       state.schedule.anchorDate = iso;
       if (switchToView) state.schedule.view = switchToView;
@@ -22036,7 +22104,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       if (!_dayAvailDraft) return;
       const { iso, off, blocks, isOverride } = _dayAvailDraft;
       const dt = parseIsoLocal(iso);
-      const niceDate = dt.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+      const niceDate = (_dayAvailDraft.isos && _dayAvailDraft.isos.length > 1) ? `${_dayAvailDraft.isos.length} days selected` : dt.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
       const hasSavedOverride = Boolean(state.cal?.availability?.dateOverrides && Object.prototype.hasOwnProperty.call(state.cal.availability.dateOverrides, iso));
 
       const bodyHtml = `
@@ -22069,9 +22137,9 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const footerHtml = `
         <div class="space-y-2">
           <button type="button" onclick="saveDayAvailability()" class="w-full h-12 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer shadow-md hover:brightness-95 transition">
-            Save Availability for This Day
+            ${_dayAvailDraft.isos && _dayAvailDraft.isos.length > 1 ? `Save Hours for ${_dayAvailDraft.isos.length} Days` : 'Save Availability for This Day'}
           </button>
-          ${hasSavedOverride || isOverride ? `
+          ${!(_dayAvailDraft.isos && _dayAvailDraft.isos.length > 1) && (hasSavedOverride || isOverride) ? `
             <button type="button" onclick="resetDayAvailability('${iso}')" class="w-full h-10 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 text-[13px] font-extrabold cursor-pointer transition">
               Reset to Weekly Default
             </button>
@@ -22119,15 +22187,19 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     function saveDayAvailability() {
       if (!_dayAvailDraft) return;
       if (!state.cal.availability.dateOverrides) state.cal.availability.dateOverrides = {};
-      const { iso, off, blocks } = _dayAvailDraft;
-      state.cal.availability.dateOverrides[iso] = {
-        off: !!off || !blocks.length,
-        blocks: off ? [] : blocks.map(b => ({ id: b.id, start: b.start, end: b.end }))
-      };
+      const { iso, off, blocks, isos } = _dayAvailDraft;
+      (Array.isArray(isos) && isos.length ? isos : [iso]).forEach((d, i) => {
+        state.cal.availability.dateOverrides[d] = {
+          off: !!off || !blocks.length,
+          blocks: off ? [] : blocks.map((b, k) => ({ id: i === 0 ? b.id : 'ov-' + Math.random().toString(36).slice(2, 7) + k, start: b.start, end: b.end }))
+        };
+      });
+      const multiN = Array.isArray(isos) ? isos.length : 0;
       _dayAvailDraft = null;
+      if (multiN) { state.schedule.picked = []; state.schedule.multi = false; }
       closeModal();
       render();
-      showToast('Daily availability saved & synced!');
+      showToast(multiN ? `Hours saved for ${multiN} days.` : 'Daily availability saved & synced!');
     }
 
     function resetDayAvailability(iso) {
@@ -22503,6 +22575,19 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         </div>
       </div>`;
     }
+    function schedMultiBarHtml(view) {
+      const n = (state.schedule.picked || []).length;
+      const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      return `<div class="sch-multi">
+        <div class="sch-multi-top"><b>${n ? `${n} day${n === 1 ? '' : 's'} selected` : 'Tap days to select them'}</b><button type="button" onclick="scheduleToggleMulti()">Done</button></div>
+        ${view === 'month' ? `<div class="sch-multi-pick"><span>Quick pick</span>${[1, 2, 3, 4, 5, 6, 0].map(d => `<button type="button" onclick="schedulePickWeekdaysOfMonth(${d})">${names[d]}s</button>`).join('')}${n ? `<button type="button" onclick="state.schedule.picked=[]; render(false)">Clear</button>` : ''}</div>` : ''}
+        <div class="sch-multi-act ${n ? '' : 'is-off'}">
+          <button type="button" onclick="scheduleMultiHours()" ${n ? '' : 'disabled'} class="is-main">${uiIcon('clock', 'w-4 h-4')} Set hours</button>
+          <button type="button" onclick="scheduleMultiClose()" ${n ? '' : 'disabled'}>Close days</button>
+          <button type="button" onclick="scheduleMultiReset()" ${n ? '' : 'disabled'}>Weekly default</button>
+        </div>
+      </div>`;
+    }
     // Day panel used by the phone Week view and the Month view: hours, lessons and the main actions in one card
     function schedDayCardHtml(iso, extraSub = '') {
       const todayIso = getTodayIsoEst();
@@ -22584,14 +22669,14 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
             <div class="sch-strip" role="tablist" aria-label="Days this week">
               ${weekDays.map(d => {
                 const n = d.sessions.filter(x => x.status !== 'Canceled').length;
-                return `<button type="button" role="tab" aria-selected="${d.iso === pickDay.iso}" onclick="state.schedule.pickIso='${d.iso}'; render(false)" class="sch-chip ${d.iso === pickDay.iso ? 'is-sel' : ''} ${d.isToday ? 'is-today' : ''} ${d.eff.off ? 'is-off' : ''}">
+                return `<button type="button" role="tab" aria-selected="${d.iso === pickDay.iso}" onclick="schedulePickWeekDay('${d.iso}')" class="sch-chip ${state.schedule.multi ? ((state.schedule.picked || []).includes(d.iso) ? 'is-sel' : '') : (d.iso === pickDay.iso ? 'is-sel' : '')} ${d.isToday ? 'is-today' : ''} ${d.eff.off ? 'is-off' : ''}">
                   <span class="sch-dow">${d.dow.slice(0, 3)}</span>
                   <span class="sch-num">${d.num}</span>
                   <span class="sch-dots">${n ? (n > 3 ? `<b>${n}</b>` : Array.from({ length: n }).map(() => '<i></i>').join('')) : ''}</span>
                 </button>`;
               }).join('')}
             </div>
-            ${schedDayCardHtml(pickDay.iso, `${weekTotal} this week`)}
+            ${state.schedule.multi ? '' : schedDayCardHtml(pickDay.iso, `${weekTotal} this week`)}
           </div>
           <div class="sch-wk">
             ${weekDays.map(d => `
@@ -22651,7 +22736,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
             <div class="grid grid-cols-7 gap-1.5">
               ${cells.map(c => {
                 if (!c) return `<div class="min-h-[64px] sm:min-h-[82px]"></div>`;
-                const bg = c.isSelected
+                const _pk = state.schedule.multi && (state.schedule.picked || []).includes(c.iso);
+                const bg = _pk ? 'bg-[#010101] text-[#D5FF5F] border-[#010101]' : state.schedule.multi ? 'surface-soft border-transparent' : c.isSelected
                   ? 'bg-[#010101] text-[#D5FF5F] border-[#010101]'
                   : c.isToday
                     ? 'surface-soft border-[#010101] dark:border-[#D5FF5F]'
@@ -22682,7 +22768,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           </div>
 
           <!-- Selected day panel -->
-          ${schedDayCardHtml(anchorIso)}
+          ${state.schedule.multi ? '' : schedDayCardHtml(anchorIso)}
         `;
       } else {
         // YEAR VIEW (12-Month Overview)
@@ -22747,6 +22833,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           </div>
         </div>
 
+        ${(view === 'week' || view === 'month') ? (state.schedule.multi ? schedMultiBarHtml(view) : `<div class="sch-selrow ${view === 'week' ? 'sch-phoneonly' : ''}"><button type="button" onclick="scheduleToggleMulti()" class="sch-selbtn">${uiIcon('check', 'w-4 h-4')} Select days</button></div>`) : ''}
         ${bodyHtml}
       `;
     }
