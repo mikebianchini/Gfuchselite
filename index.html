@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.125.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.125.3' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2007,6 +2007,7 @@
     .st-who { margin-top: 3px; font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .st-sub { font-size: 13px; font-weight: 600; color: rgba(226,236,246,0.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .st-tile.is-off .st-sub { color: inherit; }
+    .st-names { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; font-weight: 700; line-height: 1.25; }
     .st-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 4px 8px 8px 12px; }
     .st-foot .sc-pay { height: 26px; padding: 0 8px; font-size: 12.5px; background: rgba(255,255,255,0.12); color: #fff; }
     .st-foot .sc-pay.sc-pay-paid { background: rgba(16,185,129,0.28); color: #D1FAE5; }
@@ -20584,10 +20585,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.125.2';
+    const APP_VERSION = 'v3.125.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-05T09:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-05T10:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.125.3", "date": "2026-12-05", "title": "First names on group session cards", "items": ["On the phone home page, group sessions now list each athlete's first name under the group name."] },
       { "version": "v3.125.2", "date": "2026-12-05", "title": "Fixed a note date", "items": ["Brynlee Colbert's 9/30/26 note showed 9-3026; it now shows 9-30-26 and sorts in the right place"] },
       { "version": "v3.125.1", "date": "2026-12-05", "title": "Simpler video retry", "items": ["Removed the Save to phone button from the videos-waiting list; Retry and Retry all stay"] },
       { "version": "v3.125.0", "date": "2026-12-05", "title": "Videos can no longer be lost", "items": ["Every video is saved on the phone until the server confirms the upload, even if the app is closed or reloaded", "An orange banner lists videos that have not uploaded, with Retry, Retry all and Save to phone (share sheet, so Save Video puts it in Photos)", "Failed uploads retry by themselves when the app opens and when the connection returns, and attach to the right note", "Removed the old 50 MB cap on recorded clips; the limit is now 95 MB, and bigger clips stay on the phone with a Save button"] },
@@ -21123,7 +21125,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Fixed a note with a broken date.';
+    const APP_RELEASE_NOTES = 'Group sessions on the phone home page now show first names.';
 
     function reloadLatestAppVersion() {
       try {
@@ -22964,6 +22966,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const grp = getSessionGroupInfo(s);
       const aths = sessionAthletesList(s);
       const who = grp && grp.isGroup ? `${grp.name || 'Group'} · ${grp.count}` : (aths[0]?.name || (s.athletes || [])[0] || s.lessonTitle || 'Open session');
+      const firstNames = grp && grp.isGroup ? (grp.names || []).map(n => String(n || '').trim().split(/\s+/)[0]).filter(Boolean).join(', ') : '';
       const m = String(s.time || '').match(/^(\d{1,2}:\d{2})\s*(AM|PM)?/i);
       const dur = durLabelFor(s);
       const canceled = s.status === 'Canceled';
@@ -22975,6 +22978,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         <button type="button" onclick="event.stopPropagation(); ${canceled ? `openManageSessionModal('${s.id}')` : openNotes}" class="st-body">
           <span class="st-time">${m ? esc(m[1]) : esc(s.time || '—')}<small>${m ? esc((m[2] || '').toUpperCase()) : ''}</small>${dur ? `<em>${esc(dur)}</em>` : ''}</span>
           <span class="st-who ${canceled ? 'line-through' : ''}">${esc(who)}</span>
+          ${firstNames ? `<span class="st-names">${esc(firstNames)}</span>` : ''}
           <span class="st-sub">${esc([s.lessonTitle || s.focus || s.type, s.location].filter(Boolean).join(' · '))}</span>
         </button>
         <div class="st-foot" onclick="if (event.target.closest('button')) event.stopPropagation()">
