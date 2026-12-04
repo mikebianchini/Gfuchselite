@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.114.5' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.114.6' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -19788,10 +19788,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.114.5';
+    const APP_VERSION = 'v3.114.6';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T13:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T14:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.114.6", "date": "2026-12-04", "title": "Duplicate recaps removed", "items": ["Four older Julia Boffo recaps were duplicates of her current ones; they are removed (the current recaps with their clips are kept)"] },
       { "version": "v3.114.5", "date": "2026-12-04", "title": "Data cleanup", "items": ["Four past sessions (Nov 30 and Dec 1) are now marked Completed", "Julia Boffo's four older recaps are linked to her current profile again"] },
       { "version": "v3.114.4", "date": "2026-12-04", "title": "Security hardening", "items": ["App now sends an access key to the data and media servers (switches on after they are updated)", "Names, notes and titles are escaped before display so pasted text can't run as code"] },
       { "version": "v3.114.3", "date": "2026-12-04", "title": "Receipt contact details", "items": ["Receipts and family pages now show Gina's business email and phone by default (still editable in Settings → Receipt details)"] },
@@ -20287,7 +20288,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Data cleanup: 4 past sessions completed, Julia recaps re-linked.';
+    const APP_RELEASE_NOTES = 'Removed 4 duplicate recaps for Julia Boffo.';
 
     function reloadLatestAppVersion() {
       try {
@@ -22320,12 +22321,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         (state.sessions || []).forEach(x => {
           if (x && x.status === 'Confirmed' && done.some(d => d[0] === x.dateIso && d[1] === x.time)) { x.status = 'Completed'; x._modifiedAt = Date.now(); }
         });
-        const ids = new Set((state.athletes || []).map(a => a.id));
-        (state.sessionRecaps || []).forEach(r => {
-          if (!r || ids.has(r.athleteId) || r.athleteName !== 'Julia Boffo') return;
-          const m = (state.athletes || []).filter(a => a.name === 'Julia Boffo');
-          if (m.length === 1) { r.athleteId = m[0].id; r._modifiedAt = Date.now(); }
-        });
+        // The 4 old Julia Boffo recaps were duplicates of her current ones (same notes, fewer clips); remove them for good.
+        const dupIds = ['rec-imp-1795747885611-47-6', 'rec-imp-1795747885611-47-5', 'rec-imp-1795747877417-47-4', 'rec-imp-1795747867586-47-3'];
+        if ((state.sessionRecaps || []).some(r => r && dupIds.includes(r.id))) {
+          state.sessionRecaps = state.sessionRecaps.filter(r => !(r && dupIds.includes(r.id)));
+          dupIds.forEach(id => recordDeletedId('sessionRecaps', id));
+        }
       } catch (e) {}
     }
     function normalizeAthleteStats() {
