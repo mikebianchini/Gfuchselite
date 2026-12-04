@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.115.9' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.116.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4183,7 +4183,7 @@
             id: 'evt-group',
             slug: 'small-group-60',
             type: 'Small Group',
-            title: 'Small Group Lab (2–6 Players)',
+            title: 'Small Group Lab',
             duration: 60,
             durationLabel: '60m',
             price: 45,
@@ -6186,7 +6186,9 @@
         const end = timeToMins(b.end);
         while (cur + dur <= end) {
           const tStr = minsToTime(cur);
-          if (!state.cal.bookedSlots.includes(`${iso}@${tStr}`) && !slots.includes(tStr)) {
+          const _booked = state.cal.bookedSlots.includes(`${iso}@${tStr}`);
+          const _joinable = _booked && lessonCapacity(evt) > 1 && sessionsAtSlot(evt.id, iso, tStr).length > 0;
+          if ((!_booked || _joinable) && !slots.includes(tStr)) {
             slots.push(tStr);
           }
           cur += step;
@@ -6266,6 +6268,10 @@
       const ath = getActiveAthlete();
       const iso = state.cal.selectedDate;
       const slotKey = `${iso}@${time24}`;
+      if (lessonCapacity(evt) > 1) {
+        if (slotHasAthlete(evt, iso, time24, ath.id)) { showToast(`${ath.name.split(' ')[0]} is already booked for this session.`); return; }
+        if (slotSpotsLeft(evt, iso, time24) <= 0) { showToast('This session is full. Join the waitlist instead.'); return; }
+      }
       if (state.cal.cart.some(i => i.slotKey === slotKey)) {
         if (goToCheckout) { state.cal.step = 'details'; render(); }
         else showToast('This time slot is already in your cart!');
@@ -6331,8 +6337,28 @@
       const confirmedItems = [];
       const bookedSesIds = [];
 
-      state.cal.cart.forEach(item => {
+      let fullSkipped = 0;
+      state.cal.cart.slice().forEach(item => {
         const itemPrice = isCash ? getCashPrice(item.evt) : getCardPrice(item.evt);
+        const _cap = lessonCapacity(item.evt);
+        if (_cap > 1) {
+          const _liveEvt = state.cal.eventTypes.find(x => x.id === item.evt.id) || item.evt;
+          const _at = sessionsAtSlot(item.evt.id, item.iso, item.time24);
+          if (_at.length) {
+            if (slotSpotsLeft(_liveEvt, item.iso, item.time24) <= 0 || slotHasAthlete(_liveEvt, item.iso, item.time24, item.athleteId)) { fullSkipped++; return; }
+            const js = _at[0];
+            const ids = [...new Set([...(Array.isArray(js.athleteIds) ? js.athleteIds : []), ...(js.athleteId ? [js.athleteId] : []), item.athleteId].filter(Boolean))];
+            js.athleteIds = ids;
+            js.athleteId = js.athleteId || item.athleteId;
+            js.athletes = [...new Set([...(Array.isArray(js.athletes) ? js.athletes : []), item.athleteName])];
+            if (js.type !== 'Camp / Clinic') js.type = 'Small Group';
+            js.spotsMax = lessonCapacity(_liveEvt);
+            js._modifiedAt = Date.now();
+            bookedSesIds.push(js.id);
+            confirmedItems.push({ ...item, payLabel: isCash ? `$${itemPrice} Cash Due` : `$${itemPrice} Clover` });
+            return;
+          }
+        }
 
         // Prevent double-booking
         state.cal.bookedSlots.push(item.slotKey);
@@ -6356,7 +6382,7 @@
           focus: focusNote ? `${item.evt.title} — ${focusNote}` : item.evt.title,
           athletes: [item.athleteName],
           athleteId: item.athleteId,
-          spotsMax: item.evt.type === '1-on-1 Private' ? 1 : 6,
+          spotsMax: lessonCapacity(item.evt),
           status: 'Confirmed',
           payment: isCash ? `Cash Due ($${itemPrice})` : `Clover Paid ($${itemPrice})`,
           price: itemPrice,
@@ -6393,10 +6419,15 @@
         notes: focusNote
       };
       state.cal.cart = [];
-      state.cal.step = 'confirmed';
-      ntfNewBooking(confirmedItems, parentName);
+      state.cal.step = confirmedItems.length ? 'confirmed' : 'calendar';
+      // clear any waitlist entries the family had for these sessions
+      confirmedItems.forEach(it => {
+        (state.waitlist || []).filter(w => w.lessonId === it.evt.id && w.iso === it.iso && w.time24 === it.time24 && w.athleteId === it.athleteId).forEach(w => { state.waitlist = state.waitlist.filter(x => x.id !== w.id); recordDeletedId('waitlist', w.id); });
+      });
+      if (fullSkipped) showToast(fullSkipped === 1 ? 'That session filled up while you were booking. Join the waitlist.' : `${fullSkipped} sessions filled up. Join their waitlists.`);
+      if (confirmedItems.length) ntfNewBooking(confirmedItems, parentName);
       render();
-      showToast(`Confirmed ${confirmedItems.length} ${confirmedItems.length === 1 ? 'session' : 'sessions'}!`);
+      if (confirmedItems.length) showToast(`Confirmed ${confirmedItems.length} ${confirmedItems.length === 1 ? 'session' : 'sessions'}!`);
     }
 
     function downloadIcs() {
@@ -6593,7 +6624,7 @@
                 </div>
                 <div class="p-3.5">
                   <div class="font-extrabold text-sm leading-snug">${escTag(t.title)}</div>
-                  <div class="text-[13px] mt-0.5 ${active ? 'text-[#D6DFE2]' : 'text-[var(--text-muted)]'}">${t.type}</div>
+                  <div class="text-[13px] mt-0.5 ${active ? 'text-[#D6DFE2]' : 'text-[var(--text-muted)]'}">${t.type}${lessonCapacity(t) > 1 ? ` · up to ${lessonCapacity(t)} athletes` : ''}</div>
                   <div class="bk-m text-[13px] mt-1 font-bold">${t.durationLabel} · ${formatDualPrice(t)}</div>
                 </div>
               </button>
@@ -6731,9 +6762,26 @@
                   `;
                 }
                 const selected = state.cal.selectedTime === t;
+                const _evt = state.cal.eventTypes.find(e => e.id === state.cal.eventTypeId) || state.cal.eventTypes[0];
+                const _cap = lessonCapacity(_evt);
+                const _left = _cap > 1 ? slotSpotsLeft(_evt, state.cal.selectedDate, t) : null;
+                const _me = getActiveAthlete();
+                if (_cap > 1 && _me && slotHasAthlete(_evt, state.cal.selectedDate, t, _me.id)) {
+                  return `<div class="p-2.5 rounded-2xl surface-soft flex items-center justify-between text-[13px] font-extrabold"><span>${calFormatTime(t)}</span><span style="color:#16a34a">✓ ${_me.name.split(' ')[0]} is booked</span></div>`;
+                }
+                if (_left === 0) {
+                  const _wl = _me ? waitlistEntryFor(_evt, state.cal.selectedDate, t, _me.id) : null;
+                  return `
+                    <div class="p-2.5 rounded-2xl surface-soft text-[13px] font-extrabold">
+                      <div class="flex items-center justify-between gap-2"><span>${calFormatTime(t)}</span><span class="px-2 py-0.5 rounded-full text-xs" style="background:rgba(239,68,68,.16);color:#ef4444">Full · 0 of ${_cap} spots</span></div>
+                      ${_wl ? `<div class="mt-2 flex items-center justify-between gap-2"><span class="text-xs text-[var(--text-muted)]">${_wl.status === 'Notified' ? 'A spot opened. Check your alerts.' : 'You are on the waitlist.'}</span><button onclick="calLeaveWaitlist('${_wl.id}')" class="text-xs underline cursor-pointer">Leave</button></div>`
+                        : `<button onclick="calJoinWaitlist('${t}')" class="mt-2 w-full py-2 rounded-xl bg-[#010101] text-[#D5FF5F] text-[13px] font-extrabold cursor-pointer">Request waitlist spot</button>`}
+                    </div>`;
+                }
+                const _spotsTag = _left !== null ? `<span class="text-xs font-bold" style="${_left <= 2 ? 'color:#d97706' : 'color:var(--text-muted)'}">${_left} of ${_cap} spots left</span>` : '';
                 return selected ? `
                   <div class="space-y-1.5 p-2 rounded-2xl surface-soft">
-                    <div class="text-center text-[13px] font-extrabold">${calFormatTime(t)}</div>
+                    <div class="text-center text-[13px] font-extrabold">${calFormatTime(t)} ${_spotsTag ? '<div>' + _spotsTag + '</div>' : ''}</div>
                     <div class="grid grid-cols-2 gap-1.5">
                       <button onclick="calAddToCart('${t}', false)" class="py-2 rounded-xl bg-[#010101] text-[#D5FF5F] text-[13px] font-extrabold cursor-pointer">+ Add Cart</button>
                       <button onclick="calAddToCart('${t}', true)" class="py-2 rounded-xl bg-[#D5FF5F] text-[#010101] text-[13px] font-extrabold cursor-pointer">Book Now →</button>
@@ -6742,7 +6790,7 @@
                 ` : `
                   <button onclick="state.cal.selectedTime='${t}'; render();" class="w-full py-2.5 px-3 rounded-2xl surface-soft hover:border-[#010101] text-[13px] font-extrabold flex items-center justify-center gap-2 cursor-pointer transition">
                     <span class="w-1.5 h-1.5 rounded-full bg-[#22c55e]"></span>
-                    <span>${calFormatTime(t)}</span>
+                    <span>${calFormatTime(t)}</span>${_spotsTag ? ' ' + _spotsTag : ''}
                   </button>
                 `;
               }).join('') : `<div class="p-4 rounded-2xl surface-soft text-[13px] text-[var(--text-muted)] text-center">No open slots on this date. Pick another highlighted day!</div>`}
@@ -7316,7 +7364,7 @@
           <div class="grid grid-cols-2 gap-2.5">
             <div>
               <label class="block text-[var(--text-muted)] font-bold mb-1">Lesson Format</label>
-              <select name="type" class="w-full px-3 py-2.5 rounded-2xl surface-soft font-semibold">
+              <select name="type" onchange="classTypeSyncCapacity(this.form)" class="w-full px-3 py-2.5 rounded-2xl surface-soft font-semibold">
                 ${['1-on-1 Private', 'Small Group', 'Camp / Clinic'].map(t => `<option ${existing?.type === t ? 'selected' : ''}>${t}</option>`).join('')}
               </select>
             </div>
@@ -7325,6 +7373,14 @@
               <select name="duration" class="w-full px-3 py-2.5 rounded-2xl surface-soft font-semibold">
                 ${durations.map(m => `<option value="${m}" ${(existing?.duration || 45) === m ? 'selected' : ''}>${m} min</option>`).join('')}
               </select>
+            </div>
+          </div>
+          <div id="class-capacity-wrap" class="p-3 rounded-2xl card-mist">
+            <div id="class-capacity-one" class="text-[13px] font-bold">1 athlete per session <span class="font-normal text-[var(--text-muted)]">(individual lessons are always one-on-one)</span></div>
+            <div id="class-capacity-pick" class="hidden">
+              <label class="block text-[var(--text-muted)] font-bold mb-1">Group size <span class="font-normal">(max athletes per session)</span></label>
+              <input name="capacity" type="number" inputmode="numeric" min="2" max="60" step="1" value="${lessonCapacity(existing || { type: '1-on-1 Private' }) > 1 ? lessonCapacity(existing) : 6}" class="w-full px-3.5 py-2.5 rounded-2xl card-white font-semibold" />
+              <div class="text-xs text-[var(--text-muted)] mt-1">Families see how many spots are left. When it is full they can join a waitlist and get notified if a spot opens.</div>
             </div>
           </div>
           <div class="grid grid-cols-2 gap-2.5">
@@ -7395,8 +7451,20 @@
           </button>
         </form>
       `);
+      try { classTypeSyncCapacity(document.querySelector('form[onsubmit^="saveClassType"]')); } catch (err) {}
     }
 
+    function classTypeSyncCapacity(f) {
+      if (!f) return;
+      const multi = f.type.value !== '1-on-1 Private';
+      document.getElementById('class-capacity-one')?.classList.toggle('hidden', multi);
+      document.getElementById('class-capacity-pick')?.classList.toggle('hidden', !multi);
+      if (multi && f.capacity && !f.capacity.dataset.touched) {
+        const cur = Number(f.capacity.value) || 0;
+        if (f.type.value === 'Camp / Clinic' && cur === 6) f.capacity.value = 16;
+        else if (f.type.value === 'Small Group' && cur === 16) f.capacity.value = 6;
+      }
+    }
     function saveClassType(e, editId) {
       e.preventDefault();
       const f = e.target;
@@ -7409,6 +7477,7 @@
       const payload = {
         title: f.title.value.trim(),
         type: f.type.value,
+        capacity: f.type.value === '1-on-1 Private' ? 1 : Math.max(2, Math.min(60, Math.floor(Number(f.capacity?.value)) || 6)),
         duration: dur,
         durationLabel,
         price: cashPrice,
@@ -9141,6 +9210,15 @@
       const durLabel = `${durMin} min`;
       const newFocus = f.elements.focus ? (f.elements.focus.value.trim() || s.lessonTitle || s.focus) : (s.focus || s.lessonTitle);
 
+      const _sEvt = state.cal.eventTypes.find(e => e.id === s.lessonId);
+      if (_sEvt) {
+        const _lim = lessonCapacity(_sEvt);
+        const _cnt = new Set(Array.from(f.querySelectorAll('input[name="manageAthleteIds"]')).map(el => el.value).filter(Boolean)).size;
+        if (_cnt > _lim) {
+          showToast(_lim === 1 ? 'Individual lessons allow one athlete per session.' : `${_sEvt.title} holds ${_lim} athletes.`);
+          return;
+        }
+      }
       if (oldSlotKey) {
         state.cal.bookedSlots = (state.cal.bookedSlots || []).filter(k => k !== oldSlotKey);
       }
@@ -9154,6 +9232,7 @@
       s.athleteIds = nextAthletes.map(a => a.id);
       s.athleteId = nextAthletes[0]?.id || null;
       s.athletes = nextAthletes.map(a => a.name);
+      if (_sEvt) s.spotsMax = lessonCapacity(_sEvt);
       if (nextAthletes.length > 1 && s.type !== 'Camp / Clinic') {
         s.type = 'Small Group';
         s.spotsMax = Math.max(Number(s.spotsMax) || 6, nextAthletes.length);
@@ -11138,6 +11217,85 @@
       });
     }
 
+    // capacity: 1-on-1 is always one athlete; group and camp use the size Gina sets (defaults 6 and 16)
+    function lessonCapacity(evt) {
+      if (!evt) return 1;
+      if (evt.type === '1-on-1 Private') return 1;
+      const c = Math.floor(Number(evt.capacity));
+      if (c >= 1) return c;
+      return evt.type === 'Camp / Clinic' ? 16 : 6;
+    }
+    function sessionsAtSlot(lessonId, iso, time24) {
+      return (state.sessions || []).filter(x => x && x.status !== 'Canceled' && x.lessonId === lessonId && x.dateIso === iso && parseTime12To24(x.time) === time24);
+    }
+    function sessionHeadcount(x) {
+      return Math.max(sessionAthletesList(x).length, Array.isArray(x.athletes) ? x.athletes.length : 0, 1);
+    }
+    function slotSpotsLeft(evt, iso, time24) {
+      const taken = sessionsAtSlot(evt.id, iso, time24).reduce((n, x) => n + sessionHeadcount(x), 0);
+      return Math.max(0, lessonCapacity(evt) - taken);
+    }
+    function slotHasAthlete(evt, iso, time24, athleteId) {
+      return sessionsAtSlot(evt.id, iso, time24).some(x => sessionAthletesList(x).some(a => a.id === athleteId));
+    }
+    function waitlistEntryFor(evt, iso, time24, athleteId) {
+      return (state.waitlist || []).find(w => w.lessonId === evt.id && w.iso === iso && w.time24 === time24 && w.athleteId === athleteId && w.status !== 'Booked');
+    }
+    function calJoinWaitlist(time24) {
+      const evt = state.cal.eventTypes.find(x => x.id === state.cal.eventTypeId) || state.cal.eventTypes[0];
+      const ath = getActiveAthlete();
+      const iso = state.cal.selectedDate;
+      if (!evt || !ath) return;
+      if (!ahPreviewOk(ath, 'join this waitlist')) return;
+      if (waitlistEntryFor(evt, iso, time24, ath.id)) { showToast('You are already on the waitlist for this time.'); return; }
+      if (slotHasAthlete(evt, iso, time24, ath.id)) { showToast('Already booked for this session.'); return; }
+      const now = Date.now();
+      if (!Array.isArray(state.waitlist)) state.waitlist = [];
+      state.waitlist.push({ id: 'wl-' + now, lessonId: evt.id, lessonTitle: evt.title, iso, time24, timeDisplay: calFormatTime(time24), dayNice: calDateLabel(iso), athleteId: ath.id, athleteName: ath.name, status: 'Waiting', createdAt: now, _modifiedAt: now });
+      try { addNotification({ type: 'waitlist_join', audience: 'coach', athleteId: ath.id, athleteName: ath.name, title: `${ath.name} joined a waitlist`, body: `${evt.title} · ${calDateLabel(iso)} at ${calFormatTime(time24)}`, tab: 'schedule' }); } catch (e) {}
+      state.cal.selectedTime = null;
+      render();
+      showToast("You're on the waitlist. We'll let you know if a spot opens.");
+    }
+    function calLeaveWaitlist(id) {
+      const w = (state.waitlist || []).find(x => x.id === id);
+      if (!w) return;
+      state.waitlist = state.waitlist.filter(x => x.id !== id);
+      recordDeletedId('waitlist', id);
+      render();
+      showToast('Removed from the waitlist.');
+    }
+    // when a spot opens, tell the next waiting families (first come, first served). In-app notice only; see CLAUDE.md exception.
+    function waitlistCheckOpenings() {
+      try {
+        if (!Array.isArray(state.waitlist) || !state.waitlist.length) return;
+        const todayIso = getTodayIsoEst();
+        const groups = {};
+        state.waitlist.slice().forEach(w => {
+          if (!w || !w.iso) return;
+          if (w.iso < todayIso) { state.waitlist = state.waitlist.filter(x => x.id !== w.id); recordDeletedId('waitlist', w.id); return; }
+          const k = `${w.lessonId}|${w.iso}|${w.time24}`;
+          (groups[k] = groups[k] || []).push(w);
+        });
+        let changed = false;
+        Object.values(groups).forEach(list => {
+          const evt = state.cal.eventTypes.find(e => e.id === list[0].lessonId);
+          if (!evt) return;
+          const waiting = list.filter(w => w.status === 'Waiting').sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+          if (!waiting.length) return;
+          const notified = list.filter(w => w.status === 'Notified').length;
+          let open = slotSpotsLeft(evt, list[0].iso, list[0].time24) - notified;
+          waiting.forEach(w => {
+            if (open <= 0) return;
+            open--;
+            w.status = 'Notified'; w.notifiedAt = Date.now(); w._modifiedAt = Date.now();
+            changed = true;
+            addNotification({ type: 'waitlist_open', audience: 'family', athleteId: w.athleteId, athleteName: w.athleteName, title: 'A spot opened up', body: `${evt.title} · ${w.dayNice || w.iso} at ${w.timeDisplay || w.time24} has an opening. Book it before someone else does.`, tab: 'book' });
+          });
+        });
+        void changed;
+      } catch (e) {}
+    }
     function isGroupLessonType(evt) {
       if (!evt) return false;
       return evt.type === 'Small Group' || evt.type === 'Camp / Clinic' || /\b(group|clinic|camp)\b/i.test(evt.title || '');
@@ -12183,6 +12341,11 @@
       const selectedAthletes = allIds.map(id => state.athletes.find(a => a.id === id)).filter(Boolean);
       const primaryAth = selectedAthletes[0] || null;
       const athNames = selectedAthletes.map(a => a.name);
+      const _capLimit = lessonCapacity(evt);
+      if (selectedAthletes.length > _capLimit) {
+        showToast(_capLimit === 1 ? 'Individual lessons allow one athlete per session.' : `${evt.title} holds ${_capLimit} athletes. Remove ${selectedAthletes.length - _capLimit}.`);
+        return;
+      }
 
       const payLabel = !primaryAth ? `${formatDualPrice(evt)}`
         : isPaidSelected ? `${payMethod} Paid ($${appliedPrice})`
@@ -12234,7 +12397,7 @@
           athleteId: primaryAth ? primaryAth.id : null,
           athleteIds: selectedAthletes.map(a => a.id),
           recurrenceGroupId: recGroupId,
-          spotsMax: evt.type === 'Small Group' ? Math.max(6, selectedAthletes.length) : evt.type === 'Camp / Clinic' ? 16 : Math.max(1, selectedAthletes.length),
+          spotsMax: lessonCapacity(evt),
           status: 'Confirmed',
           payment: payLabel,
           price: appliedPrice,
@@ -19173,7 +19336,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       s._modifiedAt = Date.now();
       ntfAthleteCanceled(s);
       const oldSlotKey = s.dateIso ? `${s.dateIso}@${parseTime12To24(s.time)}` : null;
-      if (oldSlotKey) state.cal.bookedSlots = (state.cal.bookedSlots || []).filter(k => k !== oldSlotKey);
+      if (oldSlotKey && !(state.sessions || []).some(x => x.id !== s.id && x.status !== 'Canceled' && x.dateIso === s.dateIso && parseTime12To24(x.time) === parseTime12To24(s.time))) state.cal.bookedSlots = (state.cal.bookedSlots || []).filter(k => k !== oldSlotKey);
+      waitlistCheckOpenings();
       render();
       showToast('Session canceled.');
     }
@@ -19946,10 +20110,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.115.9';
+    const APP_VERSION = 'v3.116.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-05T04:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-05T06:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.116.0", "date": "2026-12-05", "title": "Group size, spots left and waitlists", "items": ["Lessons now have a size: individual lessons hold 1 athlete, group and camp lessons use the group size Gina sets (edit any existing lesson to set it).", "Families see how many spots are left when booking, and group sessions fill up instead of blocking the time for everyone.", "When a session is full, families can request a waitlist spot and get an alert if a spot opens.", "Scheduling blocks adding more athletes than a lesson holds."] },
       { "version": "v3.115.9", "date": "2026-12-05", "title": "Today's Schedule header", "items": ["The title stays on one line with the date and session count under it; Start session mode is its own full-width button and only shows while a session is still to come today"] },
       { "version": "v3.115.8", "date": "2026-12-05", "title": "Session mode button", "items": ["Enter session mode on a note now only shows on the day of the session, until the session is over"] },
       { "version": "v3.115.7", "date": "2026-12-05", "title": "Previous vs upcoming sessions", "items": ["Previous sessions now use a light date chip with the time on the details line, so they are easy to tell apart from the navy upcoming-session tiles"] },
@@ -20460,7 +20625,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Cleaner Today schedule header.';
+    const APP_RELEASE_NOTES = 'Group size, spots left and waitlists.';
 
     function reloadLatestAppVersion() {
       try {
@@ -22520,6 +22685,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     function normalizeAthleteStats() {
       clearAllMessagesOnce();
       dataFixDec2026();
+      if (state.role === 'coach') waitlistCheckOpenings();
       try { purgeDeletedSessionLeftovers(); } catch (e) {}
       ensureVirtualLocation();
       (state.athletes || []).forEach(a => {
