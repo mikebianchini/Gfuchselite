@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.129.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.129.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3898,6 +3898,14 @@
     .pr2-refunded { color: #B45309 !important; font-style: normal; }
     .pr2-refund-btn { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin: 8px 0 4px; padding: 10px; border-radius: 14px; border: 1px solid var(--ad-line); background: var(--card-white-bg); font-weight: 800; font-size: 13.5px; color: inherit; cursor: pointer; }
     .rc2-refund b, .rc2-refund span { color: #B45309; }
+    .rf-steps { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; background: rgba(252, 211, 77, .15); font-size: 13px; }
+    .rf-steps > div { display: grid; gap: 2px; } .rf-steps span { color: var(--text-muted); }
+    .rf-next { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 12px; }
+    .rf-next li { display: flex; gap: 12px; align-items: flex-start; }
+    .rf-n { flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; background: #D5FF5F; color: #010101; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+    .rf-next p { margin: 2px 0 0; color: var(--text-muted); font-size: 13.5px; line-height: 1.4; }
+    .rf-link { display: flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; margin-bottom: 8px; }
+    .rf-done { width: 100%; padding: 12px; border-radius: 16px; border: 1px solid var(--ad-line); background: var(--card-white-bg); font-weight: 800; color: inherit; cursor: pointer; }
     .rf { display: grid; gap: 10px; }
     .rf-lab { font-weight: 800; font-size: 13px; color: var(--ad-label); }
     .rf-amt { display: flex; align-items: center; gap: 6px; padding: 10px 14px; border-radius: 16px; border: 1px solid var(--ad-line); background: var(--ad-card); font-size: 22px; font-weight: 800; }
@@ -3910,8 +3918,7 @@
     .rf-owe label span { display: grid; } .rf-owe em { font-style: normal; font-size: 12.5px; color: var(--text-muted); }
     .rf-owe input { margin-top: 3px; accent-color: #010101; }
     .rf-note { padding: 10px 12px; border-radius: 14px; border: 1px solid var(--ad-line); background: var(--ad-card); color: inherit; font: inherit; }
-    .rf-hint { display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; color: var(--text-muted); margin: 0; }
-    .rf-go { padding: 14px; border-radius: 16px; border: 0; background: #010101; color: #D5FF5F; font-weight: 800; font-size: 15px; cursor: pointer; }
+        .rf-go { padding: 14px; border-radius: 16px; border: 0; background: #010101; color: #D5FF5F; font-weight: 800; font-size: 15px; cursor: pointer; }
     html.dark .rf-go { background: #D5FF5F; color: #010101; }
     .clv-alerts { display: grid; gap: 10px; margin-bottom: 14px; }
     .clv-alert { border: 1px solid #fcd34d; background: #fffbeb; border-radius: 20px; padding: 14px; font-size: 13.5px; }
@@ -19401,7 +19408,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           </fieldset>
           <label class="rf-lab" for="rf-note">Note (optional)</label>
           <input id="rf-note" class="rf-note" type="text" placeholder="e.g. Rained out, refunded in Clover" />
-          ${card ? `<p class="rf-hint">${uiIcon('alertTriangle', 'w-4 h-4')} This only updates the app. Do the actual refund in Clover → Transactions.</p>` : ''}
+          <div class="rf-steps">${uiIcon('alertTriangle', 'w-4 h-4')}<div><b>This only updates the app.</b><span>${card ? 'After you tap Record refund, send the money back in Clover. We’ll show you how.' : 'Remember to hand the cash back to the family.'}</span></div></div>
           <button type="button" class="rf-go" onclick="applyRefund('${e.id}', '${key}')">Record refund</button>
         </div>`
       });
@@ -19415,6 +19422,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const note = (document.getElementById('rf-note')?.value || '').trim();
       const r = findLedgerRows(key)[0];
       const before = r ? payRowPrices(r) : { cash: max, card: max };
+      const cardPaid = /card|clover/i.test(e.method || ''), paidAtWas = Number(e.paidAt) || Date.parse(e.paidAt) || 0;
       e.refunds = Array.isArray(e.refunds) ? e.refunds : [];
       e.refunds.push({ at: Date.now(), amount: amt, note });
       e.refundedTotal = Math.round((Number(e.refundedTotal || 0) + amt) * 100) / 100;
@@ -19431,6 +19439,30 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       refreshShareSnapshotsForAthletes([e.athleteId]);
       closeModal(); render();
       showToast(`Recorded $${amt} refund${stillOwes ? ' · back to owed' : ''}`);
+      setTimeout(() => openRefundNextSteps(e, amt, stillOwes, cardPaid, paidAtWas, amt < max), 250);
+    }
+    function openRefundNextSteps(e, amt, stillOwes, card, paidAt, partial) {
+      const paidToday = paidAt && payPaidIsoEst({ paidAt }) === getTodayIsoEst();
+      const who = (state.athletes.find(a => a.id === e.athleteId) || {}).name || e.family || 'the family';
+      const steps = card ? [
+        ['Open Clover', 'Go to your Clover dashboard → <b>Transactions</b>.'],
+        ['Find the payment', `Tap the ${paidAt ? new Date(paidAt).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' }) : ''} card payment from ${who}.`],
+        paidToday && partial
+          ? ['Refund it tomorrow', `It was paid today, and Clover only allows a full <b>Void</b> on the same day. After tonight’s closeout, open the payment and tap <b>Refund</b> for <b>$${amt}</b>.`]
+          : paidToday
+          ? ['Tap Void', 'It was paid today, so tap <b>Void</b> (top right). The charge is canceled before it settles.']
+          : ['Tap Refund', `Tap <b>Refund</b> and enter <b>$${amt}</b>. The money goes back to their card in a few business days.`],
+        ['Let the family know', stillOwes ? `Tell them $${amt} is coming back to their card and the session is still owed.` : `Tell them $${amt} is coming back to their card.`]
+      ] : [
+        ['Hand back the cash', `Give ${who} $${amt} in cash.`],
+        ['Let the family know', stillOwes ? 'Remind them the session is still owed.' : 'Nothing else to do — the app is updated.']
+      ];
+      openSheetModal({
+        eyebrow: 'Refund recorded', title: `Now ${card ? 'refund' : 'return'} $${amt}`, subtitle: card ? 'The app is updated. The money only moves when you do it in Clover.' : 'The app is updated.',
+        bodyHtml: `<ol class="rf-next">${steps.map(([t, d], i) => `<li><span class="rf-n">${i + 1}</span><div><b>${t}</b><p>${d}</p></div></li>`).join('')}</ol>
+          ${card ? `<a class="rf-go rf-link" href="https://www.clover.com/dashboard" target="_blank" rel="noopener noreferrer">Open Clover ${uiIcon('chevronRight', 'w-4 h-4')}</a>` : ''}
+          <button type="button" class="rf-done" onclick="closeModal()">Done</button>`
+      });
     }
     function applyPayRows(keysCsv, paid, method, useCard = false) {
       const rows = findLedgerRows(keysCsv);
@@ -20821,10 +20853,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.129.0';
+    const APP_VERSION = 'v3.129.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T14:45:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T14:50:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.129.1", "date": "2026-12-04", "title": "Refund next steps", "items": ["After recording a refund, the app shows what to do next: Void (paid today) or Refund (earlier) in Clover with an Open Clover button, or hand back cash."] },
       { "version": "v3.129.0", "date": "2026-12-04", "title": "Refunds", "items": ["Open a paid session → Record a refund. Full or partial, with a note.", "Choose whether they still owe for the session (moves it back to Who owes) or not.", "Refunds show in Payments → History, lower the collected totals, and appear on the receipt."] },
       { "version": "v3.128.0", "date": "2026-12-04", "title": "Online card payments, start to finish", "items": ["Booking with card no longer marks the session paid. It reserves the spot and offers Pay now (real Clover checkout).", "Each booked session gets its own payment line, so multi-session bookings are no longer counted twice.", "Families see Paid as soon as Clover confirms, even if Gina's app is closed.", "Old pay links only charge what is still owed, at today's price.", "After paying, families come back to a Gina Fuchs Elite thank-you page; their name and email are filled in at checkout.", "Payments page flags checkouts Clover never confirmed, and earlier card bookings to double-check in Clover."] },
       { "version": "v3.127.1", "date": "2026-12-04", "title": "Simpler Clover settings", "items": ["Settings → Payments now has one switch for online pay links, with Clover connection status.", "Removed the old Clover fields (merchant ID, pay link URL, public key, environment, cash and auto-receipt toggles) that the app no longer uses."] },
@@ -21367,7 +21400,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Record refunds on paid sessions (full or partial).';
+    const APP_RELEASE_NOTES = 'Refunds now show the next steps (void or refund in Clover, or hand back cash).';
 
     function reloadLatestAppVersion() {
       try {
