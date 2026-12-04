@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.123.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.124.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3842,6 +3842,32 @@
     .pr2-edit summary::-webkit-details-marker { display: none; }
     .pr2-edit-in { padding-bottom: 12px; }
     .pr2-save.is-done { background: var(--ad-card, #f1f5f9); color: inherit; border: 1px solid var(--ad-line, rgba(0,0,0,.12)); box-shadow: none; }
+    /* Design pass v3.124 */
+    .mph-sub { display: none; }
+    .mph { padding: 14px 16px 12px; }
+    .mph-date, .hh-date, .hh-next-cap, .bz-hero-lab, .pi-lab, .bz-h, .pay-hero-eyebrow { text-transform: none; letter-spacing: 0; }
+    .mph-date, .hh-date { font-size: 14px; }
+    .pay-tabs { flex-wrap: wrap; overflow: visible; }
+    .pay-tab { flex: 1 1 auto; }
+    html:not(.dark) .liquid-orb { opacity: 0.12; }
+    html:not(.dark) .card-white { background: rgba(255,255,255,0.9); }
+    .pi-wrap { margin: 12px 0; }
+    .pi-wrap > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-radius: 14px; font-weight: 700; font-size: 14px; background: var(--glass-bg, rgba(255,255,255,0.7)); border: 1px solid var(--border-subtle); }
+    .pi-wrap > summary::-webkit-details-marker { display: none; }
+    .pi-wrap[open] > summary { margin-bottom: 10px; }
+    @media (min-width: 768px) { .pi-wrap > summary { display: none; } .pi-wrap[open] > summary { margin-bottom: 0; } }
+    .ath-cards { display: flex; flex-direction: column; gap: 8px; }
+    .ath-card { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px; border-radius: 18px; background: var(--glass-bg, rgba(255,255,255,0.8)); border: 1px solid var(--border-subtle); color: inherit; cursor: pointer; }
+    .ath-card.is-archived { opacity: .65; }
+    .ath-card-av { position: relative; overflow: hidden; width: 40px; height: 40px; border-radius: 13px; background: #010101; color: #D5FF5F; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .ath-card-main { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 2px; }
+    .ath-card-main b { font-size: 15px; font-weight: 800; }
+    .ath-card-main > span { font-size: 13px; color: var(--text-muted); }
+    .ath-card-due { font-size: 13px; font-weight: 800; padding: 4px 9px; border-radius: 999px; background: rgba(251,191,36,.2); color: #92400e; white-space: nowrap; }
+    html.dark .ath-card-due { color: #fcd34d; }
+    .ath-card-due.is-muted { background: transparent; color: var(--text-muted); }
+    @media (min-width: 768px) { .ath-cards { display: none; } }
+    @media (max-width: 767px) { .ath-table { display: none; } }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -10617,7 +10643,7 @@
               <div class="card-white rounded-[22px] p-4 flex items-center justify-between gap-3">
                 <div class="min-w-0">
                   <div class="font-extrabold text-sm">No sessions scheduled today</div>
-                  <div class="text-[13px] text-[var(--text-muted)] truncate">Your cage is open for 1-on-1 or group sessions</div>
+                  ${(() => { const nd = next7DaysWithSessions.find(d => d.sessions.length); const ns = nd && nd.sessions[0]; return ns ? `<div class="text-[13px] text-[var(--text-muted)]">Next: ${nd.isTomorrow ? 'Tomorrow' : escTag(nd.shortLabel)} ${escTag(ns.time || '')}${ns.lessonTitle ? ' · ' + escTag(ns.lessonTitle) : ''}</div>` : `<div class="text-[13px] text-[var(--text-muted)]">Your cage is open for 1-on-1 or group sessions</div>`; })()}
                 </div>
                 <button onclick="openAddSessionModal('${today.iso}')" class="tap-ext px-3.5 py-2 rounded-xl bg-[#D5FF5F] text-[#010101] text-[13px] font-extrabold cursor-pointer shrink-0 hover:brightness-95 transition">+ Schedule</button>
               </div>
@@ -10824,6 +10850,23 @@
       settings: { title: 'Settings', icon: 'settings', sub: 'Manage locations, payment links, sync and backups' },
       video: { title: 'Practice Clips', icon: 'video', sub: 'Watch and review clips your athletes send in' }
     };
+    // One line of live, page-specific info for page headers (replaces the repeated date).
+    function pageHeroStatus(tab) {
+      const today = getTodayIsoEst();
+      const live = state.sessions.filter(x => x && x.status !== 'Canceled' && x.dateIso && x.dateIso >= today);
+      if (tab === 'schedule' || tab === 'sessions') {
+        const nx = live.slice().sort((a, b) => (a.dateIso + (parseTime12To24(a.time) || '')).localeCompare(b.dateIso + (parseTime12To24(b.time) || '')))[0];
+        if (!nx) return 'Nothing booked yet';
+        const d = nx.dateIso === today ? 'Today' : new Date(nx.dateIso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' });
+        return `Next: ${d}${nx.time ? ' ' + nx.time : ''}`;
+      }
+      if (tab === 'athletes') { const n = state.athletes.filter(a => !a.archived).length; return `${n} active ${n === 1 ? 'athlete' : 'athletes'}`; }
+      if (tab === 'payments') { const n = buildPaymentLedger().filter(r => r.state === 'due').length; return n ? `${n} unpaid ${n === 1 ? 'session' : 'sessions'}` : 'All paid up'; }
+      if (tab === 'notes') { const n = state.sessionRecaps.filter(r => r.isDraft).length; return n ? `${n} ${n === 1 ? 'draft' : 'drafts'} to finish` : ''; }
+      if (tab === 'messaging') { const n = state.threads.reduce((a, t) => a + (Number(t.unread) || 0), 0); return n ? `${n} unread` : 'All caught up'; }
+      if (tab === 'video') { const n = (state.videos || []).length; return `${n} ${n === 1 ? 'clip' : 'clips'}`; }
+      return '';
+    }
     function renderPageHeroDesktop(tab, statsOnly = false) {
       const meta = PAGE_HERO_META[tab];
       if (!meta) return statsOnly ? [] : '';
@@ -10869,7 +10912,7 @@
         <section class="page-hero-desk" id="page-hero-desk">
           <svg class="hh-mark" viewBox="14 42 168 168" fill="none" aria-hidden="true"><polygon fill="currentColor" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="currentColor" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/></svg>
           <div class="ph-left">
-            <div class="hh-date">${esc(dateLabel)}</div>
+            ${pageHeroStatus(tab) ? `<div class="hh-date">${esc(pageHeroStatus(tab))}</div>` : ''}
             <h1 class="ph-title">${meta.icon ? pageIconTile(meta.icon, 'is-dark') : ''}<span>${esc(meta.title)}</span></h1>
             <p class="ph-sub">${esc(meta.sub)}</p>
           </div>
@@ -10900,7 +10943,7 @@
         <svg class="sn-hero-mark" viewBox="14 42 168 168" fill="none" aria-hidden="true"><polygon fill="currentColor" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="currentColor" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/></svg>
         <div class="mph-top">
           ${meta.icon ? pageIconTile(meta.icon, 'is-volt') : ''}
-          <span class="mph-date">${esc(dateLabel)}</span>
+          ${pageHeroStatus(tab) ? `<span class="mph-date">${esc(pageHeroStatus(tab))}</span>` : ''}
         </div>
         <h1 class="mph-title">${esc(meta.title)}</h1>
         <p class="mph-sub">${esc(meta.sub)}</p>
@@ -13149,8 +13192,23 @@
       const dash = `<span class="text-[var(--text-muted)]">—</span>`;
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+      const cardsHtml = `<div class="ath-cards">${list.map(a => {
+        const isArchived = Boolean(a.archived);
+        const unpaid = getAthleteUnpaidInfo(a.id);
+        const seen = getAthleteLastSeenInfo(a.id);
+        const nx = getAthleteNextSession(a.id);
+        const cnt = getAthleteSessionCount(a.id);
+        const bits = [seen && seen.label ? `Seen ${esc(seen.label)}` : '', `${cnt} ${cnt === 1 ? 'session' : 'sessions'}`, a.gradYear ? `Grad year ${esc(a.gradYear)}` : '', nx ? `Next ${esc(nx.day)}${nx.time ? ' ' + esc(nx.time) : ''}` : ''].filter(Boolean);
+        return `<button type="button" class="ath-card ${isArchived ? 'is-archived' : ''}" onclick="${state.rosterSelecting ? `toggleRosterSelected('${a.id}')` : `openCoachAthleteDetail('${a.id}')`}">
+          ${state.rosterSelecting ? `<span class="rs-check ${(state.rosterSelected || []).includes(a.id) ? 'is-on' : ''}">${uiIcon('check', 'w-3.5 h-3.5')}</span>` : ''}
+          <span class="ath-card-av">${avInner(a, a.initials)}</span>
+          <span class="ath-card-main"><b>${escTag(a.name)}</b><span>${bits.join(' · ')}</span>${athleteTags(a).length ? `<span class="rs-tags">${athleteTags(a).map(t => `<span>#${escTag(t)}</span>`).join('')}</span>` : ''}</span>
+          ${unpaid.total > 0 && !isArchived ? `<span class="ath-card-due">$${unpaid.total} due</span>` : isArchived ? '<span class="ath-card-due is-muted">Archived</span>' : ''}
+        </button>`;
+      }).join('')}</div>`;
       return `
-        <div class="card-white rounded-[26px] overflow-hidden">
+        ${cardsHtml}
+        <div class="card-white rounded-[26px] overflow-hidden ath-table">
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
               <thead>
@@ -18755,7 +18813,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           </div>
         </section>
 
-        ${insightsHtml}
+        ${insightsHtml ? `<details class="pi-wrap" ${window.matchMedia && window.matchMedia('(min-width: 768px)').matches ? 'open' : ''}><summary>${uiIcon('dollar', 'w-4 h-4')} Insights: overdue, collected, coming up</summary>${insightsHtml}</details>` : ''}
         <div class="pay-toolbar">
           <div class="pay-tabs" role="tablist">
             ${tabs.map(([id, label, n]) => `<button type="button" role="tab" aria-selected="${view === id}" onclick="state.payView='${id}'; render(false);" class="pay-tab ${view === id ? 'is-on' : ''}">${label}${n ? `<span class="pay-tab-n ${id === 'due' && n ? 'is-due' : ''}">${n}</span>` : ''}</button>`).join('')}
@@ -20403,16 +20461,17 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.123.1';
+    const APP_VERSION = 'v3.124.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-05T09:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.124.0", "date": "2026-12-05", "title": "Design pass", "items": ["Page headers show live info (next lesson, unpaid count) instead of the same date on every page, and are shorter on phone", "Athletes on phone is now a card list instead of a clipped table", "Payments insights fold away on phone so Who owes starts sooner; tab rows wrap so every tab is visible", "Home shows your next lesson when nothing is booked today", "Calmer light-mode background and sentence-case labels"] },
       { "version": "v3.123.1", "date": "2026-12-05", "title": "Tidy-up", "items": ["Restoring an older waived payment now brings back the right amount", "Behind the scenes cleanup of waive and delete-session code"] },
       { "version": "v3.123.0", "date": "2026-12-05", "title": "Delete a completed session", "items": ["Edit session now has Delete session and records. It removes the session plus its payments, receipts and recaps, so it leaves Payments, Business and all totals", "Two-step confirm shows how many payments and how much collected will be erased", "Only Gina (coach mode) or an admin can do it; family links never see the button"] },
       { "version": "v3.122.0", "date": "2026-12-05", "title": "Waived payments view", "items": ["New Waived tab on Payments lists every waived payment with its amount and a Restore button", "Waived total shown on Payments and on Business for the chosen period", "Paid payments now open with a clear Paid summary (amount, method, time, receipt), a View receipt button, and the edit fields tucked under Edit payment details"] },
       { "version": "v3.121.1", "date": "2026-12-05", "title": "Clearer payment history", "items": ["An edited payment that is still paid now reads Updated, still paid and keeps its receipt button"] },
       { "version": "v3.121.0", "date": "2026-12-05", "title": "Waive a payment", "items": ["Payment sheet now has Waive payment (tap twice). The family no longer owes it and it drops out of reminders and totals", "Waived payments stay in Payments, History with the amount that was waived"] },
-      { "version": "v3.123.1", "date": "2026-12-05", "title": "Payments by type", "items": ["Business now shows a Payments by type breakdown (card, cash, check, other) with amount, number of payments and share, on Overview, Profit and Taxes. On Taxes each type is tagged reported or not reported."] },
+      { "version": "v3.124.0", "date": "2026-12-05", "title": "Payments by type", "items": ["Business now shows a Payments by type breakdown (card, cash, check, other) with amount, number of payments and share, on Overview, Profit and Taxes. On Taxes each type is tagged reported or not reported."] },
       { "version": "v3.120.1", "date": "2026-12-05", "title": "Taxes leave out cash", "items": ["Business → Taxes and the tax-preparer export now count only card, check and other non-cash payments. Cash is left out because it is not reported. Facility fees are scaled to the reported share. A switch under Tax set-aside can count cash again."] },
       { "version": "v3.120.0", "date": "2026-12-05", "title": "Settings redesigned", "items": ["Settings is now a short list of 8 groups (Profile & account, Sessions & booking, Payments & receipts, Messages & notifications, Calendar & sync, Display & time zone, Data & backup, About & updates). Tap one to open only those options, with a Back button.", "Nothing was removed; every setting moved into a group."] },
       { "version": "v3.119.2", "date": "2026-12-05", "title": "Calendar subscribe link fixed", "items": ["Subscribe in Apple Calendar works again (the secure-link change made iPhones say the address was invalid). Added a tip for the Insecure Connection prompt: tap Continue."] },
@@ -20937,7 +20996,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Tidied waive and delete code.';
+    const APP_RELEASE_NOTES = 'Design pass: cleaner headers, athlete cards, collapsible insights.';
 
     function reloadLatestAppVersion() {
       try {
