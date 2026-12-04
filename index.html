@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.114.8' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.114.9' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -19788,10 +19788,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.114.8';
+    const APP_VERSION = 'v3.114.9';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T16:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T17:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.114.9", "date": "2026-12-04", "title": "Recap date cleanup", "items": ["37 imported recaps had labels like \"group\" or \"70mph PR!!!!\" stuck in the date; the date is now clean and the label moved to the private coach note"] },
       { "version": "v3.114.8", "date": "2026-12-04", "title": "Recap date fix", "items": ["Brooklyn Laskovich's Oct 28 recap was saved as 2029, so it showed first when sorting by session date; now 2026"] },
       { "version": "v3.114.7", "date": "2026-12-04", "title": "Faster, safer page load", "items": ["The app now uses its own built stylesheet instead of loading Tailwind from a third-party CDN: faster start and no console warning"] },
       { "version": "v3.114.6", "date": "2026-12-04", "title": "Duplicate recaps removed", "items": ["Four older Julia Boffo recaps were duplicates of her current ones; they are removed (the current recaps with their clips are kept)"] },
@@ -20290,7 +20291,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Fixed a recap dated 2029 that sorted first.';
+    const APP_RELEASE_NOTES = 'Cleaned up recap dates that had notes stuck in them.';
 
     function reloadLatestAppVersion() {
       try {
@@ -22329,6 +22330,16 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           state.sessionRecaps = state.sessionRecaps.filter(r => !(r && dupIds.includes(r.id)));
           dupIds.forEach(id => recordDeletedId('sessionRecaps', id));
         }
+        // Imported recaps whose date field also held a label ("11-3-26- group", "11-12- 70mph PR!!!!"): keep the date, move the label to the private coach note.
+        (state.sessionRecaps || []).forEach(r => {
+          const m = r && typeof r.date === 'string' && r.date.match(/^(\d{1,2}[-\/]\d{1,2}(?:[-\/]\d{2,4})?)\s*[-–]?\s*(\S.*[A-Za-z].*)$/);
+          if (!m) return;
+          const label = m[2].trim();
+          if (r.sentAt === r.date) r.sentAt = m[1];
+          r.date = m[1];
+          if (!(r.privateCoachNote || '').includes(label)) r.privateCoachNote = (r.privateCoachNote ? r.privateCoachNote + '\n' : '') + 'Imported label: ' + label;
+          r._modifiedAt = Date.now();
+        });
         // Brooklyn Laskovich's 10-28 recap was imported as year 29 (should be 26), which sorted it above everything.
         (state.sessionRecaps || []).forEach(r => {
           if (r && r.id === 'rec-imp-1795752826641-3-2' && r.date === '10-28-29') { r.date = '10-28-26'; if (r.sentAt === '10-28-29') r.sentAt = '10-28-26'; r._modifiedAt = Date.now(); }
