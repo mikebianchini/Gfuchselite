@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.136.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.136.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3988,6 +3988,8 @@
     .sch-pop .sch-day-head > div:first-child { display: none; }
     .sch-pop .sch-day-head { justify-content: flex-start; }
     .sch-month-hint { text-align: center; font-size: 13px; font-weight: 700; color: var(--text-muted); margin: 10px 0 0; }
+    .st-add button { height: auto !important; min-height: 34px; padding: 6px 6px; text-align: center; line-height: 1.15; font-size: 12.5px !important; }
+    .st-add button svg { flex-shrink: 0; }
     .clv-alerts { display: grid; gap: 10px; margin-bottom: 14px; }
     .clv-alert { border: 1px solid #fcd34d; background: #fffbeb; border-radius: 20px; padding: 14px; font-size: 13.5px; }
     html.dark .clv-alert { background: rgba(252, 211, 77, .08); border-color: rgba(252, 211, 77, .35); }
@@ -20995,10 +20997,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.136.0';
+    const APP_VERSION = 'v3.136.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T17:15:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T17:20:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.136.1", "date": "2026-12-04", "title": "Cleaner Schedule tiles", "items": ["Lesson tiles on the Schedule page no longer show paid or recap/draft tags. Canceled, No-Show and Late Cancel still show. Home and other pages are unchanged."] },
       { "version": "v3.136.0", "date": "2026-12-04", "title": "Duplicate a day", "items": ["Open a day on the Schedule → Duplicate this day.", "Pick days on a calendar or use quick picks (same weekday for 4 or 8 weeks, rest of the week).", "Copies the day's availability and, if you choose, its lesson availability."] },
       { "version": "v3.135.5", "date": "2026-12-04", "title": "Session mode no longer skips ahead", "items": ["When the next session starts while you are still working on the previous one, session mode now stays on the one you are in and shows a banner with a Switch button.", "The screen no longer redraws while you have a note box selected, so typing or dictating is not interrupted when the clock moves on."] },
       { "version": "v3.135.4", "date": "2026-12-04", "title": "Schedule day actions", "items": ["Tapping a day shows Add availability (all lessons, set hours) and Add lesson availability (one lesson at a set time).", "Add session buttons removed from the Schedule page (still on Home and athlete pages)."] },
@@ -21558,7 +21561,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Duplicate a day: copy its availability to the days you pick.';
+    const APP_RELEASE_NOTES = 'Cleaner Schedule tiles: no paid or recap tags.';
 
     function reloadLatestAppVersion() {
       try {
@@ -23677,7 +23680,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       `);
     }
 
-    function renderScheduleTile(s, iso) {
+    function renderScheduleTile(s, iso, clean = false) {   // clean: Schedule page hides paid / recap tags
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const grp = getSessionGroupInfo(s);
       const aths = sessionAthletesList(s);
@@ -23687,7 +23690,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const dur = durLabelFor(s);
       const canceled = s.status === 'Canceled';
       const flag = (s.status === 'No-Show' || s.status === 'Late Cancel') ? s.status : '';
-      const recap = aths[0] ? (state.sessionRecaps || []).filter(r => r.sessionId === s.id).sort((a, b) => (a.isDraft ? 1 : 0) - (b.isDraft ? 1 : 0))[0] : null;
+      const recap = !clean && aths[0] ? (state.sessionRecaps || []).filter(r => r.sessionId === s.id).sort((a, b) => (a.isDraft ? 1 : 0) - (b.isDraft ? 1 : 0))[0] : null;
       const noteChip = recap ? (recap.isDraft ? `<span class="st-chip">${uiIcon('note', 'w-3 h-3')} Draft</span>` : `<span class="st-chip is-ok">${uiIcon('eye', 'w-3 h-3')} Recap</span>`) : '';
       const openNotes = aths[0] ? `openSessionRecapModal('${aths[0].id}', '${s.id}')` : `scheduleSelectDate('${iso}', 'day')`;
       return `<div class="st-tile ${canceled ? 'is-off' : ''}" onclick="${canceled ? `openManageSessionModal('${s.id}')` : openNotes}">
@@ -23698,7 +23701,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <span class="st-sub">${esc([s.lessonTitle || s.focus || s.type, s.location].filter(Boolean).join(' · '))}</span>
         </button>
         <div class="st-foot" onclick="if (event.target.closest('button')) event.stopPropagation()">
-          ${canceled ? '<span class="st-chip is-bad">Canceled</span>' : `${flag ? `<span class="st-chip is-bad">${esc(flag)}</span>` : ''}${sessionPayPillHtml(s)}${noteChip}`}
+          ${canceled ? '<span class="st-chip is-bad">Canceled</span>' : `${flag ? `<span class="st-chip is-bad">${esc(flag)}</span>` : ''}${clean ? '' : sessionPayPillHtml(s)}${noteChip}`}
           <button type="button" onclick="openManageSessionModal('${s.id}')" class="st-edit" aria-label="Edit session" title="Edit session">${uiIcon('edit', 'w-4 h-4')}</button>
         </div>
       </div>`;
@@ -23738,7 +23741,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <button type="button" onclick="openEventSheet(null, '${iso}')" class="sch-open is-alt">${uiIcon('plus', 'w-4 h-4')} Add lesson availability<small>One lesson at a set time</small></button>
         </div>
         <div class="sch-list">
-          ${sessions.length ? sessions.map(x => renderScheduleTile(x, iso)).join('') : `<div class="sch-empty">${eff.off && !(eff.events || []).length ? 'Closed. Families cannot book this day.' : 'No lessons booked yet.'}</div>`}
+          ${sessions.length ? sessions.map(x => renderScheduleTile(x, iso, true)).join('') : `<div class="sch-empty">${eff.off && !(eff.events || []).length ? 'Closed. Families cannot book this day.' : 'No lessons booked yet.'}</div>`}
         </div>
         <div class="sch-foot">
           <button type="button" onclick="openDuplicateDaySheet('${iso}')" class="sch-weekly">${uiIcon('copy', 'w-4 h-4')} Duplicate this day</button>
@@ -23832,7 +23835,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
                   ${dayEventsHtml(d.iso, true)}
 
                   <div class="space-y-1.5">
-                    ${d.sessions.length ? d.sessions.map(s => renderScheduleTile(s, d.iso)).join('') : `<div class="text-[13px] text-[var(--text-muted)] py-2 text-center opacity-70">No lessons</div>`}
+                    ${d.sessions.length ? d.sessions.map(s => renderScheduleTile(s, d.iso, true)).join('') : `<div class="text-[13px] text-[var(--text-muted)] py-2 text-center opacity-70">No lessons</div>`}
                   </div>
                 </div>
 
