@@ -34,7 +34,7 @@ Coaching web app for Gina Fuchs, a fastpitch softball instructor. Owner/develope
 
 ## How the app is built
 
-- `index.html` is the whole app: one large file (~18.6k lines) with Tailwind via CDN and Plus Jakarta Sans. App CSS is appended just before the closing `</style>`.
+- `index.html` is the whole app: one large file (~18.6k lines) with a prebuilt Tailwind stylesheet (`assets/tailwind.css`, no CDN) and Plus Jakarta Sans. **After adding a new Tailwind class, run `tools/build-css.sh` and bump `?v=` on the `<link>` in `index.html`**, or the class won't style. App CSS is appended just before the closing `</style>`.
 - `note.html` is the family-facing private recap page. It renders a snapshot JSON (`buildNoteShareSnapshot`), including billing/overdue info.
 - `render(shouldSync)` redraws. `normalizeAthleteStats()` runs on every render and does one-time cleanups.
 - **App data** (since Dec 3, 2026): Cloudflare worker `gf-elite-state` at `https://data.gfuchselite.com`, private R2 bucket `gf-elite-state` (rows `main_v2`, `backup_athletes`; rolling snapshots). `STATE_BACKEND = 'cf'` in `index.html`; per-device override `localStorage gfe.backend`. Worker was set up in the Cloudflare dashboard (code = `cloudflare/state/src/index.js`); no `ADMIN_KEY` secret yet, so snapshot reads/import script need one added. It was seeded from Mike's Chrome copy (54 athletes, 289 recaps, 24 payments) because Supabase was restricted.
