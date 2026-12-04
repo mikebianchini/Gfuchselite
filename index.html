@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.115.5' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.115.6' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3886,6 +3886,7 @@
       download: '<path stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
       check: '<path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>',
       tag: '<path stroke-linecap="round" stroke-linejoin="round" d="M3 11.2V4.5A1.5 1.5 0 014.5 3h6.7a1.5 1.5 0 011.06.44l8.3 8.3a1.5 1.5 0 010 2.12l-6.7 6.7a1.5 1.5 0 01-2.12 0l-8.3-8.3A1.5 1.5 0 013 11.2z"/><circle cx="7.5" cy="7.5" r="1.3" fill="currentColor" stroke="none"/>',
+      notNeeded: '<circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M5.7 5.7l12.6 12.6"/>',
       checkCircle: '<circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="M8.5 12.5l2.5 2.5 4.5-5"/>',
       alertTriangle: '<path stroke-linecap="round" stroke-linejoin="round" d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0zM12 9v4m0 4h.01"/>',
       book: '<path stroke-linecap="round" stroke-linejoin="round" d="M4 5a2 2 0 012-2h12v16H6a2 2 0 00-2 2V5z"/><path stroke-linecap="round" d="M4 19a2 2 0 012-2h12v4H6a2 2 0 01-2-2z"/>',
@@ -16116,6 +16117,25 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       showToast(`Draft saved — hidden from ${ath ? ath.name.split(' ')[0] : 'the athlete'}`);
     }
 
+    function confirmNoteNotNeeded(athId, sesId) {
+      const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
+      const first = ath.name.split(' ')[0];
+      openDoubleConfirmModal({
+        tag: 'Note not needed',
+        title: `Mark ${first}'s note as not needed?`,
+        detail: `This lesson will come off your to-do list and the Home reminders. Whatever you've typed is kept as a draft, and nothing is published or sent.`,
+        step1Label: 'Continue',
+        step2Title: 'Final confirmation',
+        step2Detail: `${first}'s note for this lesson will be marked not needed. You can put it back from Session Notes → All.`,
+        step2Label: 'Yes, not needed',
+        onConfirm: () => {
+          noteSetSkipped(sesId + ':' + athId, true);
+          closeRecapComposer();
+          showToast('Marked not needed. You can undo it under All.');
+        }
+      });
+    }
+
     function closeRecapComposer() {
       autoSaveRecapDraft(true);
       _recapEditRecapId = null;
@@ -16727,6 +16747,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                 <button type="button" onclick="saveRecapAsDraftAndClose()" aria-label="Save draft" title="Save draft" class="w-[44px] h-[44px] rounded-full surface-soft inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer">
                   ${uiIcon('saveDraft', 'w-[18px] h-[18px]')}
                 </button>
+                ${ses ? `<button type="button" onclick="confirmNoteNotNeeded('${ath.id}','${ses.id}')" aria-label="Note not needed" title="Note not needed" class="w-[44px] h-[44px] rounded-full surface-soft inline-flex items-center justify-center text-[var(--text-muted)] cursor-pointer">${uiIcon('notNeeded', 'w-[18px] h-[18px]')}</button>` : ''}
                 <button type="button" onclick="confirmClearRecapDraft('${ath.id}','${ses ? ses.id : ''}')" aria-label="Clear all" title="Clear all" class="w-[44px] h-[44px] rounded-full surface-soft inline-flex items-center justify-center text-[var(--text-muted)] hover:text-red-600 cursor-pointer">
                   ${uiIcon('trash', 'w-[18px] h-[18px]')}
                 </button>
@@ -19900,10 +19921,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.115.5';
+    const APP_VERSION = 'v3.115.6';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-05T00:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-05T01:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.115.6", "date": "2026-12-05", "title": "Not needed in the editor", "items": ["The note editor bar has a Not needed icon (next to Save and Trash). It asks twice before taking the lesson off your to-do list; anything typed stays as a draft"] },
       { "version": "v3.115.5", "date": "2026-12-05", "title": "Athlete hub time tile", "items": ["Upcoming Sessions on the athlete hub use the same compact time tile: date on one line, time and AM/PM together, length as a small chip"] },
       { "version": "v3.115.4", "date": "2026-12-04", "title": "Not needed on the note", "items": ["A draft session note now has a Not needed link (and the same in its More menu) that takes it off your to-do list; you can put it back from the same place"] },
       { "version": "v3.115.3", "date": "2026-12-04", "title": "Notes in the bottom menu", "items": ["On phones the bottom menu is now Home, Session Notes and Athletes. Schedule moved to the side menu (it is still on the desktop sidebar)"] },
@@ -20410,7 +20432,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Compact time tile on the athlete hub.';
+    const APP_RELEASE_NOTES = 'Not needed button in the note editor.';
 
     function reloadLatestAppVersion() {
       try {
