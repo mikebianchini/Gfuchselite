@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.118.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.118.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3773,6 +3773,7 @@
     .wh-x { width: 36px; height: 36px; border-radius: 12px; font-weight: 800; color: var(--text-muted); background: rgba(120,130,150,.16); cursor: pointer; flex: none; }
     .wh-copy { width: 100%; margin-top: 10px; height: 42px; border-radius: 14px; font-size: 13px; font-weight: 800; border: 1.5px dashed var(--border-subtle); color: var(--text-main); cursor: pointer; }
     .wh-note { margin-top: 10px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); text-align: center; }
+    .sch-daywrap { max-width: 640px; }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -20168,10 +20169,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.118.1';
+    const APP_VERSION = 'v3.118.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-05T08:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.118.2", "date": "2026-12-05", "title": "Slimmer Day view", "items": ["Day view now uses the same compact day panel as Week and Month: hours chip, lessons, Add session. The big availability and sessions cards are gone.", "Short date in the toolbar so it no longer gets cut off."] },
       { "version": "v3.118.1", "date": "2026-12-05", "title": "Month view day panel", "items": ["Tapping a day in Month view now scrolls to a bigger day panel with the hours, lessons, Open this day, Add session and Edit weekly hours buttons."] },
       { "version": "v3.118.0", "date": "2026-12-05", "title": "Set availability from Schedule", "items": ["New Weekly hours sheet: turn days on or off, set open times, add more blocks, copy one day's hours to all open days.", "Closed days now show an Open this day button, and every day has Edit weekly hours.", "Desktop toolbar has a Weekly hours button."] },
       { "version": "v3.117.1", "date": "2026-12-05", "title": "Junk recap removed", "items": ["Removed a grocery list that had been imported as a recap."] },
@@ -20687,7 +20689,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Month view day panel.';
+    const APP_RELEASE_NOTES = 'Slimmer Day view.';
 
     function reloadLatestAppVersion() {
       try {
@@ -22461,7 +22463,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
 
       let rangeLabel = '';
       if (view === 'day') {
-        rangeLabel = anchorDt.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+        rangeLabel = anchorDt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', ...(anchorDt.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
       } else if (view === 'week') {
         const sun = new Date(anchorDt);
         sun.setDate(anchorDt.getDate() - anchorDt.getDay());
@@ -22478,58 +22480,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       let bodyHtml = '';
 
       if (view === 'day') {
-        const eff = getEffectiveDayAvailability(anchorIso);
-        const daySessions = getSessionsForIso(anchorIso);
-        bodyHtml = `
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <!-- Availability Card -->
-            <div class="lg:col-span-4 card-white rounded-[28px] p-5 space-y-4">
-              <div class="flex items-start justify-between gap-2">
-                <div>
-                  <div class="text-xs font-extrabold uppercase tracking-wider text-[#4E6075] dark:text-[#9AC0D6]">${eff.isOverride ? 'Custom Hours' : 'Weekly Default'}</div>
-                  <h2 class="text-base font-extrabold mt-0.5">Gina’s Availability</h2>
-                </div>
-                <span class="px-2.5 py-1 rounded-full text-xs font-extrabold ${eff.off ? 'bg-red-500/15 text-red-600 dark:text-red-400' : 'bg-[#D5FF5F] text-[#010101]'}">
-                  ${eff.off ? 'Day Off' : 'Open'}
-                </span>
-              </div>
-
-              ${!eff.off ? `
-                <div class="space-y-2">
-                  ${eff.blocks.map(b => `
-                    <div class="surface-soft rounded-2xl p-3 flex items-center justify-between text-[13px]">
-                      <span class="font-extrabold">${fmt24To12Short(b.start)} – ${fmt24To12Short(b.end)}</span>
-                      <span class="text-[13px] text-[var(--text-muted)] font-semibold">EST</span>
-                    </div>
-                  `).join('')}
-                </div>
-              ` : `
-                <div class="surface-soft rounded-2xl p-4 text-[13px] text-[var(--text-muted)]">
-                  Marked as <strong>Day Off</strong>. Athletes won’t see open booking slots on this date.
-                </div>
-              `}
-
-              <button onclick="openDayAvailabilityModal('${anchorIso}')" class="w-full py-2.5 rounded-2xl bg-[#010101] text-[#D5FF5F] text-[13px] font-extrabold cursor-pointer hover:opacity-90 transition">
-                Set Availability for This Day
-              </button>
-            </div>
-
-            <!-- Scheduled Sessions for This Day -->
-            <div class="lg:col-span-8 space-y-3">
-              <div class="flex items-center justify-between">
-                <h2 class="text-base font-extrabold">Scheduled Sessions (${daySessions.length})</h2>
-                <button onclick="openAddSessionModal('${anchorIso}')" class="tap-ext px-3.5 py-2 rounded-xl bg-[#D5FF5F] text-[#010101] text-[13px] font-extrabold cursor-pointer">+ Schedule Session</button>
-              </div>
-              ${daySessions.length ? daySessions.map(s => renderCoachSessionRow(s, false)).join('') : `
-                <div class="card-white rounded-[24px] p-8 text-center space-y-2.5">
-                  <div class="font-extrabold text-sm">No sessions scheduled on this day</div>
-                  <p class="text-sm text-[var(--text-muted)]">Tap below to schedule a session for ${anchorDt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}.</p>
-                  <button onclick="openAddSessionModal('${anchorIso}')" class="px-4 py-2.5 rounded-2xl bg-[#D5FF5F] text-[#010101] text-[13px] font-extrabold cursor-pointer">+ Schedule Session</button>
-                </div>
-              `}
-            </div>
-          </div>
-        `;
+        bodyHtml = `<div class="sch-daywrap">${schedDayCardHtml(anchorIso)}</div>`;
       } else if (view === 'week') {
         const sun = new Date(anchorDt);
         sun.setDate(anchorDt.getDate() - anchorDt.getDay());
