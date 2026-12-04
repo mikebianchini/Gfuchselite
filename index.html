@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.114.7' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.114.8' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -19788,10 +19788,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.114.7';
+    const APP_VERSION = 'v3.114.8';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T15:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T16:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.114.8", "date": "2026-12-04", "title": "Recap date fix", "items": ["Brooklyn Laskovich's Oct 28 recap was saved as 2029, so it showed first when sorting by session date; now 2026"] },
       { "version": "v3.114.7", "date": "2026-12-04", "title": "Faster, safer page load", "items": ["The app now uses its own built stylesheet instead of loading Tailwind from a third-party CDN: faster start and no console warning"] },
       { "version": "v3.114.6", "date": "2026-12-04", "title": "Duplicate recaps removed", "items": ["Four older Julia Boffo recaps were duplicates of her current ones; they are removed (the current recaps with their clips are kept)"] },
       { "version": "v3.114.5", "date": "2026-12-04", "title": "Data cleanup", "items": ["Four past sessions (Nov 30 and Dec 1) are now marked Completed", "Julia Boffo's four older recaps are linked to her current profile again"] },
@@ -20289,7 +20290,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Faster load: built CSS replaces the Tailwind CDN.';
+    const APP_RELEASE_NOTES = 'Fixed a recap dated 2029 that sorted first.';
 
     function reloadLatestAppVersion() {
       try {
@@ -22328,6 +22329,10 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           state.sessionRecaps = state.sessionRecaps.filter(r => !(r && dupIds.includes(r.id)));
           dupIds.forEach(id => recordDeletedId('sessionRecaps', id));
         }
+        // Brooklyn Laskovich's 10-28 recap was imported as year 29 (should be 26), which sorted it above everything.
+        (state.sessionRecaps || []).forEach(r => {
+          if (r && r.id === 'rec-imp-1795752826641-3-2' && r.date === '10-28-29') { r.date = '10-28-26'; if (r.sentAt === '10-28-29') r.sentAt = '10-28-26'; r._modifiedAt = Date.now(); }
+        });
       } catch (e) {}
     }
     function normalizeAthleteStats() {
