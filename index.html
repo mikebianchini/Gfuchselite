@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.115.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.115.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3683,6 +3683,11 @@
     .sc-coach .sc-when-time { font-size: 21px; }
     .sc-coach .sc-when-ampm { margin-top: 0; font-size: 11.5px; }
     .sc-coach .sc-when-dur { margin-top: 5px; padding: 1px 8px; font-size: 11.5px; }
+
+    .npr.skipped { opacity: .72; } .npr.skipped::before { background: #94A3B8; }
+    .npr-st.sk { color: var(--text-muted); }
+    .npr-stcol { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+    .npr-skip { height: 36px; padding: 0; margin-top: -2px; font-size: 13.5px; font-weight: 700; color: var(--text-muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -9709,6 +9714,20 @@
         <span class="hero-od-go">Review ${uiIcon('chevronRight', 'w-3.5 h-3.5')}</span>
       </button>`;
     }
+    // "Not needed" marks (state.cal.dismissedNotes, synced as a union). Plain "ses:ath" = skipped (old format);
+    // "key@<ms>@1" = skipped, "key@<ms>@0" = brought back. The newest entry for a key wins, so Undo survives the union merge.
+    function noteIsSkipped(key) {
+      let best = -1, val = false;
+      (state.cal.dismissedNotes || []).forEach(e => {
+        if (e === key) { if (0 > best) { best = 0; val = true; } return; }
+        if (typeof e === 'string' && e.startsWith(key + '@')) { const m = e.slice(key.length + 1).split('@'); const t = Number(m[0]) || 0; if (t >= best) { best = t; val = m[1] === '1'; } }
+      });
+      return val;
+    }
+    function noteSetSkipped(key, skipped) {
+      if (!Array.isArray(state.cal.dismissedNotes)) state.cal.dismissedNotes = [];
+      state.cal.dismissedNotes.push(`${key}@${Date.now()}@${skipped ? 1 : 0}`);
+    }
     function homeNoteTodos() {
       const today = getTodayIsoEst();
       const from = (() => { const d = new Date(today + 'T12:00:00'); d.setDate(d.getDate() - 21); return d.toISOString().slice(0, 10); })();
@@ -9719,7 +9738,7 @@
         const ids = (typeof sessionAthletesList === 'function' ? sessionAthletesList(s) : []).map(a => a.id);
         (ids.length ? ids : (s.athleteId ? [s.athleteId] : [])).forEach(aid => {
           const ath = (state.athletes || []).find(a => a.id === aid); if (!ath) return;
-          if ((state.cal.dismissedNotes || []).includes(s.id + ':' + aid)) return;
+          if (noteIsSkipped(s.id + ':' + aid)) return;
           const rec = findBestRecapForSession(aid, s.id);
           const has = rec && Boolean(['warmup', 'focus', 'tee', 'ft', 'machine', 'homework', 'sessionNotes'].some(k => String(rec[k] || '').trim()) || (rec.clips && rec.clips.length));
           const row = { ses: s, ath, rec };
@@ -14514,7 +14533,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         let d = ses && ses.dateIso ? ses.dateIso : '';
         if (!d) { const ts = getRecapSortTimestamp(r.isDraft ? { ...r, isDraft: false, createdAt: r.createdAt || undefined } : r); d = ts && ts < Number.MAX_SAFE_INTEGER ? iso(ts) : today; }
         const has = npHasContent(r);
-        rows.push({ key: r.id, kind: r.isDraft ? (has ? 'draft' : 'missing') : 'published', iso: d, time: (ses && ses.time) || '', ath, ses, rec: r });
+        let kind = r.isDraft ? (has ? 'draft' : 'missing') : 'published';
+        if (kind !== 'published' && noteIsSkipped(ses ? ses.id + ':' + ath.id : 'r:' + r.id)) kind = 'skipped';
+        rows.push({ key: r.id, kind, iso: d, time: (ses && ses.time) || '', ath, ses, rec: r });
       });
       (state.sessions || []).forEach(s => {
         if (!s || s.status === 'Canceled' || !s.dateIso || s.dateIso < from || s.dateIso > today) return;
@@ -14522,7 +14543,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         const ids = (typeof sessionAthletesList === 'function' ? sessionAthletesList(s) : []).map(a => a.id);
         (ids.length ? ids : (s.athleteId ? [s.athleteId] : [])).forEach(aid => {
           const ath = (state.athletes || []).find(a => a.id === aid); if (!ath || seen.has(s.id + ':' + aid)) return;
-          rows.push({ key: 'm:' + s.id + ':' + aid, kind: 'missing', iso: s.dateIso, time: s.time || '', ath, ses: s, rec: null });
+          rows.push({ key: 'm:' + s.id + ':' + aid, kind: noteIsSkipped(s.id + ':' + aid) ? 'skipped' : 'missing', iso: s.dateIso, time: s.time || '', ath, ses: s, rec: null });
         });
       });
       const tm = (t) => { try { return parseTime12To24(t) || ''; } catch (e) { return ''; } };
@@ -14572,8 +14593,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const status = k === 'published'
         ? `<span class="npr-st pub">${uiIcon('check', 'w-3.5 h-3.5')} Published${shared ? ` · ${esc(shared)}` : ' · Not shared yet'}</span>`
         : k === 'draft' ? `<span class="npr-st dr">Draft · only you can see it</span>`
+        : k === 'skipped' ? `<span class="npr-st sk">Not needed</span>`
         : `<span class="npr-st ms">Needs a note</span>`;
-      const act = k === 'published'
+      const act = k === 'skipped'
+        ? `<button type="button" class="npr-btn share" onclick="npSkip('${esc(x.key)}', false)">${uiIcon('history', 'w-4 h-4')}<span>Undo</span></button>`
+        : k === 'published'
         ? `<button type="button" class="npr-btn share" onclick="npShare('${esc(x.key)}')" aria-label="Share ${esc(x.ath.name)}'s note">${uiIcon('shareUp', 'w-4 h-4')}<span>Share</span></button>`
         : k === 'draft'
           ? `<button type="button" class="npr-btn go" onclick="npPublish('${esc(x.key)}')" aria-label="Publish ${esc(x.ath.name)}'s note">${uiIcon('check', 'w-4 h-4')}<span>Publish</span></button>`
@@ -14588,7 +14612,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             <span class="npr-prev ${first ? '' : 'none'}">${first ? esc(first) : (k === 'missing' ? 'Tap to write what you worked on.' : 'Nothing written yet.')}</span>
           </span>
         </button>
-        <div class="npr-foot">${status}${act}</div>
+        <div class="npr-foot"><span class="npr-stcol">${status}${(k === 'missing' || k === 'draft') ? `<button type="button" class="npr-skip" onclick="npSkip('${esc(x.key)}', true)">Not needed</button>` : ''}</span>${act}</div>
       </div>`;
     }
     function npListHtml() {
@@ -14618,14 +14642,20 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       if (x.rec && x.kind !== 'missing') { openSessionNotePage(x.rec.id, 'notes'); return; }
       if (x.ses) openSessionRecapModal(x.ath.id, x.ses.id);
     }
+    function npSkip(k, on) {
+      const x = _npMap[k]; if (!x) return;
+      noteSetSkipped(x.ses ? x.ses.id + ':' + x.ath.id : 'r:' + x.rec.id, on);
+      render();
+      showToast(on ? 'Marked not needed. You can undo it under All.' : 'Back on your to-do list.');
+    }
     function npShare(k) { const x = _npMap[k]; if (x && x.rec) openPublishShareSheet(x.rec.id, 'shared'); }
     function npPublish(k) { const x = _npMap[k]; if (x && x.rec) openPublishShareSheet(x.rec.id, 'publish'); }
     function npBack() { state._noteFrom = null; state.rosterView = 'list'; state.selectedRecapId = null; state.coachTab = 'notes'; render(false); scrollAppToTop(); }
     function renderCoachNotes() {
-      if (!_npInit) { _npInit = true; npApplyDefault(); if (!state.cal.notesView) { _npF = npRows().some(x => x.kind !== 'published') ? 'todo' : 'all'; } }
+      if (!_npInit) { _npInit = true; npApplyDefault(); if (!state.cal.notesView) { _npF = npRows().some(x => x.kind === 'missing' || x.kind === 'draft') ? 'todo' : 'all'; } }
       if (!['todo', 'published', 'all', 'draft', 'clips'].includes(_npF)) _npF = 'all';
       const all = npRows();
-      const cnt = { todo: all.filter(x => x.kind !== 'published').length, published: all.filter(x => x.kind === 'published').length };
+      const cnt = { todo: all.filter(x => x.kind === 'missing' || x.kind === 'draft').length, published: all.filter(x => x.kind === 'published').length };
       const tabs = [['todo', 'To do', cnt.todo], ['published', 'Published', cnt.published], ['all', 'All', all.length]];
       const cur = tabs.some(t => t[0] === _npF) ? _npF : '';
       const aths = (state.athletes || []).filter(a => all.some(x => x.ath.id === a.id)).sort((a, b) => a.name.localeCompare(b.name));
@@ -19852,10 +19882,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.115.1';
+    const APP_VERSION = 'v3.115.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T20:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T21:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.115.2", "date": "2026-12-04", "title": "Not needed", "items": ["Session Notes: tap Not needed on a note you don't plan to write or publish and it leaves your To do list and the Home reminders. Find it under All and tap Undo to bring it back"] },
       { "version": "v3.115.1", "date": "2026-12-04", "title": "Compact time tiles", "items": ["The time tile on session cards no longer stretches to the full height of the card: the day is one line, the time and AM/PM sit together, and the length is a small chip"] },
       { "version": "v3.115.0", "date": "2026-12-04", "title": "Session Notes redesign", "items": ["Notes opens on To do. Three tabs (To do, Published, All) replace the filter chips; the stats banner and Save as default button are gone", "Notes are grouped by day (Today, Yesterday, ...)", "Every note has one clear button: Write note, Publish, or Share (published notes open the share sheet right from the list), plus whether it has been shared", "Athlete Recaps page: solid card backgrounds and the Drills/Homework/clips tags are removed"] },
       { "version": "v3.114.10", "date": "2026-12-04", "title": "Duplicate athlete merged", "items": ["Mckenna Onyshko 2030 is merged into Mckenna Onyshko: her recaps and clips now live on one profile"] },
@@ -20358,7 +20389,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Compact session time tiles.';
+    const APP_RELEASE_NOTES = 'Mark a session note as not needed.';
 
     function reloadLatestAppVersion() {
       try {
