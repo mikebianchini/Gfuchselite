@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.125.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.125.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -20584,10 +20584,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.125.1';
+    const APP_VERSION = 'v3.125.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-05T09:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.125.2", "date": "2026-12-05", "title": "Fixed a note date", "items": ["Brynlee Colbert's 9/30/26 note showed 9-3026; it now shows 9-30-26 and sorts in the right place"] },
       { "version": "v3.125.1", "date": "2026-12-05", "title": "Simpler video retry", "items": ["Removed the Save to phone button from the videos-waiting list; Retry and Retry all stay"] },
       { "version": "v3.125.0", "date": "2026-12-05", "title": "Videos can no longer be lost", "items": ["Every video is saved on the phone until the server confirms the upload, even if the app is closed or reloaded", "An orange banner lists videos that have not uploaded, with Retry, Retry all and Save to phone (share sheet, so Save Video puts it in Photos)", "Failed uploads retry by themselves when the app opens and when the connection returns, and attach to the right note", "Removed the old 50 MB cap on recorded clips; the limit is now 95 MB, and bigger clips stay on the phone with a Save button"] },
       { "version": "v3.124.1", "date": "2026-12-05", "title": "Overdue vs upcoming", "items": ["Payments month headings now show overdue and upcoming separately, so future sessions are not called unpaid"] },
@@ -20597,7 +20598,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       { "version": "v3.122.0", "date": "2026-12-05", "title": "Waived payments view", "items": ["New Waived tab on Payments lists every waived payment with its amount and a Restore button", "Waived total shown on Payments and on Business for the chosen period", "Paid payments now open with a clear Paid summary (amount, method, time, receipt), a View receipt button, and the edit fields tucked under Edit payment details"] },
       { "version": "v3.121.1", "date": "2026-12-05", "title": "Clearer payment history", "items": ["An edited payment that is still paid now reads Updated, still paid and keeps its receipt button"] },
       { "version": "v3.121.0", "date": "2026-12-05", "title": "Waive a payment", "items": ["Payment sheet now has Waive payment (tap twice). The family no longer owes it and it drops out of reminders and totals", "Waived payments stay in Payments, History with the amount that was waived"] },
-      { "version": "v3.125.1", "date": "2026-12-05", "title": "Payments by type", "items": ["Business now shows a Payments by type breakdown (card, cash, check, other) with amount, number of payments and share, on Overview, Profit and Taxes. On Taxes each type is tagged reported or not reported."] },
+      { "version": "v3.125.2", "date": "2026-12-05", "title": "Payments by type", "items": ["Business now shows a Payments by type breakdown (card, cash, check, other) with amount, number of payments and share, on Overview, Profit and Taxes. On Taxes each type is tagged reported or not reported."] },
       { "version": "v3.120.1", "date": "2026-12-05", "title": "Taxes leave out cash", "items": ["Business → Taxes and the tax-preparer export now count only card, check and other non-cash payments. Cash is left out because it is not reported. Facility fees are scaled to the reported share. A switch under Tax set-aside can count cash again."] },
       { "version": "v3.120.0", "date": "2026-12-05", "title": "Settings redesigned", "items": ["Settings is now a short list of 8 groups (Profile & account, Sessions & booking, Payments & receipts, Messages & notifications, Calendar & sync, Display & time zone, Data & backup, About & updates). Tap one to open only those options, with a Back button.", "Nothing was removed; every setting moved into a group."] },
       { "version": "v3.119.2", "date": "2026-12-05", "title": "Calendar subscribe link fixed", "items": ["Subscribe in Apple Calendar works again (the secure-link change made iPhones say the address was invalid). Added a tip for the Insecure Connection prompt: tap Continue."] },
@@ -21122,7 +21123,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Removed the Save to phone button.';
+    const APP_RELEASE_NOTES = 'Fixed a note with a broken date.';
 
     function reloadLatestAppVersion() {
       try {
@@ -23346,6 +23347,14 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         // Brooklyn Laskovich's 10-28 recap was imported as year 29 (should be 26), which sorted it above everything.
         (state.sessionRecaps || []).forEach(r => {
           if (r && r.id === 'rec-imp-1795752826641-3-2' && r.date === '10-28-29') { r.date = '10-28-26'; if (r.sentAt === '10-28-29') r.sentAt = '10-28-26'; r._modifiedAt = Date.now(); }
+        });
+        // Brynlee Colbert's 9/30 note was imported as "9-3026" (missing dash). Repair any date shaped M-DDYY.
+        (state.sessionRecaps || []).forEach(r => {
+          const m = r && /^(\d{1,2})-(\d{2})(\d{2})$/.exec(String(r.date || ''));
+          if (!m || +m[1] < 1 || +m[1] > 12 || +m[2] < 1 || +m[2] > 31 || /^20\d\d$/.test(m[2] + m[3])) return; // skip real month-year dates like 10-2026
+          const fixed = `${+m[1]}-${m[2]}-${m[3]}`;
+          if (r.sentAt === r.date) r.sentAt = fixed;
+          r.date = fixed; r._modifiedAt = Date.now();
         });
       } catch (e) {}
     }
