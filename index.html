@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.114.9' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.114.10' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -11885,7 +11885,7 @@
         onConfirm: () => confirmMergeAthlete(fromId, intoId)
       });
     }
-    function confirmMergeAthlete(fromId, intoId) {
+    function confirmMergeAthlete(fromId, intoId, silent = false) {
       const from = state.athletes.find(a => a.id === fromId), into = state.athletes.find(a => a.id === intoId);
       if (!from || !into || from.id === into.id) return;
       const now = Date.now(); let moved = 0;
@@ -11920,6 +11920,7 @@
       state.athletes = state.athletes.filter(a => a.id !== fromId);
       if (state.selectedAthleteId === fromId) state.selectedAthleteId = intoId;
       if (state.activeSiblingId === fromId) state.activeSiblingId = intoId;
+      if (silent) return;
       closeModal(); state.rosterView = 'detail'; state.selectedAthleteId = intoId;
       render();
       showToast(`Merged ${from.name} into ${into.name}.`);
@@ -19788,10 +19789,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.114.9';
+    const APP_VERSION = 'v3.114.10';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T17:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T18:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.114.10", "date": "2026-12-04", "title": "Duplicate athlete merged", "items": ["Mckenna Onyshko 2030 is merged into Mckenna Onyshko: her recaps and clips now live on one profile"] },
       { "version": "v3.114.9", "date": "2026-12-04", "title": "Recap date cleanup", "items": ["37 imported recaps had labels like \"group\" or \"70mph PR!!!!\" stuck in the date; the date is now clean and the label moved to the private coach note"] },
       { "version": "v3.114.8", "date": "2026-12-04", "title": "Recap date fix", "items": ["Brooklyn Laskovich's Oct 28 recap was saved as 2029, so it showed first when sorting by session date; now 2026"] },
       { "version": "v3.114.7", "date": "2026-12-04", "title": "Faster, safer page load", "items": ["The app now uses its own built stylesheet instead of loading Tailwind from a third-party CDN: faster start and no console warning"] },
@@ -20291,7 +20293,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Cleaned up recap dates that had notes stuck in them.';
+    const APP_RELEASE_NOTES = 'Merged the duplicate Mckenna Onyshko profiles.';
 
     function reloadLatestAppVersion() {
       try {
@@ -22330,6 +22332,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           state.sessionRecaps = state.sessionRecaps.filter(r => !(r && dupIds.includes(r.id)));
           dupIds.forEach(id => recordDeletedId('sessionRecaps', id));
         }
+        // Duplicate athlete from a second import ("Mckenna Onyshko 2030"): merge into the real profile (Mike, Dec 2026).
+        if ((state.athletes || []).some(a => a.id === 'ath-imp-1796173766717-0') && (state.athletes || []).some(a => a.id === 'ath-imp-1795752824846-0')) confirmMergeAthlete('ath-imp-1796173766717-0', 'ath-imp-1795752824846-0', true);
         // Imported recaps whose date field also held a label ("11-3-26- group", "11-12- 70mph PR!!!!"): keep the date, move the label to the private coach note.
         (state.sessionRecaps || []).forEach(r => {
           const m = r && typeof r.date === 'string' && r.date.match(/^(\d{1,2}[-\/]\d{1,2}(?:[-\/]\d{2,4})?)\s*[-–]?\s*(\S.*[A-Za-z].*)$/);
