@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.130.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.131.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2009,6 +2009,10 @@
     .st-tile.is-off .st-sub { color: inherit; }
     #class-custom-avail .wh-blk input[type=time] { flex: 1 1 0; min-width: 0; padding: 8px 6px 8px 10px; font-size: 14px; }
     #class-custom-avail .wh-blk input[type=time]::-webkit-calendar-picker-indicator { margin-left: 2px; }
+    .les-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 8px; }
+    .les-lab { font-size: 12px; font-weight: 800; color: var(--text-muted); margin-right: 2px; }
+    .les-chip { padding: 6px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 800; cursor: pointer; border: 1px solid var(--ad-line, rgba(127,127,127,0.3)); background: transparent; color: inherit; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .les-chip.is-on { background: #D5FF5F; color: #010101; border-color: #D5FF5F; }
     .wh-def { margin-bottom: 12px; padding: 12px; border-radius: 16px; background: var(--ad-card, rgba(127,127,127,0.08)); border: 1px solid var(--ad-line, rgba(127,127,127,0.2)); }
     .wh-def b { display: block; font-size: 14px; font-weight: 800; }
     .wh-def small { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 8px; }
@@ -6402,7 +6406,9 @@
       } else {
         const eff = getEffectiveDayAvailability(iso);
         if (eff.off || !eff.blocks.length) return [];
-        blocks = eff.blocks;
+        // a block can be limited to certain lessons (none picked = every lesson)
+        blocks = eff.blocks.filter(b => blockAllowsLesson(b, evt.id));
+        if (!blocks.length) return [];
       }
       if (!blocks.length) return [];
       const dur = Number(evt.duration) || 45;
@@ -20967,10 +20973,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.130.1';
+    const APP_VERSION = 'v3.131.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T17:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T17:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.131.0", "date": "2026-12-04", "title": "Choose which lessons are open when", "items": ["Each block of open hours (Weekly hours, and a single day's Hours) now has Lessons chips. Leave it on All, or pick only the lessons families can book during that time."] },
       { "version": "v3.130.1", "date": "2026-12-04", "title": "Add lessons from Schedule", "items": ["The Schedule page now has a Lesson button (and Add a lesson on phones) to create a new lesson without leaving the page."] },
       { "version": "v3.130.0", "date": "2026-12-04", "title": "Lesson availability like the coach schedule", "items": ["Lessons set to Custom now have their own Weekly hours (turn days on or off, add several time blocks) and Specific dates (open a one-off date or close a day for just that lesson)."] },
       { "version": "v3.126.1", "date": "2026-12-05", "title": "Typing stays visible", "items": ["On the phone, the text box you are typing in now scrolls above the keyboard and its arrow bar instead of hiding behind them (session notes, homework, and other fields)."] },
@@ -21517,7 +21524,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Add a lesson right from the Schedule page.';
+    const APP_RELEASE_NOTES = 'Pick which lessons are open during each block of hours.';
 
     function reloadLatestAppVersion() {
       try {
@@ -22758,7 +22765,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const isos = (state.schedule.picked || []).slice().sort();
       if (!isos.length) return;
       const eff = getEffectiveDayAvailability(isos[0]);
-      _dayAvailDraft = { iso: isos[0], isos, isOverride: true, off: eff.off, blocks: eff.blocks.length ? eff.blocks.map(b => ({ id: 'ov-' + Math.random().toString(36).slice(2, 7), start: b.start, end: b.end })) : [defaultOpenBlock('ov-')] };
+      _dayAvailDraft = { iso: isos[0], isos, isOverride: true, off: eff.off, blocks: eff.blocks.length ? eff.blocks.map(b => ({ id: 'ov-' + Math.random().toString(36).slice(2, 7), start: b.start, end: b.end, lessons: Array.isArray(b.lessons) ? b.lessons.slice() : [] })) : [defaultOpenBlock('ov-')] };
       if (_dayAvailDraft.off) _dayAvailDraft.off = false;
       renderDayAvailabilityModal();
     }
@@ -22800,6 +22807,40 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       render(false);
     }
 
+    // ---- Which lessons a block of open hours applies to (empty = all lessons) ----
+    function blockAllowsLesson(b, lessonId) {
+      const types = (state.cal && state.cal.eventTypes) || [];
+      const ids = (b && Array.isArray(b.lessons) ? b.lessons : []).filter(id => types.some(e => e.id === id));
+      return !ids.length || ids.includes(lessonId);
+    }
+    function toggleBlockLesson(list, lessonId) {
+      const types = (state.cal.eventTypes || []).map(e => e.id);
+      if (lessonId === 'all') return [];
+      const cur = (Array.isArray(list) ? list : []).filter(id => types.includes(id));
+      const next = cur.includes(lessonId) ? cur.filter(x => x !== lessonId) : cur.concat(lessonId);
+      return next.length >= types.length ? [] : next;
+    }
+    function blockLessonChips(b, fnCall) {
+      const types = state.cal.eventTypes || [];
+      if (types.length < 2) return '';
+      const sel = (Array.isArray(b.lessons) ? b.lessons : []).filter(id => types.some(e => e.id === id));
+      const esc2 = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      return `<div class="les-chips"><span class="les-lab">Lessons</span>
+        <button type="button" onclick="${fnCall('all')}" class="les-chip ${sel.length ? '' : 'is-on'}">All</button>
+        ${types.map(t => `<button type="button" onclick="${fnCall(t.id)}" class="les-chip ${sel.includes(t.id) ? 'is-on' : ''}">${esc2(t.title)}</button>`).join('')}</div>`;
+    }
+    function whLesson(dow, id, lessonId) {
+      const b = (state.cal.availability.weeklyBlocks[dow] || []).find(x => x.id === id);
+      if (!b) return;
+      b.lessons = toggleBlockLesson(b.lessons, lessonId);
+      whSync();
+    }
+    function dayBlockLesson(idx, lessonId) {
+      if (!_dayAvailDraft || !_dayAvailDraft.blocks[idx]) return;
+      _dayAvailDraft.blocks[idx].lessons = toggleBlockLesson(_dayAvailDraft.blocks[idx].lessons, lessonId);
+      renderDayAvailabilityModal();
+    }
+
     // Hours a day starts with when Gina turns it on (Weekly hours -> Default open hours)
     function defaultOpenBlock(prefix) {
       const d = state.cal?.availability?.defaultOpen || {};
@@ -22833,7 +22874,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
             <span>to</span>
             <input type="time" value="${b.end}" onchange="whSet(${dow},'${b.id}','end',this.value)" />
             <button type="button" onclick="whRemove(${dow},'${b.id}')" aria-label="Remove hours" class="wh-x">✕</button>
-          </div>`).join('') : ''}
+          </div>${blockLessonChips(b, (l) => `whLesson(${dow},'${b.id}','${l}')`)}`).join('') : ''}
         </div>`;
       }).join('');
       const first = order.find(d => av.days.includes(d) && (av.weeklyBlocks[d] || []).length);
@@ -22886,7 +22927,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     function whCopyToAll(fromDow) {
       const av = state.cal.availability;
       const src = av.weeklyBlocks[fromDow] || [];
-      av.days.forEach(d => { if (d !== fromDow) av.weeklyBlocks[d] = src.map((b, i) => ({ id: 'b-' + Date.now() + '-' + d + i, start: b.start, end: b.end })); });
+      av.days.forEach(d => { if (d !== fromDow) av.weeklyBlocks[d] = src.map((b, i) => ({ id: 'b-' + Date.now() + '-' + d + i, start: b.start, end: b.end, lessons: Array.isArray(b.lessons) ? b.lessons.slice() : [] })); });
       whSync('Copied to every open day.');
     }
 
@@ -22899,7 +22940,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         iso,
         isOverride: eff.isOverride,
         off: eff.off,
-        blocks: eff.blocks.map(b => ({ id: b.id || ('ov-' + Math.random().toString(36).slice(2, 7)), start: b.start, end: b.end }))
+        blocks: eff.blocks.map(b => ({ id: b.id || ('ov-' + Math.random().toString(36).slice(2, 7)), start: b.start, end: b.end, lessons: Array.isArray(b.lessons) ? b.lessons.slice() : [] }))
       };
       renderDayAvailabilityModal();
     }
@@ -22932,7 +22973,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
                 <span class="text-[13px] font-bold text-slate-500 dark:text-slate-400">to</span>
                 <input type="time" value="${b.end}" onchange="updateDayAvailBlock(${idx}, 'end', this.value)" class="flex-1 px-2.5" />
                 <button type="button" onclick="removeDayAvailBlock(${idx})" aria-label="Remove block" class="w-10 h-10 shrink-0 rounded-xl bg-red-50 hover:bg-red-100 dark:bg-red-500/15 dark:hover:bg-red-500/25 text-xs font-extrabold text-red-600 dark:text-red-400 cursor-pointer flex items-center justify-center">✕</button>
-              </div>
+              </div>${blockLessonChips(b, (l) => `dayBlockLesson(${idx},'${l}')`)}
             `).join('') : `<div class="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 text-[13px] text-slate-500 dark:text-slate-400 text-center">No hours added yet — tap + Add Block.</div>`}
           </div>
         ` : ''}
@@ -22995,7 +23036,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       (Array.isArray(isos) && isos.length ? isos : [iso]).forEach((d, i) => {
         state.cal.availability.dateOverrides[d] = {
           off: !!off || !blocks.length,
-          blocks: off ? [] : blocks.map((b, k) => ({ id: i === 0 ? b.id : 'ov-' + Math.random().toString(36).slice(2, 7) + k, start: b.start, end: b.end }))
+          blocks: off ? [] : blocks.map((b, k) => ({ id: i === 0 ? b.id : 'ov-' + Math.random().toString(36).slice(2, 7) + k, start: b.start, end: b.end, lessons: Array.isArray(b.lessons) ? b.lessons.slice() : [] }))
         };
       });
       const multiN = Array.isArray(isos) ? isos.length : 0;
