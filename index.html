@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.134.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.135.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2015,6 +2015,11 @@
     .sch-offers div { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 7px 10px; border-radius: 10px; background: var(--ad-card, rgba(127,127,127,0.08)); }
     .sch-offers b { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .sch-offers span { color: var(--text-muted); font-weight: 700; white-space: nowrap; }
+    .sch-evs { display: grid; gap: 6px; margin: 2px 0 8px; }
+    .sch-ev { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 14px; background: rgba(213,255,95,0.22); border: 1px solid rgba(158,209,30,0.55); cursor: pointer; font-size: 13px; }
+    .sch-ev b { display: block; font-weight: 800; }
+    .sch-ev small { display: block; font-weight: 600; color: var(--text-muted); }
+    .sch-ev em { font-style: normal; font-weight: 800; white-space: nowrap; }
     .wh-rules { margin-top: 14px; padding: 12px; border-radius: 16px; background: var(--ad-card, rgba(127,127,127,0.08)); border: 1px solid var(--ad-line, rgba(127,127,127,0.2)); }
     .wh-rules-h { display: flex; align-items: center; justify-content: space-between; font-size: 14px; }
     .wh-rules-sub { font-size: 12px; color: var(--text-muted); margin: 2px 0 8px; }
@@ -6425,9 +6430,8 @@
         blocks = le.blocks;
       } else {
         const eff = getEffectiveDayAvailability(iso);
-        if (eff.off || !eff.blocks.length) return [];
-        // a block can be limited to certain lessons (none picked = every lesson)
-        blocks = eff.blocks.filter(b => blockAllowsLesson(b, evt.id));
+        // all-lesson hours for the day, plus any events created for this lesson
+        blocks = (eff.off ? [] : eff.blocks).filter(b => blockAllowsLesson(b, evt.id)).concat((eff.events || []).filter(b => blockAllowsLesson(b, evt.id)));
         if (!blocks.length) return [];
       }
       if (!blocks.length) return [];
@@ -7698,7 +7702,7 @@
               ${existing && existing.availabilityMode === 'custom' ? `
                 <b>This lesson still has an older custom schedule:</b> ${formatSessionAvailabilitySummary(existing)}.
                 <button type="button" onclick="convertLessonToSchedule('${existing.id}')" class="mt-2 w-full py-2.5 rounded-xl bg-[#010101] text-[#D5FF5F] font-extrabold cursor-pointer">Move it into the Schedule page</button>`
-              : `Set on the <b>Schedule</b> page. Pick a day (or several), tap <b>Hours &amp; lessons</b>, and choose which lessons are offered and when. ${existing ? `<div class="mt-1.5 text-[var(--text-muted)]">Now: ${formatSessionAvailabilitySummary(existing)}</div>` : ''}`}
+              : `Set on the <b>Schedule</b> page. Open a day to make all lessons available, or tap <b>Add event</b> to offer just this lesson at a set time (it can repeat). ${existing ? `<div class="mt-1.5 text-[var(--text-muted)]">Now: ${formatSessionAvailabilitySummary(existing)}</div>` : ''}`}
             </div>
           </div>
 
@@ -20930,10 +20934,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.134.0';
+    const APP_VERSION = 'v3.135.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T22:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T23:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.135.0", "date": "2026-12-04", "title": "Availability works like a calendar", "items": ["Each day has two simple things: open it for all lessons (set hours), or add an Event for one lesson at a set time.", "Events can be a time window or one start time, and can repeat every day, week or month with an optional end date. Delete one day or all of them.", "The Repeating times section was replaced by Events, and the day card lists them. Lesson chips and exact-time blocks no longer appear when setting day hours."] },
       { "version": "v3.134.0", "date": "2026-12-04", "title": "Repeating lesson times", "items": ["Weekly hours has a new Repeating times section: pick lessons, then repeat them every day, every week (chosen weekdays) or every month (a date like the 12th, or a weekday like the first Saturday) at a time range or an exact start time, with optional start and end dates.", "The Schedule page day card now lists each lesson offered that day and its time. Tap the day's hours to customize just that day."] },
       { "version": "v3.133.1", "date": "2026-12-04", "title": "Schedule uses existing lessons only", "items": ["Removed the Add a lesson buttons from the Schedule page. Choosing which lessons are offered only lists lessons already created on the Lessons page."] },
       { "version": "v3.133.0", "date": "2026-12-04", "title": "One place for availability", "items": ["Availability is now set only on the Schedule page: pick a day (or several), tap Hours & lessons, and for each block choose the lessons and either an hour range or an Exact start time.", "The lesson editor no longer has its own availability settings. It shows when the lesson is offered, based on the Schedule.", "Lessons that still had an older custom schedule show a button to move it into the Schedule page."] },
@@ -21486,7 +21491,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Repeating daily, weekly and monthly lesson times, and a per day list of what is offered.';
+    const APP_RELEASE_NOTES = 'Calendar style availability: open a day for all lessons, or add an event for one lesson.';
 
     function reloadLatestAppVersion() {
       try {
@@ -22630,24 +22635,25 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     }
 
     function getEffectiveDayAvailability(iso) {
-      if (!iso) return { isOverride: false, off: true, blocks: [] };
+      if (!iso) return { isOverride: false, off: true, blocks: [], events: [] };
       const overrides = state.cal?.availability?.dateOverrides || {};
       if (Object.prototype.hasOwnProperty.call(overrides, iso)) {
         const ov = overrides[iso] || {};
         const blocks = Array.isArray(ov.blocks) ? ov.blocks : [];
-        return { isOverride: true, off: !!ov.off || blocks.length === 0, blocks: ov.off ? [] : blocks };
+        return { isOverride: true, off: !!ov.off || blocks.length === 0, blocks: ov.off ? [] : blocks, events: ruleBlocksForDate(iso) };
       }
       const [y, m, d] = iso.split('-').map(Number);
       const dow = new Date(y, m - 1, d).getDay();
       const days = state.cal?.availability?.days || [];
-      const weekly = days.includes(dow) ? (state.cal?.availability?.weeklyBlocks?.[dow] || []) : [];
-      const blocks = weekly.concat(ruleBlocksForDate(iso));
-      return { isOverride: false, off: blocks.length === 0, blocks };
+      const blocks = days.includes(dow) ? (state.cal?.availability?.weeklyBlocks?.[dow] || []) : [];
+      return { isOverride: false, off: blocks.length === 0, blocks, events: ruleBlocksForDate(iso) };
     }
 
     // ---- Repeating times (daily / weekly / monthly), set in Weekly hours -> Repeating times ----
     function ruleMatchesDate(r, iso) {
       if (!r || !iso) return false;
+      if (Array.isArray(r.skip) && r.skip.includes(iso)) return false;
+      if (r.repeat === 'none') return iso === r.from;
       if (r.from && iso < r.from) return false;
       if (r.until && iso > r.until) return false;
       const [y, m, d] = iso.split('-').map(Number);
@@ -22672,6 +22678,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     }
     function ruleRepeatText(r) {
       const dn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], full = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      if (r.repeat === 'none') return 'Does not repeat';
       if (r.repeat === 'daily') return 'Every day';
       if (r.repeat === 'weekly') return 'Every ' + ([1, 2, 3, 4, 5, 6, 0].filter(d => (r.dows || []).includes(d)).map(d => dn[d]).join(', ') || 'week');
       if (r.monthMode === 'nth') return `Monthly, ${r.nth === 'last' ? 'last' : ['', '1st', '2nd', '3rd', '4th'][r.nth]} ${full[r.nthDow]}`;
@@ -22682,75 +22689,110 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const ids = (Array.isArray(r.lessons) ? r.lessons : []).filter(id => types.some(e => e.id === id));
       return ids.length ? ids.map(id => types.find(e => e.id === id).title).join(', ') : 'All lessons';
     }
-    let _ruleDraft = null;
-    function openRuleSheet(id) {
+    // ---- Events: a lesson offered at a set time on a day, optionally repeating (like a calendar event) ----
+    let _evDraft = null;
+    function openEventSheet(id, iso) {
       const av = state.cal.availability;
+      const types = state.cal.eventTypes || [];
+      if (!types.length) { showToast('Create a lesson first on the Lessons page.'); return; }
       const ex = id ? (av.rules || []).find(r => r.id === id) : null;
-      const dflt = (av.defaultOpen) || { start: '18:00', end: '21:00' };
-      _ruleDraft = ex ? JSON.parse(JSON.stringify(ex)) : { id: 'rl-' + Date.now().toString(36), repeat: 'weekly', dows: [1], monthMode: 'dom', dom: 1, nth: 1, nthDow: 6, mode: 'range', start: dflt.start || '18:00', end: dflt.end || '21:00', at: dflt.start || '18:00', lessons: [], from: getTodayIsoEst(), until: '' };
-      _ruleDraft._isNew = !ex;
-      ruleRender();
+      const day = iso || getTodayIsoEst();
+      const dt = parseIsoLocal(ex ? (ex.from || day) : day);
+      const dflt = av.defaultOpen || { start: '18:00', end: '19:00' };
+      _evDraft = ex ? JSON.parse(JSON.stringify(ex)) : { id: 'rl-' + Date.now().toString(36), lessons: [types[0].id], repeat: 'none', dows: [dt.getDay()], monthMode: 'dom', dom: dt.getDate(), nth: Math.min(4, Math.ceil(dt.getDate() / 7)), nthDow: dt.getDay(), mode: 'range', start: dflt.start || '18:00', end: '19:00', at: dflt.start || '18:00', from: day, until: '', skip: [] };
+      if (_evDraft.mode === 'exact') { _evDraft.start = _evDraft.at; _evDraft.end = _evDraft.end || '19:00'; }
+      _evDraft._isNew = !ex; _evDraft._iso = day;
+      eventRender();
     }
-    function ruleRender() {
-      const r = _ruleDraft; if (!r) return;
+    function eventRender() {
+      const r = _evDraft; if (!r) return;
+      const types = state.cal.eventTypes || [];
       const dn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], full = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-      const seg = (cur, opts, fn) => `<div class="rl-seg">${opts.map(o => `<button type="button" onclick="${fn}('${o[0]}')" class="${String(cur) === String(o[0]) ? 'is-on' : ''}">${o[1]}</button>`).join('')}</div>`;
-      const sel = 'class="w-full px-3 py-2 rounded-xl card-white font-bold"';
+      const esc2 = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const seg = (cur, opts, field) => `<div class="rl-seg">${opts.map(o => `<button type="button" onclick="evSet('${field}','${o[0]}')" class="${String(cur) === String(o[0]) ? 'is-on' : ''}">${o[1]}</button>`).join('')}</div>`;
+      const sel = 'class="w-full px-3 py-2.5 rounded-xl card-white font-bold"';
+      const cur = (Array.isArray(r.lessons) ? r.lessons : []).filter(id => types.some(e => e.id === id));
+      const lessonVal = cur.length === 1 ? cur[0] : '';
       const bodyHtml = `
-        <div class="rl-sec"><b>Which lessons</b>
-          ${blockLessonChips({ lessons: r.lessons }, (l) => `ruleLesson('${l}')`) || '<div class="text-xs text-[var(--text-muted)]">All lessons</div>'}</div>
-        <div class="rl-sec"><b>Repeats</b>
-          ${seg(r.repeat, [['daily', 'Every day'], ['weekly', 'Every week'], ['monthly', 'Every month']], 'ruleSet.bind(null,\'repeat\')')}
-          ${r.repeat === 'weekly' ? `<div class="rl-days">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button type="button" onclick="ruleDow(${d})" class="${r.dows.includes(d) ? 'is-on' : ''}">${dn[d]}</button>`).join('')}</div>` : ''}
-          ${r.repeat === 'monthly' ? `
-            ${seg(r.monthMode, [['dom', 'On a date'], ['nth', 'On a weekday']], 'ruleSet.bind(null,\'monthMode\')')}
-            ${r.monthMode === 'nth' ? `<div class="grid grid-cols-2 gap-2 mt-2">
-              <select ${sel} onchange="ruleSet('nth', this.value)">${[['1', 'First'], ['2', 'Second'], ['3', 'Third'], ['4', 'Fourth'], ['last', 'Last']].map(o => `<option value="${o[0]}" ${String(r.nth) === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>
-              <select ${sel} onchange="ruleSet('nthDow', Number(this.value))">${full.map((n, i) => `<option value="${i}" ${Number(r.nthDow) === i ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`
-            : `<div class="mt-2 flex items-center gap-2"><span class="text-[13px] font-bold">Day of the month</span><input type="number" min="1" max="31" value="${r.dom}" onchange="ruleSet('dom', Math.max(1, Math.min(31, Number(this.value) || 1)))" class="w-20 px-3 py-2 rounded-xl card-white font-bold" /></div>`}` : ''}
-        </div>
+        <div class="rl-sec"><b>Lesson</b>
+          <select ${sel} onchange="evSet('lessons', this.value ? [this.value] : [], true)">
+            ${lessonVal ? '' : '<option value="">All lessons</option>'}
+            ${types.map(t => `<option value="${t.id}" ${t.id === lessonVal ? 'selected' : ''}>${esc2(t.title)}</option>`).join('')}
+          </select></div>
+        <div class="rl-sec"><b>Date</b>
+          <input type="date" value="${r.from || ''}" onchange="evDate(this.value)" class="w-full px-3 py-2.5 rounded-xl card-white font-bold" /></div>
         <div class="rl-sec"><b>Time</b>
-          ${seg(r.mode, [['range', 'Hour range'], ['exact', 'Exact start time']], 'ruleSet.bind(null,\'mode\')')}
+          ${seg(r.mode, [['range', 'Time window'], ['exact', 'One start time']], 'mode')}
           <div class="wh-blk mt-2">${r.mode === 'exact'
-            ? `<span class="wh-at">Starts at</span><input type="time" value="${r.at}" onchange="ruleSet('at', this.value, true)" />`
-            : `<input type="time" value="${r.start}" onchange="ruleSet('start', this.value, true)" /><span>to</span><input type="time" value="${r.end}" onchange="ruleSet('end', this.value, true)" />`}</div>
+            ? `<span class="wh-at">Starts at</span><input type="time" value="${r.start}" onchange="evSet('start', this.value, true)" />`
+            : `<input type="time" value="${r.start}" onchange="evSet('start', this.value, true)" /><span>to</span><input type="time" value="${r.end}" onchange="evSet('end', this.value, true)" />`}</div>
+          <div class="text-xs text-[var(--text-muted)] mt-1">${r.mode === 'exact' ? 'Families can book this one start time.' : 'Families can book any lesson slot that fits inside this window.'}</div>
         </div>
-        <div class="rl-sec"><b>Dates</b>
-          <div class="grid grid-cols-2 gap-2">
-            <label class="text-xs font-bold text-[var(--text-muted)]">Starting<input type="date" value="${r.from || ''}" onchange="ruleSet('from', this.value, true)" class="w-full mt-1 px-3 py-2 rounded-xl card-white font-bold" /></label>
-            <label class="text-xs font-bold text-[var(--text-muted)]">Until (optional)<input type="date" value="${r.until || ''}" onchange="ruleSet('until', this.value, true)" class="w-full mt-1 px-3 py-2 rounded-xl card-white font-bold" /></label>
-          </div>
-        </div>
-        <div class="wh-note">Any day you customize on the Schedule page replaces this for that day.</div>`;
+        <div class="rl-sec"><b>Repeat</b>
+          <select ${sel} onchange="evSet('repeat', this.value)">${[['none', 'Does not repeat'], ['daily', 'Every day'], ['weekly', 'Every week'], ['monthly', 'Every month']].map(o => `<option value="${o[0]}" ${r.repeat === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>
+          ${r.repeat === 'weekly' ? `<div class="rl-days">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button type="button" onclick="evDow(${d})" class="${r.dows.includes(d) ? 'is-on' : ''}">${dn[d]}</button>`).join('')}</div>` : ''}
+          ${r.repeat === 'monthly' ? `<div class="mt-2">${seg(r.monthMode, [['dom', 'On day ' + r.dom], ['nth', 'On the ' + (r.nth === 'last' ? 'last' : ['', '1st', '2nd', '3rd', '4th'][r.nth]) + ' ' + full[r.nthDow]]], 'monthMode')}</div>` : ''}
+          ${r.repeat !== 'none' ? `<label class="block text-xs font-bold text-[var(--text-muted)] mt-2">Ends (optional)<input type="date" value="${r.until || ''}" onchange="evSet('until', this.value, true)" class="w-full mt-1 px-3 py-2.5 rounded-xl card-white font-bold" /></label>` : ''}
+        </div>`;
+      const rep = !r._isNew && r.repeat !== 'none';
       openSheetModal({
-        eyebrow: 'Repeating times',
-        title: r._isNew ? 'New repeating time' : 'Edit repeating time',
-        subtitle: 'Choose lessons and when they repeat.',
+        eyebrow: 'Event',
+        title: r._isNew ? 'New event' : 'Edit event',
+        subtitle: 'A lesson families can book at this time.',
         bodyHtml,
-        footerHtml: `<div class="space-y-2"><button type="button" onclick="ruleSave()" class="w-full h-12 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer shadow-md">Save</button>
-          <div class="grid grid-cols-2 gap-2"><button type="button" onclick="openWeeklyHoursSheet()" class="h-10 rounded-xl surface-soft text-[13px] font-extrabold cursor-pointer">Back</button>${r._isNew ? '<span></span>' : `<button type="button" onclick="ruleDelete()" class="h-10 rounded-xl text-[13px] font-extrabold cursor-pointer text-red-600 surface-soft">Delete</button>`}</div></div>`
+        footerHtml: `<div class="space-y-2"><button type="button" onclick="evSave()" class="w-full h-12 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer shadow-md">Save event</button>
+          ${r._isNew ? '' : `<div class="grid ${rep ? 'grid-cols-2' : 'grid-cols-1'} gap-2">${rep ? `<button type="button" onclick="evDelete(true)" class="h-10 rounded-xl text-[13px] font-extrabold cursor-pointer surface-soft">Delete this day only</button>` : ''}<button type="button" onclick="evDelete(false)" class="h-10 rounded-xl text-[13px] font-extrabold cursor-pointer text-red-600 surface-soft">${rep ? 'Delete all' : 'Delete event'}</button></div>`}</div>`
       });
     }
-    function ruleSet(field, v, quiet) { if (!_ruleDraft) return; _ruleDraft[field] = v; if (!quiet) ruleRender(); }
-    function ruleDow(d) { const a = _ruleDraft.dows; _ruleDraft.dows = a.includes(d) ? a.filter(x => x !== d) : a.concat(d); ruleRender(); }
-    function ruleLesson(l) { _ruleDraft.lessons = toggleBlockLesson(_ruleDraft.lessons, l); ruleRender(); }
-    function ruleSave() {
-      const r = _ruleDraft; if (!r) return;
+    function evSet(field, v, quiet) {
+      if (!_evDraft) return;
+      _evDraft[field] = v;
+      if (field === 'repeat' && v === 'weekly' && !_evDraft.dows.length) _evDraft.dows = [parseIsoLocal(_evDraft.from).getDay()];
+      if (!quiet) eventRender();
+    }
+    function evDate(v) {
+      if (!_evDraft || !v) return;
+      const dt = parseIsoLocal(v);
+      _evDraft.from = v; _evDraft.dom = dt.getDate(); _evDraft.nthDow = dt.getDay(); _evDraft.nth = Math.min(4, Math.ceil(dt.getDate() / 7));
+      if (_evDraft.repeat === 'weekly' && !_evDraft.dows.length) _evDraft.dows = [dt.getDay()];
+      eventRender();
+    }
+    function evDow(d) { const a = _evDraft.dows; _evDraft.dows = a.includes(d) ? a.filter(x => x !== d) : a.concat(d); eventRender(); }
+    function evSave() {
+      const r = _evDraft; if (!r) return;
+      if (!r.from) { showToast('Pick a date.'); return; }
       if (r.repeat === 'weekly' && !r.dows.length) { showToast('Pick at least one weekday.'); return; }
       if (r.mode !== 'exact' && r.end <= r.start) { showToast('End time must be after the start time.'); return; }
-      if (r.until && r.from && r.until < r.from) { showToast('Until date is before the start date.'); return; }
+      if (r.until && r.until < r.from) { showToast('The end date is before the start date.'); return; }
       const av = state.cal.availability; if (!Array.isArray(av.rules)) av.rules = [];
-      const clean = { ...r }; delete clean._isNew;
+      const clean = { ...r, at: r.start }; delete clean._isNew; delete clean._iso;
       const i = av.rules.findIndex(x => x.id === r.id);
       if (i >= 0) av.rules[i] = clean; else av.rules.push(clean);
-      _ruleDraft = null; closeModal(); render(); openWeeklyHoursSheet();
-      showToast('Repeating time saved.');
+      _evDraft = null; closeModal(); render();
+      showToast('Event saved.');
     }
-    function ruleDelete() {
-      const r = _ruleDraft; if (!r) return;
-      const av = state.cal.availability; av.rules = (av.rules || []).filter(x => x.id !== r.id);
-      _ruleDraft = null; closeModal(); render(); openWeeklyHoursSheet();
-      showToast('Repeating time removed.');
+    function evDelete(thisDayOnly) {
+      const r = _evDraft; if (!r) return;
+      const av = state.cal.availability;
+      if (thisDayOnly) {
+        const ex = (av.rules || []).find(x => x.id === r.id);
+        if (ex) { ex.skip = Array.isArray(ex.skip) ? ex.skip : []; if (!ex.skip.includes(r._iso)) ex.skip.push(r._iso); }
+      } else av.rules = (av.rules || []).filter(x => x.id !== r.id);
+      _evDraft = null; closeModal(); render();
+      showToast(thisDayOnly ? 'Removed from this day.' : 'Event deleted.');
+    }
+    // events on a day, as tappable lines
+    function dayEventsHtml(iso, compact) {
+      const types = state.cal.eventTypes || [];
+      const esc2 = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const evs = ((state.cal.availability.rules) || []).filter(r => ruleMatchesDate(r, iso));
+      if (!evs.length) return '';
+      return `<div class="sch-evs">${evs.map(r => {
+        const ids = (r.lessons || []).filter(id => types.some(e => e.id === id));
+        const name = ids.length ? ids.map(id => types.find(e => e.id === id).title).join(', ') : 'All lessons';
+        const when = r.mode === 'exact' ? fmt24To12Short(r.at) : fmt24To12Short(r.start) + '–' + fmt24To12Short(r.end);
+        return `<button type="button" onclick="openEventSheet('${r.id}','${iso}')" class="sch-ev"><span><b>${esc2(name)}</b>${compact ? '' : `<small>${r.repeat === 'none' ? 'Event' : ruleRepeatText(r)}</small>`}</span><em>${when}</em></button>`;
+      }).join('')}</div>`;
     }
 
     function fmt24To12Short(hm) {
@@ -22938,7 +22980,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <div class="wh-top">
             <button type="button" onclick="whToggle(${dow})" class="wh-sw ${open ? 'is-on' : ''}" aria-label="${names[dow]} ${open ? 'open' : 'closed'}"><i></i></button>
             <span class="wh-name">${names[dow]}</span>
-            ${open ? `<button type="button" onclick="whAdd(${dow})" class="wh-link">+ Hours</button><button type="button" onclick="whAdd(${dow}, true)" class="wh-link">+ Exact time</button>` : `<span class="wh-off">Closed</span>`}
+            ${open ? `<button type="button" onclick="whAdd(${dow})" class="wh-link">+ Add hours</button>` : `<span class="wh-off">Closed</span>`}
           </div>
           ${open ? blocks.map(b => `<div class="wh-blk">
             ${b.at ? `<span class="wh-at">Starts at</span>
@@ -22946,7 +22988,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
             <span>to</span>
             <input type="time" value="${b.end}" onchange="whSet(${dow},'${b.id}','end',this.value)" />`}
             <button type="button" onclick="whRemove(${dow},'${b.id}')" aria-label="Remove hours" class="wh-x">✕</button>
-          </div>${blockLessonChips(b, (l) => `whLesson(${dow},'${b.id}','${l}')`)}`).join('') : ''}
+          </div>${(Array.isArray(b.lessons) && b.lessons.length) ? blockLessonChips(b, (l) => `whLesson(${dow},'${b.id}','${l}')`) : ''}`).join('') : ''}
         </div>`;
       }).join('');
       const first = order.find(d => av.days.includes(d) && (av.weeklyBlocks[d] || []).length);
@@ -22964,12 +23006,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           </div>
           <div class="wh-list">${rows}</div>
           ${first !== undefined ? `<button type="button" onclick="whCopyToAll(${first})" class="wh-copy">Copy ${names[first]}'s hours to every open day</button>` : ''}
-          <div class="wh-rules">
-            <div class="wh-rules-h"><b>Repeating times</b><button type="button" onclick="openRuleSheet(null)" class="wh-link">+ Add</button></div>
-            <div class="wh-rules-sub">Offer lessons every day, every week or every month at set times.</div>
-            ${((av.rules || []).length) ? (av.rules || []).map(r => `<button type="button" onclick="openRuleSheet('${r.id}')" class="wh-rule"><span><b>${ruleLessonsText(r).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</b><small>${ruleRepeatText(r)} · ${r.mode === 'exact' ? fmt24To12Short(r.at) : fmt24To12Short(r.start) + '–' + fmt24To12Short(r.end)}</small></span><i>›</i></button>`).join('') : ''}
-          </div>
-          <div class="wh-note">Need something different for one date? Tap that day on the Schedule page, then its hours chip.</div>`,
+          <div class="wh-note">These are the days and hours when <b>all lessons</b> can be booked. For one lesson at a set time, open a day on the Schedule page and tap <b>+ Add event</b>.</div>`,
         footerHtml: `<button type="button" onclick="closeModal(); render();" class="w-full h-12 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer shadow-md">Done</button>`
       });
     }
@@ -23032,8 +23069,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const bodyHtml = `
         <label class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 cursor-pointer">
           <div>
-            <div class="font-extrabold text-[13px] text-slate-900 dark:text-white">Available for Sessions</div>
-            <div class="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">${off ? 'Currently marked as Day Off / Closed' : `${blocks.length} open time block${blocks.length === 1 ? '' : 's'} set`}</div>
+            <div class="font-extrabold text-[13px] text-slate-900 dark:text-white">Open to all lessons</div>
+            <div class="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">${off ? 'Closed to all lessons (events below can still be booked)' : `${blocks.length} open time block${blocks.length === 1 ? '' : 's'} set`}</div>
           </div>
           <input type="checkbox" ${!off ? 'checked' : ''} onchange="toggleDayAvailOpen(this.checked)" class="w-5 h-5 accent-[#010101]" />
         </label>
@@ -23042,7 +23079,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <div class="space-y-2.5">
             <div class="flex items-center justify-between">
               <span class="text-[13px] font-extrabold text-slate-700 dark:text-slate-200">Open Hours (EST)</span>
-              <span class="flex gap-1.5"><button type="button" onclick="addDayAvailBlock(true)" class="px-3 py-1.5 rounded-full border border-slate-300 dark:border-white/20 text-[13px] font-extrabold cursor-pointer">+ Exact time</button><button type="button" onclick="addDayAvailBlock()" class="px-3 py-1.5 rounded-full bg-[#010101] text-[#D5FF5F] dark:bg-[#D5FF5F] dark:text-[#010101] text-[13px] font-extrabold cursor-pointer">+ Hours</button></span>
+              <button type="button" onclick="addDayAvailBlock()" class="px-3 py-1.5 rounded-full bg-[#010101] text-[#D5FF5F] dark:bg-[#D5FF5F] dark:text-[#010101] text-[13px] font-extrabold cursor-pointer">+ Add Block</button>
             </div>
             ${blocks.length ? blocks.map((b, idx) => `
               <div class="flex items-center gap-2 p-2 rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10">
@@ -23051,7 +23088,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
                 <span class="text-[13px] font-bold text-slate-500 dark:text-slate-400">to</span>
                 <input type="time" value="${b.end}" onchange="updateDayAvailBlock(${idx}, 'end', this.value)" class="flex-1 px-2.5" />`}
                 <button type="button" onclick="removeDayAvailBlock(${idx})" aria-label="Remove block" class="w-10 h-10 shrink-0 rounded-xl bg-red-50 hover:bg-red-100 dark:bg-red-500/15 dark:hover:bg-red-500/25 text-xs font-extrabold text-red-600 dark:text-red-400 cursor-pointer flex items-center justify-center">✕</button>
-              </div>${blockLessonChips(b, (l) => `dayBlockLesson(${idx},'${l}')`)}
+              </div>${(Array.isArray(b.lessons) && b.lessons.length) ? blockLessonChips(b, (l) => `dayBlockLesson(${idx},'${l}')`) : ''}
             `).join('') : `<div class="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 text-[13px] text-slate-500 dark:text-slate-400 text-center">No hours added yet — tap + Add Block.</div>`}
           </div>
         ` : ''}
@@ -23073,7 +23110,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       openSheetModal({
         eyebrow: 'Daily Availability',
         title: niceDate,
-        subtitle: off ? 'Day Off — toggle on to open coaching hours' : ((_dayAvailDraft.isos && _dayAvailDraft.isos.length > 1) ? 'Set the hours, and which lessons can be booked, on all selected days' : 'Set the open hours, and which lessons can be booked, on this date'),
+        subtitle: off ? 'Closed. Turn on to open all lessons.' : ((_dayAvailDraft.isos && _dayAvailDraft.isos.length > 1) ? 'Hours when all lessons can be booked on every selected day' : 'Hours when all lessons can be booked on this day'),
         bodyHtml,
         footerHtml
       });
@@ -23509,19 +23546,13 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         <div class="sch-multi-top"><b>${n ? `${n} day${n === 1 ? '' : 's'} selected` : 'Tap days to select them'}</b><button type="button" onclick="scheduleToggleMulti()">Done</button></div>
         ${view === 'month' ? `<div class="sch-multi-pick"><span>Quick pick</span>${[1, 2, 3, 4, 5, 6, 0].map(d => `<button type="button" onclick="schedulePickWeekdaysOfMonth(${d})">${names[d]}s</button>`).join('')}${n ? `<button type="button" onclick="state.schedule.picked=[]; render(false)">Clear</button>` : ''}</div>` : ''}
         <div class="sch-multi-act ${n ? '' : 'is-off'}">
-          <button type="button" onclick="scheduleMultiHours()" ${n ? '' : 'disabled'} class="is-main">${uiIcon('clock', 'w-4 h-4')} Hours &amp; lessons</button>
+          <button type="button" onclick="scheduleMultiHours()" ${n ? '' : 'disabled'} class="is-main">${uiIcon('clock', 'w-4 h-4')} Set hours</button>
           <button type="button" onclick="scheduleMultiClose()" ${n ? '' : 'disabled'}>Close days</button>
           <button type="button" onclick="scheduleMultiReset()" ${n ? '' : 'disabled'}>Weekly default</button>
         </div>
       </div>`;
     }
     // Day panel used by the phone Week view and the Month view: hours, lessons and the main actions in one card
-    // What is offered this day: one line per block, with its lessons and time
-    function dayOfferingsHtml(eff) {
-      if (!eff || eff.off || !eff.blocks.length) return '';
-      const esc2 = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      return `<div class="sch-offers">${eff.blocks.map(b => `<div><b>${esc2(ruleLessonsText(b))}</b><span>${b.at ? 'Starts ' + fmt24To12Short(b.at) : fmt24To12Short(b.start) + '–' + fmt24To12Short(b.end)}</span></div>`).join('')}</div>`;
-    }
     function schedDayCardHtml(iso, extraSub = '') {
       const todayIso = getTodayIsoEst();
       const eff = getEffectiveDayAvailability(iso);
@@ -23535,13 +23566,13 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
             <div class="sch-day-title">${dt.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}${isToday ? ' <span class="sch-today-tag">Today</span>' : ''}</div>
             <div class="sch-day-sub">${live.length ? `${live.length} lesson${live.length === 1 ? '' : 's'}` : 'Nothing booked'}${extraSub ? ' · ' + extraSub : ''}</div>
           </div>
-          <button type="button" onclick="openDayAvailabilityModal('${iso}')" class="sch-hours ${eff.off ? 'is-off' : ''}">${uiIcon('clock', 'w-3.5 h-3.5')}<span>${eff.off ? 'Closed' : fmtAvailSummary(eff)}</span></button>
+          <button type="button" onclick="openDayAvailabilityModal('${iso}')" class="sch-hours ${eff.off ? 'is-off' : ''}">${uiIcon('clock', 'w-3.5 h-3.5')}<span>${eff.off ? 'All lessons: closed' : 'All lessons: ' + fmtAvailSummary(eff)}</span></button>
         </div>
-        ${dayOfferingsHtml(eff)}
+        ${dayEventsHtml(iso)}
+        <button type="button" onclick="openEventSheet(null, '${iso}')" class="sch-open">${uiIcon('plus', 'w-4 h-4')} Add event (one lesson at a set time)</button>
         <div class="sch-list">
-          ${sessions.length ? sessions.map(x => renderScheduleTile(x, iso)).join('') : `<div class="sch-empty">${eff.off ? 'Closed. Families cannot book this day.' : 'No lessons yet. Tap below to add one.'}</div>`}
+          ${sessions.length ? sessions.map(x => renderScheduleTile(x, iso)).join('') : `<div class="sch-empty">${eff.off && !(eff.events || []).length ? 'Closed. Families cannot book this day.' : 'No lessons booked yet.'}</div>`}
         </div>
-        ${eff.off ? `<button type="button" onclick="openDayAvailabilityModal('${iso}')" class="sch-open">${uiIcon('clock', 'w-4 h-4')} Open this day · set hours</button>` : ''}
         <button type="button" onclick="openAddSessionModal('${iso}')" class="sch-add">${uiIcon('plus', 'w-4 h-4')} Add session</button>
         <button type="button" onclick="openWeeklyHoursSheet()" class="sch-weekly">${uiIcon('calendar', 'w-4 h-4')} Edit weekly hours</button>
       </div>`;
@@ -23603,7 +23634,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
             <div class="sch-strip" role="tablist" aria-label="Days this week">
               ${weekDays.map(d => {
                 const n = d.sessions.filter(x => x.status !== 'Canceled').length;
-                return `<button type="button" role="tab" aria-selected="${d.iso === pickDay.iso}" onclick="schedulePickWeekDay('${d.iso}')" class="sch-chip ${state.schedule.multi ? ((state.schedule.picked || []).includes(d.iso) ? 'is-sel' : '') : (d.iso === pickDay.iso ? 'is-sel' : '')} ${d.isToday ? 'is-today' : ''} ${d.eff.off ? 'is-off' : ''}">
+                return `<button type="button" role="tab" aria-selected="${d.iso === pickDay.iso}" onclick="schedulePickWeekDay('${d.iso}')" class="sch-chip ${state.schedule.multi ? ((state.schedule.picked || []).includes(d.iso) ? 'is-sel' : '') : (d.iso === pickDay.iso ? 'is-sel' : '')} ${d.isToday ? 'is-today' : ''} ${(d.eff.off && !(d.eff.events || []).length) ? 'is-off' : ''}">
                   <span class="sch-dow">${d.dow.slice(0, 3)}</span>
                   <span class="sch-num">${d.num}</span>
                   <span class="sch-dots">${n ? (n > 3 ? `<b>${n}</b>` : Array.from({ length: n }).map(() => '<i></i>').join('')) : ''}</span>
@@ -23622,13 +23653,14 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
                       <div class="text-xl font-extrabold leading-tight group-hover:underline">${d.num}</div>
                     </button>
                     <button onclick="openDayAvailabilityModal('${d.iso}')" title="Set availability for ${d.dow} ${d.num}" class="px-2 py-1 rounded-full text-xs font-extrabold cursor-pointer transition ${d.eff.off ? 'bg-red-500/15 text-red-600 dark:text-red-400' : d.eff.isOverride ? 'bg-amber-400/25 text-amber-900 dark:text-amber-200' : 'bg-[#D5FF5F]/60 text-[#010101]'}">
-                      ${d.eff.off ? 'Off' : d.eff.isOverride ? 'Custom' : 'Open'}
+                      ${d.eff.off ? ((d.eff.events || []).length ? 'Events' : 'Off') : d.eff.isOverride ? 'Custom' : 'Open'}
                     </button>
                   </div>
 
                   <button onclick="openDayAvailabilityModal('${d.iso}')" class="w-full text-left px-2.5 py-1.5 rounded-xl surface-soft text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-main)] truncate cursor-pointer">
                     ${fmtAvailSummary(d.eff)}
                   </button>
+                  ${dayEventsHtml(d.iso, true)}
 
                   <div class="space-y-1.5">
                     ${d.sessions.length ? d.sessions.map(s => renderScheduleTile(s, d.iso)).join('') : `<div class="text-[13px] text-[var(--text-muted)] py-2 text-center opacity-70">No lessons</div>`}
@@ -23638,6 +23670,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
                 <div class="st-add">
                   <button type="button" onclick="openAddSessionModal('${d.iso}')">${uiIcon('plus', 'w-4 h-4')} Session</button>
                   <button type="button" onclick="openDayAvailabilityModal('${d.iso}')">${uiIcon('clock', 'w-4 h-4')} Hours</button>
+                  <button type="button" onclick="openEventSheet(null, '${d.iso}')">${uiIcon('plus', 'w-4 h-4')} Event</button>
                 </div>
               </div>
             `).join('')}
@@ -23680,7 +23713,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
                   <button onclick="scheduleSelectDate('${c.iso}')" class="min-h-[64px] sm:min-h-[82px] p-1.5 sm:p-2 rounded-2xl border text-left flex flex-col justify-between transition cursor-pointer ${bg}">
                     <div class="flex items-center justify-between w-full">
                       <span class="text-[13px] sm:text-sm font-extrabold">${c.d}</span>
-                      <span title="${fmtAvailSummary(c.eff)}" class="w-2 h-2 rounded-full ${c.eff.off ? 'bg-red-400/60' : c.eff.isOverride ? 'bg-amber-400' : 'bg-[#9ED11E]'}"></span>
+                      <span title="${fmtAvailSummary(c.eff)}" class="w-2 h-2 rounded-full ${(c.eff.off && !(c.eff.events || []).length) ? 'bg-red-400/60' : c.eff.isOverride ? 'bg-amber-400' : 'bg-[#9ED11E]'}"></span>
                     </div>
                     <div class="space-y-0.5 w-full overflow-hidden">
                       ${c.sessions.slice(0, 2).map(s => `
