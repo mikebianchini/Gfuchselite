@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.135.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.135.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -10569,7 +10569,15 @@
     function smClipDrop(i) {
       const s = smTarget(), ath = smAthlete(s); const rec = s && ath ? smRecFor(s, ath, false) : null;
       if (!rec || !rec.clips || !rec.clips[i]) return;
-      rec.clips.splice(i, 1); rec._modifiedAt = Date.now(); render(false);
+      const gone = rec.clips.splice(i, 1)[0];
+      // Remember it was removed on purpose, or the cloud merge puts it back (unionRecapClips keeps every cloud clip).
+      const gk = clipKeyOf(gone);
+      if (gk) rec.removedClipKeys = [...new Set([...(rec.removedClipKeys || []), gk])];
+      if (gone && rec.videoUrl && clipKeyOf({ url: rec.videoUrl }) === clipKeyOf({ url: gone.url })) rec.videoUrl = (rec.clips.find(c => c && c.url && !String(c.url).startsWith('blob:')) || {}).url || null;
+      rec._modifiedAt = Date.now();
+      render();
+      if (rec.shareToken && !rec.isDraft) setTimeout(() => refreshNoteShareSnapshot(rec), 300);
+      showToast('Clip removed');
     }
     function smClipListHtml(rec, k) {
       const list = (rec && Array.isArray(rec.clips) ? rec.clips : []).map((c, i) => ({ c, i })).filter(x => x.c.station === k);
@@ -17943,7 +17951,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         const focus = personalCue ? `${baseFocus}\nPersonal note: ${personalCue}` : baseFocus;
         const vidTitle = _recapDraftVideoName || `${targetAth.name.split(' ')[0]} Session Clip — Today (0:14)`;
         const vidImg = getAthleteCoverImg(targetAth);
-        let clips = _recapDraftClips.length ? _recapDraftClips.map(c => ({ ...c, img: vidImg })) : [{ title: vidTitle, img: vidImg, url: _recapDraftVideoUrl }];
+        let clips = _recapDraftClips.length ? _recapDraftClips.map(c => ({ ...c, img: vidImg })) : (_recapDraftVideoUrl ? [{ title: vidTitle, img: vidImg, url: _recapDraftVideoUrl }] : []);
 
         const editedOld = (_recapEditRecapId && targets.length === 1) ? state.sessionRecaps.find(r => r.id === _recapEditRecapId && r.athleteId === targetAth.id) : null;
         const _rmKeys2 = [...new Set([...(editedOld?.removedClipKeys || []), ..._recapRemovedKeys])];
@@ -20934,10 +20942,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.135.0';
+    const APP_VERSION = 'v3.135.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T23:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T23:10:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.135.1", "date": "2026-12-04", "title": "Deleted clips stay deleted", "items": ["Removing a clip inside a session note now sticks: it no longer comes back after sync, and the family recap page updates.", "Saving a note after removing every clip no longer leaves an empty clip behind."] },
       { "version": "v3.135.0", "date": "2026-12-04", "title": "Availability works like a calendar", "items": ["Each day has two simple things: open it for all lessons (set hours), or add an Event for one lesson at a set time.", "Events can be a time window or one start time, and can repeat every day, week or month with an optional end date. Delete one day or all of them.", "The Repeating times section was replaced by Events, and the day card lists them. Lesson chips and exact-time blocks no longer appear when setting day hours."] },
       { "version": "v3.134.0", "date": "2026-12-04", "title": "Repeating lesson times", "items": ["Weekly hours has a new Repeating times section: pick lessons, then repeat them every day, every week (chosen weekdays) or every month (a date like the 12th, or a weekday like the first Saturday) at a time range or an exact start time, with optional start and end dates.", "The Schedule page day card now lists each lesson offered that day and its time. Tap the day's hours to customize just that day."] },
       { "version": "v3.133.1", "date": "2026-12-04", "title": "Schedule uses existing lessons only", "items": ["Removed the Add a lesson buttons from the Schedule page. Choosing which lessons are offered only lists lessons already created on the Lessons page."] },
@@ -21491,7 +21500,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Calendar style availability: open a day for all lessons, or add an event for one lesson.';
+    const APP_RELEASE_NOTES = 'Deleted clips stay deleted from session notes and family recap pages.';
 
     function reloadLatestAppVersion() {
       try {
@@ -22280,7 +22289,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     function mergeClipLists(primary, extra, removed) {
       const rm = new Set(removed || []);
       const out = []; const seen = new Set();
-      (Array.isArray(primary) ? primary : []).forEach(c => { if (!c) return; const k = clipKeyOf(c); if (k && seen.has(k)) return; if (k) seen.add(k); out.push(c); });
+      (Array.isArray(primary) ? primary : []).forEach(c => { if (!c || !c.url) return; const k = clipKeyOf(c); if (k && seen.has(k)) return; if (k) seen.add(k); out.push(c); });
       (Array.isArray(extra) ? extra : []).forEach(c => {
         if (!c || !c.url || String(c.url).startsWith('blob:')) return;
         const k = clipKeyOf(c); if (!k || seen.has(k) || rm.has(k)) return;
