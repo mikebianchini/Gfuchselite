@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.124.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.125.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3868,6 +3868,17 @@
     .ath-card-due.is-muted { background: transparent; color: var(--text-muted); }
     @media (min-width: 768px) { .ath-cards { display: none; } }
     @media (max-width: 767px) { .ath-table { display: none; } }
+    #pu-banner { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 9999; display: inline-flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px); padding: 10px 14px; border-radius: 999px; border: 1px solid rgba(217,119,6,.5); background: #fef3c7; color: #78350f; font-size: 14px; font-weight: 700; box-shadow: 0 6px 24px rgba(0,0,0,.18); cursor: pointer; }
+    html.dark #pu-banner { background: #3b2a08; color: #fcd34d; }
+    .pu-list { display: flex; flex-direction: column; gap: 8px; }
+    .pu-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px; border-radius: 14px; border: 1px solid var(--ad-line, rgba(0,0,0,.1)); }
+    .pu-main { flex: 1 1 100%; display: flex; flex-direction: column; }
+    .pu-main b { font-size: 15px; } .pu-main span { font-size: 13px; color: var(--text-muted); }
+    .pu-btn { height: 38px; padding: 0 12px; border-radius: 12px; font-weight: 700; font-size: 14px; border: 1px solid var(--ad-line, rgba(0,0,0,.14)); background: transparent; color: inherit; }
+    .pu-btn.is-main { background: #D5FF5F; color: #010101; border-color: transparent; }
+    .pu-x { margin-left: auto; width: 38px; height: 38px; border-radius: 12px; border: 0; background: transparent; color: var(--text-muted); font-size: 16px; }
+    .pu-all { width: 100%; height: 48px; border-radius: 16px; background: #D5FF5F; color: #010101; font-weight: 800; border: 0; }
+    .pu-empty { padding: 16px; text-align: center; color: var(--text-muted); }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -10382,7 +10393,8 @@
       const info = _smClipFiles.get(clip); if (!info) return false;
       clip.uploading = true;
       try {
-        const res = await uploadMediaToSupabase(info.file, info.folder, null, clip.fileName);
+        const res = await uploadMediaToSupabase(info.file, info.folder, null, clip.fileName, { athleteId: rec.athleteId, sessionId: rec.sessionId, recapId: rec.id, fileName: clip.fileName, title: clip.title, station: clip.station, stationLabel: clip.stationLabel, isVideo: clip.isVideo });
+        if (res.pendingId) clip.pendingId = res.pendingId;
         clip.uploading = false;
         if (res.cloud && res.url) { const was = clip.url; clip.url = res.url; if (!clip.isVideo) clip.img = res.url; clip.cloud = true; if (rec.videoUrl === was) rec.videoUrl = res.url; _smClipFiles.delete(clip); return true; }
       } catch (e) { clip.uploading = false; }
@@ -13682,7 +13694,119 @@
         x.send(file);
       });
     }
-    async function uploadMediaToSupabase(file, folderSlug = 'clips', existingNames = null, customFileName = null) {
+
+    // ---- Pending uploads: every video is kept on this device (IndexedDB) until the server confirms it ----
+    const PU_DB = 'gfe-pending-uploads', PU_STORE = 'files';
+    function puDb() {
+      return new Promise((resolve) => {
+        try {
+          const rq = indexedDB.open(PU_DB, 1);
+          rq.onupgradeneeded = () => { try { rq.result.createObjectStore(PU_STORE, { keyPath: 'id' }); } catch (e) {} };
+          rq.onsuccess = () => resolve(rq.result);
+          rq.onerror = () => resolve(null);
+        } catch (e) { resolve(null); }
+      });
+    }
+    async function puTx(mode, fn) {
+      const db = await puDb(); if (!db) return null;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(PU_STORE, mode); const st = tx.objectStore(PU_STORE);
+          const out = fn(st);
+          tx.oncomplete = () => { db.close(); resolve(out && 'result' in out ? out.result : true); };
+          tx.onerror = tx.onabort = () => { db.close(); resolve(null); };
+        } catch (e) { try { db.close(); } catch (_) {} resolve(null); }
+      });
+    }
+    async function puSave(rec) { return puTx('readwrite', st => st.put(rec)); }
+    async function puDelete(id) { return puTx('readwrite', st => st.delete(id)); }
+    async function puAll() { const r = await puTx('readonly', st => st.getAll()); return Array.isArray(r) ? r : []; }
+    async function puGet(id) { return puTx('readonly', st => st.get(id)); }
+    function puLabel(it) { const m = it.meta || {}; return m.title || (m.fileName || it.name || 'Video'); }
+    // After an upload finally succeeds, put the cloud link on the clip that was waiting
+    function puPatchClip(it, url) {
+      const m = it.meta || {}; let hit = false;
+      (state.sessionRecaps || []).forEach(r => (r.clips || []).forEach(c => {
+        if (c && c.pendingId === it.id) { c.url = url; c.cloud = true; if (!c.isVideo) c.img = url; delete c.pendingId; delete c.uploading; if (String(r.videoUrl || '').startsWith('blob:')) r.videoUrl = url; r._modifiedAt = Date.now(); hit = true; }
+      }));
+      if (!hit && m.athleteId) {
+        const r = (state.sessionRecaps || []).find(x => x.id === m.recapId) || (state.sessionRecaps || []).find(x => x.athleteId === m.athleteId && m.sessionId && x.sessionId === m.sessionId);
+        if (r) {
+          if (!Array.isArray(r.clips)) r.clips = [];
+          if (!r.clips.some(c => c && c.url === url)) {
+            r.clips.push({ title: m.title || 'Clip', fileName: m.fileName, station: m.station, stationLabel: m.stationLabel, isVideo: m.isVideo !== false, url, img: m.isVideo === false ? url : 'assets/images/fastpitch-hitter.jpg', note: '', cloud: true });
+            r._modifiedAt = Date.now();
+          }
+          hit = true;
+        }
+      }
+      return hit;
+    }
+    let _puBusy = false;
+    async function puRetryOne(id) {
+      const it = await puGet(id); if (!it || !it.file) return false;
+      let ok = false, status = 0;
+      for (let a = 0; a < 2 && !ok; a++) {
+        try { const r = await putFileWithStall(`${MEDIA_WORKER_URL}/${it.rPath.split('/').map(encodeURIComponent).join('/')}`, it.file, it.rType); status = r.status; ok = r.ok; if (!ok && status >= 400 && status < 500) break; }
+        catch (e) { status = 0; }
+      }
+      if (!ok) { it.tries = (it.tries || 0) + 1; it.lastStatus = status; await puSave(it); return false; }
+      const url = `${MEDIA_WORKER_URL}/${it.rPath.split('/').map(encodeURIComponent).join('/')}`;
+      puPatchClip(it, url);
+      await puDelete(id);
+      return true;
+    }
+    async function puRetryAll(manual) {
+      if (_puBusy) return; _puBusy = true; let done = 0, left = 0;
+      try {
+        const items = await puAll();
+        for (const it of items) {
+          if (it.tooBig) { left++; continue; }
+          if (!manual && (it.tries || 0) >= 3) { left++; continue; }
+          if (await puRetryOne(it.id)) done++; else left++;
+        }
+      } finally { _puBusy = false; }
+      if (done) { try { render(); } catch (e) {} showToast(`${done} video${done === 1 ? '' : 's'} uploaded${left ? `, ${left} still waiting` : ''}`); }
+      else if (manual) showToast(left ? `${left} still could not upload. Check your connection.` : 'Nothing waiting.');
+      puRefreshBanner();
+    }
+    async function puSaveToPhone(id) {
+      const it = await puGet(id); if (!it || !it.file) return;
+      const name = (it.meta && it.meta.fileName) || it.name || 'clip.mov';
+      try {
+        const f = new File([it.file], name, { type: it.file.type || it.rType || 'video/quicktime' });
+        if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return; }
+      } catch (e) { if (e && e.name === 'AbortError') return; }
+      const u = URL.createObjectURL(it.file); const a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000);
+    }
+    async function puDiscard(id) { await puDelete(id); puRefreshBanner(); const m = document.getElementById('pu-list'); if (m) puOpenSheet(); }
+    async function puRefreshBanner() {
+      const items = await puAll();
+      let el = document.getElementById('pu-banner');
+      if (!items.length) { if (el) el.remove(); return; }
+      if (!el) { el = document.createElement('button'); el.id = 'pu-banner'; el.type = 'button'; el.onclick = puOpenSheet; document.body.appendChild(el); }
+      el.innerHTML = `${uiIcon('alertTriangle', 'w-4 h-4')} ${items.length} ${items.length === 1 ? 'video has' : 'videos have'} not uploaded yet. Tap to fix`;
+    }
+    async function puOpenSheet() {
+      const items = (await puAll()).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      openSheetModal({
+        eyebrow: 'Saved on this phone', title: 'Videos waiting to upload',
+        subtitle: 'They stay here until the server has them, even if you close the app.',
+        bodyHtml: `<div id="pu-list" class="pu-list">${items.length ? items.map(it => `<div class="pu-row">
+            <div class="pu-main"><b>${esc(puLabel(it))}</b><span>${(it.file ? (it.file.size / 1048576).toFixed(0) : '?')} MB${it.tooBig ? ' · over the 95 MB upload limit' : it.lastStatus ? ` · server said ${it.lastStatus}` : ' · waiting'}</span></div>
+            <button type="button" class="pu-btn" onclick="puSaveToPhone('${it.id}')">Save to phone</button>
+            ${it.tooBig ? '' : `<button type="button" class="pu-btn is-main" onclick="puRetryNow('${it.id}', this)">Retry</button>`}
+            <button type="button" class="pu-x" aria-label="Remove" onclick="if(confirm('Remove this video from the queue? Only do this after saving it.')) puDiscard('${it.id}')">✕</button>
+          </div>`).join('') : '<p class="pu-empty">Nothing waiting. Every video is uploaded.</p>'}</div>`,
+        footerHtml: items.some(i => !i.tooBig) ? `<button type="button" class="pu-all" onclick="puRetryAll(true).then(puOpenSheet)">Retry all</button>` : ''
+      });
+    }
+    async function puRetryNow(id, btn) { if (btn) { btn.disabled = true; btn.textContent = 'Uploading…'; } const ok = await puRetryOne(id); if (ok) { try { render(); } catch (e) {} showToast('Uploaded'); } else showToast('Still could not upload'); puRefreshBanner(); puOpenSheet(); }
+    function puStart() { if (window._puStarted) return; window._puStarted = true; setTimeout(() => { puRefreshBanner(); puRetryAll(false); }, 4000); window.addEventListener('online', () => setTimeout(() => puRetryAll(false), 1500)); }
+    document.addEventListener('DOMContentLoaded', puStart);
+    if (document.readyState !== 'loading') puStart();
+    async function uploadMediaToSupabase(file, folderSlug = 'clips', existingNames = null, customFileName = null, meta = null) {
       if (!file) return { url: null, cloud: false, reused: false };
       // Media lives on Cloudflare R2 via the GF Elite media Worker (never Supabase Storage: its free plan is small)
       const rSlug = toStorageSlug(folderSlug);
@@ -13692,23 +13816,34 @@
         const match = existingNames.find(n => n === rName || n.endsWith('-' + rName));
         if (match) return { url: `${MEDIA_WORKER_URL}/${encPath(rSlug + '/' + match)}`, cloud: true, reused: true };
       }
-      if (file.size > MEDIA_MAX_MB * 1024 * 1024) return { url: URL.createObjectURL(file), cloud: false, reused: false, tooBig: true };
+      const pid = 'pu-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+      if (file.size > MEDIA_MAX_MB * 1024 * 1024) {
+        await puSave({ id: pid, file, name: rName, rPath: '', rType: file.type || '', meta, tooBig: true, tries: 0, createdAt: Date.now() });
+        puRefreshBanner();
+        return { url: URL.createObjectURL(file), cloud: false, reused: false, tooBig: true, pendingId: pid };
+      }
       const ru = Math.random().toString(36).slice(2, 6);
       const rPath = customFileName
         ? `${rSlug}/${rName.replace(/(\.[^.]+)$/, `_${ru}$1`)}`
         : `${rSlug}/${Date.now()}-${ru}-${rName}`;
       const rType = file.type || (/\.(mov)$/i.test(rName) ? 'video/quicktime' : /\.(png)$/i.test(rName) ? 'image/png' : /\.(jpe?g|heic|webp)$/i.test(rName) ? 'image/jpeg' : 'video/mp4');
+      // keep a copy on this phone until the server confirms the upload
+      await puSave({ id: pid, file, name: rName, rPath, rType, meta, tries: 0, createdAt: Date.now() });
+      let lastStatus = 0;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
           const rres = await putFileWithStall(`${MEDIA_WORKER_URL}/${encPath(rPath)}`, file, rType);
-          if (rres.ok) return { url: `${MEDIA_WORKER_URL}/${encPath(rPath)}`, cloud: true, reused: false };
+          if (rres.ok) { await puDelete(pid); return { url: `${MEDIA_WORKER_URL}/${encPath(rPath)}`, cloud: true, reused: false }; }
+          lastStatus = rres.status;
           console.warn('R2 upload failed:', rres.status);
           if (rres.status >= 400 && rres.status < 500) break; // refused: retrying will not help
         } catch (err) {
           console.warn('R2 upload error (attempt ' + (attempt + 1) + '):', err);
         }
       }
-      return { url: URL.createObjectURL(file), cloud: false, reused: false };
+      const kept = await puGet(pid); if (kept) { kept.tries = 1; kept.lastStatus = lastStatus; await puSave(kept); }
+      puRefreshBanner();
+      return { url: URL.createObjectURL(file), cloud: false, reused: false, pendingId: pid };
     }
 
     function resolveAthleteNameFromPath(relPath) {
@@ -14301,9 +14436,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           origName: file.name,
           mimeType: file.type
         });
-        const res = await uploadMediaToSupabase(file, ath?.name || 'clips', null, cleanFileName);
+        const clipTitle = `${ath?.name ? `${ath.name} • ` : ''}Clip ${nextNum}`;
+        const res = await uploadMediaToSupabase(file, ath?.name || 'clips', null, cleanFileName, { athleteId: r.athleteId, sessionId: r.sessionId, recapId: r.id, fileName: cleanFileName, title: clipTitle, isVideo });
         if (res.cloud) cloudCount++;
-        const clip = { title: `${ath?.name ? `${ath.name} • ` : ''}Clip ${nextNum}`, fileName: cleanFileName, url: res.url, isVideo, img: isVideo ? vidImg : res.url };
+        const clip = { title: clipTitle, fileName: cleanFileName, url: res.url, isVideo, img: isVideo ? vidImg : res.url };
+        if (res.pendingId) clip.pendingId = res.pendingId;
         if (!Array.isArray(r.clips)) r.clips = [];
         r.clips.push(clip);
         if (!r.videoUrl) {
@@ -16757,8 +16894,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const ath = state.athletes.find(a => a.id === (_recapActiveAthId || state.selectedAthleteId));
       const ses = _recapActiveSesId ? state.sessions.find(s => s.id === _recapActiveSesId) : null;
       const vidImg = ath ? getAthleteCoverImg(ath) : 'assets/images/fastpitch-hitter.jpg';
-      const MAX_FREE_BYTES = 50 * 1024 * 1024; // 50 MB Supabase free-tier per-file cap
-
+      
       const added = [];
       let stationClipNum = _recapDraftClips.filter(c => c.station === station).length;
       const stationInputIds = { tee: 'recap-tee-input', ft: 'recap-ft-input', machine: 'recap-machine-input' };
@@ -16823,13 +16959,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       let oversizeCount = 0;
       const folderSlug = `session-videos-${ath?.name || 'athlete'}-${station}`;
       for (const { file, clipObj } of added) {
-        if (file.size > MAX_FREE_BYTES) {
-          oversizeCount++;
-          clipObj.uploading = false;
-          clipObj.cloud = false;
-          continue;
-        }
-        const res = await uploadMediaToSupabase(file, folderSlug, null, clipObj.fileName);
+        const res = await uploadMediaToSupabase(file, folderSlug, null, clipObj.fileName, { athleteId: ath?.id, sessionId: ses?.id, fileName: clipObj.fileName, title: clipObj.title, station, stationLabel: stLabel, isVideo: clipObj.isVideo });
+        if (res.pendingId) clipObj.pendingId = res.pendingId;
+        if (res.tooBig) oversizeCount++;
         clipObj.uploading = false;
         if (res.cloud && res.url) {
           clipObj.url = res.url;
@@ -16845,11 +16977,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       autoSaveRecapDraft(true);
       render(true);
       if (oversizeCount > 0) {
-        showToast(`${oversizeCount} clip exceeded 50 MB limit — trim shorter to save to cloud.`);
+        showToast(`${oversizeCount} clip is over the 95 MB upload limit. It is kept on this phone: tap the orange banner to save it.`);
       } else if (cloudCount === added.length) {
         showToast(`Saved ${cloudCount} ${stLabel} clip${cloudCount === 1 ? '' : 's'} to cloud ✓`);
       } else {
-        showToast('Saved on this device only — check your connection to sync the video.');
+        showToast('Not uploaded yet. It is kept on this phone and retries automatically; tap the orange banner to see it.');
       }
     }
 
@@ -20462,10 +20594,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.124.1';
+    const APP_VERSION = 'v3.125.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-05T09:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.125.0", "date": "2026-12-05", "title": "Videos can no longer be lost", "items": ["Every video is saved on the phone until the server confirms the upload, even if the app is closed or reloaded", "An orange banner lists videos that have not uploaded, with Retry, Retry all and Save to phone (share sheet, so Save Video puts it in Photos)", "Failed uploads retry by themselves when the app opens and when the connection returns, and attach to the right note", "Removed the old 50 MB cap on recorded clips; the limit is now 95 MB, and bigger clips stay on the phone with a Save button"] },
       { "version": "v3.124.1", "date": "2026-12-05", "title": "Overdue vs upcoming", "items": ["Payments month headings now show overdue and upcoming separately, so future sessions are not called unpaid"] },
       { "version": "v3.124.0", "date": "2026-12-05", "title": "Design pass", "items": ["Page headers show live info (next lesson, unpaid count) instead of the same date on every page, and are shorter on phone", "Athletes on phone is now a card list instead of a clipped table", "Payments insights fold away on phone so Who owes starts sooner; tab rows wrap so every tab is visible", "Home shows your next lesson when nothing is booked today", "Calmer light-mode background and sentence-case labels"] },
       { "version": "v3.123.1", "date": "2026-12-05", "title": "Tidy-up", "items": ["Restoring an older waived payment now brings back the right amount", "Behind the scenes cleanup of waive and delete-session code"] },
@@ -20473,7 +20606,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       { "version": "v3.122.0", "date": "2026-12-05", "title": "Waived payments view", "items": ["New Waived tab on Payments lists every waived payment with its amount and a Restore button", "Waived total shown on Payments and on Business for the chosen period", "Paid payments now open with a clear Paid summary (amount, method, time, receipt), a View receipt button, and the edit fields tucked under Edit payment details"] },
       { "version": "v3.121.1", "date": "2026-12-05", "title": "Clearer payment history", "items": ["An edited payment that is still paid now reads Updated, still paid and keeps its receipt button"] },
       { "version": "v3.121.0", "date": "2026-12-05", "title": "Waive a payment", "items": ["Payment sheet now has Waive payment (tap twice). The family no longer owes it and it drops out of reminders and totals", "Waived payments stay in Payments, History with the amount that was waived"] },
-      { "version": "v3.124.1", "date": "2026-12-05", "title": "Payments by type", "items": ["Business now shows a Payments by type breakdown (card, cash, check, other) with amount, number of payments and share, on Overview, Profit and Taxes. On Taxes each type is tagged reported or not reported."] },
+      { "version": "v3.125.0", "date": "2026-12-05", "title": "Payments by type", "items": ["Business now shows a Payments by type breakdown (card, cash, check, other) with amount, number of payments and share, on Overview, Profit and Taxes. On Taxes each type is tagged reported or not reported."] },
       { "version": "v3.120.1", "date": "2026-12-05", "title": "Taxes leave out cash", "items": ["Business → Taxes and the tax-preparer export now count only card, check and other non-cash payments. Cash is left out because it is not reported. Facility fees are scaled to the reported share. A switch under Tax set-aside can count cash again."] },
       { "version": "v3.120.0", "date": "2026-12-05", "title": "Settings redesigned", "items": ["Settings is now a short list of 8 groups (Profile & account, Sessions & booking, Payments & receipts, Messages & notifications, Calendar & sync, Display & time zone, Data & backup, About & updates). Tap one to open only those options, with a Back button.", "Nothing was removed; every setting moved into a group."] },
       { "version": "v3.119.2", "date": "2026-12-05", "title": "Calendar subscribe link fixed", "items": ["Subscribe in Apple Calendar works again (the secure-link change made iPhones say the address was invalid). Added a tip for the Insecure Connection prompt: tap Continue."] },
@@ -20998,7 +21131,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Payments month totals split overdue from upcoming.';
+    const APP_RELEASE_NOTES = 'Videos are kept on the phone until uploaded.';
 
     function reloadLatestAppVersion() {
       try {
