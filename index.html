@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.118.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.118.4' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -13487,12 +13487,15 @@
 
     const MEDIA_MAX_MB = 95; // the media worker refuses bigger files
     // PUT a file; gives up if no bytes move for stallMs (a hung upload used to freeze the import forever)
-    function putFileWithStall(url, file, type, stallMs = 60000) {
+    async function putFileWithStall(url, file, type, stallMs = 60000) {
+      // the media worker refuses uploads without the access key (x-gfe-key); this XHR path used to skip it, so clips failed to upload
+      let useKey = false; try { useKey = await gfeHdrReady(); } catch (e) {}
       return new Promise((resolve, reject) => {
         const x = new XMLHttpRequest(); let timer;
         const arm = () => { clearTimeout(timer); timer = setTimeout(() => { try { x.abort(); } catch (e) {} reject(new Error('upload stalled')); }, stallMs); };
         x.open('PUT', url);
         x.setRequestHeader('Content-Type', type);
+        if (useKey) x.setRequestHeader('x-gfe-key', GFE_KEY);
         x.upload.onprogress = arm;
         x.onload = () => { clearTimeout(timer); resolve({ ok: x.status >= 200 && x.status < 300, status: x.status }); };
         x.onerror = () => { clearTimeout(timer); reject(new Error('network error')); };
@@ -20178,10 +20181,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.118.3';
+    const APP_VERSION = 'v3.118.4';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-05T08:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.118.4", "date": "2026-12-05", "title": "Clip uploads fixed", "items": ["Session clip uploads were being refused by the video server after the security key was turned on (the upload step did not send the key). Fixed. Clips that failed need to be added again."] },
       { "version": "v3.118.3", "date": "2026-12-05", "title": "Clips no longer drop off notes", "items": ["Fixed a bug where a video clip could disappear from a session note when the note was auto-saved or synced from another screen. Clips are now merged instead of replaced; clips Gina removes on purpose stay removed."] },
       { "version": "v3.118.2", "date": "2026-12-05", "title": "Slimmer Day view", "items": ["Day view now uses the same compact day panel as Week and Month: hours chip, lessons, Add session. The big availability and sessions cards are gone.", "Short date in the toolbar so it no longer gets cut off."] },
       { "version": "v3.118.1", "date": "2026-12-05", "title": "Month view day panel", "items": ["Tapping a day in Month view now scrolls to a bigger day panel with the hours, lessons, Open this day, Add session and Edit weekly hours buttons."] },
@@ -20699,7 +20703,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Fix for clips dropping off session notes.';
+    const APP_RELEASE_NOTES = 'Fixed clip uploads being refused.';
 
     function reloadLatestAppVersion() {
       try {
