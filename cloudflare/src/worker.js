@@ -27,6 +27,11 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
 
     const url = new URL(req.url);
+    // Never serve over plain http (calendar feeds list session details): send readers to https.
+    if (url.protocol === 'http:' && (req.method === 'GET' || req.method === 'HEAD')) {
+      url.protocol = 'https:';
+      return new Response(null, { status: 301, headers: { ...h, Location: url.toString() } });
+    }
     const isAdmin = !!env.ADMIN_KEY && req.headers.get('x-admin-key') === env.ADMIN_KEY;
     // When the APP_KEY secret is set, writes and /list also need x-gfe-key. Unset = origin-only (old behavior).
     const keyOk = !env.APP_KEY || req.headers.get('x-gfe-key') === env.APP_KEY;
