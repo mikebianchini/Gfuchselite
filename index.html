@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.128.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.129.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3893,6 +3893,26 @@
     .clv-hook code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; }
     .clv-btn { padding: 7px 12px; border-radius: 12px; font-weight: 800; font-size: 12.5px; background: var(--card-white-bg); border: 1px solid var(--ad-line); color: inherit; cursor: pointer; }
     .clv-btn.is-wide { width: 100%; padding: 10px; }
+    .pay-pill.is-refunded { background: rgba(180, 83, 9, .1); color: #B45309; }
+    html.dark .pay-pill.is-refunded { color: #FCD34D; background: rgba(252, 211, 77, .12); }
+    .pr2-refunded { color: #B45309 !important; font-style: normal; }
+    .pr2-refund-btn { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin: 8px 0 4px; padding: 10px; border-radius: 14px; border: 1px solid var(--ad-line); background: var(--card-white-bg); font-weight: 800; font-size: 13.5px; color: inherit; cursor: pointer; }
+    .rc2-refund b, .rc2-refund span { color: #B45309; }
+    .rf { display: grid; gap: 10px; }
+    .rf-lab { font-weight: 800; font-size: 13px; color: var(--ad-label); }
+    .rf-amt { display: flex; align-items: center; gap: 6px; padding: 10px 14px; border-radius: 16px; border: 1px solid var(--ad-line); background: var(--ad-card); font-size: 22px; font-weight: 800; }
+    .rf-amt input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; color: inherit; outline: none; }
+    .rf-quick { display: flex; gap: 8px; }
+    .rf-quick button { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--ad-line); background: var(--card-white-bg); font-weight: 700; font-size: 13px; color: inherit; cursor: pointer; }
+    .rf-owe { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+    .rf-owe legend { font-weight: 800; font-size: 13px; color: var(--ad-label); margin-bottom: 6px; }
+    .rf-owe label { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--ad-line); background: var(--ad-card); cursor: pointer; }
+    .rf-owe label span { display: grid; } .rf-owe em { font-style: normal; font-size: 12.5px; color: var(--text-muted); }
+    .rf-owe input { margin-top: 3px; accent-color: #010101; }
+    .rf-note { padding: 10px 12px; border-radius: 14px; border: 1px solid var(--ad-line); background: var(--ad-card); color: inherit; font: inherit; }
+    .rf-hint { display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; color: var(--text-muted); margin: 0; }
+    .rf-go { padding: 14px; border-radius: 16px; border: 0; background: #010101; color: #D5FF5F; font-weight: 800; font-size: 15px; cursor: pointer; }
+    html.dark .rf-go { background: #D5FF5F; color: #010101; }
     .clv-alerts { display: grid; gap: 10px; margin-bottom: 14px; }
     .clv-alert { border: 1px solid #fcd34d; background: #fffbeb; border-radius: 20px; padding: 14px; font-size: 13.5px; }
     html.dark .clv-alert { background: rgba(252, 211, 77, .08); border-color: rgba(252, 211, 77, .35); }
@@ -8208,9 +8228,10 @@
           athlete: a ? a.name : '', title: s ? (s.lessonTitle || s.focus || s.type || 'Session') : String(e.item || 'Payment').replace(/\s*\([^)]*\)\s*$/, ''),
           date: iso ? new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '',
           location: s ? (s.location || '') : '',
-          amount: Number(e.amount || 0), method: payMethodShort(e.method) || e.method || ''
+          amount: Number(e.amount || 0) + Number(e.refundedTotal || 0), method: payMethodShort(e.method) || e.method || ''
         };
       });
+      const refunded = entries.reduce((n, e) => n + Number(e.refundedTotal || 0), 0);
       const first = entries[0];
       const a = state.athletes.find(x => x.id === first.athleteId);
       const paidAt = Math.max(...entries.map(e => Number(e.paidAt) || Date.parse(e.paidAt) || 0)) || Date.now();
@@ -8226,7 +8247,7 @@
         athletes: [...new Set(lines.map(l => l.athlete).filter(Boolean))],
         phone: fmtPhone(a ? (a.parentPhone || a.playerPhone || '') : ''),
         email: a ? (a.parentEmail || a.playerEmail || '') : '',
-        lines, total: lines.reduce((n, l) => n + l.amount, 0), method: methods.join(', ') || 'Cash'
+        lines, subtotal: lines.reduce((n, l) => n + l.amount, 0), refunded, total: lines.reduce((n, l) => n + l.amount, 0) - refunded, method: methods.join(', ') || 'Cash'
       };
     }
     function receiptText(d) {
@@ -8239,6 +8260,8 @@
         '',
         ...d.lines.map(l => `• ${l.date ? l.date + ' — ' : ''}${l.title}${d.athletes.length > 1 && l.athlete ? ` (${l.athlete})` : ''}: ${money(l.amount)}`),
         '',
+        d.refunded ? `Subtotal: ${money(d.subtotal)}` : '',
+        d.refunded ? `Refunded: -${money(d.refunded)}` : '',
         `Total paid: ${money(d.total)}`,
         'Balance due: $0.00',
         '',
@@ -8254,7 +8277,7 @@
           <img src="assets/logos/fuchs-elite-full-logo.svg" alt="${esc(d.biz.name)}" class="rc2-logo" />
           <div class="rc2-title"><b>RECEIPT</b><span>#${esc(d.no)}</span></div>
         </div>
-        <div class="rc2-stamp">${uiIcon('check', 'w-3.5 h-3.5')} PAID IN FULL</div>
+        <div class="rc2-stamp">${uiIcon(d.refunded ? 'refresh' : 'check', 'w-3.5 h-3.5')} ${d.refunded ? (d.total > 0 ? 'PARTIALLY REFUNDED' : 'REFUNDED') : 'PAID IN FULL'}</div>
         <div class="rc2-parties">
           <div><span>From</span><b>${esc(d.biz.name)}</b>${d.biz.tagline ? `<em>${esc(d.biz.tagline)}</em>` : ''}${contact.map(c => `<em>${esc(c)}</em>`).join('')}</div>
           <div><span>Billed to</span><b>${esc(d.to || '—')}</b>${d.athletes.length ? `<em>Athlete${d.athletes.length > 1 ? 's' : ''}: ${esc(d.athletes.join(', '))}</em>` : ''}${d.phone ? `<em>${esc(d.phone)}</em>` : ''}${d.email ? `<em>${esc(d.email)}</em>` : ''}</div>
@@ -8268,7 +8291,8 @@
           <tbody>${d.lines.map(l => `<tr><td><b>${esc(l.title)}</b><em>${esc([l.date, d.athletes.length > 1 ? l.athlete : '', l.location].filter(Boolean).join(' · '))}</em></td><td class="r">${money(l.amount)}</td></tr>`).join('')}</tbody>
         </table>
         <div class="rc2-totals">
-          <div><span>Subtotal</span><b>${money(d.total)}</b></div>
+          <div><span>Subtotal</span><b>${money(d.subtotal ?? d.total)}</b></div>
+          ${d.refunded ? `<div class="rc2-refund"><span>Refunded</span><b>-${money(d.refunded)}</b></div>` : ''}
           <div><span>Amount paid</span><b>${money(d.total)}</b></div>
           <div class="is-grand"><span>Balance due</span><b>$0.00</b></div>
         </div>
@@ -8311,7 +8335,7 @@
       txt(`Issued ${d.issued}`, W - M, y + 46, { size: 10, color: muted, align: 'right' });
       y += 84;
       doc.setFillColor(213, 255, 95); doc.roundedRect(W - M - 118, y - 16, 118, 24, 12, 12, 'F');
-      txt('PAID IN FULL', W - M - 59, y, { bold: true, size: 10.5, align: 'center' });
+      txt(d.refunded ? (d.total > 0 ? 'PART REFUNDED' : 'REFUNDED') : 'PAID IN FULL', W - M - 59, y, { bold: true, size: 10.5, align: 'center' });
       doc.setDrawColor(...line); doc.setLineWidth(1); doc.line(M, y + 18, W - M, y + 18);
       y += 44;
       const colR = W / 2 + 10;
@@ -8339,7 +8363,7 @@
       });
       y += 10;
       const tx = W - M - 200;
-      [['Subtotal', money(d.total)], ['Amount paid', money(d.total)]].forEach(([k, v]) => { txt(k, tx, y, { size: 10.5, color: muted }); txt(v, W - M, y, { size: 10.5, align: 'right' }); y += 18; });
+      [['Subtotal', money(d.subtotal ?? d.total)], ...(d.refunded ? [['Refunded', '-' + money(d.refunded)]] : []), ['Amount paid', money(d.total)]].forEach(([k, v]) => { txt(k, tx, y, { size: 10.5, color: muted }); txt(v, W - M, y, { size: 10.5, align: 'right' }); y += 18; });
       doc.setFillColor(1, 1, 1); doc.roundedRect(tx - 12, y - 6, 212, 34, 8, 8, 'F');
       txt('Balance due', tx, y + 15, { bold: true, size: 11.5, color: [255, 255, 255] }); txt('$0.00', W - M - 4, y + 15, { bold: true, size: 13, color: [213, 255, 95], align: 'right' });
       y += 70;
@@ -8446,17 +8470,17 @@
         const k = new Date(t.at).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
         let g = days.find(x => x.k === k); if (!g) { g = { k, items: [] }; days.push(g); } g.items.push(t);
       });
-      const lbl = { paid: 'Paid', updated: 'Payment updated', unpaid: 'Marked unpaid', waived: 'Payment waived' };
+      const lbl = { paid: 'Paid', updated: 'Payment updated', unpaid: 'Marked unpaid', waived: 'Payment waived', refunded: 'Refunded' };
       return days.map(g => {
         const dayLabel = new Date(g.k + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
-        const net = g.items.reduce((n, t) => n + (t.type === 'paid' ? 1 : t.type === 'unpaid' ? -1 : 0) * Number(t.amount || 0), 0);
+        const net = g.items.reduce((n, t) => n + (t.type === 'paid' ? 1 : (t.type === 'unpaid' || t.type === 'refunded') ? -1 : 0) * Number(t.amount || 0), 0);
         return `<section class="pay-month">
           <div class="pay-month-head"><span>${esc(dayLabel)}</span><span>${net > 0 ? `$${net.toLocaleString()} received` : ''}</span></div>
           <div class="ph-list">${g.items.map(t => `
             <div class="ph-row">
-              <span class="ph-ic is-${t.type}">${uiIcon(t.type === 'paid' ? 'check' : t.type === 'waived' ? 'x' : t.type === 'updated' ? 'edit' : 'history', 'w-4 h-4')}</span>
+              <span class="ph-ic is-${t.type}">${uiIcon(t.type === 'paid' ? 'check' : t.type === 'waived' ? 'x' : t.type === 'updated' ? 'edit' : t.type === 'refunded' ? 'refresh' : 'history', 'w-4 h-4')}</span>
               <span class="ph-main"><b>${esc(t.name)}</b><span>${esc(t.type === 'updated' && t.current ? 'Updated, still paid' : (lbl[t.type] || t.type))} · ${esc(t.title)}${t.sessionIso ? ` (${new Date(t.sessionIso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})` : ''}</span><em>${new Date(t.at).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' })}${t.method ? ` · ${esc(payMethodShort(t.method) || t.method)}` : ''}${t.receiptNo ? ` · ${esc(t.receiptNo)}` : ''}</em></span>
-              <span class="ph-amt ${t.type === 'paid' || t.type === 'updated' ? '' : 'is-muted'}">${t.type === 'paid' ? '+' : ''}$${Number(t.amount || 0)}</span>
+              <span class="ph-amt ${t.type === 'paid' || t.type === 'updated' ? '' : 'is-muted'}">${t.type === 'paid' ? '+' : t.type === 'refunded' ? '-' : ''}$${Number(t.amount || 0)}</span>
               ${(t.type === 'paid' || t.type === 'updated') && t.current ? `<button type="button" onclick="openReceiptSheet('${t.payId}')" class="ph-rc" aria-label="View receipt">${uiIcon('receipt', 'w-4 h-4')}</button>` : '<span class="ph-rc-sp"></span>'}
             </div>`).join('')}</div>
         </section>`;
@@ -18177,7 +18201,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             group: aths.length > 1, amount, paid, method: payMethodShort(method), paidAt: e?.paidAt || null,
             note: e ? (e.externalNote || e.internalNote || '') : '',
             state: paid ? 'paid' : (started(iso, s.time) ? 'due' : 'upcoming'),
-            payUrl: getSessionPayUrl(s)
+            payUrl: getSessionPayUrl(s), refunded: e ? Number(e.refundedTotal || 0) : 0
           });
         });
       });
@@ -18193,7 +18217,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           family: e.family || '', title: e.item || 'Payment', iso, time: '', location: '', flag: '', group: false,
           amount: Number(e.amount || 0), paid, method: paid ? payMethodShort(e.method) : '', paidAt: e.paidAt || null,
           note: e.externalNote || e.internalNote || '', state: paid ? 'paid' : (iso && iso > today ? 'upcoming' : 'due'),
-          payUrl: e.sessionId ? getSessionPayUrl(state.sessions.find(x => x.id === e.sessionId)) : getDefaultPayUrl()
+          payUrl: e.sessionId ? getSessionPayUrl(state.sessions.find(x => x.id === e.sessionId)) : getDefaultPayUrl(), refunded: Number(e.refundedTotal || 0)
         });
       });
       const ck = window._cloverPaidKeys;
@@ -18213,9 +18237,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const when = [payDateLabel(r.iso), r.time].filter(Boolean).join(' · ');
       const status = opts.readonly
-        ? (r.paid ? `<span class="pay-pill is-paid">${uiIcon('check', 'w-3.5 h-3.5')} Paid${r.method ? ` · ${esc(r.method)}` : ''}</span>` : rowPayUrl(r) ? `<a href="${esc(rowPayUrl(r))}" target="_blank" rel="noopener noreferrer" class="pay-btn" style="height:32px;padding:0 12px;font-size: 13px">Pay online</a>` : r.state === 'due' ? `<span class="pay-pill is-due">Due</span>` : `<span class="pay-pill is-up">Pay at session</span>`)
+        ? (r.paid ? `<span class="pay-pill is-paid">${uiIcon('check', 'w-3.5 h-3.5')} ${r.refunded && !Number(r.amount) ? 'Refunded' : `Paid${r.method ? ` · ${esc(r.method)}` : ''}`}</span>` : rowPayUrl(r) ? `<a href="${esc(rowPayUrl(r))}" target="_blank" rel="noopener noreferrer" class="pay-btn" style="height:32px;padding:0 12px;font-size: 13px">Pay online</a>` : r.state === 'due' ? `<span class="pay-pill is-due">Due</span>` : `<span class="pay-pill is-up">Pay at session</span>`)
         : r.paid
-        ? `${r.payId ? `<button type="button" onclick="event.stopPropagation(); openReceiptSheet('${r.payId}')" class="pay-rc-btn" aria-label="Receipt" title="Receipt">${uiIcon('receipt', 'w-4 h-4')}</button>` : ''}<button type="button" onclick="event.stopPropagation(); openPayRowSheet('${r.key}')" class="pay-pill is-paid">${uiIcon('check', 'w-3.5 h-3.5')} Paid${r.method ? ` · ${esc(r.method)}` : ''}</button>`
+        ? `${r.payId ? `<button type="button" onclick="event.stopPropagation(); openReceiptSheet('${r.payId}')" class="pay-rc-btn" aria-label="Receipt" title="Receipt">${uiIcon('receipt', 'w-4 h-4')}</button>` : ''}<button type="button" onclick="event.stopPropagation(); openPayRowSheet('${r.key}')" class="pay-pill is-paid ${r.refunded ? 'is-refunded' : ''}">${uiIcon(r.refunded ? 'refresh' : 'check', 'w-3.5 h-3.5')} ${r.refunded && !Number(r.amount) ? 'Refunded' : r.refunded ? `Paid · $${r.refunded} refunded` : 'Paid'}${!r.refunded && r.method ? ` · ${esc(r.method)}` : ''}</button>`
         : r.state === 'upcoming'
           ? `<button type="button" onclick="event.stopPropagation(); openPayRowSheet('${r.key}')" class="pay-btn is-ghost">Mark paid</button>`
           : `<button type="button" onclick="event.stopPropagation(); openPayRowSheet('${r.key}')" class="pay-btn">Mark paid</button>`;
@@ -19277,7 +19301,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const paidWhen = paidAtMs ? new Date(paidAtMs).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
       const paidSummary = isPaid1 ? `<div class="pr2-done">
           <span class="pr2-done-ic">${uiIcon('check', 'w-5 h-5')}</span>
-          <div class="pr2-done-main"><b>Paid $${Number(one.amount || 0).toLocaleString()}</b><span>${esc([one.method, paidWhen].filter(Boolean).join(' · '))}</span>${pe && pe.receiptNo ? `<em>Receipt ${esc(pe.receiptNo)}</em>` : ''}</div>
+          <div class="pr2-done-main"><b>${pe && pe.status === 'Refunded' ? 'Refunded' : `Paid $${Number(one.amount || 0).toLocaleString()}`}</b>${pe && pe.refundedTotal ? `<em class="pr2-refunded">$${Number(pe.refundedTotal).toLocaleString()} refunded</em>` : ''}<span>${esc([one.method, paidWhen].filter(Boolean).join(' · '))}</span>${pe && pe.receiptNo ? `<em>Receipt ${esc(pe.receiptNo)}</em>` : ''}</div>
         </div>` : '';
       openSheetModal({
         eyebrow: one ? (one.paid ? 'Paid' : one.state === 'upcoming' ? 'Upcoming session' : 'Payment due') : 'Mark sessions paid',
@@ -19285,6 +19309,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         subtitle: one ? (one.family || '') : `${rows.length} sessions`,
         bodyHtml: `<div class="pr2" data-cash="${cashTotal}" data-card="${cardTotal}" data-paid="${isPaid1 ? '1' : ''}">
           ${paidSummary}
+          ${isPaid1 && pe && Number(pe.amount) > 0 ? `<button type="button" class="pr2-refund-btn" onclick="openRefundSheet('${pe.id}', '${one.key}')">${uiIcon('refresh', 'w-4 h-4')} Record a refund</button>` : ''}
           <div class="pr2-list">${sesCards}</div>
           ${isPaid1 ? `<details class="pr2-edit"><summary>${uiIcon('edit', 'w-4 h-4')} Edit payment details</summary><div class="pr2-edit-in">` : ''}
 
@@ -19356,6 +19381,56 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     function pr2Save(keysCsv) {
       const m = document.querySelector('input[name="pr2Method"]:checked');
       applyPayRows(keysCsv, true, m ? m.value : 'Cash', pr2Kind() === 'card');
+    }
+    // Refunds are done in Clover (or handed back in cash); this records them so totals, history and receipts match.
+    function openRefundSheet(payId, key) {
+      const e = state.payments.find(x => x.id === payId); if (!e) return;
+      const max = Number(e.amount || 0);
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      const r = findLedgerRows(key)[0];
+      const card = /card|clover/i.test(e.method || '');
+      openSheetModal({
+        eyebrow: 'Record a refund', title: r ? r.name : (e.family || 'Payment'), subtitle: `${esc(e.item || '')} · paid $${max}${card ? ' by card' : ''}`,
+        bodyHtml: `<div class="rf">
+          <label class="rf-lab" for="rf-amt">Amount refunded</label>
+          <div class="rf-amt"><span>$</span><input id="rf-amt" type="number" inputmode="decimal" min="0" step="0.01" max="${max}" value="${max}" /></div>
+          <div class="rf-quick"><button type="button" onclick="document.getElementById('rf-amt').value='${max}'">Full $${max}</button><button type="button" onclick="document.getElementById('rf-amt').value='${Math.round(max / 2 * 100) / 100}'">Half</button></div>
+          <fieldset class="rf-owe"><legend>After the refund</legend>
+            <label><input type="radio" name="rf-owe" value="done" checked /> <span><b>Nothing more is owed</b><em>Session canceled or comped</em></span></label>
+            <label><input type="radio" name="rf-owe" value="owe" /> <span><b>They still owe for this session</b><em>Moves it back to “Who owes”</em></span></label>
+          </fieldset>
+          <label class="rf-lab" for="rf-note">Note (optional)</label>
+          <input id="rf-note" class="rf-note" type="text" placeholder="e.g. Rained out, refunded in Clover" />
+          ${card ? `<p class="rf-hint">${uiIcon('alertTriangle', 'w-4 h-4')} This only updates the app. Do the actual refund in Clover → Transactions.</p>` : ''}
+          <button type="button" class="rf-go" onclick="applyRefund('${e.id}', '${key}')">Record refund</button>
+        </div>`
+      });
+    }
+    function applyRefund(payId, key) {
+      const e = state.payments.find(x => x.id === payId); if (!e) return;
+      const max = Number(e.amount || 0);
+      const amt = Math.round(Math.min(max, Math.max(0, Number(document.getElementById('rf-amt')?.value) || 0)) * 100) / 100;
+      if (!amt) { showToast('Enter the amount refunded'); return; }
+      const stillOwes = (document.querySelector('input[name="rf-owe"]:checked') || {}).value === 'owe';
+      const note = (document.getElementById('rf-note')?.value || '').trim();
+      const r = findLedgerRows(key)[0];
+      const before = r ? payRowPrices(r) : { cash: max, card: max };
+      e.refunds = Array.isArray(e.refunds) ? e.refunds : [];
+      e.refunds.push({ at: Date.now(), amount: amt, note });
+      e.refundedTotal = Math.round((Number(e.refundedTotal || 0) + amt) * 100) / 100;
+      logPayEvent(e, 'refunded', { amount: amt, note });
+      e.amount = Math.round((max - amt) * 100) / 100;
+      if (stillOwes) {
+        logPayEvent(e, 'unpaid');
+        e.status = 'Pending Cash'; e.method = 'Cash at Session'; e.paidAt = null; e.amount = before.cash;
+        e.refundedTotal = 0;                                   // the refunded charge no longer counts toward this session
+      } else if (e.amount <= 0) e.status = 'Refunded';
+      if (note) e.externalNote = note;
+      e._modifiedAt = Date.now();
+      if (e.sessionId) syncSessionPayString(e.sessionId);
+      refreshShareSnapshotsForAthletes([e.athleteId]);
+      closeModal(); render();
+      showToast(`Recorded $${amt} refund${stillOwes ? ' · back to owed' : ''}`);
     }
     function applyPayRows(keysCsv, paid, method, useCard = false) {
       const rows = findLedgerRows(keysCsv);
@@ -20746,10 +20821,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.128.0';
+    const APP_VERSION = 'v3.129.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T14:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T14:45:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.129.0", "date": "2026-12-04", "title": "Refunds", "items": ["Open a paid session → Record a refund. Full or partial, with a note.", "Choose whether they still owe for the session (moves it back to Who owes) or not.", "Refunds show in Payments → History, lower the collected totals, and appear on the receipt."] },
       { "version": "v3.128.0", "date": "2026-12-04", "title": "Online card payments, start to finish", "items": ["Booking with card no longer marks the session paid. It reserves the spot and offers Pay now (real Clover checkout).", "Each booked session gets its own payment line, so multi-session bookings are no longer counted twice.", "Families see Paid as soon as Clover confirms, even if Gina's app is closed.", "Old pay links only charge what is still owed, at today's price.", "After paying, families come back to a Gina Fuchs Elite thank-you page; their name and email are filled in at checkout.", "Payments page flags checkouts Clover never confirmed, and earlier card bookings to double-check in Clover."] },
       { "version": "v3.127.1", "date": "2026-12-04", "title": "Simpler Clover settings", "items": ["Settings → Payments now has one switch for online pay links, with Clover connection status.", "Removed the old Clover fields (merchant ID, pay link URL, public key, environment, cash and auto-receipt toggles) that the app no longer uses."] },
       { "version": "v3.127.0", "date": "2026-12-04", "title": "Online card payments mark sessions paid", "items": ["New option in Clover settings: reminders, recap pages and family views get a pay link with the exact card total.", "When a family pays through Clover, those sessions are marked paid (Clover • Card), a receipt number is assigned, and Gina gets an alert.", "Off until the Clover keys are added on the payment server."] },
@@ -21291,7 +21367,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Card bookings now go to real Clover checkout; payments show as paid right away.';
+    const APP_RELEASE_NOTES = 'Record refunds on paid sessions (full or partial).';
 
     function reloadLatestAppVersion() {
       try {
