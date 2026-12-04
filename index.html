@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.115.6' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.115.7' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3695,6 +3695,13 @@
     .ah-sc .sc-when:not(.is-date) .sc-when-time { font-size: 21px; }
     .ah-sc .sc-when:not(.is-date) .sc-when-ampm { margin-top: 0; font-size: 11.5px; }
     .ah-sc .sc-when:not(.is-date) .sc-when-dur { margin-top: 5px; padding: 1px 8px; font-size: 11.5px; }
+
+    /* Previous sessions use a light date chip (no navy block, no time) so they read differently from upcoming sessions (v3.115.7) */
+    .ah-sc .sc-when.is-past-tile { align-self: flex-start; width: 58px; min-width: 58px; padding: 8px 4px; border-radius: 14px; background: var(--ad-card, rgba(255,255,255,.86)); color: var(--text-main); border: 1px solid var(--ad-line, rgba(60,60,67,.14)); box-shadow: none; }
+    .ah-sc .sc-when.is-past-tile .sc-when-day { margin: 0; font-size: 11px; letter-spacing: .06em; color: var(--text-muted); }
+    .ah-sc .sc-when.is-past-tile .sc-when-time { font-size: 24px; color: var(--text-main); }
+    .ah-sc .sc-when.is-past-tile .sc-when-ampm { margin-top: 1px; font-size: 11px; letter-spacing: .06em; color: var(--text-muted); }
+    .ah-sc.is-past .sc-who { font-weight: 700; }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -5862,13 +5869,14 @@
         const d = /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? new Date(iso + 'T12:00:00') : null;
         if (!d || isNaN(d)) return `<div class="sc-when"><span class="sc-when-day">${ahEsc(fallbackTxt || 'Lesson')}</span></div>`;
         const yr = d.getFullYear() !== new Date().getFullYear() ? `<span class="sc-when-yr">’${String(d.getFullYear()).slice(2)}</span>` : '';
-        return `<div class="sc-when is-date"><span class="sc-when-day">${d.toLocaleDateString('en-US', { month: 'short' }).toUpperCase()}${yr}</span><span class="sc-when-time">${d.getDate()}</span><span class="sc-when-ampm">${d.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase()}</span>${timeChip ? `<span class="sc-when-dur">${ahEsc(timeChip)}</span>` : ''}</div>`;
+        return `<div class="sc-when is-date is-past-tile"><span class="sc-when-day">${d.toLocaleDateString('en-US', { month: 'short' }).toUpperCase()}${yr}</span><span class="sc-when-time">${d.getDate()}</span><span class="sc-when-ampm">${d.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase()}</span></div>`;
       };
-      const mainBox = (x, fallbackTitle) => {
+      const mainBox = (x, fallbackTitle, past) => {
         const t = x ? (x.lessonTitle || x.focus || x.type || 'Session') : fallbackTitle;
         const sub = x && x.type && x.type !== t ? String(x.type).replace(/1-on-1 Private/i, '1-on-1') : '';
         const endPart = x ? (String(formatSessionTimeRange(x.time, x.duration) || '').split(/[–-]/)[1] || '').trim() : '';
-        const soft = [endPart ? `<span>${uiIcon('clock', 'w-3.5 h-3.5')} until ${ahEsc(endPart)}</span>` : '', x && x.location ? `<span>${uiIcon('pin', 'w-3.5 h-3.5')} ${ahEsc(x.location)}</span>` : ''].join('');
+        const rangeFull = x ? String(formatSessionTimeRange(x.time, x.duration) || '').trim() : '';
+        const soft = [past && rangeFull ? `<span>${uiIcon('clock', 'w-3.5 h-3.5')} ${ahEsc(rangeFull)}</span>` : (endPart ? `<span>${uiIcon('clock', 'w-3.5 h-3.5')} until ${ahEsc(endPart)}</span>` : ''), x && x.location ? `<span>${uiIcon('pin', 'w-3.5 h-3.5')} ${ahEsc(x.location)}</span>` : ''].join('');
         return `<div class="sc-main"><div class="sc-who">${ahEsc(t)}</div>${sub ? `<div class="sc-line">${ahEsc(sub)}</div>` : ''}${soft ? `<div class="sc-line sc-line-soft">${soft}</div>` : ''}</div>`;
       };
       let upBody, prevBody;
@@ -5894,7 +5902,7 @@
           if (x) when = dateBox(x.dateIso, x.time || '');
           else { let iso = ''; try { iso = parseFlexibleDateToIso(r.date) || ''; } catch (e) {} when = dateBox(iso, '', sessionNoteDmy(r) || r.date); }
           return `<div class="sc-card card-white ah-sc is-past">
-            <div class="sc-body">${when}${mainBox(x, r ? (r.sessionTitle || r.focus || 'Lesson') : 'Lesson')}</div>
+            <div class="sc-body">${when}${mainBox(x, r ? (r.sessionTitle || r.focus || 'Lesson') : 'Lesson', true)}</div>
             ${cue ? `<div class="sc-cue">${uiIcon('note', 'w-4 h-4')}<span>${ahEsc(cue)}</span></div>` : ''}
             <div class="sc-foot">
               <span class="ah-sc-status${r ? ' is-ok' : ''}">${uiIcon(r ? 'checkCircle' : 'clock', 'w-4 h-4')} ${r ? 'Recap ready' : 'No recap yet'}</span>
@@ -19921,10 +19929,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.115.6';
+    const APP_VERSION = 'v3.115.7';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-05T01:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-05T02:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.115.7", "date": "2026-12-05", "title": "Previous vs upcoming sessions", "items": ["Previous sessions now use a light date chip with the time on the details line, so they are easy to tell apart from the navy upcoming-session tiles"] },
       { "version": "v3.115.6", "date": "2026-12-05", "title": "Not needed in the editor", "items": ["The note editor bar has a Not needed icon (next to Save and Trash). It asks twice before taking the lesson off your to-do list; anything typed stays as a draft"] },
       { "version": "v3.115.5", "date": "2026-12-05", "title": "Athlete hub time tile", "items": ["Upcoming Sessions on the athlete hub use the same compact time tile: date on one line, time and AM/PM together, length as a small chip"] },
       { "version": "v3.115.4", "date": "2026-12-04", "title": "Not needed on the note", "items": ["A draft session note now has a Not needed link (and the same in its More menu) that takes it off your to-do list; you can put it back from the same place"] },
@@ -20432,7 +20441,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Not needed button in the note editor.';
+    const APP_RELEASE_NOTES = 'Previous sessions look different from upcoming ones.';
 
     function reloadLatestAppVersion() {
       try {
