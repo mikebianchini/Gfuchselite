@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.125.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.125.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -13770,15 +13770,6 @@
       else if (manual) showToast(left ? `${left} still could not upload. Check your connection.` : 'Nothing waiting.');
       puRefreshBanner();
     }
-    async function puSaveToPhone(id) {
-      const it = await puGet(id); if (!it || !it.file) return;
-      const name = (it.meta && it.meta.fileName) || it.name || 'clip.mov';
-      try {
-        const f = new File([it.file], name, { type: it.file.type || it.rType || 'video/quicktime' });
-        if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return; }
-      } catch (e) { if (e && e.name === 'AbortError') return; }
-      const u = URL.createObjectURL(it.file); const a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000);
-    }
     async function puDiscard(id) { await puDelete(id); puRefreshBanner(); const m = document.getElementById('pu-list'); if (m) puOpenSheet(); }
     async function puRefreshBanner() {
       const items = await puAll();
@@ -13794,10 +13785,9 @@
         eyebrow: 'Saved on this phone', title: 'Videos waiting to upload',
         subtitle: 'They stay here until the server has them, even if you close the app.',
         bodyHtml: `<div id="pu-list" class="pu-list">${items.length ? items.map(it => `<div class="pu-row">
-            <div class="pu-main"><b>${esc(puLabel(it))}</b><span>${(it.file ? (it.file.size / 1048576).toFixed(0) : '?')} MB${it.tooBig ? ' · over the 95 MB upload limit' : it.lastStatus ? ` · server said ${it.lastStatus}` : ' · waiting'}</span></div>
-            <button type="button" class="pu-btn" onclick="puSaveToPhone('${it.id}')">Save to phone</button>
+            <div class="pu-main"><b>${esc(puLabel(it))}</b><span>${(it.file ? (it.file.size / 1048576).toFixed(0) : '?')} MB${it.tooBig ? ' · over the 95 MB upload limit, trim it shorter and record again' : it.lastStatus ? ` · server said ${it.lastStatus}` : ' · waiting'}</span></div>
             ${it.tooBig ? '' : `<button type="button" class="pu-btn is-main" onclick="puRetryNow('${it.id}', this)">Retry</button>`}
-            <button type="button" class="pu-x" aria-label="Remove" onclick="if(confirm('Remove this video from the queue? Only do this after saving it.')) puDiscard('${it.id}')">✕</button>
+            <button type="button" class="pu-x" aria-label="Remove" onclick="if(confirm('Remove this video? It cannot be uploaded after this.')) puDiscard('${it.id}')">✕</button>
           </div>`).join('') : '<p class="pu-empty">Nothing waiting. Every video is uploaded.</p>'}</div>`,
         footerHtml: items.some(i => !i.tooBig) ? `<button type="button" class="pu-all" onclick="puRetryAll(true).then(puOpenSheet)">Retry all</button>` : ''
       });
@@ -16977,7 +16967,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       autoSaveRecapDraft(true);
       render(true);
       if (oversizeCount > 0) {
-        showToast(`${oversizeCount} clip is over the 95 MB upload limit. It is kept on this phone: tap the orange banner to save it.`);
+        showToast(`${oversizeCount} clip is over the 95 MB upload limit. Record a shorter one.`);
       } else if (cloudCount === added.length) {
         showToast(`Saved ${cloudCount} ${stLabel} clip${cloudCount === 1 ? '' : 's'} to cloud ✓`);
       } else {
@@ -20594,10 +20584,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.125.0';
+    const APP_VERSION = 'v3.125.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-05T09:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.125.1", "date": "2026-12-05", "title": "Simpler video retry", "items": ["Removed the Save to phone button from the videos-waiting list; Retry and Retry all stay"] },
       { "version": "v3.125.0", "date": "2026-12-05", "title": "Videos can no longer be lost", "items": ["Every video is saved on the phone until the server confirms the upload, even if the app is closed or reloaded", "An orange banner lists videos that have not uploaded, with Retry, Retry all and Save to phone (share sheet, so Save Video puts it in Photos)", "Failed uploads retry by themselves when the app opens and when the connection returns, and attach to the right note", "Removed the old 50 MB cap on recorded clips; the limit is now 95 MB, and bigger clips stay on the phone with a Save button"] },
       { "version": "v3.124.1", "date": "2026-12-05", "title": "Overdue vs upcoming", "items": ["Payments month headings now show overdue and upcoming separately, so future sessions are not called unpaid"] },
       { "version": "v3.124.0", "date": "2026-12-05", "title": "Design pass", "items": ["Page headers show live info (next lesson, unpaid count) instead of the same date on every page, and are shorter on phone", "Athletes on phone is now a card list instead of a clipped table", "Payments insights fold away on phone so Who owes starts sooner; tab rows wrap so every tab is visible", "Home shows your next lesson when nothing is booked today", "Calmer light-mode background and sentence-case labels"] },
@@ -20606,7 +20597,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       { "version": "v3.122.0", "date": "2026-12-05", "title": "Waived payments view", "items": ["New Waived tab on Payments lists every waived payment with its amount and a Restore button", "Waived total shown on Payments and on Business for the chosen period", "Paid payments now open with a clear Paid summary (amount, method, time, receipt), a View receipt button, and the edit fields tucked under Edit payment details"] },
       { "version": "v3.121.1", "date": "2026-12-05", "title": "Clearer payment history", "items": ["An edited payment that is still paid now reads Updated, still paid and keeps its receipt button"] },
       { "version": "v3.121.0", "date": "2026-12-05", "title": "Waive a payment", "items": ["Payment sheet now has Waive payment (tap twice). The family no longer owes it and it drops out of reminders and totals", "Waived payments stay in Payments, History with the amount that was waived"] },
-      { "version": "v3.125.0", "date": "2026-12-05", "title": "Payments by type", "items": ["Business now shows a Payments by type breakdown (card, cash, check, other) with amount, number of payments and share, on Overview, Profit and Taxes. On Taxes each type is tagged reported or not reported."] },
+      { "version": "v3.125.1", "date": "2026-12-05", "title": "Payments by type", "items": ["Business now shows a Payments by type breakdown (card, cash, check, other) with amount, number of payments and share, on Overview, Profit and Taxes. On Taxes each type is tagged reported or not reported."] },
       { "version": "v3.120.1", "date": "2026-12-05", "title": "Taxes leave out cash", "items": ["Business → Taxes and the tax-preparer export now count only card, check and other non-cash payments. Cash is left out because it is not reported. Facility fees are scaled to the reported share. A switch under Tax set-aside can count cash again."] },
       { "version": "v3.120.0", "date": "2026-12-05", "title": "Settings redesigned", "items": ["Settings is now a short list of 8 groups (Profile & account, Sessions & booking, Payments & receipts, Messages & notifications, Calendar & sync, Display & time zone, Data & backup, About & updates). Tap one to open only those options, with a Back button.", "Nothing was removed; every setting moved into a group."] },
       { "version": "v3.119.2", "date": "2026-12-05", "title": "Calendar subscribe link fixed", "items": ["Subscribe in Apple Calendar works again (the secure-link change made iPhones say the address was invalid). Added a tip for the Insecure Connection prompt: tap Continue."] },
@@ -21131,7 +21122,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Videos are kept on the phone until uploaded.';
+    const APP_RELEASE_NOTES = 'Removed the Save to phone button.';
 
     function reloadLatestAppVersion() {
       try {
