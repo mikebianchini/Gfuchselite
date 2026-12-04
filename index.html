@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.124.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.124.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -18783,9 +18783,10 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         body = list.length ? byMonth.map(g => {
           const label = g.k === 'Other' ? 'Other' : new Date(g.k + '-15T12:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
           const gPaid = sum(g.items.filter(r => r.paid));
-          const gDue = sum(g.items.filter(r => !r.paid));
+          const gOver = sum(g.items.filter(r => r.state === 'due')), gUp = sum(g.items.filter(r => !r.paid && r.state !== 'due'));
+          const gBits = [gPaid ? `$${gPaid.toLocaleString()} paid` : '', gOver ? `<b>$${gOver.toLocaleString()} overdue</b>` : '', gUp ? `$${gUp.toLocaleString()} upcoming` : ''].filter(Boolean).join(' · ');
           return `<section class="pay-month">
-            <div class="pay-month-head"><span>${esc(label)}</span><span>${gPaid ? `$${gPaid.toLocaleString()} paid` : ''}${gPaid && gDue ? ' · ' : ''}${gDue ? `<b>$${gDue.toLocaleString()} ${view === 'upcoming' ? 'upcoming' : 'unpaid'}</b>` : ''}</span></div>
+            <div class="pay-month-head"><span>${esc(label)}</span><span>${gBits}</span></div>
             <div class="pay-list">${g.items.map(r => renderPayRow(r)).join('')}</div>
           </section>`;
         }).join('') : `<div class="pay-empty"><p>${q ? 'No matches. Try a different name.' : view === 'upcoming' ? 'No upcoming sessions to collect for.' : 'Nothing here yet.'}</p></div>`;
@@ -20461,17 +20462,18 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.124.0';
+    const APP_VERSION = 'v3.124.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-05T09:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.124.1", "date": "2026-12-05", "title": "Overdue vs upcoming", "items": ["Payments month headings now show overdue and upcoming separately, so future sessions are not called unpaid"] },
       { "version": "v3.124.0", "date": "2026-12-05", "title": "Design pass", "items": ["Page headers show live info (next lesson, unpaid count) instead of the same date on every page, and are shorter on phone", "Athletes on phone is now a card list instead of a clipped table", "Payments insights fold away on phone so Who owes starts sooner; tab rows wrap so every tab is visible", "Home shows your next lesson when nothing is booked today", "Calmer light-mode background and sentence-case labels"] },
       { "version": "v3.123.1", "date": "2026-12-05", "title": "Tidy-up", "items": ["Restoring an older waived payment now brings back the right amount", "Behind the scenes cleanup of waive and delete-session code"] },
       { "version": "v3.123.0", "date": "2026-12-05", "title": "Delete a completed session", "items": ["Edit session now has Delete session and records. It removes the session plus its payments, receipts and recaps, so it leaves Payments, Business and all totals", "Two-step confirm shows how many payments and how much collected will be erased", "Only Gina (coach mode) or an admin can do it; family links never see the button"] },
       { "version": "v3.122.0", "date": "2026-12-05", "title": "Waived payments view", "items": ["New Waived tab on Payments lists every waived payment with its amount and a Restore button", "Waived total shown on Payments and on Business for the chosen period", "Paid payments now open with a clear Paid summary (amount, method, time, receipt), a View receipt button, and the edit fields tucked under Edit payment details"] },
       { "version": "v3.121.1", "date": "2026-12-05", "title": "Clearer payment history", "items": ["An edited payment that is still paid now reads Updated, still paid and keeps its receipt button"] },
       { "version": "v3.121.0", "date": "2026-12-05", "title": "Waive a payment", "items": ["Payment sheet now has Waive payment (tap twice). The family no longer owes it and it drops out of reminders and totals", "Waived payments stay in Payments, History with the amount that was waived"] },
-      { "version": "v3.124.0", "date": "2026-12-05", "title": "Payments by type", "items": ["Business now shows a Payments by type breakdown (card, cash, check, other) with amount, number of payments and share, on Overview, Profit and Taxes. On Taxes each type is tagged reported or not reported."] },
+      { "version": "v3.124.1", "date": "2026-12-05", "title": "Payments by type", "items": ["Business now shows a Payments by type breakdown (card, cash, check, other) with amount, number of payments and share, on Overview, Profit and Taxes. On Taxes each type is tagged reported or not reported."] },
       { "version": "v3.120.1", "date": "2026-12-05", "title": "Taxes leave out cash", "items": ["Business → Taxes and the tax-preparer export now count only card, check and other non-cash payments. Cash is left out because it is not reported. Facility fees are scaled to the reported share. A switch under Tax set-aside can count cash again."] },
       { "version": "v3.120.0", "date": "2026-12-05", "title": "Settings redesigned", "items": ["Settings is now a short list of 8 groups (Profile & account, Sessions & booking, Payments & receipts, Messages & notifications, Calendar & sync, Display & time zone, Data & backup, About & updates). Tap one to open only those options, with a Back button.", "Nothing was removed; every setting moved into a group."] },
       { "version": "v3.119.2", "date": "2026-12-05", "title": "Calendar subscribe link fixed", "items": ["Subscribe in Apple Calendar works again (the secure-link change made iPhones say the address was invalid). Added a tip for the Insecure Connection prompt: tap Continue."] },
@@ -20996,7 +20998,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Design pass: cleaner headers, athlete cards, collapsible insights.';
+    const APP_RELEASE_NOTES = 'Payments month totals split overdue from upcoming.';
 
     function reloadLatestAppVersion() {
       try {
