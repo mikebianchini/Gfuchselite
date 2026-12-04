@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.135.4' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.135.5' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2015,6 +2015,9 @@
     .sch-offers div { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 7px 10px; border-radius: 10px; background: var(--ad-card, rgba(127,127,127,0.08)); }
     .sch-offers b { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .sch-offers span { color: var(--text-muted); font-weight: 700; white-space: nowrap; }
+    .sm-nextnow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; padding: 10px 12px; border-radius: 14px; background: rgba(213,255,95,0.22); border: 1px solid rgba(158,209,30,0.6); font-size: 14px; }
+    .sm-nextnow b { font-weight: 800; }
+    .sm-nextnow button { flex-shrink: 0; padding: 9px 16px; border-radius: 12px; background: #010101; color: #D5FF5F; font-weight: 800; cursor: pointer; }
     .sch-evs { display: grid; gap: 6px; margin: 2px 0 8px; }
     .sch-ev { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 14px; background: rgba(213,255,95,0.22); border: 1px solid rgba(158,209,30,0.55); cursor: pointer; font-size: 13px; }
     .sch-ev b { display: block; font-weight: 800; }
@@ -10283,11 +10286,11 @@
     }
     // ===== Session mode: a focused view for Gina while a lesson is running =====
     const SM_DEFAULTS = { auto: true, startBuf: 10, endBuf: 10, wake: true, pay: true, tags: ['Great swing', 'Needs work', 'Timing', 'Hands', 'Footwork', 'Homework'] };
-    let _smOff = {}, _smManual = null, _smFocus = null, _smAth = null, _smSig = '', _smLock = null;
+    let _smOff = {}, _smManual = null, _smFocus = null, _smAth = null, _smSig = '', _smLock = null, _smAutoId = null;
     function smCfg() { const c = Object.assign({}, SM_DEFAULTS, state.cal.sessionMode || {}); if (!Array.isArray(c.tags)) c.tags = SM_DEFAULTS.tags.slice(); return c; }
     function smSetCfg(patch) { state.cal.sessionMode = Object.assign({}, state.cal.sessionMode || {}, patch); render(); }
-    function smLoad() { try { const j = JSON.parse(localStorage.getItem('gfe.sm') || 'null'); if (j && j.d === getTodayIsoEst()) { _smOff = j.off || {}; _smManual = j.manual || null; } } catch (e) {} }
-    function smPersist() { try { localStorage.setItem('gfe.sm', JSON.stringify({ d: getTodayIsoEst(), off: _smOff, manual: _smManual })); } catch (e) {} }
+    function smLoad() { try { const j = JSON.parse(localStorage.getItem('gfe.sm') || 'null'); if (j && j.d === getTodayIsoEst()) { _smOff = j.off || {}; _smManual = j.manual || null; _smAutoId = j.auto || null; } } catch (e) {} }
+    function smPersist() { try { localStorage.setItem('gfe.sm', JSON.stringify({ d: getTodayIsoEst(), off: _smOff, manual: _smManual, auto: _smAutoId })); } catch (e) {} }
     let _smTest = false, _smBase = 0, _smT0 = 0;
     function smNowMin() {
       if (_smTest) return Math.floor(_smBase + (Date.now() - _smT0) / 60000);
@@ -10338,16 +10341,32 @@
       }
       return before || after;
     }
+    // Auto session mode sticks to the session it opened on. When the next session's time arrives
+    // it does NOT jump ahead: Gina may still be finishing notes. A banner offers the switch instead.
+    function smAutoPick() {
+      const list = smToday();
+      if (_smAutoId) {
+        const p = list.find(x => x.id === _smAutoId), sp = p && smSpan(p);
+        if (p && !_smOff[p.id] && sp && smNowMin() <= sp.end + 45) return p;
+        _smAutoId = null; smPersist();
+      }
+      const c = smCurrent();
+      if (c && !_smOff[c.s.id]) { _smAutoId = c.s.id; smPersist(); return c.s; }
+      return null;
+    }
+    function smSwitchNow() {
+      const c = smCurrent(); if (!c) return;
+      _smAutoId = c.s.id; _smFocus = c.s.id; _smAth = null; delete _smOff[c.s.id]; smPersist(); render(false);
+    }
     function smIsOn() {
       if (state.role !== 'coach') return false;
       if (_smManual && (state.sessions || []).some(x => x.id === _smManual && x.status !== 'Canceled')) return true;
-      const c = smCurrent();
-      return !!(smCfg().auto && c && !_smOff[c.s.id]);
+      return !!(smCfg().auto && smAutoPick());
     }
     function smTarget() {
       const list = smToday();
       const pick = (id) => list.find(x => x.id === id) || (id && (id === _smFocus || id === _smManual) ? (state.sessions || []).find(x => x.id === id && x.status !== 'Canceled') : null);
-      return pick(_smFocus) || pick(_smManual) || (smCurrent() || {}).s || null;
+      return pick(_smFocus) || pick(_smManual) || (smCfg().auto && state.role === 'coach' ? smAutoPick() : (smCurrent() || {}).s) || null;
     }
     function smAthlete(s) {
       const list = s ? sessionAthletesList(s) : [];
@@ -10384,11 +10403,11 @@
       const list = smToday(); if (!list.length) { showToast('No sessions today.'); return; }
       const n = smNowMin();
       const t = (smCurrent() || {}).s || list.find(x => (smSpan(x) || {}).end > n) || list[list.length - 1];
-      _smManual = t.id; _smFocus = null; delete _smOff[t.id]; smPersist(); render(false);
+      _smManual = t.id; _smFocus = null; _smAutoId = null; delete _smOff[t.id]; smPersist(); render(false);
     }
     function smExit() {
       const t = smTarget(); if (t) _smOff[t.id] = 1; const c = smCurrent(); if (c) _smOff[c.s.id] = 1;
-      _smManual = null; _smFocus = null; smPersist(); render(false);
+      _smManual = null; _smFocus = null; _smAutoId = null; smPersist(); render(false);
       showToast('Session mode off. Tap Session mode on Home to bring it back.');
     }
     function smEnterFor(sesId, athId) {
@@ -10632,6 +10651,7 @@
           <div class="sm-h2"><span class="sm-where">${ahEsc(where)}</span><span class="sm-clock">${ahEsc(now)}</span></div>
           <div class="sm-bar"><span data-sm-bar style="width:${smPct(s)}%"></span></div>
         </div>
+        ${(() => { const c = smCurrent(); if (!c || c.phase !== 'live' || c.s.id === s.id) return ''; const na = sessionAthletesList(c.s); const nm = na.length > 1 ? (c.s.lessonTitle || 'Group') : (na[0] ? na[0].name : 'Next session'); return `<div class="sm-nextnow"><span><b>${ahEsc(nm)}</b> started at ${ahEsc(c.s.time || '')}. You are still on this session.</span><button type="button" onclick="smSwitchNow()">Switch</button></div>`; })()}
         ${smSnapHtml(ath, s)}
         ${grp ? `<div class="sm-aths">${aths.map(a => `<button type="button" class="sm-ath ${ath && a.id === ath.id ? 'on' : ''}" onclick="smPickAth('${a.id}')">${ahEsc(a.name.split(' ')[0])}</button>`).join('')}</div>` : ''}
         <div class="sm-card">
@@ -10677,8 +10697,9 @@
       if (state.role !== 'coach') { const p = document.getElementById('sm-pill'); if (p) p.remove(); return; }
       const on = smIsOn(); const s = on ? smTarget() : null; const c = smCurrent();
       const sig = `${on}:${s ? s.id : ''}:${s ? smPhase(s) : ''}:${c ? c.s.id + c.phase : ''}`;
-      const ae = document.activeElement; const typing = _smListening || (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.value);
+      const ae = document.activeElement; const typing = _smListening || (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName));
       if (sig !== _smSig) {
+        if (typing) return; // never redraw under her while she is typing or dictating; try again after she taps away
         _smSig = sig;
         if (state.coachTab === 'today' && !typing) render(false); else smSyncPill();
         return;
@@ -20951,10 +20972,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.135.4';
+    const APP_VERSION = 'v3.135.5';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-04T17:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.135.5", "date": "2026-12-04", "title": "Session mode no longer skips ahead", "items": ["When the next session starts while you are still working on the previous one, session mode now stays on the one you are in and shows a banner with a Switch button.", "The screen no longer redraws while you have a note box selected, so typing or dictating is not interrupted when the clock moves on."] },
       { "version": "v3.135.4", "date": "2026-12-04", "title": "Schedule day actions", "items": ["Tapping a day shows Add availability (all lessons, set hours) and Add lesson availability (one lesson at a set time).", "Add session buttons removed from the Schedule page (still on Home and athlete pages)."] },
       { "version": "v3.135.3", "date": "2026-12-04", "title": "Lesson wording", "items": ["On the Schedule, Event is now called Lesson: Add lesson, New lesson time, Save lesson, and Lessons on calendar days."] },
       { "version": "v3.135.2", "date": "2026-12-04", "title": "Month view day popup", "items": ["On Schedule → Month, tapping a day opens its lessons, hours and actions in a popup instead of below the calendar."] },
@@ -21512,7 +21534,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Schedule days: Add availability and Add lesson availability; Add session removed from Schedule.';
+    const APP_RELEASE_NOTES = 'Session mode stays on the current session when the next one starts.';
 
     function reloadLatestAppVersion() {
       try {
