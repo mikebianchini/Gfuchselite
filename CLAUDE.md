@@ -29,7 +29,7 @@ Coaching web app for Gina Fuchs, a fastpitch softball instructor. Owner/develope
 - Gina accepts **cash or card only** (Clover). Venmo/Zelle were removed entirely. Don't add them back.
 - Each lesson has a **cash price** and a **card price** (card = cash + card fee, often +$5). Show both wherever money is owed. `payRowPrices(r)` returns `{cash, card}`. If a session isn't linked to a lesson, `defaultCardFee()` uses the fee all lessons share.
 - Payment links: session's own link → lesson's link → main Clover link (`getSessionPayUrl`).
-- Payment statuses `Pending`, `Pending Cash`, `Unpaid`, `Due` and `Scheduled` count as **unpaid**. `Waived` means the payment due was deleted (no longer owed).
+- Payment statuses (v3.146.0, see `CONTEXT.md`): stored as `Paid`, `Due` or `Waived` (no longer owed). **Upcoming** is not stored: it's a `Due` row whose session hasn't started (`buildPaymentLedger` state `upcoming`). Older names `Pending`, `Pending Cash`, `Unpaid`, `Scheduled` still read as Due (`payStatusIsOpen`) and `migratePayStatuses()` rewrites them; the state worker's `family.js` accepts them too. Never write the old names.
 - Use **"Grad year"** (`Grad year 2028`), never "age group" or "Class of".
 - Time zone is **America/New_York**. Use `getTodayIsoEst()` and `payPaidIsoEst(r)`, never `toISOString()` for dates. UTC put evening payments in the wrong month once.
 

@@ -16,7 +16,8 @@
 
 const ROW = 'rows/main_v2.json';
 export const FAM_TOKEN_RE = /^[a-z0-9]{8,40}$/;
-const UNPAID = new Set(['Pending', 'Pending Cash']);
+// New family payment lines must be unpaid. 'Due' is the current status; the rest are older names still sent by phones on an old app version.
+const UNPAID = new Set(['Due', 'Pending', 'Pending Cash', 'Unpaid', 'Scheduled']);
 const LIVE = (s) => s && s.status !== 'Canceled';
 const clip = (v, n) => String(v ?? '').slice(0, n);
 
@@ -233,7 +234,7 @@ export function applyFamilyPut(data, token, inc) {
   for (const p of Array.isArray(inc.payments) ? inc.payments : []) {
     if (!p || !p.id || payIds.has(p.id)) continue;
     if (!own.has(p.athleteId) || !acceptedSes.has(p.sessionId) || !UNPAID.has(p.status)) continue;
-    payments.unshift({ ...pick(p, PAY_FIELDS), amount: Math.max(0, Number(p.amount) || 0), paidAt: null, _modifiedAt: now });
+    payments.unshift({ ...pick(p, PAY_FIELDS), status: 'Due', amount: Math.max(0, Number(p.amount) || 0), paidAt: null, _modifiedAt: now });
     payIds.add(p.id); changed = true;
   }
 

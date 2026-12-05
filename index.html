@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.145.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.146.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -7051,7 +7051,7 @@
           id: 'pay-' + now + Math.random().toString(36).slice(2, 4), createdAt: now, _modifiedAt: now,
           sessionId: it.sesId, athleteId: it.athleteId || null, dateIso: it.iso, date: it.dayNice,
           family: parentName || 'Family', item: `${it.evt.title} (${it.dayNice})`, amount: getCashPrice(it.evt), // unpaid amounts are kept at the cash price; the card price adds the lesson's card fee
-          method: isCash ? 'Cash at Session' : 'Card', status: isCash ? 'Pending Cash' : 'Pending', paidAt: null
+          method: isCash ? 'Cash at Session' : 'Card', status: 'Due', paidAt: null
         });
         if (it.athleteId) payKeys.push(`s:${it.sesId}:${it.athleteId}`);
       });
@@ -9225,7 +9225,7 @@
       if (!rows.length) return '';
       const open = (k) => `try{autoSaveRecapDraft(true)}catch(e){}; openPayRowSheet('${k}')`;
       const rowHtml = rows.map(r => {
-        const label = r.paid ? `Paid${r.method ? ' · ' + esc(r.method) : ''}` : r.state === 'due' ? 'Due' : 'Unpaid';
+        const label = r.paid ? `Paid${r.method ? ' · ' + esc(r.method) : ''}` : r.state === 'due' ? 'Due' : 'Upcoming';
         const st = r.paid ? 'paid' : r.state === 'due' ? 'due' : 'none';
         return `<button type="button" onclick="${open(r.key)}" class="cm-pay-row">
           <span class="cm-pay-who">${rows.length > 1 ? esc(r.name) : 'Payment'}</span>
@@ -9338,7 +9338,7 @@
         day: dayNice,
         dayKey,
         status: 'Confirmed',
-        payment: s.price ? `Cash at Session ($${s.price})` : (s.payment || 'Scheduled'),
+        payment: s.price ? `Cash at Session ($${s.price})` : (s.payment || ''),
         _modifiedAt: Date.now()
       };
       state.sessions.unshift(cloned);
@@ -9404,7 +9404,7 @@
 
     function formatPaymentTimestamp(p) {
       if (!p) return '';
-      const isPaid = p.status !== 'Pending Cash' && p.status !== 'Unpaid';
+      const isPaid = payIsPaidEntry(p);
       const ts = (isPaid ? p.paidAt : null) || p.createdAt || p._modifiedAt || null;
       if (ts && Number(ts) > 1000000000000) {
         const dt = new Date(Number(ts));
@@ -9739,7 +9739,7 @@
       const curPrice = Number(s.price) || Number(matchedEvt?.cashPrice || matchedEvt?.price) || 0;
       const payStr = String(s.payment || '');
       const sesPays = (state.payments || []).filter(p => p.sessionId === s.id);
-      const isPaidNow = sesPays.length ? sesPays.every(p => p.status === 'Paid' || (p.status !== 'Pending Cash' && p.status !== 'Unpaid' && p.status !== 'Pending')) : /paid/i.test(payStr) && !/pending|due/i.test(payStr);
+      const isPaidNow = sesPays.length ? sesPays.every(p => payIsPaidEntry(p)) : /paid/i.test(payStr) && !/pending|due/i.test(payStr);
       const curMethod = (sesPays.find(p => p.status === 'Paid')?.method) || (payStr.match(/^(Cash|Venmo|Zelle|Clover \/ Card|Clover|Card|Check \/ Other)/i) || [])[1] || 'Cash';
       const methods = ['Cash', 'Clover / Card', 'Check / Other'];
       const attendance = ['No-Show', 'Late Cancel'].includes(s.status) ? s.status : 'Confirmed';
@@ -9757,7 +9757,7 @@
             <span class="ms-sum-who">${esc(players)}</span>
             <span class="ms-sum-chips">
               <span class="ms-chip ${isCanceled ? 'is-red' : attendance !== 'Confirmed' ? 'is-amber' : ''}">${isCanceled ? 'Canceled' : esc(attendance === 'Confirmed' ? 'Scheduled' : attendance)}</span>
-              ${existingAthIds.length ? `<span class="ms-chip ${isPaidNow ? 'is-green' : 'is-amber'}">${isPaidNow ? 'Paid' : 'Unpaid'}${curPrice ? ` · $${curPrice}` : ''}</span>` : ''}
+              ${existingAthIds.length ? `<span class="ms-chip ${isPaidNow ? 'is-green' : 'is-amber'}">${isPaidNow ? 'Paid' : 'Due'}${curPrice ? ` · $${curPrice}` : ''}</span>` : ''}
             </span>
           </span>
         </div>
@@ -9826,7 +9826,7 @@
                 <span class="ms-money"><b>$</b><input name="price" type="number" inputmode="decimal" min="0" step="1" value="${esc(curPrice || '')}" placeholder="0" /></span>
               </label>
               ${existingAthIds.length > 1 ? '<div></div>' : `<div class="ms-field"><span>Status</span>
-                ${seg('payStatus', isPaidNow ? 'Paid' : 'Unpaid', [['Unpaid', 'Unpaid'], ['Paid', 'Paid']])}
+                ${seg('payStatus', isPaidNow ? 'Paid' : 'Due', [['Due', 'Due'], ['Paid', 'Paid']])}
               </div>`}
             </div>
             <label class="ms-field"><span>Payment link <em>(this session only)</em></span>
@@ -9959,7 +9959,7 @@
           item: `${s.lessonTitle || s.focus || 'Group Session'} (${ath.name.split(' ')[0]})`,
           amount: unitPrice,
           method: 'Cash at Session',
-          status: 'Pending Cash',
+          status: 'Due',
           _modifiedAt: _nowPay
         });
       });
@@ -9991,7 +9991,7 @@
       const paidNow = f.payStatus ? f.payStatus.value === 'Paid' : /paid/i.test(String(s.payment || ''));
       const method = (f.payMethod && f.payMethod.value) || 'Cash';
       s.price = priceVal;
-      s.payment = nextAthletes.length ? (paidNow ? `${method} Paid ($${priceVal})` : `Pending ($${priceVal})`) : s.payment;
+      s.payment = nextAthletes.length ? (paidNow ? `${method} Paid ($${priceVal})` : `Due ($${priceVal})`) : s.payment;
       nextAthletes.forEach((ath, idx) => {
         let pay = state.payments.find(p => p.sessionId === s.id && p.athleteId === ath.id);
         if (!pay) {
@@ -10004,8 +10004,8 @@
         pay.amount = priceVal;
         if (f.payStatus) {
           if (paidNow) { pay.status = 'Paid'; pay.method = method; pay.paidAt = pay.paidAt || Date.now(); }
-          else { pay.status = 'Pending Cash'; pay.method = 'Cash at Session'; pay.paidAt = null; }
-        } else if (!pay.status) { pay.status = 'Pending Cash'; pay.method = 'Cash at Session'; }
+          else { pay.status = 'Due'; pay.method = 'Cash at Session'; pay.paidAt = null; }
+        } else if (!pay.status) { pay.status = 'Due'; pay.method = 'Cash at Session'; }
         pay._modifiedAt = Date.now();
       });
       if (!f.payStatus) syncSessionPayString(s.id);
@@ -10152,11 +10152,10 @@
     function purgeOrphanBookingPayments() {
       if (typeof _sbHydrating !== 'undefined' && _sbHydrating) return false;
       if (!(state.sessions || []).length) return false;
-      const open = new Set(['Pending', 'Pending Cash', 'Unpaid', 'Due', 'Scheduled']);
       const today = getTodayIsoEst();
       let changed = false;
       state.payments = (state.payments || []).filter(p => {
-        if (!p || p.sessionId || !open.has(p.status) || payIsPaidEntry(p)) return true;
+        if (!p || p.sessionId || payIsPaidEntry(p)) return true;
         const iso = payTitleDateIso(p.item, p.dateIso || today); if (!iso) return true;
         const title = String(p.item || '').replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase(); if (!title) return true;
         const live = (state.sessions || []).some(x => x && x.status !== 'Canceled' && x.dateIso === iso && String(x.lessonTitle || x.focus || '').toLowerCase().startsWith(title) && (!p.athleteId || sessionAthletesList(x).some(a => a.id === p.athleteId)));
@@ -10174,9 +10173,8 @@
         if (r && r.sessionId && gone.has(r.sessionId)) { recordDeletedId('sessionRecaps', r.id); changed = true; return false; }
         return true;
       });
-      const unpaid = new Set(['Pending', 'Pending Cash', 'Unpaid', 'Due', 'Scheduled', 'Waived']);
       state.payments = (state.payments || []).filter(p => {
-        if (p && p.sessionId && gone.has(p.sessionId) && unpaid.has(p.status)) { recordDeletedId('payments', p.id); changed = true; return false; }
+        if (p && p.sessionId && gone.has(p.sessionId) && (payStatusIsOpen(p.status) || p.status === 'Waived')) { recordDeletedId('payments', p.id); changed = true; return false; }
         return true;
       });
       return changed;
@@ -10382,7 +10380,7 @@
       const noteStarted = s.athleteId ? hasStartedSessionNote(s.athleteId, s.id) : false;
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-      const payText = String(s.payment || 'Scheduled');
+      const payText = String(s.payment || 'Upcoming');
       const isPaid = /^paid/i.test(payText);
       const isPending = /pending|unpaid|due/i.test(payText);
       const payBadgeCls = isPaid
@@ -11462,7 +11460,7 @@
       else if (tab === 'athletes') {
         const booked = active.filter(a => getAthleteNextSession(a.id)).length;
         const unpaid = active.filter(a => getAthleteUnpaidInfo(a.id).total > 0).length;
-        stats = [[active.length, 'Active'], [booked, 'Booked'], [unpaid, 'Unpaid']];
+        stats = [[active.length, 'Active'], [booked, 'Booked'], [unpaid, 'Due']];
       } else if (tab === 'payments') {
         const led = buildPaymentLedger();
         const dueRows = led.filter(r => r.state === 'due');
@@ -13069,7 +13067,7 @@
         <div>
           <label class="block text-[13px] font-bold mb-1.5">Payment Status</label>
           <select name="paymentStatus" onchange="togglePaidMethodVisibility(this, 'ath-sched-pay-method-wrap')" class="w-full px-3.5">
-            <option value="Pending">Pending</option>
+            <option value="Due">Due</option>
             <option value="Paid">Paid</option>
           </select>
         </div>
@@ -13134,7 +13132,7 @@
       const durMin = Number(f.durationMin?.value) || Number(evt?.duration) || 45;
       const durLabel = `${durMin} min`;
       const focus = f.focus.value.trim() || evt.title;
-      const payStatus = f.paymentStatus?.value || 'Pending';
+      const payStatus = f.paymentStatus?.value || 'Due';
       const payMethod = f.paymentMethod?.value || 'Cash';
       const isPaidSelected = payStatus === 'Paid';
       const isCard = isPaidSelected && /clover|card/i.test(payMethod);
@@ -13154,7 +13152,7 @@
 
       const payLabel = !primaryAth ? `${formatDualPrice(evt)}`
         : isPaidSelected ? `${payMethod} Paid ($${appliedPrice})`
-        : `Pending ($${appliedPrice})`;
+        : `Due ($${appliedPrice})`;
 
       // Build occurrence dates for single or recurring bookings
       const repeatMode = f.repeatMode?.value || 'none';
@@ -13231,7 +13229,7 @@
             item: `${evt.title} (${ath.name.split(' ')[0]})`,
             amount: appliedPrice,
             method: _isPaidNow ? payMethod : 'Pending',
-            status: _isPaidNow ? 'Paid' : 'Pending',
+            status: _isPaidNow ? 'Paid' : 'Due',
             _modifiedAt: _nowPay
           });
           if (typeof ensureSessionNoteForSession === 'function') {
@@ -16446,7 +16444,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       if (kind === 'p') {
         const e = state.payments.find(x => x.id === id); if (!e) return;
         if (wasPaid) { e.verifiedAt = Date.now(); e.method = 'Clover • Card'; e.paidAt = e.paidAt || e.createdAt || Number(String(e.id).replace(/\D/g, '').slice(0, 13)) || Date.now(); payReceiptNo(e); }
-        else { e.status = 'Pending'; e.method = 'Card'; e.paidAt = null; e.verifiedAt = Date.now(); }
+        else { e.status = 'Due'; e.method = 'Card'; e.paidAt = null; e.verifiedAt = Date.now(); }
         e._modifiedAt = Date.now();
         if (e.sessionId) { const ss = state.sessions.find(x => x.id === e.sessionId); if (ss && /clover paid/i.test(ss.payment || '')) { ss.payment = wasPaid ? ss.payment : ss.payment.replace(/clover paid/i, 'Card Due'); ss.payVerified = true; ss._modifiedAt = Date.now(); } }
       } else {
@@ -18454,7 +18452,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             item: `${ses?.lessonTitle || 'Training Session'} (${targetAth.name.split(' ')[0]})`,
             amount: amt,
             method: status === 'Paid' ? method : 'Pending',
-            status: status === 'Paid' ? 'Paid' : 'Pending',
+            status: status === 'Paid' ? 'Paid' : 'Due',
             _modifiedAt: _nowWrap
           });
         }
@@ -18643,7 +18641,21 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       `;
     }
 
-    function payIsPaidEntry(p) { return Boolean(p) && !['Pending Cash', 'Unpaid', 'Pending', 'Due', 'Scheduled'].includes(p.status); }
+    // Payment statuses (CONTEXT.md): stored as 'Paid', 'Due' or 'Waived'. "Upcoming" is not stored: it is a Due row whose
+    // Session has not started yet (buildPaymentLedger works that out from the date). Older data used 'Pending', 'Pending Cash',
+    // 'Unpaid' and 'Scheduled' for money not yet paid; those still read as Due, and migratePayStatuses rewrites them to 'Due'.
+    function payStatusIsOpen(st) { return ['Due', 'Upcoming', 'Pending', 'Pending Cash', 'Unpaid', 'Scheduled'].includes(st); }
+    function payIsPaidEntry(p) { return Boolean(p) && !payStatusIsOpen(p.status); }
+    function migratePayStatuses() {
+      let changed = false;
+      (state.payments || []).forEach(p => {
+        if (p && p.status !== 'Due' && payStatusIsOpen(p.status)) { p.status = 'Due'; p._modifiedAt = Date.now(); changed = true; }
+      });
+      (state.sessions || []).forEach(x => {
+        if (x && typeof x.payment === 'string' && /^(pending|unpaid)\b/i.test(x.payment)) { x.payment = x.payment.replace(/^(pending|unpaid)\b/i, 'Due'); x._modifiedAt = Date.now(); changed = true; }
+      });
+      return changed;
+    }
     function payMethodShort(m) {
       const t = String(m || '').replace(/\(Collected ✓\)/i, '').replace(/Clover\s*•\s*/i, '').trim();
       if (!t || /cash at session/i.test(t)) return '';
@@ -19795,7 +19807,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         id: 'pay-' + now, createdAt: now, _modifiedAt: now, athleteId: r.athleteId, sessionId: r.sessionId,
         family: r.family, item: `${r.title} (${String(r.name).split(' ')[0]})`,
         date: r.iso ? new Date(r.iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '',
-        dateIso: r.iso, amount: Number(r.amount || (s && s.price) || 0), method: 'Cash at Session', status: 'Pending Cash', paidAt: null
+        dateIso: r.iso, amount: Number(r.amount || (s && s.price) || 0), method: 'Cash at Session', status: 'Due', paidAt: null
       };
       state.payments.unshift(e);
       return e;
@@ -19811,13 +19823,13 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       if (all.length === aths.length && entries.length < all.length) {
         const allPaid2 = entries.every(payIsPaidEntry);
         const amt2 = Number(entries[0].amount || s.price || 0);
-        s.payment = allPaid2 ? `${payMethodShort(entries[0].method) || 'Cash'} Paid ($${amt2})` : `Pending ($${amt2})`;
+        s.payment = allPaid2 ? `${payMethodShort(entries[0].method) || 'Cash'} Paid ($${amt2})` : `Due ($${amt2})`;
         s._modifiedAt = Date.now(); return;
       }
       const allPaid = entries.length === aths.length && entries.every(payIsPaidEntry);
       const amt = Number(entries[0].amount || s.price || 0);
       s.price = amt;
-      s.payment = allPaid ? `${payMethodShort(entries[0].method) || 'Cash'} Paid ($${amt})` : `Pending ($${amt})`;
+      s.payment = allPaid ? `${payMethodShort(entries[0].method) || 'Cash'} Paid ($${amt})` : `Due ($${amt})`;
       s._modifiedAt = Date.now();
     }
     // When a session isn't linked to a lesson, use the card fee all your lessons share (e.g. +$5), if they agree.
@@ -19851,7 +19863,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const k = String(keysCsv).replace(/'/g, '');
       const curMethod = one && one.paid ? (PAY_METHODS_V2.find(m => payMethodShort(m.value) === one.method || m.label === one.method) || (/card|clover/i.test(one.method) ? PAY_METHODS_V2[1] : PAY_METHODS_V2[0])) : PAY_METHODS_V2[0];
       const startAmt = curMethod.kind === 'card' ? cardTotal : cashTotal;
-      const status = one ? (one.paid ? ['is-paid', `Paid${one.method ? ' · ' + esc(one.method) : ''}`] : one.state === 'due' ? ['is-due', 'Due'] : ['is-up', 'Upcoming']) : ['is-due', `${rows.length} unpaid`];
+      const status = one ? (one.paid ? ['is-paid', `Paid${one.method ? ' · ' + esc(one.method) : ''}`] : one.state === 'due' ? ['is-due', 'Due'] : ['is-up', 'Upcoming']) : ['is-due', `${rows.length} due`];
       const sesCards = rows.map((r, i) => `<div class="pr2-ses">
           <span class="pr2-ses-ic">${uiIcon('calendar', 'w-4 h-4')}</span>
           <span class="min-w-0 flex-1"><b>${esc(r.title)}${r.flag ? ` <span class="pay-flag">${esc(r.flag)}</span>` : ''}</b><span>${esc([payDateLabel(r.iso, true), r.time, r.location].filter(Boolean).join(' · '))}</span></span>
@@ -19986,7 +19998,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       e.amount = Math.round((max - amt) * 100) / 100;
       if (stillOwes) {
         logPayEvent(e, 'unpaid');
-        e.status = 'Pending Cash'; e.method = 'Cash at Session'; e.paidAt = null; e.amount = before.cash;
+        e.status = 'Due'; e.method = 'Cash at Session'; e.paidAt = null; e.amount = before.cash;
         e.refundedTotal = 0;                                   // the refunded charge no longer counts toward this session
       } else if (e.amount <= 0) e.status = 'Refunded';
       if (note) e.externalNote = note;
@@ -20036,7 +20048,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         const wasPaid = payIsPaidEntry(e);
         if (wasPaid) { e._prevPaidAt = e.paidAt; e._prevAmount = e.amount; e._prevMethod = e.method; }
         if (paid) { e.status = 'Paid'; e.method = method || 'Cash'; e.paidAt = e.paidAt && wasPaid ? e.paidAt : Date.now(); payReceiptNo(e); if (!wasPaid) newlyPaid.push(e.id); }
-        else { e.status = 'Pending Cash'; e.method = 'Cash at Session'; e.paidAt = null; }
+        else { e.status = 'Due'; e.method = 'Cash at Session'; e.paidAt = null; }
         if (paid || wasPaid) logPayEvent(e, paid ? (wasPaid ? 'updated' : 'paid') : 'unpaid');
         delete e._prevPaidAt; delete e._prevAmount; delete e._prevMethod;
         e._modifiedAt = Date.now();
@@ -20075,7 +20087,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       if (!e || e.status !== 'Waived') return;
       const amt = waivedAmountOf(e);
       logPayEvent(e, 'updated', { amount: amt });
-      e.status = 'Pending Cash'; e.method = 'Cash at Session'; e.amount = amt; e.waivedAmount = 0; e._modifiedAt = Date.now();
+      e.status = 'Due'; e.method = 'Cash at Session'; e.amount = amt; e.waivedAmount = 0; e._modifiedAt = Date.now();
       if (e.sessionId) syncSessionPayString(e.sessionId);
       refreshShareSnapshotsForAthletes([e.athleteId]);
       render();
@@ -20771,7 +20783,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         item: `${c}-Lesson Pack`,
         amount: p,
         method: isCash ? 'Cash (Due at Facility)' : 'Clover • Card / Apple Pay',
-        status: isCash ? 'Pending Cash' : 'Paid'
+        status: isCash ? 'Due' : 'Paid'
       });
       render();
       showToast(isCash ? `Reserved ${c}-Pack ($${p} cash due at facility)!` : `Paid $${p} via Clover — added ${c} credits!`);
@@ -20868,7 +20880,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         return;
       }
 
-      p.status = isPaid ? 'Paid' : 'Pending Cash';
+      p.status = isPaid ? 'Paid' : 'Due';
       p.paidAt = isPaid ? Date.now() : null;
       if (!p.createdAt) p.createdAt = p._modifiedAt || Date.now();
       if (isPaid && selectedMethod) {
@@ -20885,7 +20897,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       render();
       showToast(isPaid
         ? `Marked $${p.amount} Paid via ${p.method} ✓ (${p.family})`
-        : `Marked $${p.amount} as Unpaid (${p.family})`);
+        : `Marked $${p.amount} as Due (${p.family})`);
     }
     function markCashPaid(payId) {
       setPaymentPaidStatus(payId, true);
@@ -20919,8 +20931,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       if (!f || !el) return;
       const repMap = { none: 'One-time', 'weekly-4': 'Weekly × 4', 'weekly-8': 'Weekly × 8', 'biweekly-4': 'Bi-weekly × 4' };
       const rep = repMap[f.repeatMode?.value] || 'One-time';
-      const payStatus = f.paymentStatus?.value || 'Pending';
-      const pay = payStatus === 'Paid' ? `Paid (${f.paymentMethod?.value || 'Cash'})` : 'Pending';
+      const payStatus = f.paymentStatus?.value || 'Due';
+      const pay = payStatus === 'Paid' ? `Paid (${f.paymentMethod?.value || 'Cash'})` : 'Due';
       const notify = f.notify?.checked ? 'Notify ✓' : 'No alert';
       const hasNotes = Boolean((f.focus?.value || '').trim());
       el.textContent = [rep, pay, hasNotes ? 'Notes added' : null, notify].filter(Boolean).join(' • ');
@@ -21013,7 +21025,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
                 <span class="ms-money"><b>$</b><input name="price" type="number" inputmode="decimal" min="0" step="1" value="${esc(price0)}" placeholder="0" oninput="updateAddSessionSummary()" /></span>
               </label>
               <div class="ms-field" onchange="asTogglePayMethod(); updateAddSessionSummary()"><span>Status</span>
-                ${seg('paymentStatus', 'Pending', [['Pending', 'Unpaid'], ['Paid', 'Paid']])}
+                ${seg('paymentStatus', 'Due', [['Due', 'Due'], ['Paid', 'Paid']])}
               </div>
             </div>
             <div class="ms-field ms-method hidden" onchange="updateAddSessionSummary()"><span>Paid with</span>
@@ -21151,7 +21163,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       document.getElementById('as-sum-who').textContent = who;
       document.getElementById('as-sum-chips').innerHTML = `
         ${evt ? `<span class="ms-chip">${esc(evt.title)}</span>` : ''}
-        ${price !== '' && price != null ? `<span class="ms-chip ${paid ? 'is-green' : 'is-amber'}">${paid ? 'Paid' : 'Unpaid'} · $${esc(price)}${names.length > 1 ? ' each' : ''}</span>` : ''}
+        ${price !== '' && price != null ? `<span class="ms-chip ${paid ? 'is-green' : 'is-amber'}">${paid ? 'Paid' : 'Due'} · $${esc(price)}${names.length > 1 ? ' each' : ''}</span>` : ''}
         ${rep && rep.value !== 'none' ? `<span class="ms-chip">${esc(rep.nextElementSibling?.textContent || '')}</span>` : ''}`;
     }
 
@@ -21410,10 +21422,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.145.0';
+    const APP_VERSION = 'v3.146.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T23:20:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T23:45:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.146.0", "date": "2026-12-04", "title": "Simpler payment statuses", "items": ["Payments use four words everywhere: Paid, Due, Upcoming (a future session, not owed yet) and Waived.", "Old Pending, Pending Cash, Unpaid and Scheduled entries are switched to Due automatically; totals don't change."] },
       { "version": "v3.145.0", "date": "2026-12-05", "title": "Gina is an admin", "items": ["Gina now has full admin access, same as the owner account.", "Settings › Account › Who can sign in: pick Admin or Coach for each added staff member."] },
       { "version": "v3.144.0", "date": "2026-12-05", "title": "Athlete sign-in with approval", "items": ["Athletes and parents can ask for their private link by email at app.gfuchselite.com/?athlete=1. Links only go to emails on athletes Gina or admin approved.", "Family link sheet: Approve Hub access switch per athlete. Archived or unapproved athletes are blocked."] },
       { "version": "v3.143.0", "date": "2026-12-04", "title": "Lock Gina's side", "items": ["Admin: Settings › Account › Staff and devices › Require sign-in for Gina's side.", "When it's on, a device that isn't signed in sees only a sign-in screen, and its saved copy of the data is removed.", "Family links, recap links and payment links keep working without signing in.", "Family phones can only send their own booking confirmations and alerts."] },
@@ -21989,7 +22002,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Gina is a full admin; admins can set each staff member to Admin or Coach.';
+    const APP_RELEASE_NOTES = 'Payment statuses are now just Paid, Due, Upcoming and Waived.';
 
     function reloadLatestAppVersion() {
       try {
@@ -22349,7 +22362,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         item: form.item.value.trim(),
         amount: Number(form.amt.value),
         method: isPaid ? (form.m?.value || 'Cash') : 'Pending',
-        status: isPaid ? 'Paid' : 'Pending',
+        status: isPaid ? 'Paid' : 'Due',
         externalNote: (form.extNote.value || '').trim(),
         internalNote: (form.intNote.value || '').trim(),
         _modifiedAt: _now
@@ -22397,7 +22410,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
             <label class="block text-[13px] font-bold mb-1.5">Payment Status</label>
             <select name="st" onchange="togglePaidMethodVisibility(this, 'logpay-method-wrap')" class="w-full px-3">
               <option value="Paid">Paid</option>
-              <option value="Pending">Pending</option>
+              <option value="Due">Due</option>
             </select>
           </div>
         </div>
@@ -24559,6 +24572,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       dataFixDec2026();
       if (state.role === 'coach') waitlistCheckOpenings();
       try { purgeDeletedSessionLeftovers(); } catch (e) {}
+      try { if (state.role === 'coach' && !(typeof _sbHydrating !== 'undefined' && _sbHydrating)) migratePayStatuses(); } catch (e) {}
       ensureVirtualLocation();
       (state.athletes || []).forEach(a => {
         if (!a) return;
