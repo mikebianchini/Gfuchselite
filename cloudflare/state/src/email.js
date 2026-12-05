@@ -1,5 +1,6 @@
 // ---- Email notifications (Resend) ----
-// Families get: the 6 PM reminder for tomorrow's sessions (cron), new-recap and moved/canceled notices.
+// Families get: the 6 PM reminder for tomorrow's sessions (cron), new-recap and moved/canceled notices,
+// booking confirmations and payment receipts (approved Dec 2026; each has an on/off switch in the app).
 // Gina gets: booking / athlete-cancel alerts. Approved Dec 2026 (see CLAUDE.md "Nothing should ever send automatically").
 //
 // The app never chooses who an email goes to. It only says "notification X is for athlete Y (or coach)";
@@ -117,11 +118,13 @@ export async function emailForNotification(env, n) {
     to = [c]; cta = { label: 'Open the app', url: String(env.APP_URL || 'https://app.gfuchselite.com/') };
   } else {
     const ath = (data.athletes || []).find(a => a && a.id === n.athleteId);
-    if (!ath || !wantsEmail(data, ath)) return { ok: true, sent: 0 };
+    // A receipt Gina sends by tapping Email goes out even if the family's Email switch is off.
+    const tapped = n.manual === true && n.type === 'receipt';
+    if (!ath || (!tapped && !wantsEmail(data, ath))) return { ok: true, sent: 0 };
     to = athleteEmails(ath); cta = { label: n.type === 'recap' ? 'See the recap' : 'Open the Athlete Hub', url: famLink(env, ath) };
   }
   if (!to.length) return { ok: true, sent: 0 };
-  const title = clip(n.title || 'Update from Coach Gina', 120), body = clip(n.body, 1500);
+  const title = clip(n.title || 'Update from Coach Gina', 120), body = clip(n.body, 4000);
   const r = await sendEmail(env, data, { to, subject: title, html: layout(title, para(body), cta), text: `${title}\n\n${body}\n\n${cta.url}`, key: `ntf-${id}`, type: n.audience === 'coach' ? 'booking' : n.type });
   if (r.ok) await putJSON(env, mark, { at: Date.now(), to: to.length });
   return r.ok ? { ok: true, sent: to.length } : r;

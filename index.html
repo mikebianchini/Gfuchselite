@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.139.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.140.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5541,10 +5541,10 @@
     // =========================================================================
     const NTF_CHANNELS = [
       { key: 'inapp', label: 'In app', sub: 'Bell on the Athlete Hub', live: true },
-      { key: 'email', label: 'Email', sub: '6 PM reminders, recaps, changes', live: true },
+      { key: 'email', label: 'Email', sub: 'Reminders, bookings, receipts, recaps', live: true },
       { key: 'push', label: 'Push', sub: 'Alerts on this phone', live: true }
     ];
-    const NTF_TYPE_LABEL = { message: 'New message', recap: 'New recap', moved: 'Session moved', canceled: 'Session canceled', athlete_cancel: 'Athlete canceled', athlete_reschedule: 'Athlete rescheduled', booking: 'New booking', reminder: 'Reminder' };
+    const NTF_TYPE_LABEL = { confirmation: 'Booking confirmed', receipt: 'Receipt', message: 'New message', recap: 'New recap', moved: 'Session moved', canceled: 'Session canceled', athlete_cancel: 'Athlete canceled', athlete_reschedule: 'Athlete rescheduled', booking: 'New booking', reminder: 'Reminder' };
     function getNtfDefaults() { return Object.assign({ inapp: true, email: true, push: true }, state.cal.notifDefaults || {}); }
     function getNtfPrefs(ath) { return Object.assign({}, getNtfDefaults(), (ath && ath.notifPrefs) || {}); }
     function ntfAgo(ts) {
@@ -5564,14 +5564,14 @@
       const prefs = n.audience === 'family' ? getNtfPrefs(ath) : { inapp: true, email: state.cal.coachEmailAlerts !== false, push: true };
       const now = Date.now();
       state.notifications.unshift({
-        id: 'ntf-' + now + Math.random().toString(36).slice(2, 5),
-        at: now, type: n.type, audience: n.audience || 'family',
+        id: n.id || ('ntf-' + now + Math.random().toString(36).slice(2, 5)),
+        at: now, type: n.type, audience: n.audience || 'family', ...(n.manual ? { manual: true } : {}),
         athleteId: n.athleteId || '', athleteName: ath ? ath.name : (n.athleteName || ''),
         title: n.title, body: n.body || '', tab: n.tab || 'home',
-        channels: { inapp: !!(prefs.inapp || prefs.push), email: !!prefs.email, push: !!prefs.push },
+        channels: n.channels || { inapp: !!(prefs.inapp || prefs.push), email: !!prefs.email, push: !!prefs.push },
         _modifiedAt: now
       });
-      try { const rec = state.notifications[0]; if (rec.channels.push) pushSend(rec); if (rec.channels.email) emailSend(rec); } catch (e) {}
+      try { const rec = state.notifications[0]; if (rec.channels.push) pushSend(rec); if (rec.channels.email && !n.manual) emailSend(rec); } catch (e) {}
       while (state.notifications.length > 300) {
         const old = state.notifications.pop();
         recordDeletedId('notifications', old.id);
@@ -5603,6 +5603,21 @@
         const names = [...new Set(items.map(i => i.athleteName).filter(Boolean))].join(', ') || parentName || 'A family';
         const lines = items.map(i => `${i.evt.title} · ${i.dayNice} at ${i.timeDisplay}`).join('\n');
         addNotification({ type: 'booking', audience: 'coach', athleteId: items[0] && items[0].athleteId || '', athleteName: names, title: `New booking: ${names}`, body: lines });
+      } catch (e) {}
+      ntfBookingConfirm(items);
+    }
+    // Family booking confirmation (approved Dec 2026): one per athlete, sent from the "confirmation" address.
+    function ntfBookingConfirm(items) {
+      try {
+        if (getEmailSettings().autoConfirm === false) return;
+        const byAth = new Map();
+        items.forEach(i => { if (i.athleteId) { if (!byAth.has(i.athleteId)) byAth.set(i.athleteId, []); byAth.get(i.athleteId).push(i); } });
+        byAth.forEach((list, athId) => {
+          const a = state.athletes.find(x => x.id === athId);
+          const first = String((a && a.name) || list[0].athleteName || '').split(' ')[0] || 'Your athlete';
+          const lines = list.map(i => `${i.evt.title} · ${i.dayNice} at ${i.timeDisplay}${i.evt.location ? ' (' + i.evt.location + ')' : ''}`);
+          addNotification({ type: 'confirmation', audience: 'family', athleteId: athId, athleteName: list[0].athleteName || '', title: `Booking confirmed for ${first}`, body: [`You're booked with Coach Gina:`, ...lines, 'Need to change it? Use the Athlete Hub or reply to this email.'].join('\n'), tab: 'home' });
+        });
       } catch (e) {}
     }
     function ntfNewMessage(ath, text) {
@@ -5868,7 +5883,7 @@
               </label>
               <button type="button" class="ntf-set" onclick="openEmailSettingsSheet()">${uiIcon('mail', 'w-4 h-4')}<span>Email addresses <small class="eml-sub">From ${ahEsc(getEmailSettings().senders.reminder)}@${EMAIL_DOMAIN}</small></span>${uiIcon('chevronRight', 'w-4 h-4')}</button>
               <div class="flex flex-wrap items-center gap-2"><button type="button" class="ntf-btn ghost" onclick="emailTest(this)">Send a test email</button></div>
-              <p class="ntf-note">Families with Email on and an email on their profile get a reminder at 6 PM the day before each session, plus new recaps and moved or canceled sessions. Replies go to the reply address in Email addresses. Families without an email on file get nothing by email.</p>
+              <p class="ntf-note">Families with Email on and an email on their profile get a reminder at 6 PM the day before each session, booking confirmations, receipts, new recaps and moved or canceled sessions. Replies go to the reply address in Email addresses. Families without an email on file get nothing by email.</p>
               <div class="ntf-sect">Sent log (${all.length})</div>
               <div>${rows}</div>
               ${all.length > 12 ? `<button type="button" class="ntf-btn ghost" onclick="state.ntfShowAll=!state.ntfShowAll;render(false)">${state.ntfShowAll ? 'Show fewer' : 'Show all ' + all.length}</button>` : ''}
@@ -5972,13 +5987,45 @@
       return _emailStatusP;
     }
     async function emailSend(rec) {
-      if (!(await emailStatus())) return;
+      if (!(await emailStatus())) return null;
+      // New bookings and payments: save to the cloud first so the server sees the athlete's latest email.
+      if (rec.type === 'confirmation' || rec.type === 'receipt') { try { await pushStateToSupabase(true); } catch (e) {} }
       try {
         const r = await gfeFetch(STATE_WORKER_URL + '/notify/email', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true,
-          body: JSON.stringify({ id: rec.id, audience: rec.audience, athleteId: rec.athleteId, type: rec.type, title: rec.title, body: rec.body }) });
+          body: JSON.stringify({ id: rec.id, audience: rec.audience, athleteId: rec.athleteId, type: rec.type, title: rec.title, body: rec.body, manual: !!rec.manual }) });
         const j = r.ok ? await r.json() : null;
         if (j && j.ok && !j.dup) { rec.emailSent = j.sent || 0; rec._modifiedAt = Date.now(); saveLocalState(); pushStateToSupabase(); }
-      } catch (e) {}
+        return j;
+      } catch (e) { return null; }
+    }
+    // Emailed receipts (approved Dec 2026): automatic when a payment is first marked paid (Settings › Email addresses
+    // switch), or on demand from the receipt sheet. One email per athlete. Auto ids are fixed per payment so two
+    // devices can't send the same receipt twice; a manual resend gets a fresh id.
+    function emailReceipts(payIds, manual) {
+      const entries = (payIds || []).map(id => state.payments.find(p => p.id === id)).filter(e => e && payIsPaidEntry(e) && e.athleteId);
+      const byAth = new Map();
+      entries.forEach(e => { if (!byAth.has(e.athleteId)) byAth.set(e.athleteId, []); byAth.get(e.athleteId).push(e); });
+      const recs = [];
+      byAth.forEach((list, athId) => {
+        const d = receiptData(list);
+        const key = list.map(e => e.id).sort().join('_').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60);
+        addNotification({ id: manual ? undefined : 'ntf-rcpt-' + key, manual: !!manual, type: 'receipt', audience: 'family', athleteId: athId,
+          title: `Receipt #${d.no}: ${money(d.total)} paid`, body: receiptText(d), tab: 'home',
+          channels: manual ? { inapp: false, email: true, push: false } : undefined });
+        recs.push(state.notifications[0]);
+      });
+      return recs;
+    }
+    function emailReceiptsAuto(payIds) { try { if (payIds.length && getEmailSettings().autoReceipts !== false) emailReceipts(payIds, false); } catch (e) {} }
+    async function emailReceiptNow(btn, mailHref) {
+      const r = state._receipt; if (!r) return;
+      if (!(await emailStatus())) { if (mailHref) window.location.href = mailHref; return; }
+      if (btn) { btn.disabled = true; btn.dataset.t = btn.innerHTML; btn.textContent = 'Sending…'; }
+      const recs = emailReceipts(String(r.ids).split(','), true);
+      let sent = 0, any = false;
+      for (const rec of recs) { const j = await emailSend(rec); if (j && j.ok) { any = true; sent += j.sent || 0; } }
+      if (btn) { btn.disabled = false; btn.innerHTML = btn.dataset.t; }
+      showToast(sent ? `Receipt emailed (${sent} ${sent === 1 ? 'address' : 'addresses'})` : any ? 'No email on file for this family. Add one on their profile.' : 'Couldn’t send the email. Try again.');
     }
     async function emailTest(btn) {
       if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
@@ -5997,14 +6044,14 @@
       { key: 'recap', label: 'New recap notices', def: 'notifications' },
       { key: 'schedule', label: 'Moved / canceled sessions', def: 'notifications' },
       { key: 'alert', label: 'Your booking & cancel alerts', def: 'notifications' },
-      { key: 'confirmation', label: 'Booking confirmations', def: 'confirmation', later: true },
-      { key: 'receipt', label: 'Payment receipts', def: 'receipt', later: true }
+      { key: 'confirmation', label: 'Booking confirmations', def: 'confirmation' },
+      { key: 'receipt', label: 'Payment receipts', def: 'receipt' }
     ];
     function getEmailSettings() {
       const es = state.cal.emailSettings || {};
       const senders = {};
       EMAIL_KINDS.forEach(k => { senders[k.key] = String((es.senders || {})[k.key] || k.def); });
-      return { fromName: es.fromName || 'Coach Gina', senders, alertsTo: es.alertsTo || '', replyTo: es.replyTo || '' };
+      return { fromName: es.fromName || 'Coach Gina', senders, alertsTo: es.alertsTo || '', replyTo: es.replyTo || '', autoConfirm: es.autoConfirm !== false, autoReceipts: es.autoReceipts !== false };
     }
     function emailAlertsTo() { return getEmailSettings().alertsTo || getBusinessInfo().email; }
     function openEmailSettingsSheet() {
@@ -6019,6 +6066,9 @@
           <div class="eml-sect">Sent from</div>
           <div class="eml-row"><label for="eml-name">Sender name</label><input id="eml-name" name="fromName" value="${esc(es.fromName)}" placeholder="Coach Gina" /></div>
           ${EMAIL_KINDS.map(sender).join('')}
+          <div class="eml-sect">Sent automatically</div>
+          <label class="ntf-sw-row"><span><b>Booking confirmations</b><small>When a family books a session</small></span><input type="checkbox" class="nsw" name="autoConfirm" ${es.autoConfirm ? 'checked' : ''}></label>
+          <label class="ntf-sw-row"><span><b>Receipts</b><small>When a payment is first marked paid (or paid online)</small></span><input type="checkbox" class="nsw" name="autoReceipts" ${es.autoReceipts ? 'checked' : ''}></label>
           <div class="eml-sect">Delivered to</div>
           <div class="eml-row"><label for="eml-to">Send my alerts to</label><input id="eml-to" name="alertsTo" type="email" value="${esc(es.alertsTo)}" placeholder="${esc(biz)}" autocapitalize="none" autocorrect="off" /></div>
           <div class="eml-row"><label for="eml-reply">Family replies go to</label><input id="eml-reply" name="replyTo" type="email" value="${esc(es.replyTo)}" placeholder="${esc(biz)}" autocapitalize="none" autocorrect="off" /></div>
@@ -6033,7 +6083,7 @@
       const mail = (v, label) => { const x = String(v || '').trim(); if (x && !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(x)) { bad.push(label); return ''; } return x; };
       const senders = {};
       EMAIL_KINDS.forEach(k => { senders[k.key] = local(f['s_' + k.key] && f['s_' + k.key].value, k.def); });
-      state.cal.emailSettings = { fromName: String(f.fromName.value || '').replace(/["<>]/g, '').trim().slice(0, 60) || 'Coach Gina', senders, alertsTo: mail(f.alertsTo.value, 'alerts address'), replyTo: mail(f.replyTo.value, 'reply address'), _modifiedAt: Date.now() };
+      state.cal.emailSettings = { fromName: String(f.fromName.value || '').replace(/["<>]/g, '').trim().slice(0, 60) || 'Coach Gina', senders, alertsTo: mail(f.alertsTo.value, 'alerts address'), replyTo: mail(f.replyTo.value, 'reply address'), autoConfirm: !!f.autoConfirm.checked, autoReceipts: !!f.autoReceipts.checked, _modifiedAt: Date.now() };
       saveLocalState(); pushStateToSupabase(true);
       closeModal(); render(false);
       showToast(bad.length ? `Saved. Kept the default for: ${bad.join(', ')}` : 'Email addresses saved');
@@ -8673,6 +8723,7 @@
       if (!entries.length) { showToast('No paid payment to make a receipt for'); return; }
       const d = receiptData(entries);
       state._receipt = { ids: entries.map(e => e.id).join(','), data: d, text: receiptText(d), file: null };
+      state._receiptMail = `mailto:${encodeURIComponent(d.email || '')}?subject=${encodeURIComponent(`Receipt #${d.no} — ${d.biz.name}`)}&body=${encodeURIComponent(receiptText(d))}`;
       const smsHref = d.phone ? `sms:${String(d.phone).replace(/[^\d+]/g, '')}?&body=${encodeURIComponent(receiptText(d))}` : '';
       const mailHref = `mailto:${encodeURIComponent(d.email || '')}?subject=${encodeURIComponent(`Receipt #${d.no} — ${d.biz.name}`)}&body=${encodeURIComponent(receiptText(d))}`;
       const noBiz = !(state.cal.business && (state.cal.business.phone || state.cal.business.email));
@@ -8683,12 +8734,12 @@
         subtitle: `${d.athletes.join(', ') || d.to} · ${d.method}`,
         bodyHtml: `<div class="rc2-wrap">${receiptCardHtml(d)}</div>
           ${noBiz && !fam ? `<button type="button" onclick="openBusinessInfoSheet()" class="rc2-bizhint">${uiIcon('edit', 'w-4 h-4')} Add your phone &amp; email to receipts</button>` : ''}
-          ${fam ? '' : '<p class="text-[12.5px] font-semibold text-[var(--text-muted)] text-center">Nothing is sent until you choose an option below.</p>'}`,
+          ${fam ? '' : `<p class="text-[12.5px] font-semibold text-[var(--text-muted)] text-center">${getEmailSettings().autoReceipts !== false && d.email ? 'A copy is emailed to the family automatically when first marked paid.' : 'Nothing is sent until you choose an option below.'}</p>`}`,
         footerHtml: `<div class="rc-actions2">
           <button type="button" onclick="shareReceipt(this)" class="pay-btn rc-share">${uiIcon('shareUp', 'w-4 h-4')} Share receipt</button>
           <div class="rc-row2">
             ${!fam && smsHref ? `<a href="${smsHref}" class="pay-btn is-ghost">${uiIcon('message', 'w-4 h-4')} Text</a>` : ''}
-            ${fam ? '' : `<a href="${mailHref}" class="pay-btn is-ghost">${uiIcon('mail', 'w-4 h-4')} Email</a>`}
+            ${fam ? '' : `<button type="button" onclick="emailReceiptNow(this, state._receiptMail)" class="pay-btn is-ghost">${uiIcon('mail', 'w-4 h-4')} Email</button>`}
             <button type="button" onclick="downloadReceiptPdf(this)" class="pay-btn is-ghost">${uiIcon('download', 'w-4 h-4')} PDF</button>
             <button type="button" onclick="copyReceipt()" class="pay-btn is-ghost">${uiIcon('copy', 'w-4 h-4')} Copy</button>
           </div>
@@ -16130,7 +16181,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         payReceiptNo(e); logPayEvent(e, 'paid'); e._modifiedAt = Date.now();
         if (e.sessionId) syncSessionPayString(e.sessionId);
       });
-      if (rows.length) refreshShareSnapshotsForAthletes(rows.map(r => r.athleteId));
+      if (rows.length) { refreshShareSnapshotsForAthletes(rows.map(r => r.athleteId)); emailReceiptsAuto(rows.map(r => ensurePayEntry(r).id)); }
       return { rows, total };
     }
     function cloverApplyEvent(ev) {
@@ -19790,7 +19841,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const rows = findLedgerRows(keysCsv);
       if (!rows.length) return;
       const priceMap = new Map(rows.map(r => [r.key, payRowPrices(r)]));
-      const paidIds = [];
+      const paidIds = [], newlyPaid = [];
       const amtEl = document.getElementById('prs-amount');
       const noteEl = document.getElementById('prs-note');
       const touched = new Set();
@@ -19801,7 +19852,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         if (noteEl) e.externalNote = noteEl.value.trim();
         const wasPaid = payIsPaidEntry(e);
         if (wasPaid) { e._prevPaidAt = e.paidAt; e._prevAmount = e.amount; e._prevMethod = e.method; }
-        if (paid) { e.status = 'Paid'; e.method = method || 'Cash'; e.paidAt = e.paidAt && wasPaid ? e.paidAt : Date.now(); payReceiptNo(e); }
+        if (paid) { e.status = 'Paid'; e.method = method || 'Cash'; e.paidAt = e.paidAt && wasPaid ? e.paidAt : Date.now(); payReceiptNo(e); if (!wasPaid) newlyPaid.push(e.id); }
         else { e.status = 'Pending Cash'; e.method = 'Cash at Session'; e.paidAt = null; }
         if (paid || wasPaid) logPayEvent(e, paid ? (wasPaid ? 'updated' : 'paid') : 'unpaid');
         delete e._prevPaidAt; delete e._prevAmount; delete e._prevMethod;
@@ -19814,7 +19865,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       closeModal();
       render(); // saves locally and syncs to the cloud (render(false) does neither)
       const total = rows.length === 1 && amtEl && amtEl.value !== '' ? Number(amtEl.value) : rows.reduce((n, r) => n + (useCard ? priceMap.get(r.key).card : priceMap.get(r.key).cash), 0);
-      if (paid) { openReceiptSheet(paidIds.join(',')); return; }
+      if (paid) { emailReceiptsAuto(newlyPaid); openReceiptSheet(paidIds.join(',')); return; }
       showToast(`${rows[0].name.split(' ')[0]}: marked unpaid`);
     }
     // Waived payments: kept in state.payments with status 'Waived' (amount zeroed); the waived amount lives in waivedAmount (older ones: the history event).
@@ -21176,10 +21227,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.139.0';
+    const APP_VERSION = 'v3.140.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T21:40:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T21:55:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.140.0", "date": "2026-12-04", "title": "Booking confirmations and emailed receipts", "items": ["Families get a confirmation email when they book (from confirmation@)", "A receipt is emailed when a payment is first marked paid or paid online (from receipt@)", "The receipt sheet's Email button now sends the receipt directly", "Both can be switched off in Settings > Email addresses"] },
       { "version": "v3.139.0", "date": "2026-12-04", "title": "Email addresses", "items": ["Settings > Messages & notifications > Email addresses: choose the @gfuchselite.com sender for reminders, recaps, schedule changes and your alerts", "Choose where your booking/cancel alerts go and where family replies go (blank = Business email)", "Booking confirmation and receipt senders are saved for when those emails are added"] },
       { "version": "v3.138.1", "date": "2026-12-04", "title": "Business page fix", "items": ["The Business page opens again. It was failing when any payments had been waived in the selected period."] },
       { "version": "v3.138.0", "date": "2026-12-04", "title": "Email notifications", "items": ["Families with Email on get a reminder at 6 PM the day before each session, plus new recaps and moved or canceled sessions", "Gina can get booking and cancel emails (Settings > Notifications), with a Send a test email button", "Emails switch on once the Resend key is added to the data server"] },
@@ -21744,7 +21796,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Pick which @gfuchselite.com address sends each email and where your alerts go.';
+    const APP_RELEASE_NOTES = 'Families get booking confirmation and receipt emails.';
 
     function reloadLatestAppVersion() {
       try {
