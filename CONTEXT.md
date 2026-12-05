@@ -23,8 +23,12 @@ A person with full access to the business. Gina and Mike are both Admins.
 _Avoid_: Owner, superuser
 
 **Staff**:
-Anyone who signs in to run the business, including Admins. Future Staff may get less access than an Admin.
+Anyone who signs in to run the business: Admins and Assistant Coaches.
 _Avoid_: Employee, user
+
+**Assistant Coach**:
+Staff who run Sessions and write Session Notes but cannot touch money or settings.
+_Avoid_: Coach (reserved for Gina, as families see "Coach Gina")
 
 ### Training
 
@@ -40,6 +44,10 @@ _Avoid_: Camp, clinic, group session (as separate concepts)
 One booked time slot of a Lesson.
 _Avoid_: Lesson (for a booked time), appointment
 
+**Skipped Session**:
+A Session that will never get a Session Note.
+_Avoid_: Missing note
+
 ### Write-ups
 
 **Session Note**:
@@ -49,3 +57,20 @@ _Avoid_: Draft recap
 **Session Recap**:
 A Session Note after it is published, which the Athlete's Family can see.
 _Avoid_: Note (for the published version)
+
+### Money
+
+**Paid**:
+A Session or payment the Family has paid.
+
+**Due**:
+Money the Family owes now.
+_Avoid_: Unpaid, Pending, Pending Cash
+
+**Upcoming**:
+A future Session that is not owed yet.
+_Avoid_: Scheduled (as a payment status)
+
+**Waived**:
+Money that was owed but no longer is.
+_Avoid_: Deleted, forgiven
