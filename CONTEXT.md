@@ -6,9 +6,25 @@ A one-coach private fastpitch softball training business: Gina sells training, r
 
 ### People
 
+**Athlete**:
+A player Gina trains.
+_Avoid_: Player, student, client
+
 **Family**:
-One athlete together with that athlete's parents. Siblings are separate families.
-_Avoid_: Household, guardian, parent account
+One Athlete together with that Athlete's parents. Siblings are separate Families.
+_Avoid_: Guardian, parent account
+
+**Household**:
+Families that share parents, so one parent can switch between siblings.
+_Avoid_: Family (for the sibling group)
+
+**Admin**:
+A person with full access to the business. Gina and Mike are both Admins.
+_Avoid_: Owner, superuser
+
+**Staff**:
+Anyone who signs in to run the business, including Admins. Future Staff may get less access than an Admin.
+_Avoid_: Employee, user
 
 ### Training
 
@@ -23,9 +39,9 @@ _Avoid_: Lesson (for a booked time), appointment
 ### Write-ups
 
 **Session Note**:
-Gina's write-up of an athlete's Session before it is published. Only staff see it.
+Gina's write-up of an Athlete's Session while it is unpublished, including a Session Recap she has pulled back to edit. Only Staff see it.
 _Avoid_: Draft recap
 
 **Session Recap**:
-A Session Note after it is published, which the athlete's Family can see.
+A Session Note after it is published, which the Athlete's Family can see.
 _Avoid_: Note (for the published version)
