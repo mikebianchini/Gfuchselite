@@ -1,5 +1,5 @@
 // ---- Staff sign-in (Gina + admin): magic links, no passwords ----
-// Only addresses on the staff list can sign in: STAFF_EMAILS (comma list, var) plus ADMIN_EMAIL (secret, role admin).
+// Only addresses on the staff list can sign in: STAFF_EMAILS (comma list, var) and ADMIN_EMAIL (secret) are owners (always admin), plus anyone the admins add.
 // The admin can add or remove staff in the app; that list is kept at auth/staff.json and wins once it exists.
 //
 //   POST /auth/start   { email }            -> always { ok:true } (never says whether an address is staff).
@@ -32,10 +32,12 @@ export async function lockOn(env) { const o = await env.STATE.get('auth/lock.jso
 export async function staffList(env) {
   const admin = norm(env.ADMIN_EMAIL);
   const saved = await getJSON(env, 'auth/staff.json');
-  let list = Array.isArray(saved) ? saved : String(env.STAFF_EMAILS || '').split(',').map(e => ({ email: norm(e), role: 'coach' }));
+  let list = Array.isArray(saved) ? saved : String(env.STAFF_EMAILS || '').split(',').map(e => ({ email: norm(e), role: 'admin' }));
   list = list.filter(s => s && EMAIL_RE.test(s.email)).map(s => ({ email: norm(s.email), role: s.role === 'admin' ? 'admin' : 'coach' }));
-  if (EMAIL_RE.test(admin)) { list = list.filter(s => s.email !== admin); list.unshift({ email: admin, role: 'admin' }); }
-  return list;
+  // Owners are always admins and always on the list: ADMIN_EMAIL (secret) and STAFF_EMAILS (var, Gina).
+  const owners = [admin, ...String(env.STAFF_EMAILS || '').split(',').map(norm)].filter(e => EMAIL_RE.test(e));
+  list = list.filter(s => !owners.includes(s.email));
+  return [...new Set(owners)].map(email => ({ email, role: 'admin', owner: true })).concat(list);
 }
 const roleOf = async (env, email) => ((await staffList(env)).find(s => s.email === norm(email)) || {}).role || '';
 

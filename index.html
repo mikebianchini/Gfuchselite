@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.144.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.145.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4040,6 +4040,8 @@
     .sg-link{background:none;border:0;color:rgba(255,255,255,.7);font-weight:700;font-size:14px;cursor:pointer}
     .sg-msg{font-size:14px;color:#fca5a5;margin:0}
     .sg-fine{font-size:12.5px;color:rgba(255,255,255,.5);margin:6px 0 0;text-align:center}
+.acct-role{font:inherit;font-size:13px;font-weight:700;padding:6px 10px;border-radius:12px;background:var(--ad-card);color:inherit;border:1px solid var(--ad-line)}
+@media (pointer: coarse){.acct-role{font-size:16px}}
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -5884,7 +5886,7 @@
     function acctStaffAdd() {
       const e = String((document.getElementById('acct-staff-new') || {}).value || '').trim().toLowerCase();
       if (!/^\S+@\S+\.\S+$/.test(e)) { showToast('Enter a valid email.'); return; }
-      const list = (window._acct.staff || []).filter(x => x.email !== e).concat([{ email: e, role: 'coach' }]);
+      const list = (window._acct.staff || []).filter(x => x.email !== e && !x.owner).concat([{ email: e, role: 'coach' }]);
       acctStaffSave(list);
     }
     // ---- staff lock: when the admin turns it on, Gina's side needs a signed-in device (family links still work) ----
@@ -5956,7 +5958,8 @@
       else showToast('Could not change the lock.');
       render(false);
     }
-    function acctStaffRemove(e) { acctStaffSave((window._acct.staff || []).filter(x => x.email !== e)); }
+    function acctStaffRole(e, role) { acctStaffSave((window._acct.staff || []).filter(x => !x.owner).map(x => x.email === e ? { email: x.email, role } : { email: x.email, role: x.role })); }
+    function acctStaffRemove(e) { acctStaffSave((window._acct.staff || []).filter(x => x.email !== e && !x.owner)); }
     function acctDeviceName(ua) {
       ua = String(ua || '');
       const dev = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Macintosh/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows PC' : 'Device';
@@ -5975,8 +5978,9 @@
           <div class="flex flex-wrap gap-2"><button type="button" class="ntf-btn ghost" onclick="acctSignOut()">Sign out on this device</button>
           ${isAdmin && !a.devices ? `<button type="button" class="ntf-btn ghost" onclick="acctAdminLoad()">Staff and devices</button>` : ''}</div>`;
         if (isAdmin && a.devices) {
-          const staff = (a.staff || []).map(x => `<div class="ntf-log"><div class="min-w-0"><b>${esc(x.email)}</b><small>${x.role === 'admin' ? 'Admin' : 'Coach'}</small></div>
-            <div class="ntf-log-r">${x.role === 'admin' ? '' : `<button type="button" class="ntf-btn ghost" onclick="acctStaffRemove('${esc(x.email)}')">Remove</button>`}</div></div>`).join('');
+          const staff = (a.staff || []).map(x => `<div class="ntf-log"><div class="min-w-0"><b>${esc(x.email)}</b><small>${x.owner ? 'Admin · owner' : (x.role === 'admin' ? 'Admin' : 'Coach')}</small></div>
+            <div class="ntf-log-r">${x.owner ? '' : `<select class="acct-role" aria-label="Access level" onchange="acctStaffRole('${esc(x.email)}', this.value)"><option value="admin" ${x.role === 'admin' ? 'selected' : ''}>Admin</option><option value="coach" ${x.role !== 'admin' ? 'selected' : ''}>Coach</option></select>
+            <button type="button" class="ntf-btn ghost" onclick="acctStaffRemove('${esc(x.email)}')">Remove</button>`}</div></div>`).join('');
           const devs = a.devices.length ? a.devices.map(d => `<div class="ntf-log"><div class="min-w-0"><b>${esc(d.email)}</b><small>${esc(acctDeviceName(d.ua))} · last used ${ntfAgo(d.lastSeen)}${d.me ? ' · this device' : ''}</small></div>
             <div class="ntf-log-r">${d.me ? '' : `<button type="button" class="ntf-btn ghost" onclick="acctRevoke('${esc(d.id)}')">Sign out</button>`}</div></div>`).join('') : '<div class="ntf-empty">No devices signed in.</div>';
           body += `<label class="ntf-sw-row"><span><b>Require sign-in for Gina's side</b><small>On: a device must be signed in to see or change anything. Family links, recap links and payment links keep working.</small></span>
@@ -5999,7 +6003,7 @@
             <div class="lg:col-span-2 card-white rounded-[28px] p-5 sm:p-6 space-y-3">
               <div>
                 <h2 class="text-base font-extrabold">Account</h2>
-                <p class="text-sm text-[var(--text-muted)] mt-0.5">Sign in with your email, no password. We email you a link: tap it and you're in. Signing in doesn't lock anything yet; soon Gina's side of the app will need it.</p>
+                <p class="text-sm text-[var(--text-muted)] mt-0.5">Sign in with your email, no password. We email you a link: tap it and you're in. Admins (Gina and the owner account) control everything, including who can sign in. Coaches can use the whole app but not these admin tools.</p>
               </div>
               ${body}
               ${a.msg ? `<p class="ntf-note">${esc(a.msg)}</p>` : ''}
@@ -21406,10 +21410,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.144.0';
+    const APP_VERSION = 'v3.145.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-05T00:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T23:20:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.145.0", "date": "2026-12-05", "title": "Gina is an admin", "items": ["Gina now has full admin access, same as the owner account.", "Settings › Account › Who can sign in: pick Admin or Coach for each added staff member."] },
       { "version": "v3.144.0", "date": "2026-12-05", "title": "Athlete sign-in with approval", "items": ["Athletes and parents can ask for their private link by email at app.gfuchselite.com/?athlete=1. Links only go to emails on athletes Gina or admin approved.", "Family link sheet: Approve Hub access switch per athlete. Archived or unapproved athletes are blocked."] },
       { "version": "v3.143.0", "date": "2026-12-04", "title": "Lock Gina's side", "items": ["Admin: Settings › Account › Staff and devices › Require sign-in for Gina's side.", "When it's on, a device that isn't signed in sees only a sign-in screen, and its saved copy of the data is removed.", "Family links, recap links and payment links keep working without signing in.", "Family phones can only send their own booking confirmations and alerts."] },
       { "version": "v3.142.5", "date": "2026-12-04", "title": "Smaller appearance switch", "items": ["The Auto / Light / Dark icon switch in the menu is now a compact pill."] },
@@ -21984,7 +21989,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Athletes and parents sign in with an emailed link; Gina or admin approves each athlete.';
+    const APP_RELEASE_NOTES = 'Gina is a full admin; admins can set each staff member to Admin or Coach.';
 
     function reloadLatestAppVersion() {
       try {

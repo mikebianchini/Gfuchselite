@@ -87,8 +87,8 @@ email, and the old address is told. Set the admin's address once:
 ## Staff sign-in (v3.142.0)
 
 Gina and the admin sign in with a magic link (Settings › Account). Code: `src/auth.js`.
-Who can sign in: `STAFF_EMAILS` in wrangler.toml plus the `ADMIN_EMAIL` secret (role admin). Once the admin
-edits the list in the app, it lives in R2 at `auth/staff.json`.
+Who can sign in: `STAFF_EMAILS` in wrangler.toml (Gina) and the `ADMIN_EMAIL` secret are owners: always admin,
+can't be removed in the app. Admins add others in the app as Admin or Coach; that list lives in R2 at `auth/staff.json`.
 
 Optional backup if email is ever down (works once per value):
 
