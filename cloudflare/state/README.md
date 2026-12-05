@@ -103,3 +103,10 @@ it's stored at `auth/lock.json`. While on, `/row`, `/payapi` and `/notify` need 
 or the admin key. Family phones send `x-gfe-family: <famToken>` and may only use `payapi/status|intent|events` and
 `notify/status|email` for their own athletes. `/family`, `/auth`, `/pay`, `/health` and the media worker's recap
 snapshots are not affected. To unlock without the app: delete `auth/lock.json` from the R2 bucket.
+
+## Athlete sign-in (v3.144.0)
+
+- `POST /family-link {"email": "..."}` emails that address its family link(s), only for athletes Gina or admin approved (not archived; `accessApproved` true, or an existing family link that wasn't switched off). It always answers `{ok:true}` so it can't be used to test which emails exist. Limit: 3 emails per address per hour.
+- Allowed from the app origins plus `LINK_ORIGINS` (default `https://www.gfuchselite.com,https://gfuchselite.com`).
+- App entry point: `https://app.gfuchselite.com/?athlete=1`.
+- Approve or block an athlete: Athletes › athlete › Family link › "Athlete Hub access".

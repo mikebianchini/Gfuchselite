@@ -6,6 +6,7 @@
 //   HEAD   /row/:id        -> headers only (x-updated-at, etag) for cheap change checks
 //   PUT    /row/:id        -> store the JSON document (origin-restricted, or x-admin-key)
 //   GET/HEAD/PUT /family/:token -> one family's slice of main_v2 (family.js; the token is the family link)
+//   POST   /family-link    -> { email }: emails that family their Hub link(s) if the address is on an APPROVED athlete (approved Dec 2026)
 //   /auth/*                -> Gina + admin sign-in with magic links (auth.js)
 //   GET    /health         -> { ok: true }
 //   /notify/*              -> email notifications + 6 PM reminders (email.js)
@@ -13,10 +14,10 @@
 //   GET    /snap/:id/:name -> one snapshot (admin key)
 //
 // Keys are only ever `rows/<id>.json` and `snaps/<id>/<name>.json`; ids are [A-Za-z0-9_-].
-import { emailForNotification, sendTomorrowReminders, sendTestEmail, reminderLog, sendEmail, layout, para, coachEmail } from './email.js';
+import { emailForNotification, sendTomorrowReminders, sendTestEmail, reminderLog, sendEmail, layout, para, coachEmail, athleteEmails, famLink } from './email.js';
 import { FAM_TOKEN_RE, buildFamilySlice, applyFamilyPut } from './family.js';
 import { authRoute, staffFromReq, lockOn } from './auth.js';
-import { familyAthletes } from './family.js';
+import { familyAthletes, athleteApproved } from './family.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const SNAP_RE = /^[0-9TZ-]{8,40}$/;
@@ -113,6 +114,42 @@ async function familyRoute(env, ctx, req, token, h) {
     return json({ error: 'busy, try again' }, 409, h);
   }
   return json({ error: 'not found' }, 404, h);
+}
+
+// "Email me my link": a family types the email on their athlete's profile and gets their Hub link (one email, every
+// athlete on that address). Unknown addresses get the same answer, so nobody can tell who trains with Gina.
+async function sendFamilyLinks(env, emailIn) {
+  const EMAIL_RE = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
+  const email = String(emailIn || '').trim().toLowerCase();
+  if (!EMAIL_RE.test(email)) return { ok: false, error: 'Enter a valid email.' };
+  if (!env.RESEND_API_KEY) return { ok: true };
+  // at most 3 per address per hour
+  const hourKey = `family-link/rl/${encodeURIComponent(email)}_${Math.floor(Date.now() / 3600000)}`;
+  const n = Number((await env.STATE.get(hourKey).then(o => o && o.text())) || 0);
+  if (n >= 3) return { ok: true };
+  await env.STATE.put(hourKey, String(n + 1));
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const o = await env.STATE.get(ROW_MAIN); if (!o) return { ok: true };
+    const data = await o.json();
+    const aths = (data.athletes || []).filter(a => athleteApproved(a) && athleteEmails(a).includes(email));
+    if (!aths.length) return { ok: true };
+    // approved athletes Gina hasn't made a link for yet get one now (same format as the app's)
+    let minted = false;
+    for (const a of aths) if (!a.famToken) { const r = new Uint8Array(9); crypto.getRandomValues(r); a.famToken = [...r].map(x => x.toString(36).padStart(2, '0')).join('').slice(0, 14); a._modifiedAt = Date.now(); minted = true; }
+    if (minted) {
+      data._updatedAt = new Date().toISOString();
+      const put = await env.STATE.put(ROW_MAIN, JSON.stringify(data), { onlyIf: { etagMatches: o.etag }, httpMetadata: { contentType: 'application/json' }, customMetadata: { updatedAt: data._updatedAt } });
+      if (!put) continue;
+    }
+    const firsts = aths.map(a => String(a.name || '').split(' ')[0]).filter(Boolean);
+    const title = aths.length > 1 ? 'Your Athlete Hub links' : `${firsts[0] || 'Your'}'s Athlete Hub link`;
+    const lines = aths.map(a => `${a.name || 'Athlete'}: ${famLink(env, a)}`);
+    const intro = 'Tap the button to open the Athlete Hub. Your phone will remember it, so you only need to do this once per device.';
+    const html = layout(title, para(intro) + (aths.length > 1 ? aths.map(a => `<p style="margin:10px 0"><a href="${famLink(env, a).replace(/"/g, '&quot;')}" style="font-weight:800;color:#0a0a0a">Open ${String(a.name || 'Athlete').replace(/[<>&"]/g, '')}'s Hub</a></p>`).join('') : ''), aths.length === 1 ? { label: `Open ${firsts[0] || 'the'} Hub`, url: famLink(env, aths[0]) } : null);
+    await sendEmail(env, data, { to: email, subject: title, html, text: [title, '', intro, '', ...lines].join('\n'), type: 'confirmation' }).catch(() => {});
+    return { ok: true };
+  }
+  return { ok: true };
 }
 
 // A family changed an email on their profile: tell Gina + the admin, and the OLD address. (Approved Dec 2026.)
@@ -340,6 +377,15 @@ export default {
       if (onPayHost && !pp.length) return page('Gina Fuchs Elite', `${brand}<h1>Payments</h1><p>Open the payment link Coach Gina sent you.</p>`);
     }
 
+    // Athlete sign-in: "Email me my link" (the app's athlete sign-in screen and the www landing page)
+    if (parts[0] === 'family-link' && req.method === 'POST') {
+      const lo = String(env.LINK_ORIGINS || 'https://www.gfuchselite.com,https://gfuchselite.com').split(',').map(x => x.trim());
+      const o = req.headers.get('Origin') || '';
+      const hh = lo.includes(o) ? { ...h, 'Access-Control-Allow-Origin': o } : h;
+      if (!originOk && !lo.includes(o) && !isAdmin) return json({ error: 'forbidden' }, 403, hh);
+      let b = {}; try { b = JSON.parse(await req.text()) || {}; } catch (_) {}
+      return json(await sendFamilyLinks(env, b.email), 200, hh);
+    }
     // Staff sign-in (magic links). The browser must be the app (origin check); the email/session is the key.
     if (parts[0] === 'auth') {
       if (!originOk && !isAdmin) return json({ error: 'forbidden' }, 403, h);

@@ -47,8 +47,13 @@ function to24(t) {
 }
 const slotKey = (s) => (s && s.dateIso ? `${s.dateIso}@${to24(s.time)}` : '');
 
+// Hub access needs Gina's or the admin's OK: an athlete is approved when they turned access on (accessApproved: true),
+// or when Gina already made a family link and never turned access off. accessApproved: false blocks the link.
+export function athleteApproved(a) {
+  return !!a && !a.archived && !a._test && (a.accessApproved === true || (!!a.famToken && a.accessApproved !== false));
+}
 export function familyAthletes(data, token) {
-  return (data.athletes || []).filter(a => a && a.famToken && a.famToken === token);
+  return (data.athletes || []).filter(a => a && a.famToken && a.famToken === token && athleteApproved(a));
 }
 function threadIsOwn(t, aths) {
   return aths.some(a => t.athleteId === a.id || (t.parent && t.parent === (a.parentName || a.name)) || (a.name && String(t.athletes || '').includes(a.name)));

@@ -66,7 +66,7 @@ export function coachEmail(env, data) {
   const e = String(emailSettings(data).alertsTo || env.COACH_EMAIL || business(data).email || '').trim();
   return EMAIL_RE.test(e) ? e : '';
 }
-function famLink(env, ath) {
+export function famLink(env, ath) {
   const base = String(env.APP_URL || 'https://app.gfuchselite.com/').replace(/\/?$/, '/');
   return ath && ath.famToken ? `${base}?f=${encodeURIComponent(ath.famToken)}` : base;
 }

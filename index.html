@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.143.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.144.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5809,6 +5809,13 @@
     function captureSignInLink() {
       try {
         const u = new URL(location.href);
+        if (u.searchParams.has('athlete')) {
+          // athlete / parent sign-in page (linked from gfuchselite.com): "email me my link"
+          u.searchParams.delete('athlete');
+          history.replaceState(null, '', u.pathname + (u.search || '') + u.hash);
+          if (!localStorage.getItem('gfe.family') && !staffSession()) window._gateMode = 'athlete';
+          return;
+        }
         const t = u.searchParams.get('signin');
         if (!t) return;
         window._pendingSignIn = t;
@@ -5884,6 +5891,7 @@
     async function staffGateCheck() {
       try {
         if (famLinkToken() || staffSession()) return false;
+        if (window._gateMode === 'athlete') { staffGateShow(); return true; }
         const j = await fetch(STATE_WORKER_URL + '/health', { cache: 'no-store' }).then(r => r.json());
         window._lockOn = !!(j && j.lock);
         if (window._lockOn) { staffGateShow(); return true; }
@@ -5895,6 +5903,7 @@
       if (staffSession()) setStaffSession(null); // signed out elsewhere or removed from staff
       if (!window._staffGate) {
         window._staffGate = true;
+        if (!window._gateMode) window._gateMode = 'staff';
         // this device isn't signed in: don't keep or show Gina's data here
         try { localStorage.removeItem(LOCAL_STATE_KEY_FULL); } catch (e) {}
         ['athletes', 'sessions', 'sessionRecaps', 'videos', 'payments', 'threads', 'waitlist', 'notifications'].forEach(k => { state[k] = []; });
@@ -5907,6 +5916,18 @@
       if (!el) { el = document.createElement('div'); el.id = 'staff-gate'; el.className = 'sg-wrap'; document.body.appendChild(el); }
       const a = window._acct;
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      if (window._gateMode === 'athlete') {
+        const f = window._athSign || (window._athSign = { step: 'out', email: '', msg: '', busy: false });
+        const body = f.step === 'sent'
+          ? `<p class="sg-p">If <b>${esc(f.email)}</b> is on an athlete's profile and Coach Gina has approved Hub access, your link is on its way. Open the email on this phone and tap the button. Your phone remembers it after that.</p>
+             <button type="button" class="sg-link" onclick="window._athSign.step='out';staffGateRender()">Use a different email</button>`
+          : `<p class="sg-p">Athletes and parents: enter the email Coach Gina has on file and we'll send your Athlete Hub link. No password.</p>
+             <input id="ath-email" class="sg-in" type="email" autocomplete="email" value="${esc(f.email)}" placeholder="you@email.com">
+             <button type="button" class="sg-btn" onclick="athSendLink()">${f.busy ? 'Sending…' : 'Email me my link'}</button>`;
+        el.innerHTML = `<div class="sg-card">${AH_LOGO}<h1 class="sg-h">Athlete sign in</h1>${body}${f.msg ? `<p class="sg-msg">${esc(f.msg)}</p>` : ''}
+          <p class="sg-fine">New to Coach Gina? Ask her to add you. Every athlete is approved by Coach Gina.<br><button type="button" class="sg-link" onclick="window._gateMode='staff';staffGateRender()">Coach or admin? Sign in here</button></p></div>`;
+        return;
+      }
       const form = a.step === 'sent'
         ? `<p class="sg-p">If <b>${esc(a.email)}</b> is on the staff list, a sign-in link is on its way. Tap it on this device, or type the 6-digit code from the email.</p>
            <input id="acct-code" class="sg-in" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="6-digit code">
@@ -5916,7 +5937,18 @@
            <input id="acct-email" class="sg-in" type="email" autocomplete="email" value="${esc(a.email)}" placeholder="you@email.com">
            <button type="button" class="sg-btn" onclick="acctSendLink()">${a.busy ? 'Sending…' : 'Email me a link'}</button>`;
       el.innerHTML = `<div class="sg-card">${AH_LOGO}<h1 class="sg-h">Sign in</h1>${form}${a.msg ? `<p class="sg-msg">${esc(a.msg)}</p>` : ''}
-        <p class="sg-fine">Athletes and families: open the link Coach Gina sent you.</p></div>`;
+        <p class="sg-fine"><button type="button" class="sg-link" onclick="window._gateMode='athlete';staffGateRender()">Athlete or parent? Sign in here</button></p></div>`;
+    }
+    async function athSendLink() {
+      const f = window._athSign;
+      const email = String((document.getElementById('ath-email') || {}).value || '').trim().toLowerCase();
+      if (!/^\S+@\S+\.\S+$/.test(email)) { f.msg = 'Enter a valid email.'; staffGateRender(); return; }
+      f.email = email; f.busy = true; f.msg = ''; staffGateRender();
+      let ok = false;
+      try { const r = await fetch(STATE_WORKER_URL + '/family-link', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email }) }); ok = r.ok; } catch (e) {}
+      f.busy = false;
+      if (ok) f.step = 'sent'; else f.msg = 'Could not send right now. Check your connection and try again.';
+      staffGateRender();
     }
     async function acctSetLock(on) {
       const r = await authCall('lock', { method: 'POST', body: JSON.stringify({ on }) });
@@ -6277,8 +6309,24 @@
       if (ath) state.activeSiblingId = ath.id;
     }
     function leaveFamilyLink() { try { localStorage.removeItem('gfe.family'); } catch (e) {} location.reload(); }
+    // Hub access needs Gina's or the admin's OK (same rule as the state Worker's athleteApproved)
+    function athAccessOn(ath) { return !!ath && !ath.archived && (ath.accessApproved === true || (!!ath.famToken && ath.accessApproved !== false)); }
+    function setAthAccess(athId, on) {
+      const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
+      ath.accessApproved = !!on; ath._modifiedAt = Date.now();
+      saveLocalState(); pushStateToSupabase(true);
+      showToast(on ? `${String(ath.name || '').split(' ')[0]} can use the Athlete Hub` : 'Hub access is off. Their link stops working.');
+      openFamilyLinkSheet(athId);
+    }
     function openFamilyLinkSheet(athId) {
       const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
+      if (!athAccessOn(ath)) {
+        const first0 = String(ath.name || '').split(' ')[0];
+        openSheetModal({ eyebrow: ahEsc(ath.name), title: 'Athlete Hub access', subtitle: `${first0} can't open the Athlete Hub yet.`,
+          bodyHtml: `<p class="ntf-note">Turn access on to make ${first0}'s private link. Once it's on, the family can also get their link by email from Athlete sign in on gfuchselite.com (only to the email on ${first0}'s profile).</p>
+            <div class="flex gap-2"><button type="button" class="ntf-btn" onclick="setAthAccess('${ath.id}', true)">Approve Hub access</button></div>` });
+        return;
+      }
       const url = familyLinkUrl(ath);
       const first = String(ath.name || '').split(' ')[0];
       openSheetModal({
@@ -6291,7 +6339,9 @@
             ${navigator.share ? `<button type="button" class="ntf-btn ghost" onclick="shareFamilyLink('${ath.id}')">${uiIcon('shareUp', 'w-3.5 h-3.5')} Share</button>` : ''}
             <button type="button" class="ntf-btn ghost" onclick="regenFamilyLink('${ath.id}')">${uiIcon('refresh', 'w-3.5 h-3.5')} New link</button>
           </div>
-          <p class="ntf-note">Nothing sends by itself. Copy or share it when you’re ready. Anyone with the link can open this athlete’s Hub, so send it only to the family. “New link” turns the old one off.</p>`
+          <p class="ntf-note">Nothing sends by itself. Copy or share it when you’re ready. Anyone with the link can open this athlete’s Hub, so send it only to the family. “New link” turns the old one off.</p>
+          <label class="ntf-sw-row"><span><b>Athlete Hub access</b><small>Off: the link stops working and “Email me my link” won't send it.</small></span>
+            <input type="checkbox" class="nsw" checked onchange="setAthAccess('${ath.id}', this.checked)"></label>`
       });
     }
     function copyFamilyLink(athId) {
@@ -21356,10 +21406,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.143.0';
+    const APP_VERSION = 'v3.144.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T23:05:00-05:00';
+    const APP_UPDATED_AT = '2026-12-05T00:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.144.0", "date": "2026-12-05", "title": "Athlete sign-in with approval", "items": ["Athletes and parents can ask for their private link by email at app.gfuchselite.com/?athlete=1. Links only go to emails on athletes Gina or admin approved.", "Family link sheet: Approve Hub access switch per athlete. Archived or unapproved athletes are blocked."] },
       { "version": "v3.143.0", "date": "2026-12-04", "title": "Lock Gina's side", "items": ["Admin: Settings › Account › Staff and devices › Require sign-in for Gina's side.", "When it's on, a device that isn't signed in sees only a sign-in screen, and its saved copy of the data is removed.", "Family links, recap links and payment links keep working without signing in.", "Family phones can only send their own booking confirmations and alerts."] },
       { "version": "v3.142.5", "date": "2026-12-04", "title": "Smaller appearance switch", "items": ["The Auto / Light / Dark icon switch in the menu is now a compact pill."] },
       { "version": "v3.142.4", "date": "2026-12-04", "title": "Appearance icons", "items": ["The Auto / Light / Dark switch in the menu now uses icons (half circle, sun, moon)."] },
@@ -21933,7 +21984,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Admin switch to require sign-in for Gina\'s side.';
+    const APP_RELEASE_NOTES = 'Athletes and parents sign in with an emailed link; Gina or admin approves each athlete.';
 
     function reloadLatestAppVersion() {
       try {
