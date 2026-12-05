@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.142.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.142.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4021,6 +4021,10 @@
     .eml-addr:focus-within { border-color: var(--text-muted); }
     .eml-addr span { padding-right: 14px; color: var(--text-muted); font-weight: 600; white-space: nowrap; }
     .eml-sub { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+    .sb-badge{display:inline-flex;align-items:center;gap:6px;margin-left:10px;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;border:1px solid var(--ad-line);background:var(--ad-card);color:var(--ad-label);cursor:pointer;line-height:1.4;vertical-align:middle}
+    .sb-badge i{width:7px;height:7px;border-radius:50%;background:#9ED11E;display:inline-block}
+    .sb-badge.is-admin{background:#010101;color:#D5FF5F;border-color:#010101}
+    .sb-badge.is-out{color:var(--text-muted);font-weight:700}
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -5183,7 +5187,8 @@
 
       const ath = getActiveAthlete();
       const dispName = isCoach ? coachDisplayName() : ath.name;
-      const dispSub = isCoach ? coachTitle() + ' • Elite Fastpitch' : `${classOf(ath) ? classOf(ath) + ' • ' : ''}View Profile`;
+      const _ss = isCoach && typeof staffSession === 'function' ? staffSession() : null;
+      const dispSub = isCoach ? (_ss ? `Signed in · ${_ss.role === 'admin' ? 'Admin' : 'Coach'}` : 'Not signed in') : `${classOf(ath) ? classOf(ath) + ' • ' : ''}View Profile`;
       const dispAv = isCoach ? 'GF' : (ath.initials || 'EF');
       const isProfileActive = !isCoach && state.parentTab === 'profile';
 
@@ -11452,6 +11457,13 @@
       if (newStrip) newStrip.scrollLeft = keepScroll;
       try { saveLocalState(); } catch (_) {}
     }
+    // Who is signed in on this device (Settings › Account). Tap to open the Account card.
+    function staffBadge() {
+      const ss = typeof staffSession === 'function' ? staffSession() : null;
+      const go = `event.stopPropagation();state.coachTab='settings';state.settingsSection='account';render(false)`;
+      if (!ss) return `<button type="button" class="sb-badge is-out" onclick="${go}">Not signed in</button>`;
+      return `<button type="button" class="sb-badge${ss.role === 'admin' ? ' is-admin' : ''}" onclick="${go}" title="${String(ss.email).replace(/"/g, '&quot;')}"><i></i>${ss.role === 'admin' ? 'Admin' : 'Coach'}</button>`;
+    }
     function homeGreeting() {
       const h = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'America/New_York' })) % 24;
       return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
@@ -11479,7 +11491,7 @@
       const animStyle = playAnim ? ` style="--hm-el:-${Math.round(elapsed)}ms"` : '';
       const countLine = nToday ? `You have ${nToday} session${nToday === 1 ? '' : 's'} today` : 'No sessions today';
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      return `<div class="hm-greet hm-greet-${which}${playAnim ? ' hm-anim' : ''}"${animStyle}><svg class="hm-greet-logo" viewBox="14 42 168 168" fill="none" aria-hidden="true"><defs><linearGradient id="hmLogoGrad${which}" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" style="stop-color:var(--lg-a)"/><stop offset="1" style="stop-color:var(--lg-b)"/></linearGradient>${glintDefs}</defs><polygon fill="url(#hmLogoGrad${which})" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="url(#hmLogoGrad${which})" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/><polygon fill="url(#hmGlint${which})" pointer-events="none" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="url(#hmGlint${which})" pointer-events="none" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/></svg><div class="hm-greet-txt"><div class="hm-greet-date">${homeTimeIcon()}<span>${esc(dateLabel)}</span></div><h1 class="hm-greet-title">${homeGreeting()}, Gina</h1><div class="hm-greet-sub">${countLine}</div></div></div>`;
+      return `<div class="hm-greet hm-greet-${which}${playAnim ? ' hm-anim' : ''}"${animStyle}><svg class="hm-greet-logo" viewBox="14 42 168 168" fill="none" aria-hidden="true"><defs><linearGradient id="hmLogoGrad${which}" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" style="stop-color:var(--lg-a)"/><stop offset="1" style="stop-color:var(--lg-b)"/></linearGradient>${glintDefs}</defs><polygon fill="url(#hmLogoGrad${which})" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="url(#hmLogoGrad${which})" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/><polygon fill="url(#hmGlint${which})" pointer-events="none" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="url(#hmGlint${which})" pointer-events="none" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/></svg><div class="hm-greet-txt"><div class="hm-greet-date">${homeTimeIcon()}<span>${esc(dateLabel)}</span>${staffBadge()}</div><h1 class="hm-greet-title">${homeGreeting()}, Gina</h1><div class="hm-greet-sub">${countLine}</div></div></div>`;
     }
     function renderHomeHeroMobile(today, todaySessions, next7Days, summaryHtml, next7Count, recentCount) {
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -21281,10 +21293,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.142.0';
+    const APP_VERSION = 'v3.142.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T22:20:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T22:10:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.142.1", "date": "2026-12-04", "title": "Signed-in badge", "items": ["Home shows an Admin or Coach badge next to the date when this device is signed in, or Not signed in. Tap it to open Settings › Account.", "The menu's profile card says Signed in · Admin / Coach too."] },
       { "version": "v3.142.0", "date": "2026-12-04", "title": "Sign in with a magic link", "items": ["Settings › Account: type your email, tap the link we send, and you're signed in. No password.", "Home Screen app: type the 6-digit code from the same email instead.", "A device stays signed in while it's used at least once every 90 days.", "The admin sees who can sign in and every signed-in device, and can sign any of them out.", "Nothing is locked yet."] },
       { "version": "v3.141.0", "date": "2026-12-04", "title": "Family links get only their own data", "items": ["A family link now loads only that athlete's sessions, recaps, payments and messages, not the whole database.", "Other athletes' upcoming sessions show only as booked times, so booking still counts open spots.", "Families can book, cancel, reschedule, message and edit most of their profile; the server checks every change.", "Turns on once the data server is updated (until then family links work as before)."] },
       { "version": "v3.140.0", "date": "2026-12-04", "title": "Booking confirmations and emailed receipts", "items": ["Families get a confirmation email when they book (from confirmation@)", "A receipt is emailed when a payment is first marked paid or paid online (from receipt@)", "The receipt sheet's Email button now sends the receipt directly", "Both can be switched off in Settings > Email addresses"] },
@@ -21852,7 +21865,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Gina and the admin can sign in with an emailed link.';
+    const APP_RELEASE_NOTES = 'Home shows whether you are signed in as Admin or Coach.';
 
     function reloadLatestAppVersion() {
       try {
