@@ -5775,81 +5775,135 @@
     }
     function ntfGo(tab) { closeModal(); if (tab === 'messages') { const a = getActiveAthlete(); if (a) { setTimeout(() => ahOpenMessages(a.id), 50); return; } } state.parentTab = tab || 'home'; render(false); }
 
-    // ---- account sign-in (step 1: sign in with an emailed code; nothing is locked behind it yet) ----
-    window._acct = window._acct || { step: 'out', email: '', user: null, role: '', msg: '', busy: false };
+    // ---- staff sign-in: Gina + admin sign in with a magic link (state Worker /auth, see cloudflare/state/src/auth.js) ----
+    // The device keeps a session (localStorage gfe.staff) and stays signed in while it's used at least every 90 days.
+    window._acct = window._acct || { step: 'out', email: '', msg: '', busy: false, devices: null, staff: null, log: null };
+    function staffSession() { try { return JSON.parse(localStorage.getItem('gfe.staff') || 'null'); } catch (e) { return null; } }
+    function setStaffSession(v) { try { if (v) localStorage.setItem('gfe.staff', JSON.stringify(v)); else localStorage.removeItem('gfe.staff'); } catch (e) {} }
+    async function authCall(path, opts = {}) {
+      const r = await gfeFetch(STATE_WORKER_URL + '/auth/' + path, { cache: 'no-store', ...opts, headers: { 'content-type': 'application/json', ...(opts.headers || {}) } });
+      let j = null; try { j = await r.json(); } catch (e) {}
+      return { status: r.status, ok: r.ok && !!j && j.ok !== false, j };
+    }
+    // ?signin=<token> from the email: sign this device in, then drop the token from the address bar
+    function captureSignInLink() {
+      try {
+        const u = new URL(location.href);
+        const t = u.searchParams.get('signin');
+        if (!t) return;
+        window._pendingSignIn = t;
+        u.searchParams.delete('signin');
+        history.replaceState(null, '', u.pathname + (u.search || '') + u.hash);
+        localStorage.removeItem('gfe.family'); window._forceCoach = true; // a staff sign-in link always opens Gina's side
+      } catch (e) {}
+    }
+    async function acctFinishSignIn(j) {
+      setStaffSession({ session: j.session, email: j.email, role: j.role, at: Date.now() });
+      const a = window._acct; a.step = 'out'; a.msg = ''; a.devices = a.staff = a.log = null;
+      showToast('Signed in as ' + j.email);
+      if (state.role === 'coach') render(false);
+    }
+    async function acctLoad() {
+      try {
+        if (window._pendingSignIn) {
+          const t = window._pendingSignIn; window._pendingSignIn = null;
+          const r = await authCall('verify', { method: 'POST', body: JSON.stringify({ token: t }) });
+          if (r.ok && r.j.session) await acctFinishSignIn(r.j);
+          else showToast((r.j && r.j.error) || 'That sign-in link did not work. Send a new one from Settings.');
+          return;
+        }
+        const s = staffSession(); if (!s) return;
+        const r = await authCall('me');
+        if (r.status === 401) { setStaffSession(null); if (state.role === 'coach' && state.coachTab === 'settings') render(false); return; }
+        if (r.ok && (r.j.role !== s.role || r.j.email !== s.email)) { setStaffSession({ ...s, email: r.j.email, role: r.j.role }); render(false); }
+      } catch (e) {}
+    }
+    async function acctSendLink() {
+      const a = window._acct;
+      const email = String((document.getElementById('acct-email') || {}).value || '').trim().toLowerCase();
+      if (!/^\S+@\S+\.\S+$/.test(email)) { a.msg = 'Enter a valid email.'; render(false); return; }
+      a.email = email; a.busy = true; a.msg = ''; render(false);
+      const r = await authCall('start', { method: 'POST', body: JSON.stringify({ email }) }).catch(() => ({ ok: false }));
+      a.busy = false;
+      if (r.ok) a.step = 'sent'; else a.msg = (r.j && r.j.error) || 'Could not send the link. Check your connection and try again.';
+      render(false);
+    }
+    async function acctVerifyCode() {
+      const a = window._acct;
+      const code = String((document.getElementById('acct-code') || {}).value || '').replace(/\D/g, '');
+      if (!code) return;
+      a.busy = true; a.msg = ''; render(false);
+      const r = await authCall('verify', { method: 'POST', body: JSON.stringify({ email: a.email, code }) }).catch(() => ({ ok: false }));
+      a.busy = false;
+      if (r.ok && r.j.session) await acctFinishSignIn(r.j); else { a.msg = (r.j && r.j.error) || 'That code did not work.'; render(false); }
+    }
+    async function acctSignOut() {
+      try { await authCall('signout', { method: 'POST' }); } catch (e) {}
+      setStaffSession(null); window._acct.step = 'out'; render(false); showToast('Signed out on this device.');
+    }
+    async function acctAdminLoad() {
+      const a = window._acct;
+      const [d, st] = await Promise.all([authCall('sessions'), authCall('staff')]);
+      a.devices = Array.isArray(d.j) ? d.j : []; a.staff = Array.isArray(st.j) ? st.j : [];
+      render(false);
+    }
+    async function acctRevoke(id) { await authCall('sessions/' + id + '/revoke', { method: 'POST' }); acctAdminLoad(); showToast('That device is signed out.'); }
+    async function acctStaffSave(list) {
+      const r = await authCall('staff', { method: 'PUT', body: JSON.stringify(list) });
+      if (Array.isArray(r.j)) { window._acct.staff = r.j; render(false); showToast('Staff list saved'); } else showToast('Could not save the staff list.');
+    }
+    function acctStaffAdd() {
+      const e = String((document.getElementById('acct-staff-new') || {}).value || '').trim().toLowerCase();
+      if (!/^\S+@\S+\.\S+$/.test(e)) { showToast('Enter a valid email.'); return; }
+      const list = (window._acct.staff || []).filter(x => x.email !== e).concat([{ email: e, role: 'coach' }]);
+      acctStaffSave(list);
+    }
+    function acctStaffRemove(e) { acctStaffSave((window._acct.staff || []).filter(x => x.email !== e)); }
+    function acctDeviceName(ua) {
+      ua = String(ua || '');
+      const dev = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Macintosh/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows PC' : 'Device';
+      const br = /CriOS|Chrome/.test(ua) && !/Edg/.test(ua) ? 'Chrome' : /Edg/.test(ua) ? 'Edge' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Safari/.test(ua) ? 'Safari' : 'app';
+      return `${dev} · ${br}`;
+    }
     function renderAccountCard() {
       const a = window._acct;
+      const s = staffSession();
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
       let body;
-      if (a.user) {
-        body = `<div class="text-sm">Signed in as <b>${esc(a.user.email)}</b>${a.role ? ` · <b>${esc(a.role)}</b>` : ''}</div>
-          ${a.roleNote ? `<p class="ntf-note">${esc(a.roleNote)}</p>` : ''}
-          <div><button type="button" class="ntf-btn ghost" onclick="acctSignOut()">Sign out</button></div>`;
-      } else if (a.step === 'code') {
-        body = `<p class="text-sm text-[var(--text-muted)]">We emailed a code to <b>${esc(a.email)}</b>. Enter it below.</p>
-          <div class="flex gap-2"><input id="acct-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Code" class="flex-1 px-3.5 py-2.5 rounded-2xl surface-soft font-semibold" />
-          <button type="button" class="ntf-btn" onclick="acctVerify()">${a.busy ? 'Checking…' : 'Verify'}</button></div>
-          <div><button type="button" class="ntf-btn ghost" onclick="window._acct.step='out';render(false)">Use a different email</button></div>`;
+      if (s) {
+        const isAdmin = s.role === 'admin';
+        body = `<div class="text-sm">Signed in as <b>${esc(s.email)}</b> · <b>${isAdmin ? 'Admin' : 'Coach'}</b></div>
+          <p class="ntf-note">This device stays signed in as long as you open the app at least once every 90 days.</p>
+          <div class="flex flex-wrap gap-2"><button type="button" class="ntf-btn ghost" onclick="acctSignOut()">Sign out on this device</button>
+          ${isAdmin && !a.devices ? `<button type="button" class="ntf-btn ghost" onclick="acctAdminLoad()">Staff and devices</button>` : ''}</div>`;
+        if (isAdmin && a.devices) {
+          const staff = (a.staff || []).map(x => `<div class="ntf-log"><div class="min-w-0"><b>${esc(x.email)}</b><small>${x.role === 'admin' ? 'Admin' : 'Coach'}</small></div>
+            <div class="ntf-log-r">${x.role === 'admin' ? '' : `<button type="button" class="ntf-btn ghost" onclick="acctStaffRemove('${esc(x.email)}')">Remove</button>`}</div></div>`).join('');
+          const devs = a.devices.length ? a.devices.map(d => `<div class="ntf-log"><div class="min-w-0"><b>${esc(d.email)}</b><small>${esc(acctDeviceName(d.ua))} · last used ${ntfAgo(d.lastSeen)}${d.me ? ' · this device' : ''}</small></div>
+            <div class="ntf-log-r">${d.me ? '' : `<button type="button" class="ntf-btn ghost" onclick="acctRevoke('${esc(d.id)}')">Sign out</button>`}</div></div>`).join('') : '<div class="ntf-empty">No devices signed in.</div>';
+          body += `<div class="ntf-sect">Who can sign in</div><div>${staff}</div>
+            <div class="flex gap-2"><input id="acct-staff-new" type="email" placeholder="Add an email" class="flex-1 px-3.5 py-2.5 rounded-2xl surface-soft font-semibold" />
+            <button type="button" class="ntf-btn" onclick="acctStaffAdd()">Add</button></div>
+            <div class="ntf-sect">Signed-in devices</div><div>${devs}</div>`;
+        }
+      } else if (a.step === 'sent') {
+        body = `<p class="text-sm text-[var(--text-muted)]">If <b>${esc(a.email)}</b> is on the staff list, a sign-in link is on its way. Tap it on this device. Using the app from your Home Screen? Type the 6-digit code from the email here instead.</p>
+          <div class="flex gap-2"><input id="acct-code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="6-digit code" class="flex-1 px-3.5 py-2.5 rounded-2xl surface-soft font-semibold" />
+          <button type="button" class="ntf-btn" onclick="acctVerifyCode()">${a.busy ? 'Checking…' : 'Sign in'}</button></div>
+          <div><button type="button" class="ntf-btn ghost" onclick="window._acct.step='out';window._acct.msg='';render(false)">Use a different email</button></div>`;
       } else {
         body = `<div class="flex gap-2"><input id="acct-email" type="email" autocomplete="email" value="${esc(a.email)}" placeholder="you@email.com" class="flex-1 px-3.5 py-2.5 rounded-2xl surface-soft font-semibold" />
-          <button type="button" class="ntf-btn" onclick="acctSendCode()">${a.busy ? 'Sending…' : 'Send code'}</button></div>`;
+          <button type="button" class="ntf-btn" onclick="acctSendLink()">${a.busy ? 'Sending…' : 'Email me a link'}</button></div>`;
       }
       return `
             <div class="lg:col-span-2 card-white rounded-[28px] p-5 sm:p-6 space-y-3">
               <div>
                 <h2 class="text-base font-extrabold">Account</h2>
-                <p class="text-sm text-[var(--text-muted)] mt-0.5">Sign in with your email, no password. We email you a link: tap it to sign in. If the email shows a code instead, type it here. Signing in does not lock anything yet.</p>
+                <p class="text-sm text-[var(--text-muted)] mt-0.5">Sign in with your email, no password. We email you a link: tap it and you're in. Signing in doesn't lock anything yet; soon Gina's side of the app will need it.</p>
               </div>
               ${body}
               ${a.msg ? `<p class="ntf-note">${esc(a.msg)}</p>` : ''}
             </div>`;
-    }
-    async function acctLoad() {
-      try {
-        if (!_sbClient || !_sbClient.auth) return;
-        const fromLink = /access_token=|type=(signup|magiclink)/.test(location.hash || '');
-        const { data } = await _sbClient.auth.getSession();
-        await acctApply(data && data.session ? data.session.user : null);
-        if (fromLink && data && data.session) { showToast('Signed in as ' + data.session.user.email); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
-        _sbClient.auth.onAuthStateChange((_e, s) => { acctApply(s ? s.user : null); });
-      } catch (e) {}
-    }
-    async function acctApply(user) {
-      const a = window._acct; a.user = user || null; a.role = ''; a.roleNote = '';
-      if (user) {
-        try { await _sbClient.rpc('claim_access'); } catch (e) {}
-        try {
-          const { data, error } = await _sbClient.from('staff').select('role').eq('user_id', user.id).maybeSingle();
-          if (error) a.roleNote = 'Signed in. The database setup has not been run yet, so roles are not available.';
-          else if (data) a.role = data.role;
-          else a.roleNote = 'Signed in, but this account has no coach or admin role yet.';
-        } catch (e) {}
-      }
-      if (state.role === 'coach' && state.coachTab === 'settings') render(false);
-    }
-    async function acctSendCode() {
-      const a = window._acct;
-      const email = String((document.getElementById('acct-email') || {}).value || '').trim().toLowerCase();
-      if (!/^\S+@\S+\.\S+$/.test(email)) { a.msg = 'Enter a valid email.'; render(false); return; }
-      a.email = email; a.busy = true; a.msg = ''; render(false);
-      const { error } = await _sbClient.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname.replace(/index\.html$/, '') } });
-      a.busy = false;
-      if (error) a.msg = 'Could not send the code: ' + error.message; else a.step = 'code';
-      render(false);
-    }
-    async function acctVerify() {
-      const a = window._acct;
-      const token = String((document.getElementById('acct-code') || {}).value || '').trim();
-      if (!token) return;
-      a.busy = true; a.msg = ''; render(false);
-      const { data, error } = await _sbClient.auth.verifyOtp({ email: a.email, token, type: 'email' });
-      a.busy = false;
-      if (error) { a.msg = 'That code did not work: ' + error.message; render(false); return; }
-      a.step = 'out'; await acctApply(data.user); showToast('Signed in.');
-    }
-    async function acctSignOut() {
-      try { await _sbClient.auth.signOut(); } catch (e) {}
-      window._acct.step = 'out'; await acctApply(null); render(false);
     }
 
     function renderNotifSettingsCard() {
@@ -22314,7 +22368,9 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     // Only send the key once both workers report they accept it (/health says hdr:1), so an app update can never get ahead of a worker redeploy.
     let _gfeHdrProbe = null;
     const gfeHdrReady = () => _gfeHdrProbe || (_gfeHdrProbe = Promise.all([STATE_WORKER_URL, MEDIA_WORKER_URL].map(u => fetch(u + '/health', { cache: 'no-store' }).then(r => r.json()).then(j => !!(j && j.hdr)).catch(() => false))).then(a => a.every(Boolean)));
-    const gfeFetch = async (url, opts = {}) => (await gfeHdrReady()) ? fetch(url, { ...opts, headers: { ...(opts.headers || {}), 'x-gfe-key': GFE_KEY } }) : fetch(url, opts);
+    // Signed-in staff also send their session to the state Worker (the media Worker doesn't use it).
+    const staffHdr = (url) => { const ss = String(url).startsWith(STATE_WORKER_URL) && staffSession(); return ss && ss.session ? { 'x-gfe-session': ss.session } : {}; };
+    const gfeFetch = async (url, opts = {}) => fetch(url, { ...opts, headers: { ...(opts.headers || {}), ...staffHdr(url), ...((await gfeHdrReady()) ? { 'x-gfe-key': GFE_KEY } : {}) } });
     // Family links read and write /family/<token> (only that family's data) once the state Worker supports it (/health fam:1).
     let _famProbe = null;
     const famRouteReady = () => _famProbe || (_famProbe = fetch(STATE_WORKER_URL + '/health', { cache: 'no-store' }).then(r => r.json()).then(j => !!(j && j.fam)).catch(() => false));
@@ -24947,6 +25003,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         pushStateToSupabase();
       }
     }
+    captureSignInLink();
     captureFamilyLink();
     loadLocalState();
     render(false);

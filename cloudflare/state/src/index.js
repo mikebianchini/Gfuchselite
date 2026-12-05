@@ -6,6 +6,7 @@
 //   HEAD   /row/:id        -> headers only (x-updated-at, etag) for cheap change checks
 //   PUT    /row/:id        -> store the JSON document (origin-restricted, or x-admin-key)
 //   GET/HEAD/PUT /family/:token -> one family's slice of main_v2 (family.js; the token is the family link)
+//   /auth/*                -> Gina + admin sign-in with magic links (auth.js)
 //   GET    /health         -> { ok: true }
 //   /notify/*              -> email notifications + 6 PM reminders (email.js)
 //   GET    /snaps/:id      -> list of rolling snapshots (admin key)
@@ -14,6 +15,7 @@
 // Keys are only ever `rows/<id>.json` and `snaps/<id>/<name>.json`; ids are [A-Za-z0-9_-].
 import { emailForNotification, sendTomorrowReminders, sendTestEmail, reminderLog, sendEmail, layout, para, coachEmail } from './email.js';
 import { FAM_TOKEN_RE, buildFamilySlice, applyFamilyPut } from './family.js';
+import { authRoute } from './auth.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const SNAP_RE = /^[0-9TZ-]{8,40}$/;
@@ -29,7 +31,7 @@ function cors(env, req) {
     h: {
       'Access-Control-Allow-Origin': ok ? origin : 'null',
       'Access-Control-Allow-Methods': 'GET,HEAD,PUT,POST,OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type,x-admin-key,x-gfe-key',
+      'Access-Control-Allow-Headers': 'Content-Type,x-admin-key,x-gfe-key,x-gfe-session',
       'Access-Control-Expose-Headers': 'x-updated-at,etag',
       'Access-Control-Max-Age': '86400',
       'Vary': 'Origin',
@@ -325,7 +327,7 @@ export default {
     const canUse = (originOk && keyOk) || isAdmin;
     const parts = url.pathname.split('/').filter(Boolean);
 
-    if (parts[0] === 'health') return json({ ok: true, v: 1, hdr: 1, pay: 1, fam: 1, email: env.RESEND_API_KEY ? 1 : 0 }, 200, h);
+    if (parts[0] === 'health') return json({ ok: true, v: 1, hdr: 1, pay: 1, fam: 1, auth: 1, email: env.RESEND_API_KEY ? 1 : 0 }, 200, h);
 
     // Public payment pages + Clover webhook (pay.gfuchselite.com/<token>, or /pay/<token> on any host).
     const onPayHost = url.hostname.startsWith('pay.');
@@ -336,6 +338,11 @@ export default {
       if (onPayHost && !pp.length) return page('Gina Fuchs Elite', `${brand}<h1>Payments</h1><p>Open the payment link Coach Gina sent you.</p>`);
     }
 
+    // Staff sign-in (magic links). The browser must be the app (origin check); the email/session is the key.
+    if (parts[0] === 'auth') {
+      if (!originOk && !isAdmin) return json({ error: 'forbidden' }, 403, h);
+      return authRoute(env, req, parts, h, json);
+    }
     // Family links: the token in the link is the key. Only that family's data goes out, only family actions come in.
     if (parts[0] === 'family' && parts.length === 2 && FAM_TOKEN_RE.test(parts[1])) {
       if (!originOk && !isAdmin) return json({ error: 'forbidden' }, 403, h);

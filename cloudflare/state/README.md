@@ -83,3 +83,15 @@ When a family changes an email on their profile, Gina (Settings › Email alerts
 email, and the old address is told. Set the admin's address once:
 
     npx wrangler secret put ADMIN_EMAIL
+
+## Staff sign-in (v3.142.0)
+
+Gina and the admin sign in with a magic link (Settings › Account). Code: `src/auth.js`.
+Who can sign in: `STAFF_EMAILS` in wrangler.toml plus the `ADMIN_EMAIL` secret (role admin). Once the admin
+edits the list in the app, it lives in R2 at `auth/staff.json`.
+
+Optional backup if email is ever down (works once per value):
+
+    npx wrangler secret put ADMIN_BACKUP_CODE
+
+Then sign in with the admin email and that number as the code.
