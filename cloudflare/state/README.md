@@ -57,3 +57,17 @@ Settings (Worker → Settings → Variables and Secrets):
 
 Webhook URL to paste in Clover: `https://data.gfuchselite.com/pay/webhook`.
 Data lives under `pay/` in the same R2 bucket (intents, checkouts, events, raw webhooks, errors).
+
+## Email notifications (Resend)
+1. Make a free account at resend.com, add the domain `gfuchselite.com`, and add the 3 DNS records it shows in Cloudflare (MX + TXT on `send`, TXT on `resend._domainkey`, all DNS only). Wait for "Verified".
+2. Create an API key (Sending access), then from this folder:
+```
+export CLOUDFLARE_ACCOUNT_ID=3fa75c40b9e6c110c4d8591aa2cf7ebe
+npx wrangler secret put RESEND_API_KEY     # paste the re_... key
+npx wrangler deploy                        # also turns on the 6 PM cron
+curl https://data.gfuchselite.com/health   # ..."email":1
+```
+3. In the app: Settings › Messages & notifications › Send a test email (goes to the Business email, or the COACH_EMAIL var).
+- Who gets what: families with Email on and an email on their profile get the 6 PM reminder for tomorrow's sessions, new recaps and moved/canceled notices. Gina gets booking/cancel emails.
+- The cron runs at 22:00 and 23:00 UTC; only the run that is 18:00 in New York sends. Each reminder/notification sends once (markers under `email/` in R2). Failed sends are kept in `email/errors/`.
+- Admin: `curl -X POST -H "x-admin-key: $ADMIN_KEY" https://data.gfuchselite.com/notify/remind-now` sends tomorrow's reminders right away (still once per session).

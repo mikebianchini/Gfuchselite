@@ -2,6 +2,18 @@ name = "gf-elite-state"
 main = "src/index.js"
 compatibility_date = "2025-01-01"
 workers_dev = true
+# Keep any variables set in the Cloudflare dashboard (e.g. Clover settings) when deploying.
+keep_vars = true
+
+# Custom domain (DNS is on Cloudflare): `npx wrangler deploy` creates the record and certificate.
+routes = [
+  { pattern = "data.gfuchselite.com", custom_domain = true }
+]
+
+# 6 PM New York reminders for tomorrow's sessions. Both times are listed so it works in EST and EDT;
+# the code only sends on the one that is 18:00 Eastern.
+[triggers]
+crons = ["0 22 * * *", "0 23 * * *"]
 
 # The app's synced data (one JSON document per id) lives in a private R2 bucket.
 # Create it once:  npx wrangler r2 bucket create gf-elite-state
@@ -15,8 +27,7 @@ ALLOWED_ORIGINS = "https://app.gfuchselite.com,https://mikebianchini.github.io,h
 SNAP_EVERY_MIN = "30"
 SNAP_KEEP = "96"
 DAILY_KEEP = "60"
-
-# Custom domain (DNS is on Cloudflare): `npx wrangler deploy` creates the record and certificate.
-routes = [
-  { pattern = "data.gfuchselite.com", custom_domain = true }
-]
+# Email (Resend). Secret: npx wrangler secret put RESEND_API_KEY  (unset = no email is sent)
+EMAIL_FROM = "Coach Gina <notifications@gfuchselite.com>"
+APP_URL = "https://app.gfuchselite.com/"
+# Optional: EMAIL_REPLY_TO and COACH_EMAIL (both default to Settings > Business email in the app)

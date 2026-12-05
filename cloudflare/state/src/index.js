@@ -6,10 +6,13 @@
 //   HEAD   /row/:id        -> headers only (x-updated-at, etag) for cheap change checks
 //   PUT    /row/:id        -> store the JSON document (origin-restricted, or x-admin-key)
 //   GET    /health         -> { ok: true }
+//   /notify/*              -> email notifications + 6 PM reminders (email.js)
 //   GET    /snaps/:id      -> list of rolling snapshots (admin key)
 //   GET    /snap/:id/:name -> one snapshot (admin key)
 //
 // Keys are only ever `rows/<id>.json` and `snaps/<id>/<name>.json`; ids are [A-Za-z0-9_-].
+import { emailForNotification, sendTomorrowReminders, sendTestEmail, reminderLog } from './email.js';
+
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const SNAP_RE = /^[0-9TZ-]{8,40}$/;
 const MAX_BYTES = 50 * 1024 * 1024;
@@ -224,6 +227,10 @@ async function applyWebhook(env, msg) {
 }
 
 export default {
+  // Cron (wrangler.toml) fires at 22:00 and 23:00 UTC; only the one that is 6 PM in New York sends.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(sendTomorrowReminders(env).catch(e => env.STATE.put(`email/errors/${Date.now()}.json`, JSON.stringify({ cron: String(e && e.message || e) }))));
+  },
   async fetch(req, env) {
     const { h, originOk } = cors(env, req);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
@@ -234,7 +241,7 @@ export default {
     const canUse = (originOk && keyOk) || isAdmin;
     const parts = url.pathname.split('/').filter(Boolean);
 
-    if (parts[0] === 'health') return json({ ok: true, v: 1, hdr: 1, pay: 1 }, 200, h);
+    if (parts[0] === 'health') return json({ ok: true, v: 1, hdr: 1, pay: 1, email: env.RESEND_API_KEY ? 1 : 0 }, 200, h);
 
     // Public payment pages + Clover webhook (pay.gfuchselite.com/<token>, or /pay/<token> on any host).
     const onPayHost = url.hostname.startsWith('pay.');
@@ -307,6 +314,20 @@ export default {
         for (const o of l.objects) { const e = await getJSON(env, o.key); if (e) out.push(e); }
         return json(out, 200, h);
       }
+      return json({ error: 'not found' }, 404, h);
+    }
+
+    // Email notifications (see email.js). The app never names a recipient; the Worker looks it up.
+    if (parts[0] === 'notify') {
+      if (parts[1] === 'status' && req.method === 'GET') return json({ ok: true, email: !!env.RESEND_API_KEY }, 200, h);
+      if (parts[1] === 'email' && req.method === 'POST') {
+        let n; try { n = JSON.parse(await req.text()); } catch (_) { return json({ error: 'invalid json' }, 400, h); }
+        if (!env.RESEND_API_KEY) return json({ ok: false, error: 'email not configured' }, 200, h);
+        return json(await emailForNotification(env, n || {}), 200, h);
+      }
+      if (parts[1] === 'test' && req.method === 'POST') return json(await sendTestEmail(env), 200, h);
+      if (parts[1] === 'log' && req.method === 'GET') return json(await reminderLog(env, Number(url.searchParams.get('since') || 0)), 200, h);
+      if (parts[1] === 'remind-now' && isAdmin && req.method === 'POST') return json(await sendTomorrowReminders(env, { force: true }), 200, h);
       return json({ error: 'not found' }, 404, h);
     }
 

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.137.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.138.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5526,11 +5526,11 @@
 
     // ---- the page ----
     // =========================================================================
-    // NOTIFICATIONS (step 1: in-app bell, family links, sent log; email/push are saved choices until they go live)
+    // NOTIFICATIONS: in-app bell, family links, sent log, push (cloudflare/push) and email (state worker /notify, Resend)
     // =========================================================================
     const NTF_CHANNELS = [
       { key: 'inapp', label: 'In app', sub: 'Bell on the Athlete Hub', live: true },
-      { key: 'email', label: 'Email', sub: 'Coming soon', live: false },
+      { key: 'email', label: 'Email', sub: '6 PM reminders, recaps, changes', live: true },
       { key: 'push', label: 'Push', sub: 'Alerts on this phone', live: true }
     ];
     const NTF_TYPE_LABEL = { message: 'New message', recap: 'New recap', moved: 'Session moved', canceled: 'Session canceled', athlete_cancel: 'Athlete canceled', athlete_reschedule: 'Athlete rescheduled', booking: 'New booking', reminder: 'Reminder' };
@@ -5550,7 +5550,7 @@
     function addNotification(n) {
       if (!Array.isArray(state.notifications)) state.notifications = [];
       const ath = n.athleteId ? state.athletes.find(a => a.id === n.athleteId) : null;
-      const prefs = n.audience === 'family' ? getNtfPrefs(ath) : { inapp: true, email: false, push: true };
+      const prefs = n.audience === 'family' ? getNtfPrefs(ath) : { inapp: true, email: state.cal.coachEmailAlerts !== false, push: true };
       const now = Date.now();
       state.notifications.unshift({
         id: 'ntf-' + now + Math.random().toString(36).slice(2, 5),
@@ -5560,7 +5560,7 @@
         channels: { inapp: !!(prefs.inapp || prefs.push), email: !!prefs.email, push: !!prefs.push },
         _modifiedAt: now
       });
-      try { const rec = state.notifications[0]; if (rec.channels.push) pushSend(rec); } catch (e) {}
+      try { const rec = state.notifications[0]; if (rec.channels.push) pushSend(rec); if (rec.channels.email) emailSend(rec); } catch (e) {}
       while (state.notifications.length > 300) {
         const old = state.notifications.pop();
         recordDeletedId('notifications', old.id);
@@ -5831,6 +5831,7 @@
       const shown = state.ntfShowAll ? all : all.slice(0, 12);
       const chips = (n) => NTF_CHANNELS.filter(c => n.channels && n.channels[c.key]).map(c => {
         if (c.key === 'push') return n.pushSent > 0 ? '<span class="ntf-chip is-live">Push</span>' : `<span class="ntf-chip">Push · ${n.pushSent === 0 ? 'no device' : 'pending'}</span>`;
+        if (c.key === 'email') return n.emailSent > 0 ? '<span class="ntf-chip is-live">Email</span>' : `<span class="ntf-chip">Email · ${n.emailSent === 0 ? 'no address' : 'not sent'}</span>`;
         return `<span class="ntf-chip${c.live ? ' is-live' : ''}">${c.label}${c.live ? '' : ' · soon'}</span>`;
       }).join('');
       const rows = shown.length ? shown.map(n => `
@@ -5850,7 +5851,12 @@
                 <button type="button" class="ntf-btn" onclick="pushCoachToggle()">${uiIcon('bell', 'w-3.5 h-3.5')} ${pushDeviceOn('coach') ? 'Push is on for this phone' : 'Turn on push for this phone'}</button>
                 ${pushDeviceOn('coach') ? '<button type="button" class="ntf-btn ghost" onclick="pushTest(this)">Send a test</button><button type="button" class="ntf-btn ghost" onclick="pushCoachToggle(true)">Turn off</button>' : ''}
               </div>
-              <p class="ntf-note">In-app is live. Push works once the push server is set up (cloudflare/push). Then you’ll get a push when an athlete books or cancels. Email is saved as a choice until it’s switched on. Reminders at 6 PM and booking emails come next.</p>
+              <label class="ntf-sw-row">
+                <span><b>Email me bookings and cancels</b><small>Sent to ${ahEsc(getBusinessInfo().email)} (Settings › Business)</small></span>
+                <input type="checkbox" class="nsw" ${state.cal.coachEmailAlerts !== false ? 'checked' : ''} onchange="setCoachEmailAlerts(this.checked)">
+              </label>
+              <div class="flex flex-wrap items-center gap-2"><button type="button" class="ntf-btn ghost" onclick="emailTest(this)">Send a test email</button></div>
+              <p class="ntf-note">Families with Email on and an email on their profile get a reminder at 6 PM the day before each session, plus new recaps and moved or canceled sessions. Replies go to your business email. Families without an email on file get nothing by email.</p>
               <div class="ntf-sect">Sent log (${all.length})</div>
               <div>${rows}</div>
               ${all.length > 12 ? `<button type="button" class="ntf-btn ghost" onclick="state.ntfShowAll=!state.ntfShowAll;render(false)">${state.ntfShowAll ? 'Show fewer' : 'Show all ' + all.length}</button>` : ''}
@@ -5872,7 +5878,7 @@
     function pushDeviceNote(athId) {
       if (!pushSupported()) return pushIsIos() ? 'To get push on iPhone, add this app to your Home Screen first (Share, then Add to Home Screen), then open it from there.' : 'This browser can’t do push notifications.';
       if (pushIsIos() && !pushStandalone()) return 'To get push on iPhone, add this app to your Home Screen first (Share, then Add to Home Screen), then open it from there.';
-      return pushDeviceOn(athId) ? 'Push is on for this phone. Email is coming soon.' : 'Turn on Push to get alerts on this phone. Email is coming soon.';
+      return pushDeviceOn(athId) ? 'Push is on for this phone.' : 'Turn on Push to get alerts on this phone. Email goes to the address Coach Gina has on file.';
     }
     function b64uToBytes(s) { return Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)); }
     // subscribe this device for "who" (an athlete id, or 'coach'). Returns '' on success or a message.
@@ -5946,6 +5952,56 @@
         if (j) { rec.pushSent = j.sent || 0; rec._modifiedAt = Date.now(); saveLocalState(); pushStateToSupabase(); }
       } catch (e) {}
     }
+
+    // ---- email (state worker /notify; the worker finds the address and checks the family's Email switch) ----
+    let _emailStatusP = null;
+    function emailStatus() {
+      if (!_emailStatusP) _emailStatusP = gfeFetch(STATE_WORKER_URL + '/notify/status', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => !!(j && j.email)).catch(() => false);
+      return _emailStatusP;
+    }
+    async function emailSend(rec) {
+      if (!(await emailStatus())) return;
+      try {
+        const r = await gfeFetch(STATE_WORKER_URL + '/notify/email', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true,
+          body: JSON.stringify({ id: rec.id, audience: rec.audience, athleteId: rec.athleteId, type: rec.type, title: rec.title, body: rec.body }) });
+        const j = r.ok ? await r.json() : null;
+        if (j && j.ok && !j.dup) { rec.emailSent = j.sent || 0; rec._modifiedAt = Date.now(); saveLocalState(); pushStateToSupabase(); }
+      } catch (e) {}
+    }
+    async function emailTest(btn) {
+      if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+      let msg = 'Couldn’t reach the email server. Try again.';
+      try {
+        const j = await (await gfeFetch(STATE_WORKER_URL + '/notify/test', { method: 'POST' })).json();
+        msg = j.ok ? `Test email sent to ${j.to}. Check the inbox (and spam) in a minute.` : (j.error === 'email not configured' || j.error === 'not found' ? 'Email isn’t switched on yet (the server needs its Resend key).' : 'Couldn’t send: ' + (j.error || 'unknown error'));
+      } catch (e) {}
+      showToast(msg);
+      if (btn) { btn.disabled = false; btn.textContent = 'Send a test email'; }
+    }
+    function setCoachEmailAlerts(on) { state.cal.coachEmailAlerts = !!on; saveLocalState(); pushStateToSupabase(); render(false); }
+    // The 6 PM reminder emails are sent by the worker's cron; Gina's device copies them into the sent log.
+    async function emailPullLog() {
+      if (state.role !== 'coach') return;
+      try {
+        const since = Date.now() - 14 * 86400000;
+        const r = await gfeFetch(`${STATE_WORKER_URL}/notify/log?since=${since}`, { cache: 'no-store' });
+        if (!r.ok) return;
+        const list = await r.json();
+        if (!Array.isArray(list) || !list.length) return;
+        if (!Array.isArray(state.notifications)) state.notifications = [];
+        const have = new Set(state.notifications.map(n => n.id));
+        const gone = new Set(((state.deletedIds || {}).notifications) || []);
+        let added = 0;
+        list.forEach(e => {
+          if (!e || !e.id || have.has(e.id) || gone.has(e.id)) return;
+          state.notifications.push({ id: e.id, at: Number(e.at) || Date.now(), type: 'reminder', audience: 'family', athleteId: e.athleteId || '', athleteName: e.athleteName || '', title: String(e.title || 'Session reminder'), body: String(e.body || ''), tab: 'home', channels: { inapp: false, email: true, push: false }, emailSent: 1, _modifiedAt: Date.now() });
+          added++;
+        });
+        if (added) { state.notifications.sort((a, b) => (b.at || 0) - (a.at || 0)); saveLocalState(); pushStateToSupabase(); render(false); }
+      } catch (e) {}
+    }
+    setTimeout(emailPullLog, 20000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(emailPullLog, 4000); });
 
     // ---- family links ----
     function ensureFamToken(ath) {
@@ -21060,10 +21116,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.137.0';
+    const APP_VERSION = 'v3.138.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-05T09:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T20:25:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.138.0", "date": "2026-12-04", "title": "Email notifications", "items": ["Families with Email on get a reminder at 6 PM the day before each session, plus new recaps and moved or canceled sessions", "Gina can get booking and cancel emails (Settings > Notifications), with a Send a test email button", "Emails switch on once the Resend key is added to the data server"] },
       { "version": "v3.137.0", "date": "2026-12-05", "title": "Clover fees in your profit", "items": ["Business now counts estimated Clover fees (2.90% + $0.30 per card payment, plus the $4.95 monthly fee) as an expense, so profit is closer to real. Change the rates with Clover fees on the Expenses tab.", "The lesson editor shows how much Clover takes from the card price and what to charge to keep the cash price."] },
       { "version": "v3.136.1", "date": "2026-12-04", "title": "Cleaner Schedule tiles", "items": ["Lesson tiles on the Schedule page no longer show paid or recap/draft tags. Canceled, No-Show and Late Cancel still show. Home and other pages are unchanged."] },
       { "version": "v3.136.0", "date": "2026-12-04", "title": "Duplicate a day", "items": ["Open a day on the Schedule → Duplicate this day.", "Pick days on a calendar or use quick picks (same weekday for 4 or 8 weeks, rest of the week).", "Copies the day's availability and, if you choose, its lesson availability."] },
@@ -21625,7 +21682,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Business profit now includes estimated Clover fees.';
+    const APP_RELEASE_NOTES = 'Email notifications: 6 PM session reminders, recaps and schedule changes.';
 
     function reloadLatestAppVersion() {
       try {
@@ -22302,6 +22359,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           dismissedNotes: Array.isArray(state.cal.dismissedNotes) ? state.cal.dismissedNotes : [],
           notifDefaults: state.cal.notifDefaults || null,
           coachNotifSeenAt: Number(state.cal.coachNotifSeenAt) || 0,
+          coachEmailAlerts: state.cal.coachEmailAlerts === false ? false : true,
           groupNames: Array.isArray(state.cal.groupNames) ? state.cal.groupNames : [],
           customCues: state.cal.customCues || null
         }
@@ -22525,6 +22583,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         }
         if (cloudData.cal.business && (preferCloud || !state.cal.business)) state.cal.business = cloudData.cal.business;
         if (Number(cloudData.cal.coachNotifSeenAt) > (Number(state.cal.coachNotifSeenAt) || 0)) state.cal.coachNotifSeenAt = Number(cloudData.cal.coachNotifSeenAt);
+        if (typeof cloudData.cal.coachEmailAlerts === 'boolean' && (preferCloud || state.cal.coachEmailAlerts === undefined)) state.cal.coachEmailAlerts = cloudData.cal.coachEmailAlerts;
         if (cloudData.cal.notifDefaults && typeof cloudData.cal.notifDefaults === 'object' && (preferCloud || !state.cal.notifDefaults)) state.cal.notifDefaults = cloudData.cal.notifDefaults;
         if (cloudData.cal.sessionMode && typeof cloudData.cal.sessionMode === 'object' && (preferCloud || !state.cal.sessionMode)) state.cal.sessionMode = cloudData.cal.sessionMode;
         if (Array.isArray(cloudData.cal.dismissedNotes)) state.cal.dismissedNotes = Array.from(new Set([...(Array.isArray(state.cal.dismissedNotes) ? state.cal.dismissedNotes : []), ...cloudData.cal.dismissedNotes]));
