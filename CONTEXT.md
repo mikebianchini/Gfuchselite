@@ -58,6 +58,20 @@ _Avoid_: Draft recap
 A Session Note after it is published, which the Athlete's Family can see.
 _Avoid_: Note (for the published version)
 
+**Practice Clip**:
+A video Gina attaches to a Session Note.
+_Avoid_: Video, media (as the business word)
+
+### Links
+
+**Family Link**:
+An Athlete's private way into the app: their Sessions, Session Recaps and what is Due.
+_Avoid_: Athlete link, parent link
+
+**Recap Link**:
+A view-only link to one Session Recap.
+_Avoid_: Recap code (in anything families see)
+
 ### Money
 
 **Paid**:
