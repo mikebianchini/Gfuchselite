@@ -44,7 +44,7 @@ function minutesOf(t) {
 
 function ntfDefaults(data) { return Object.assign({ inapp: true, email: true, push: true }, (data.cal && data.cal.notifDefaults) || {}); }
 function wantsEmail(data, ath) { return !!Object.assign({}, ntfDefaults(data), (ath && ath.notifPrefs) || {}).email; }
-function athleteEmails(ath) {
+export function athleteEmails(ath) {
   return [...new Set([ath.parentEmail, ath.playerEmail, ath.email].map(e => String(e || '').trim().toLowerCase()).filter(e => EMAIL_RE.test(e)))];
 }
 function business(data) { return (data.cal && data.cal.business) || {}; }
@@ -62,7 +62,7 @@ export function senderFor(env, data, type) {
   if (!/^[a-z0-9][a-z0-9._+-]{0,40}$/.test(local)) local = SENDER_DEFAULTS[kind] || 'notifications';
   return `${name} <${local}@${domain}>`;
 }
-function coachEmail(env, data) {
+export function coachEmail(env, data) {
   const e = String(emailSettings(data).alertsTo || env.COACH_EMAIL || business(data).email || '').trim();
   return EMAIL_RE.test(e) ? e : '';
 }
@@ -71,7 +71,7 @@ function famLink(env, ath) {
   return ath && ath.famToken ? `${base}?f=${encodeURIComponent(ath.famToken)}` : base;
 }
 
-function layout(title, bodyHtml, cta) {
+export function layout(title, bodyHtml, cta) {
   return `<!doctype html><html><body style="margin:0;background:#f4f4f2;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#111">
 <div style="max-width:520px;margin:0 auto;padding:24px 16px">
 <div style="background:#0a0a0a;color:#D5FF5F;font-weight:800;letter-spacing:.04em;font-size:13px;padding:14px 20px;border-radius:16px 16px 0 0">GINA FUCHS ELITE</div>
@@ -83,7 +83,7 @@ ${cta ? `<p style="margin:22px 0 4px"><a href="${esc(cta.url)}" style="display:i
 <p style="font-size:12px;color:#777;margin:14px 4px">You get these because you train with Coach Gina. To stop emails, open the Athlete Hub, tap the bell, then Notification settings, or just reply to this email.</p>
 </div></body></html>`;
 }
-const para = (t) => String(t || '').split('\n').filter(Boolean).map(l => `<p style="margin:0 0 8px;font-size:15px;line-height:1.45">${esc(l)}</p>`).join('');
+export const para = (t) => String(t || '').split('\n').filter(Boolean).map(l => `<p style="margin:0 0 8px;font-size:15px;line-height:1.45">${esc(l)}</p>`).join('');
 
 export async function sendEmail(env, data, { to, subject, html, text, key, type }) {
   if (!env.RESEND_API_KEY) return { ok: false, error: 'email not configured' };

@@ -5,17 +5,20 @@
 //   GET    /row/:id        -> the stored JSON document (404 if none). Header x-updated-at.
 //   HEAD   /row/:id        -> headers only (x-updated-at, etag) for cheap change checks
 //   PUT    /row/:id        -> store the JSON document (origin-restricted, or x-admin-key)
+//   GET/HEAD/PUT /family/:token -> one family's slice of main_v2 (family.js; the token is the family link)
 //   GET    /health         -> { ok: true }
 //   /notify/*              -> email notifications + 6 PM reminders (email.js)
 //   GET    /snaps/:id      -> list of rolling snapshots (admin key)
 //   GET    /snap/:id/:name -> one snapshot (admin key)
 //
 // Keys are only ever `rows/<id>.json` and `snaps/<id>/<name>.json`; ids are [A-Za-z0-9_-].
-import { emailForNotification, sendTomorrowReminders, sendTestEmail, reminderLog } from './email.js';
+import { emailForNotification, sendTomorrowReminders, sendTestEmail, reminderLog, sendEmail, layout, para, coachEmail } from './email.js';
+import { FAM_TOKEN_RE, buildFamilySlice, applyFamilyPut } from './family.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const SNAP_RE = /^[0-9TZ-]{8,40}$/;
 const MAX_BYTES = 50 * 1024 * 1024;
+const ROW_MAIN = 'rows/main_v2.json';
 
 function cors(env, req) {
   const origin = req.headers.get('Origin') || '';
@@ -66,6 +69,87 @@ async function snapshotPrevious(env, id) {
   if (extra > 0) await env.STATE.delete(listed.objects.slice(0, extra).map(o => o.key));
 }
 
+
+// ---- family link routes (see family.js) ----
+async function familyRoute(env, ctx, req, token, h) {
+  const key = ROW_MAIN;
+  if (req.method === 'HEAD') {
+    const o = await env.STATE.head(key);
+    return new Response(null, { status: o ? 200 : 404, headers: { ...h, 'x-updated-at': String(((o || {}).customMetadata || {}).updatedAt || '') } });
+  }
+  if (req.method === 'GET') {
+    const o = await env.STATE.get(key);
+    if (!o) return json({ error: 'not found' }, 404, h);
+    const slice = buildFamilySlice(await o.json(), token);
+    if (!slice) return json({ error: 'link not found' }, 404, h);
+    try { ctx && ctx.waitUntil(env.STATE.put(`family/seen/${token}.json`, JSON.stringify({ at: Date.now() }))); } catch (_) {}
+    return new Response(JSON.stringify(slice), { status: 200, headers: { ...h, 'Content-Type': 'application/json', 'x-updated-at': String((o.customMetadata || {}).updatedAt || '') } });
+  }
+  if (req.method === 'PUT') {
+    if (Number(req.headers.get('content-length') || 0) > 5 * 1024 * 1024) return json({ error: 'too large' }, 413, h);
+    let inc; try { inc = JSON.parse(await req.text()); } catch (_) { return json({ error: 'invalid json' }, 400, h); }
+    if (!inc || typeof inc !== 'object') return json({ error: 'invalid' }, 400, h);
+    // read, apply, write only if nobody else wrote in between (retry a few times)
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const o = await env.STATE.get(key);
+      if (!o) return json({ error: 'not found' }, 404, h);
+      const data = await o.json();
+      const res = applyFamilyPut(data, token, inc);
+      if (!res) return json({ error: 'link not found' }, 404, h);
+      if (!res.changed) return json({ ok: true, changed: false, updated_at: String((o.customMetadata || {}).updatedAt || '') }, 200, h);
+      const updatedAt = String(data._updatedAt);
+      try { await snapshotPrevious(env, 'main_v2'); } catch (_) {}
+      const put = await env.STATE.put(key, JSON.stringify(data), { onlyIf: { etagMatches: o.etag }, httpMetadata: { contentType: 'application/json' }, customMetadata: { updatedAt } });
+      if (!put) continue; // someone else saved first: start over from their copy
+      if (res.emailChanges.length) {
+        const job = emailChangeNotices(env, data, res.emailChanges);
+        if (ctx) ctx.waitUntil(job); else await job;
+      }
+      return json({ ok: true, changed: true, updated_at: updatedAt }, 200, h);
+    }
+    return json({ error: 'busy, try again' }, 409, h);
+  }
+  return json({ error: 'not found' }, 404, h);
+}
+
+// A family changed an email on their profile: tell Gina + the admin, and the OLD address. (Approved Dec 2026.)
+async function emailChangeNotices(env, data, changes) {
+  if (!env.RESEND_API_KEY) return;
+  const EMAIL_RE = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
+  const LABEL = { parentEmail: 'parent email', playerEmail: 'athlete email', email: 'email' };
+  const staff = [...new Set([coachEmail(env, data), String(env.ADMIN_EMAIL || '').trim()].filter(e => EMAIL_RE.test(e)))];
+  for (const c of changes) {
+    const name = String(c.athlete.name || 'An athlete');
+    const first = name.split(' ')[0];
+    const stamp = Date.now();
+    if (staff.length) {
+      const t = `${name} changed their ${LABEL[c.field] || 'email'}`;
+      const b = `${name}'s ${LABEL[c.field] || 'email'} was changed from the family link.\nOld: ${c.from || '(none)'}\nNew: ${c.to || '(removed)'}`;
+      await sendEmail(env, data, { to: staff, subject: t, html: layout(t, para(b)), text: b, key: `emchg-staff-${c.athlete.id}-${c.field}-${stamp}`, type: 'booking' }).catch(() => {});
+    }
+    if (EMAIL_RE.test(c.from)) {
+      const t = `The email on ${first}'s account was changed`;
+      const b = `The ${LABEL[c.field] || 'email'} on ${first}'s Gina Fuchs Elite account was changed from ${c.from} to ${c.to || '(removed)'}.\nIf you made this change, you don't need to do anything. If you didn't, reply to this email and Coach Gina will fix it.`;
+      await sendEmail(env, data, { to: c.from, subject: t, html: layout(t, para(b)), text: b, key: `emchg-old-${c.athlete.id}-${c.field}-${stamp}`, type: 'schedule' }).catch(() => {});
+    }
+  }
+  // log it in the app's notifications so Gina sees it on her bell too
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const o = await env.STATE.get(ROW_MAIN); if (!o) return;
+      const d = await o.json();
+      d.notifications = Array.isArray(d.notifications) ? d.notifications : [];
+      for (const c of changes) {
+        const at = Date.now();
+        d.notifications.unshift({ id: `ntf-emchg-${at}-${Math.random().toString(36).slice(2, 6)}`, at, type: 'email_change', audience: 'coach', athleteId: c.athlete.id, athleteName: c.athlete.name || '',
+          title: `${c.athlete.name || 'An athlete'} changed their email`, body: `${c.from || '(none)'} → ${c.to || '(removed)'}`, tab: 'home', channels: { inapp: true, email: true, push: false }, emailSent: 1, _modifiedAt: at });
+      }
+      d._updatedAt = new Date().toISOString();
+      const put = await env.STATE.put(ROW_MAIN, JSON.stringify(d), { onlyIf: { etagMatches: o.etag }, httpMetadata: { contentType: 'application/json' }, customMetadata: { updatedAt: d._updatedAt } });
+      if (put) return;
+    }
+  } catch (_) {}
+}
 
 // ---- Clover online card payments ----
 // The app saves a "pay intent" (which sessions, how much by card) under an unguessable token and puts
@@ -231,7 +315,7 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(sendTomorrowReminders(env).catch(e => env.STATE.put(`email/errors/${Date.now()}.json`, JSON.stringify({ cron: String(e && e.message || e) }))));
   },
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const { h, originOk } = cors(env, req);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
     const url = new URL(req.url);
@@ -241,7 +325,7 @@ export default {
     const canUse = (originOk && keyOk) || isAdmin;
     const parts = url.pathname.split('/').filter(Boolean);
 
-    if (parts[0] === 'health') return json({ ok: true, v: 1, hdr: 1, pay: 1, email: env.RESEND_API_KEY ? 1 : 0 }, 200, h);
+    if (parts[0] === 'health') return json({ ok: true, v: 1, hdr: 1, pay: 1, fam: 1, email: env.RESEND_API_KEY ? 1 : 0 }, 200, h);
 
     // Public payment pages + Clover webhook (pay.gfuchselite.com/<token>, or /pay/<token> on any host).
     const onPayHost = url.hostname.startsWith('pay.');
@@ -250,6 +334,12 @@ export default {
       if (pp[0] === 'webhook' && req.method === 'POST') return payWebhook(env, req);
       if (pp.length === 1 && TOK_RE.test(pp[0]) && (req.method === 'GET' || req.method === 'POST')) return payPage(env, req, pp[0]);
       if (onPayHost && !pp.length) return page('Gina Fuchs Elite', `${brand}<h1>Payments</h1><p>Open the payment link Coach Gina sent you.</p>`);
+    }
+
+    // Family links: the token in the link is the key. Only that family's data goes out, only family actions come in.
+    if (parts[0] === 'family' && parts.length === 2 && FAM_TOKEN_RE.test(parts[1])) {
+      if (!originOk && !isAdmin) return json({ error: 'forbidden' }, 403, h);
+      return familyRoute(env, ctx, req, parts[1], h);
     }
     if (!canUse) return json({ error: 'forbidden' }, 403, h);
 

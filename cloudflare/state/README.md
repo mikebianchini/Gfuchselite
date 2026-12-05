@@ -72,3 +72,14 @@ curl https://data.gfuchselite.com/health   # ..."email":1
 - Who gets what: families with Email on and an email on their profile get the 6 PM reminder for tomorrow's sessions, new recaps and moved/canceled notices. Gina gets booking/cancel emails.
 - The cron runs at 22:00 and 23:00 UTC; only the run that is 18:00 in New York sends. Each reminder/notification sends once (markers under `email/` in R2). Failed sends are kept in `email/errors/`.
 - Admin: `curl -X POST -H "x-admin-key: $ADMIN_KEY" https://data.gfuchselite.com/notify/remind-now` sends tomorrow's reminders right away (still once per session).
+
+## Family links (v3.141.0)
+
+`/family/<famToken>` serves one family's slice of `main_v2` and accepts only family actions (book, cancel,
+reschedule, waitlist, messages, most profile fields, notification settings). Code: `src/family.js`.
+The app switches family links over to it once `/health` reports `fam: 1`, so deploy the Worker after pulling.
+
+When a family changes an email on their profile, Gina (Settings › Email alerts address) and the admin get an
+email, and the old address is told. Set the admin's address once:
+
+    npx wrangler secret put ADMIN_EMAIL

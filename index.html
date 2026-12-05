@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.140.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.141.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5544,7 +5544,7 @@
       { key: 'email', label: 'Email', sub: 'Reminders, bookings, receipts, recaps', live: true },
       { key: 'push', label: 'Push', sub: 'Alerts on this phone', live: true }
     ];
-    const NTF_TYPE_LABEL = { confirmation: 'Booking confirmed', receipt: 'Receipt', message: 'New message', recap: 'New recap', moved: 'Session moved', canceled: 'Session canceled', athlete_cancel: 'Athlete canceled', athlete_reschedule: 'Athlete rescheduled', booking: 'New booking', reminder: 'Reminder' };
+    const NTF_TYPE_LABEL = { confirmation: 'Booking confirmed', receipt: 'Receipt', message: 'New message', recap: 'New recap', moved: 'Session moved', canceled: 'Session canceled', athlete_cancel: 'Athlete canceled', athlete_reschedule: 'Athlete rescheduled', booking: 'New booking', reminder: 'Reminder', email_change: 'Email changed' };
     function getNtfDefaults() { return Object.assign({ inapp: true, email: true, push: true }, state.cal.notifDefaults || {}); }
     function getNtfPrefs(ath) { return Object.assign({}, getNtfDefaults(), (ath && ath.notifPrefs) || {}); }
     function ntfAgo(ts) {
@@ -21066,7 +21066,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     // Exact copy of everything this device has saved (same document the cloud holds). Use this to restore the cloud if it is ever lost.
     function exportFullLocalCopy() {
       try {
-        const raw = localStorage.getItem(LOCAL_STATE_KEY) || JSON.stringify(serializeSyncedState());
+        const raw = localStorage.getItem(localStateKey()) || JSON.stringify(serializeSyncedState());
         const blob = new Blob([raw], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -21227,10 +21227,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.140.0';
+    const APP_VERSION = 'v3.141.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T21:55:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T22:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.141.0", "date": "2026-12-04", "title": "Family links get only their own data", "items": ["A family link now loads only that athlete's sessions, recaps, payments and messages, not the whole database.", "Other athletes' upcoming sessions show only as booked times, so booking still counts open spots.", "Families can book, cancel, reschedule, message and edit most of their profile; the server checks every change.", "Turns on once the data server is updated (until then family links work as before)."] },
       { "version": "v3.140.0", "date": "2026-12-04", "title": "Booking confirmations and emailed receipts", "items": ["Families get a confirmation email when they book (from confirmation@)", "A receipt is emailed when a payment is first marked paid or paid online (from receipt@)", "The receipt sheet's Email button now sends the receipt directly", "Both can be switched off in Settings > Email addresses"] },
       { "version": "v3.139.0", "date": "2026-12-04", "title": "Email addresses", "items": ["Settings > Messages & notifications > Email addresses: choose the @gfuchselite.com sender for reminders, recaps, schedule changes and your alerts", "Choose where your booking/cancel alerts go and where family replies go (blank = Business email)", "Booking confirmation and receipt senders are saved for when those emails are added"] },
       { "version": "v3.138.1", "date": "2026-12-04", "title": "Business page fix", "items": ["The Business page opens again. It was failing when any payments had been waived in the selected period."] },
@@ -21796,7 +21797,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Families get booking confirmation and receipt emails.';
+    const APP_RELEASE_NOTES = 'Family links load only that family\'s own data.';
 
     function reloadLatestAppVersion() {
       try {
@@ -22254,7 +22255,10 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const CLOUD_ROW_ID = 'main_v2'; // Isolated from legacy 'main' so stale/unrefreshed old tabs can NEVER overwrite data!
     const LEGACY_CLOUD_ROW_ID = 'main';
     const BACKUP_ROW_ID = 'backup_athletes';
-    const LOCAL_STATE_KEY = 'gfuchs_elite_state_v2';
+    const LOCAL_STATE_KEY_FULL = 'gfuchs_elite_state_v2';
+    // Family phones keep only their own slice, under a separate key (never the whole database).
+    function famLinkToken() { try { return localStorage.getItem('gfe.family') || ''; } catch (e) { return ''; } }
+    function localStateKey() { return famLinkToken() ? 'gfuchs_elite_state_v2_family' : LOCAL_STATE_KEY_FULL; }
     const CLIENT_SESSION_ID = 'dev-' + Math.random().toString(36).slice(2, 10);
     const SYNC_COLLECTIONS = ['athletes', 'sessions', 'sessionRecaps', 'videos', 'payments', 'threads', 'waitlist', 'notifications', 'locations', 'expenses', 'eventTypes'];
 
@@ -22311,21 +22315,34 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     let _gfeHdrProbe = null;
     const gfeHdrReady = () => _gfeHdrProbe || (_gfeHdrProbe = Promise.all([STATE_WORKER_URL, MEDIA_WORKER_URL].map(u => fetch(u + '/health', { cache: 'no-store' }).then(r => r.json()).then(j => !!(j && j.hdr)).catch(() => false))).then(a => a.every(Boolean)));
     const gfeFetch = async (url, opts = {}) => (await gfeHdrReady()) ? fetch(url, { ...opts, headers: { ...(opts.headers || {}), 'x-gfe-key': GFE_KEY } }) : fetch(url, opts);
+    // Family links read and write /family/<token> (only that family's data) once the state Worker supports it (/health fam:1).
+    let _famProbe = null;
+    const famRouteReady = () => _famProbe || (_famProbe = fetch(STATE_WORKER_URL + '/health', { cache: 'no-store' }).then(r => r.json()).then(j => !!(j && j.fam)).catch(() => false));
     function makeCfClient() {
       const base = STATE_WORKER_URL.replace(/\/$/, '');
+      // where a row lives: the whole document, or (family link) this family's slice; null = nothing to do on a family phone
+      const rowUrl = async (id) => {
+        const tok = famLinkToken();
+        if (tok && await famRouteReady()) return id === CLOUD_ROW_ID ? `${base}/family/${encodeURIComponent(tok)}` : null;
+        return `${base}/row/${encodeURIComponent(id)}`;
+      };
       const fail = (m) => ({ data: null, error: { message: m } });
       const rowApi = {
         select: () => ({ eq: (_col, id) => ({ maybeSingle: async () => {
           try {
-            const res = await gfeFetch(`${base}/row/${encodeURIComponent(id)}`, { cache: 'no-store' });
-            if (res.status === 404) return { data: null, error: null };
+            const u = await rowUrl(id);
+            if (!u) return { data: null, error: null };
+            const res = await gfeFetch(u, { cache: 'no-store' });
+            if (res.status === 404) { if (u.includes('/family/')) window._famLinkDead = true; return { data: null, error: null }; }
             if (!res.ok) return fail(`Cloud read failed (${res.status})`);
             return { data: { data: await res.json(), updated_at: res.headers.get('x-updated-at') }, error: null };
           } catch (e) { return fail(e && e.message || 'network'); }
         } }) }),
         upsert: async (row) => {
           try {
-            const res = await gfeFetch(`${base}/row/${encodeURIComponent(row.id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(row.data) });
+            const u = await rowUrl(row.id);
+            if (!u) return { error: null };
+            const res = await gfeFetch(u, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(row.data) });
             return res.ok ? { error: null } : { error: { message: `Cloud write failed (${res.status})` } };
           } catch (e) { return { error: { message: e && e.message || 'network' } }; }
         }
@@ -22350,16 +22367,17 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
             const tick = async () => {
               if (document.visibilityState !== 'visible' || !ch._cb) return;
               try {
-                const head = await gfeFetch(`${base}/row/${CLOUD_ROW_ID}`, { method: 'HEAD', cache: 'no-store' });
+                const u = await rowUrl(CLOUD_ROW_ID);
+                const head = await gfeFetch(u, { method: 'HEAD', cache: 'no-store' });
                 const v = head.headers.get('x-updated-at');
                 if (head.ok && v && ch._last !== null && v !== ch._last) {
-                  const res = await gfeFetch(`${base}/row/${CLOUD_ROW_ID}`, { cache: 'no-store' });
+                  const res = await gfeFetch(u, { cache: 'no-store' });
                   if (res.ok) ch._cb({ new: { data: await res.json() } });
                 }
                 if (head.ok) ch._last = v || ch._last;
               } catch (_) {}
             };
-            gfeFetch(`${base}/row/${CLOUD_ROW_ID}`, { method: 'HEAD', cache: 'no-store' }).then(r => { ch._last = r.headers.get('x-updated-at') || ''; }).catch(() => { ch._last = ''; });
+            rowUrl(CLOUD_ROW_ID).then(u => gfeFetch(u, { method: 'HEAD', cache: 'no-store' })).then(r => { ch._last = r.headers.get('x-updated-at') || ''; }).catch(() => { ch._last = ''; });
             ch._t = setInterval(tick, 12000);
             return ch;
           };
@@ -22556,7 +22574,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
 
     function saveLocalState() {
       try {
-        localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(serializeSyncedState()));
+        localStorage.setItem(localStateKey(), JSON.stringify(serializeSyncedState()));
         _hasLocalCache = true;
       } catch (err) {
         console.warn('Local state save warning:', err);
@@ -22565,7 +22583,9 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
 
     function loadLocalState() {
       try {
-        const raw = localStorage.getItem(LOCAL_STATE_KEY);
+        // a family phone drops any full copy it saved before family links had their own data
+        if (famLinkToken()) localStorage.removeItem(LOCAL_STATE_KEY_FULL);
+        const raw = localStorage.getItem(localStateKey());
         if (raw) {
           applySyncedState(JSON.parse(raw));
           _hasLocalCache = true;
@@ -22651,6 +22671,15 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const cloudAthleteCount = Array.isArray(cloudData.athletes) ? cloudData.athletes.length : 0;
       const cloudRecapCount = Array.isArray(cloudData.sessionRecaps) ? cloudData.sessionRecaps.length : 0;
       _sbHydrating = true;
+      // Family slice with nothing waiting to save: the slice is the whole truth, so drop anything that left it
+      // (e.g. another athlete's session that's no longer upcoming) instead of keeping a union.
+      if (cloudData._family && beforeSig === _lastSyncedDataSig) {
+        ['athletes', 'sessions', 'sessionRecaps', 'videos', 'payments', 'threads', 'waitlist', 'notifications'].forEach(k => {
+          const keep = new Set((Array.isArray(cloudData[k]) ? cloudData[k] : []).map(x => x && x.id));
+          state[k] = (state[k] || []).filter(x => x && keep.has(x.id));
+        });
+        if (cloudData.cal && Array.isArray(cloudData.cal.bookedSlots)) state.cal.bookedSlots = cloudData.cal.bookedSlots.slice();
+      }
 
       state.deletedIds = unionDeletedIds(state.deletedIds, cloudData.deletedIds);
       state.athletes = mergeArraysById(state.athletes, cloudData.athletes, state.deletedIds.athletes, preferCloud);
@@ -22868,6 +22897,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           return;
         }
 
+        // A family link that was replaced ("New link") or never existed: show nothing, save nothing.
+        if (!data?.data && famLinkToken() && window._famLinkDead) {
+          updateSyncIndicators(false, 'Link expired');
+          showToast('This family link no longer works. Ask Coach Gina for your new link.');
+          return;
+        }
         // One-time seamless migration from legacy 'main' row if 'main_v2' does not exist yet
         if (!data?.data) {
           const { data: legacy } = await _sbClient.from('gfuchs_state').select('data').eq('id', LEGACY_CLOUD_ROW_ID).maybeSingle();
@@ -23691,6 +23726,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
 
     async function publishLiveCalendarFeed(force = false) {
       _lastCalendarPublishError = '';
+      if (famLinkToken()) return false; // only Gina's full schedule is published, never a family's slice
       try {
         const sb = _sbClient || window._sb;
         if (!sb || !sb.storage) {
