@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.146.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.147.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5581,11 +5581,13 @@
     const NTF_CHANNELS = [
       { key: 'inapp', label: 'In app', sub: 'Bell on the Athlete Hub', live: true },
       { key: 'email', label: 'Email', sub: 'Reminders, bookings, receipts, recaps', live: true },
-      { key: 'push', label: 'Push', sub: 'Alerts on this phone', live: true }
+      { key: 'push', label: 'Push', sub: 'Alerts on this phone', live: true },
+      { key: 'text', label: 'Text', sub: 'Session reminders, 24 hours before', live: true }
     ];
-    const NTF_TYPE_LABEL = { confirmation: 'Booking confirmed', receipt: 'Receipt', message: 'New message', recap: 'New recap', moved: 'Session moved', canceled: 'Session canceled', athlete_cancel: 'Athlete canceled', athlete_reschedule: 'Athlete rescheduled', booking: 'New booking', reminder: 'Reminder', email_change: 'Email changed' };
-    function getNtfDefaults() { return Object.assign({ inapp: true, email: true, push: true }, state.cal.notifDefaults || {}); }
-    function getNtfPrefs(ath) { return Object.assign({}, getNtfDefaults(), (ath && ath.notifPrefs) || {}); }
+    const NTF_TYPE_LABEL = { confirmation: 'Booking confirmed', receipt: 'Receipt', message: 'New message', recap: 'New recap', moved: 'Session moved', canceled: 'Session canceled', athlete_cancel: 'Athlete canceled', athlete_reschedule: 'Athlete rescheduled', booking: 'New booking', reminder: 'Reminder', email_change: 'Email changed', text_reply: 'Text reply' };
+    // Text is never on by default: each family opts in themselves (consent), so it's left out of the defaults.
+    function getNtfDefaults() { const d = Object.assign({ inapp: true, email: true, push: true }, state.cal.notifDefaults || {}); delete d.text; return d; }
+    function getNtfPrefs(ath) { const p = Object.assign({}, getNtfDefaults(), (ath && ath.notifPrefs) || {}); p.text = !!(ath && ath.notifPrefs && ath.notifPrefs.text === true); return p; }
     function ntfAgo(ts) {
       const m = Math.max(0, Math.round((Date.now() - ts) / 60000));
       if (m < 1) return 'Just now';
@@ -5775,7 +5777,8 @@
       return `<button type="button" class="ah-bell${n ? ' has-new' : ''}" onclick="openNotifSheet('${ath.id}')" aria-label="Notifications${n ? ', ' + n + ' new' : ''}">${uiIcon('bell', 'w-5 h-5')}${n ? `<span class="ah-bell-n">${n > 9 ? '9+' : n}</span>` : ''}</button>`;
     }
     function ntfSwitchRows(vals, onchangeFn, athId) {
-      return NTF_CHANNELS.map(c => `
+      // Text shows only on a family's own switches, and only once Gina has turned text reminders on.
+      return NTF_CHANNELS.filter(c => c.key !== 'text' || (athId && smsOn())).map(c => c.key === 'text' ? smsSwitchRow(athId, vals) : `
         <label class="ntf-sw-row">
           <span><b>${c.label}</b><small>${c.sub}</small></span>
           <input type="checkbox" class="nsw" ${vals[c.key] ? 'checked' : ''} onchange="${onchangeFn}('${athId}','${c.key}',this.checked)${c.key === 'push' && athId ? `;ntfPushToggle('${athId}',this)` : ''}">
@@ -6033,6 +6036,7 @@
       const chips = (n) => NTF_CHANNELS.filter(c => n.channels && n.channels[c.key]).map(c => {
         if (c.key === 'push') return n.pushSent > 0 ? '<span class="ntf-chip is-live">Push</span>' : `<span class="ntf-chip">Push · ${n.pushSent === 0 ? 'no device' : 'pending'}</span>`;
         if (c.key === 'email') return n.emailSent > 0 ? '<span class="ntf-chip is-live">Email</span>' : `<span class="ntf-chip">Email · ${n.emailSent === 0 ? 'no address' : 'not sent'}</span>`;
+        if (c.key === 'text') return n.textSent > 0 ? `<span class="ntf-chip is-live">Text${n.textSent > 1 ? ' ×' + n.textSent : ''}</span>` : '<span class="ntf-chip">Text · not sent</span>';
         return `<span class="ntf-chip${c.live ? ' is-live' : ''}">${c.label}${c.live ? '' : ' · soon'}</span>`;
       }).join('');
       const rows = shown.length ? shown.map(n => `
@@ -6059,6 +6063,7 @@
               <button type="button" class="ntf-set" onclick="openEmailSettingsSheet()">${uiIcon('mail', 'w-4 h-4')}<span>Email addresses <small class="eml-sub">From ${ahEsc(getEmailSettings().senders.reminder)}@${EMAIL_DOMAIN}</small></span>${uiIcon('chevronRight', 'w-4 h-4')}</button>
               <div class="flex flex-wrap items-center gap-2"><button type="button" class="ntf-btn ghost" onclick="emailTest(this)">Send a test email</button></div>
               <p class="ntf-note">Families with Email on and an email on their profile get a reminder at 6 PM the day before each session, booking confirmations, receipts, new recaps and moved or canceled sessions. Replies go to the reply address in Email addresses. Families without an email on file get nothing by email.</p>
+              ${renderSmsSettingsBlock()}
               <div class="ntf-sect">Sent log (${all.length})</div>
               <div>${rows}</div>
               ${all.length > 12 ? `<button type="button" class="ntf-btn ghost" onclick="state.ntfShowAll=!state.ntfShowAll;render(false)">${state.ntfShowAll ? 'Show fewer' : 'Show all ' + all.length}</button>` : ''}
@@ -6287,6 +6292,123 @@
     }
     setTimeout(emailPullLog, 20000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(emailPullLog, 4000); });
+
+    // =========================================================================
+    // TEXT REMINDERS (SMS): state worker sms.js sends them 24 h before each session. Scope (Mike, Dec 2026): reminders only.
+    // Off until (1) the worker has a text provider, (2) Gina turns on Settings › Notifications › Text reminders,
+    // (3) the family turns on Text on their Hub (with the consent wording below). STOP replies are honored by the worker.
+    // =========================================================================
+    function getSmsSettings() { const s = state.cal.smsSettings || {}; return { enabled: s.enabled === true, reminders: s.reminders !== false, toAthlete: s.toAthlete === true, template: s.template || '' }; }
+    function smsOn() { return getSmsSettings().enabled; }
+    let _smsStatusP = null;
+    function smsStatus() {
+      if (!_smsStatusP) _smsStatusP = gfeFetch(STATE_WORKER_URL + '/notify/status', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => (j && j.sms) || { configured: false }).catch(() => ({ configured: false }));
+      return _smsStatusP;
+    }
+    function smsNumbersFor(ath) {
+      const n = (v) => { let d = String(v || '').replace(/\D/g, ''); if (d.length === 11 && d[0] === '1') d = d.slice(1); return d.length === 10 && !/^[01]/.test(d) ? d : ''; };
+      const parent = n(ath.parentPhone), player = n(ath.playerPhone), other = n(ath.phone);
+      const out = [];
+      if (parent) out.push(parent);
+      if (player && (!parent || getSmsSettings().toAthlete)) out.push(player);
+      if (!out.length && other) out.push(other);
+      return [...new Set(out)];
+    }
+    const SMS_CONSENT = 'By turning this on, you agree to get session reminder texts from Gina Fuchs Elite, about one per booked session. Msg & data rates may apply. Reply STOP to opt out or HELP for help. Consent is not a condition of booking.';
+    function smsSwitchRow(athId, vals) {
+      const ath = state.athletes.find(a => a.id === athId) || {};
+      const nums = smsNumbersFor(ath);
+      const out = (window._smsOptouts || []).filter(x => nums.includes(String(x).replace(/^\+1/, '')));
+      const sub = !nums.length ? 'Add a phone number on this profile first' : out.length ? 'Turned off by replying STOP. Text START to turn back on.' : `Session reminders, 24 hours before, to ${nums.map(fmtPhone).join(' & ')}`;
+      return `
+        <label class="ntf-sw-row">
+          <span><b>Text</b><small>${ahEsc(sub)}</small></span>
+          <input type="checkbox" class="nsw" ${vals.text ? 'checked' : ''} ${!nums.length ? 'disabled' : ''} onchange="smsToggle('${athId}',this)">
+        </label>`;
+    }
+    function smsToggle(athId, el) {
+      const a = state.athletes.find(x => x.id === athId); if (!a) return;
+      if (!el.checked) { smsSetPref(a, false); showToast('Texts turned off'); return; }
+      el.checked = false;
+      openSheetModal({
+        eyebrow: 'Text reminders', title: 'Get session reminders by text?',
+        bodyHtml: `<p class="ntf-note">${ahEsc(SMS_CONSENT)}</p><p class="ntf-note">Texts go to ${smsNumbersFor(a).map(fmtPhone).join(' & ') || 'the phone on this profile'}.</p>`,
+        footerHtml: `<button type="button" class="ap-save" onclick="smsConfirm('${athId}')">Yes, text me reminders</button>`
+      });
+    }
+    function smsConfirm(athId) {
+      const a = state.athletes.find(x => x.id === athId); if (!a) return;
+      smsSetPref(a, true);
+      closeModal(); render(false); showToast('Text reminders on');
+    }
+    // Consent record: when, by whom (family link or Gina's app), and the exact wording shown.
+    function smsSetPref(a, on) {
+      const by = window._familyMode ? 'family' : window._ahPreviewing ? 'coach' : state.role === 'parent' ? 'family' : 'coach';
+      a.notifPrefs = Object.assign({}, a.notifPrefs || {}, { text: !!on, textAt: Date.now(), textBy: by, ...(on ? { textConsent: SMS_CONSENT, textTo: smsNumbersFor(a) } : {}) });
+      a._modifiedAt = Date.now();
+      saveLocalState(); pushStateToSupabase(true);
+    }
+    function renderSmsSettingsBlock() {
+      const st = getSmsSettings();
+      const s = window._smsStat || null;
+      if (!s) smsStatus().then(v => { window._smsStat = v; if (v.configured) smsLoadOptouts(); render(false); });
+      const ready = !!(s && s.configured);
+      const optedIn = (state.athletes || []).filter(a => !a.archived && a.notifPrefs && a.notifPrefs.text === true).length;
+      const withPhone = (state.athletes || []).filter(a => !a.archived && smsNumbersFor(a).length).length;
+      return `
+              <div class="ntf-sect">Text reminders</div>
+              <label class="ntf-sw-row">
+                <span><b>Text session reminders</b><small>${ready ? `24 hours before each session, to families who turn on Text. ${optedIn} opted in, ${withPhone} have a phone on file.` : 'Not set up yet. The server needs a text provider first.'}</small></span>
+                <input type="checkbox" class="nsw" ${st.enabled ? 'checked' : ''} ${!ready && !st.enabled ? 'disabled' : ''} onchange="setSmsEnabled(this.checked)">
+              </label>
+              ${st.enabled || ready ? `<label class="ntf-sw-row"><span><b>Also text the athlete's own phone</b><small>Off: parent's phone only (athlete's phone if there's no parent phone)</small></span><input type="checkbox" class="nsw" ${st.toAthlete ? 'checked' : ''} onchange="setSmsSetting('toAthlete', this.checked)"></label>` : ''}
+              ${ready ? '<div class="flex flex-wrap items-center gap-2"><button type="button" class="ntf-btn ghost" onclick="smsTest(this)">Send a test text</button></div>' : ''}
+              <p class="ntf-note">Families turn on Text themselves on their Hub (Profile › Notifications) and agree to get texts. Anyone who replies STOP gets no more texts. Texts aren't sent before 8 AM or after 9 PM.</p>`;
+    }
+    function setSmsSetting(key, val) {
+      state.cal.smsSettings = Object.assign({}, state.cal.smsSettings || {}, { [key]: val, _modifiedAt: Date.now() });
+      saveLocalState(); pushStateToSupabase(true); render(false);
+    }
+    async function setSmsEnabled(on) {
+      if (on) { const s = await smsStatus(); if (!s.configured) { showToast('Text isn’t set up on the server yet'); render(false); return; } }
+      setSmsSetting('enabled', !!on);
+      showToast(on ? 'Text reminders on. Families can now turn on Text on their Hub.' : 'Text reminders off. No texts will be sent.');
+    }
+    async function smsTest(btn) {
+      if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+      let msg = 'Couldn’t reach the server. Try again.';
+      try {
+        const j = await (await gfeFetch(STATE_WORKER_URL + '/notify/sms-test', { method: 'POST' })).json();
+        msg = j.ok ? `Test text sent to ${j.to}.` : j.error === 'text not configured' ? 'Text isn’t set up on the server yet.' : 'Couldn’t send: ' + (j.error || 'unknown error');
+      } catch (e) {}
+      showToast(msg);
+      if (btn) { btn.disabled = false; btn.textContent = 'Send a test text'; }
+    }
+    async function smsLoadOptouts() {
+      try { const r = await gfeFetch(STATE_WORKER_URL + '/notify/sms-optouts', { cache: 'no-store' }); if (r.ok) { window._smsOptouts = await r.json(); } } catch (e) {}
+    }
+    // Texts the worker sent, and replies (STOP etc.), go into Gina's sent log / notifications.
+    async function smsPullLog() {
+      if (state.role !== 'coach' || !smsOn()) return;
+      try {
+        const r = await gfeFetch(`${STATE_WORKER_URL}/notify/sms-log?since=${Date.now() - 14 * 86400000}`, { cache: 'no-store' });
+        if (!r.ok) return;
+        const list = await r.json();
+        if (!Array.isArray(list) || !list.length) return;
+        if (!Array.isArray(state.notifications)) state.notifications = [];
+        const have = new Set(state.notifications.map(n => n.id));
+        const gone = new Set(((state.deletedIds || {}).notifications) || []);
+        let added = 0;
+        list.forEach(e => {
+          if (!e || !e.id || have.has(e.id) || gone.has(e.id)) return;
+          state.notifications.push({ id: e.id, at: Number(e.at) || Date.now(), type: e.type === 'text_reply' ? 'text_reply' : 'reminder', audience: e.audience === 'coach' ? 'coach' : 'family', athleteId: e.athleteId || '', athleteName: e.athleteName || '', title: String(e.title || 'Text'), body: String(e.body || ''), tab: 'home', channels: Object.assign({ inapp: false, email: false, push: false, text: false }, e.channels || {}), ...(e.textSent ? { textSent: Number(e.textSent) || 1 } : {}), _modifiedAt: Date.now() });
+          added++;
+        });
+        if (added) { state.notifications.sort((a, b) => (b.at || 0) - (a.at || 0)); saveLocalState(); pushStateToSupabase(); render(false); }
+      } catch (e) {}
+    }
+    setTimeout(smsPullLog, 25000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(smsPullLog, 5000); });
 
     // ---- family links ----
     function ensureFamToken(ath) {
@@ -21439,10 +21561,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.146.1';
+    const APP_VERSION = 'v3.147.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T23:50:00-05:00';
+    const APP_UPDATED_AT = '2026-12-05T00:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.147.0", "date": "2026-12-05", "title": "Text reminders (switched off for now)", "items": ["Session reminder texts, 24 hours before each session, held to 8 AM - 9 PM", "Families turn on Text themselves on their Hub and agree to the texting terms", "Replying STOP turns texts off; replies show in your notifications", "Settings > Messages & notifications > Text reminders, with a test text. Stays off until a text provider is connected"] },
       { "version": "v3.146.1", "date": "2026-12-04", "title": "Settings polish", "items": ["Each Settings page shows its name next to the Back button", "Clearer card titles, bigger buttons and real icons instead of symbols", "Email sign-in button no longer squeezes on phones; the date in the Settings header fits"] },
       { "version": "v3.146.0", "date": "2026-12-04", "title": "Simpler payment statuses", "items": ["Payments use four words everywhere: Paid, Due, Upcoming (a future session, not owed yet) and Waived.", "Old Pending, Pending Cash, Unpaid and Scheduled entries are switched to Due automatically; totals don't change."] },
       { "version": "v3.145.0", "date": "2026-12-05", "title": "Gina is an admin", "items": ["Gina now has full admin access, same as the owner account.", "Settings › Account › Who can sign in: pick Admin or Coach for each added staff member."] },
@@ -22025,7 +22148,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Settings pages are cleaner and easier to tap.';
+    const APP_RELEASE_NOTES = 'Text reminders are built and ready, switched off until a text provider is set up.';
 
     function reloadLatestAppVersion() {
       try {
@@ -22715,6 +22838,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           coachNotifSeenAt: Number(state.cal.coachNotifSeenAt) || 0,
           coachEmailAlerts: state.cal.coachEmailAlerts === false ? false : true,
           emailSettings: state.cal.emailSettings || null,
+          smsSettings: state.cal.smsSettings || null,
           groupNames: Array.isArray(state.cal.groupNames) ? state.cal.groupNames : [],
           customCues: state.cal.customCues || null
         }
@@ -22950,6 +23074,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         if (cloudData.cal.business && (preferCloud || !state.cal.business)) state.cal.business = cloudData.cal.business;
         if (Number(cloudData.cal.coachNotifSeenAt) > (Number(state.cal.coachNotifSeenAt) || 0)) state.cal.coachNotifSeenAt = Number(cloudData.cal.coachNotifSeenAt);
         if (cloudData.cal.emailSettings && typeof cloudData.cal.emailSettings === 'object' && (preferCloud || !state.cal.emailSettings || (Number(cloudData.cal.emailSettings._modifiedAt) || 0) > (Number(state.cal.emailSettings._modifiedAt) || 0))) state.cal.emailSettings = cloudData.cal.emailSettings;
+        if (cloudData.cal.smsSettings && typeof cloudData.cal.smsSettings === 'object' && (preferCloud || !state.cal.smsSettings || (Number(cloudData.cal.smsSettings._modifiedAt) || 0) > (Number(state.cal.smsSettings._modifiedAt) || 0))) state.cal.smsSettings = cloudData.cal.smsSettings;
         if (typeof cloudData.cal.coachEmailAlerts === 'boolean' && (preferCloud || state.cal.coachEmailAlerts === undefined)) state.cal.coachEmailAlerts = cloudData.cal.coachEmailAlerts;
         if (cloudData.cal.notifDefaults && typeof cloudData.cal.notifDefaults === 'object' && (preferCloud || !state.cal.notifDefaults)) state.cal.notifDefaults = cloudData.cal.notifDefaults;
         if (cloudData.cal.sessionMode && typeof cloudData.cal.sessionMode === 'object' && (preferCloud || !state.cal.sessionMode)) state.cal.sessionMode = cloudData.cal.sessionMode;

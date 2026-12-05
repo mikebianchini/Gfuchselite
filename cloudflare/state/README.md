@@ -110,3 +110,40 @@ snapshots are not affected. To unlock without the app: delete `auth/lock.json` f
 - Allowed from the app origins plus `LINK_ORIGINS` (default `https://www.gfuchselite.com,https://gfuchselite.com`).
 - App entry point: `https://app.gfuchselite.com/?athlete=1`.
 - Approve or block an athlete: Athletes › athlete › Family link › "Athlete Hub access".
+
+## Text reminders (SMS, v3.147.0)
+
+Session reminder texts only (Mike, Dec 2026), sent 24 hours before each session by the `*/15 * * * *` cron (`src/sms.js`).
+Held to 8 AM – 8:45 PM Eastern; a reminder that can't go within 2 hours of its time is skipped (e.g. booked under ~22 h ahead).
+
+Nothing sends until all four are true: provider set on the Worker, Gina's switch on (Settings › Messages & notifications ›
+Text reminders, `state.cal.smsSettings.enabled`), the family turned on Text on their Hub (`athlete.notifPrefs.text`, with
+`textAt`/`textBy`/`textConsent` saved as the consent record), and the number hasn't replied STOP (`sms/optout/<number>`).
+Parent phone by default; athlete phone only if there's no parent phone, or if Gina turns on "Also text the athlete's own phone".
+
+Provider setup (pick one):
+
+```
+# Twilio
+npx wrangler secret put TWILIO_AUTH_TOKEN
+# then in the Cloudflare dashboard (Workers › gf-elite-state › Settings › Variables), plain text:
+#   SMS_PROVIDER = twilio, TWILIO_ACCOUNT_SID = AC…, TWILIO_MESSAGING_SERVICE_SID = MG…  (or TWILIO_FROM = +1…)
+# Twilio console › the number (or Messaging Service) › "A message comes in" webhook:
+#   POST https://data.gfuchselite.com/sms/inbound
+
+# Telnyx
+npx wrangler secret put TELNYX_API_KEY
+#   SMS_PROVIDER = telnyx, TELNYX_FROM = +1…, TELNYX_MESSAGING_PROFILE_ID = …, TELNYX_PUBLIC_KEY = (Portal › Keys & Credentials › Public Key)
+# Messaging profile inbound webhook: https://data.gfuchselite.com/sms/inbound
+```
+
+`keep_vars = true` keeps dashboard variables across deploys. Check: `GET /health` shows `sms: 1`.
+
+Before turning Gina's switch on (admin key):
+
+```
+curl -H "x-admin-key: $ADMIN_KEY" "https://data.gfuchselite.com/notify/text-dry-run"        # who would get a text right now (sends nothing)
+curl -H "x-admin-key: $ADMIN_KEY" "https://data.gfuchselite.com/notify/text-dry-run?at=<ms>" # …at another time
+```
+
+Then Settings › Text reminders › Send a test text (goes to the Business phone).

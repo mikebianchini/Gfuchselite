@@ -107,6 +107,7 @@ export function buildFamilySlice(data, token) {
       eventTypes: cal.eventTypes,
       business: cal.business || null,
       notifDefaults: cal.notifDefaults || null,
+      smsSettings: cal.smsSettings ? { enabled: cal.smsSettings.enabled === true } : null, // so the Hub knows to show the Text switch
       sessionMode: cal.sessionMode || null,
       groupNames: cal.groupNames || [],
       customCues: cal.customCues || null

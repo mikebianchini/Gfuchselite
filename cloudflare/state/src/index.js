@@ -9,7 +9,8 @@
 //   POST   /family-link    -> { email }: emails that family their Hub link(s) if the address is on an APPROVED athlete (approved Dec 2026)
 //   /auth/*                -> Gina + admin sign-in with magic links (auth.js)
 //   GET    /health         -> { ok: true }
-//   /notify/*              -> email notifications + 6 PM reminders (email.js)
+//   /notify/*              -> email notifications + 6 PM reminders (email.js), text reminders (sms.js)
+//   POST   /sms/inbound    -> SMS provider webhook: replies + STOP/START (signature-checked; sms.js)
 //   GET    /snaps/:id      -> list of rolling snapshots (admin key)
 //   GET    /snap/:id/:name -> one snapshot (admin key)
 //
@@ -18,6 +19,7 @@ import { emailForNotification, sendTomorrowReminders, sendTestEmail, reminderLog
 import { FAM_TOKEN_RE, buildFamilySlice, applyFamilyPut } from './family.js';
 import { authRoute, staffFromReq, lockOn } from './auth.js';
 import { familyAthletes, athleteApproved } from './family.js';
+import { smsProvider, smsSettings, sendDueTextReminders, sendTestText, smsLog, smsOptouts, smsInbound } from './sms.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const SNAP_RE = /^[0-9TZ-]{8,40}$/;
@@ -352,8 +354,13 @@ async function applyWebhook(env, msg) {
 }
 
 export default {
-  // Cron (wrangler.toml) fires at 22:00 and 23:00 UTC; only the one that is 6 PM in New York sends.
+  // Cron (wrangler.toml): 22:00 and 23:00 UTC = the 6 PM New York email reminders (only the one that is 18:00 ET sends).
+  // Every 15 minutes = text reminders 24 h before each session (returns at once while text isn't set up).
   async scheduled(event, env, ctx) {
+    if (event.cron === '*/15 * * * *') {
+      ctx.waitUntil(sendDueTextReminders(env).catch(e => env.STATE.put(`sms/errors/${Date.now()}.json`, JSON.stringify({ cron: String(e && e.message || e) }))));
+      return;
+    }
     ctx.waitUntil(sendTomorrowReminders(env).catch(e => env.STATE.put(`email/errors/${Date.now()}.json`, JSON.stringify({ cron: String(e && e.message || e) }))));
   },
   async fetch(req, env, ctx) {
@@ -366,7 +373,7 @@ export default {
     const canUse = (originOk && keyOk) || isAdmin;
     const parts = url.pathname.split('/').filter(Boolean);
 
-    if (parts[0] === 'health') return json({ ok: true, v: 1, hdr: 1, pay: 1, fam: 1, auth: 1, lock: (await lockOn(env)) ? 1 : 0, email: env.RESEND_API_KEY ? 1 : 0 }, 200, h);
+    if (parts[0] === 'health') return json({ ok: true, v: 1, hdr: 1, pay: 1, fam: 1, auth: 1, lock: (await lockOn(env)) ? 1 : 0, email: env.RESEND_API_KEY ? 1 : 0, sms: smsProvider(env) ? 1 : 0 }, 200, h);
 
     // Public payment pages + Clover webhook (pay.gfuchselite.com/<token>, or /pay/<token> on any host).
     const onPayHost = url.hostname.startsWith('pay.');
@@ -376,6 +383,9 @@ export default {
       if (pp.length === 1 && TOK_RE.test(pp[0]) && (req.method === 'GET' || req.method === 'POST')) return payPage(env, req, pp[0]);
       if (onPayHost && !pp.length) return page('Gina Fuchs Elite', `${brand}<h1>Payments</h1><p>Open the payment link Coach Gina sent you.</p>`);
     }
+
+    // SMS provider webhook (replies, STOP/START). No origin: the provider's signature is the check.
+    if (parts[0] === 'sms' && parts[1] === 'inbound' && parts.length === 2 && req.method === 'POST') return smsInbound(env, req);
 
     // Athlete sign-in: "Email me my link" (the app's athlete sign-in screen and the www landing page)
     if (parts[0] === 'family-link' && req.method === 'POST') {
@@ -482,7 +492,12 @@ export default {
 
     // Email notifications (see email.js). The app never names a recipient; the Worker looks it up.
     if (parts[0] === 'notify') {
-      if (parts[1] === 'status' && req.method === 'GET') return json({ ok: true, email: !!env.RESEND_API_KEY }, 200, h);
+      if (parts[1] === 'status' && req.method === 'GET') {
+        const prov = smsProvider(env);
+        const sms = { configured: !!prov, provider: prov };
+        if (prov && !fam) { const d = await getJSON(env, ROW_MAIN); sms.enabled = smsSettings(d).enabled; }
+        return json({ ok: true, email: !!env.RESEND_API_KEY, sms }, 200, h);
+      }
       if (parts[1] === 'email' && req.method === 'POST') {
         let n; try { n = JSON.parse(await req.text()); } catch (_) { return json({ error: 'invalid json' }, 400, h); }
         if (!env.RESEND_API_KEY) return json({ ok: false, error: 'email not configured' }, 200, h);
@@ -497,6 +512,12 @@ export default {
       }
       if (parts[1] === 'test' && req.method === 'POST') return json(await sendTestEmail(env), 200, h);
       if (parts[1] === 'log' && req.method === 'GET') return json(await reminderLog(env, Number(url.searchParams.get('since') || 0)), 200, h);
+      if (parts[1] === 'sms-test' && req.method === 'POST') return json(await sendTestText(env), 200, h);
+      if (parts[1] === 'sms-log' && req.method === 'GET') return json(await smsLog(env, Number(url.searchParams.get('since') || 0)), 200, h);
+      if (parts[1] === 'sms-optouts' && req.method === 'GET') return json(await smsOptouts(env), 200, h);
+      // Admin only: what the text cron would send right now (sends nothing), or run it now.
+      if (parts[1] === 'text-dry-run' && isAdmin && req.method === 'GET') return json(await sendDueTextReminders(env, { dryRun: true, now: Number(url.searchParams.get('at')) || Date.now() }), 200, h);
+      if (parts[1] === 'text-now' && isAdmin && req.method === 'POST') return json(await sendDueTextReminders(env), 200, h);
       if (parts[1] === 'remind-now' && isAdmin && req.method === 'POST') return json(await sendTomorrowReminders(env, { force: true }), 200, h);
       return json({ error: 'not found' }, 404, h);
     }
