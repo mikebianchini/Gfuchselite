@@ -6,7 +6,8 @@
 // this Worker looks up the address and the family's Email switch in the stored app data (rows/main_v2.json),
 // so a forged request can't use it to mail anyone else. Each notification id / session reminder sends once.
 //
-// Secret: RESEND_API_KEY (unset = email off, nothing sends). Vars: EMAIL_FROM, EMAIL_REPLY_TO, COACH_EMAIL, APP_URL.
+// Secret: RESEND_API_KEY (unset = email off, nothing sends). Vars: EMAIL_DOMAIN, EMAIL_REPLY_TO, COACH_EMAIL, APP_URL.
+// Senders / alert address / reply-to come from the app's Settings › Email (state.cal.emailSettings) first.
 //   POST /notify/email   { id, athleteId | audience:'coach', type, title, body }  -> { ok, sent }
 //   GET  /notify/status  -> { email: bool, from }
 //   POST /notify/test    { to?: 'coach' }  -> sends a test email to Gina
@@ -46,8 +47,22 @@ function athleteEmails(ath) {
   return [...new Set([ath.parentEmail, ath.playerEmail, ath.email].map(e => String(e || '').trim().toLowerCase()).filter(e => EMAIL_RE.test(e)))];
 }
 function business(data) { return (data.cal && data.cal.business) || {}; }
+// Settings › Email in the app (state.cal.emailSettings): which @gfuchselite.com address sends each kind of email,
+// where Gina's alerts go, and where family replies go. Senders must be on the verified domain (EMAIL_DOMAIN).
+const SENDER_DEFAULTS = { reminder: 'notifications', recap: 'notifications', schedule: 'notifications', alert: 'notifications', confirmation: 'confirmation', receipt: 'receipt' };
+const TYPE_KIND = { reminder: 'reminder', recap: 'recap', moved: 'schedule', canceled: 'schedule', booking: 'alert', athlete_cancel: 'alert', athlete_reschedule: 'alert', confirmation: 'confirmation', receipt: 'receipt', test: 'alert' };
+function emailSettings(data) { return (data && data.cal && data.cal.emailSettings) || {}; }
+export function senderFor(env, data, type) {
+  const domain = String(env.EMAIL_DOMAIN || 'gfuchselite.com').toLowerCase();
+  const es = emailSettings(data), kind = TYPE_KIND[type] || 'reminder';
+  const name = String(es.fromName || 'Coach Gina').replace(/["<>\r\n]/g, '').slice(0, 60) || 'Coach Gina';
+  let local = String(((es.senders || {})[kind]) || SENDER_DEFAULTS[kind] || 'notifications').trim().toLowerCase();
+  if (local.includes('@')) local = local.endsWith('@' + domain) ? local.split('@')[0] : '';
+  if (!/^[a-z0-9][a-z0-9._+-]{0,40}$/.test(local)) local = SENDER_DEFAULTS[kind] || 'notifications';
+  return `${name} <${local}@${domain}>`;
+}
 function coachEmail(env, data) {
-  const e = String(env.COACH_EMAIL || business(data).email || '').trim();
+  const e = String(emailSettings(data).alertsTo || env.COACH_EMAIL || business(data).email || '').trim();
   return EMAIL_RE.test(e) ? e : '';
 }
 function famLink(env, ath) {
@@ -69,15 +84,15 @@ ${cta ? `<p style="margin:22px 0 4px"><a href="${esc(cta.url)}" style="display:i
 }
 const para = (t) => String(t || '').split('\n').filter(Boolean).map(l => `<p style="margin:0 0 8px;font-size:15px;line-height:1.45">${esc(l)}</p>`).join('');
 
-export async function sendEmail(env, data, { to, subject, html, text, key }) {
+export async function sendEmail(env, data, { to, subject, html, text, key, type }) {
   if (!env.RESEND_API_KEY) return { ok: false, error: 'email not configured' };
   const list = (Array.isArray(to) ? to : [to]).filter(Boolean);
   if (!list.length) return { ok: false, error: 'no address' };
-  const replyTo = String(env.EMAIL_REPLY_TO || business(data || {}).email || '').trim();
+  const replyTo = String(emailSettings(data).replyTo || env.EMAIL_REPLY_TO || business(data || {}).email || '').trim();
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json', ...(key ? { 'Idempotency-Key': clip(key, 250) } : {}) },
-    body: JSON.stringify({ from: env.EMAIL_FROM || 'Coach Gina <notifications@gfuchselite.com>', to: list, subject: clip(subject, 200), html, text, ...(EMAIL_RE.test(replyTo) ? { reply_to: replyTo } : {}) })
+    body: JSON.stringify({ from: senderFor(env, data, type), to: list, subject: clip(subject, 200), html, text, ...(EMAIL_RE.test(replyTo) ? { reply_to: replyTo } : {}) })
   });
   if (!res.ok) {
     const err = clip(await res.text().catch(() => ''), 500);
@@ -107,7 +122,7 @@ export async function emailForNotification(env, n) {
   }
   if (!to.length) return { ok: true, sent: 0 };
   const title = clip(n.title || 'Update from Coach Gina', 120), body = clip(n.body, 1500);
-  const r = await sendEmail(env, data, { to, subject: title, html: layout(title, para(body), cta), text: `${title}\n\n${body}\n\n${cta.url}`, key: `ntf-${id}` });
+  const r = await sendEmail(env, data, { to, subject: title, html: layout(title, para(body), cta), text: `${title}\n\n${body}\n\n${cta.url}`, key: `ntf-${id}`, type: n.audience === 'coach' ? 'booking' : n.type });
   if (r.ok) await putJSON(env, mark, { at: Date.now(), to: to.length });
   return r.ok ? { ok: true, sent: to.length } : r;
 }
@@ -149,7 +164,7 @@ export async function sendTomorrowReminders(env, { force = false } = {}) {
     const outro = 'Need to cancel or move it? Use the Athlete Hub or reply to this email.';
     const firstAth = [...g.aths.values()][0];
     const cta = { label: 'Open the Athlete Hub', url: famLink(env, firstAth) };
-    const r = await sendEmail(env, data, { to: addr, subject: title, html: layout(title, para([intro, ...lines, outro].join('\n')), cta), text: [title, '', intro, ...lines, '', outro, cta.url].join('\n'), key: `rem-${day}-${addr}` });
+    const r = await sendEmail(env, data, { to: addr, subject: title, html: layout(title, para([intro, ...lines, outro].join('\n')), cta), text: [title, '', intro, ...lines, '', outro, cta.url].join('\n'), key: `rem-${day}-${addr}`, type: 'reminder' });
     if (r.ok) {
       for (const m of g.marks) await env.STATE.put(m, '1');
       for (const [aid, ath] of g.aths) log.push({ athleteId: aid, athleteName: ath.name || '', title: `Reminder: ${String(ath.name || '').split(' ')[0]} has a session tomorrow`, body: g.items.filter(x => x.ath.id === aid).map(({ s }) => `${s.lessonTitle || s.focus || 'Session'} · ${s.time || ''}`).join('\n') });
@@ -170,8 +185,8 @@ export async function sendTestEmail(env) {
   const to = coachEmail(env, data);
   if (!to) return { ok: false, error: 'no coach email (Settings > Business email, or COACH_EMAIL)' };
   const title = 'Test email from the GF Elite app';
-  const r = await sendEmail(env, data, { to, subject: title, html: layout(title, para('Email is working. Families will get the 6 PM reminder for tomorrow\'s sessions, new recaps, and moved or canceled sessions.')), text: `${title}\n\nEmail is working.` });
-  return r.ok ? { ok: true, to: to.replace(/^(.).*(@.*)$/, '$1…$2') } : r;
+  const r = await sendEmail(env, data, { to, subject: title, html: layout(title, para('Email is working. Families will get the 6 PM reminder for tomorrow\'s sessions, new recaps, and moved or canceled sessions.')), text: `${title}\n\nEmail is working.`, type: 'test' });
+  return r.ok ? { ok: true, to, from: senderFor(env, data, 'test') } : r;
 }
 
 export async function reminderLog(env, since) {

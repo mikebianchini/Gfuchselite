@@ -4010,6 +4010,17 @@
     .clv-more { font-size: 13px; color: var(--text-muted); }
     .clv-more summary { cursor: pointer; font-weight: 800; }
     .clv-more > * + * { margin-top: 8px; }
+    .eml-sect { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); margin: 6px 0 2px; }
+    .eml-row { display: flex; flex-direction: column; gap: 6px; }
+    .eml-row label { font-size: 13px; font-weight: 700; }
+    .eml-row label em { font-style: normal; font-weight: 600; font-size: 11px; color: var(--text-muted); margin-left: 4px; }
+    .eml-row > input, .eml-addr { width: 100%; border: 1px solid var(--ad-line); background: var(--ad-card); border-radius: 14px; font-size: 16px; }
+    .eml-row > input { padding: 10px 14px; color: inherit; }
+    .eml-addr { display: flex; align-items: center; overflow: hidden; }
+    .eml-addr input, .eml-addr input:focus { flex: 1; min-width: 0; border: 0 !important; background: transparent !important; box-shadow: none !important; border-radius: 0 !important; padding: 10px 2px 10px 14px !important; font-size: 16px; color: inherit; outline: none; }
+    .eml-addr:focus-within { border-color: var(--text-muted); }
+    .eml-addr span { padding-right: 14px; color: var(--text-muted); font-weight: 600; white-space: nowrap; }
+    .eml-sub { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -5852,11 +5863,12 @@
                 ${pushDeviceOn('coach') ? '<button type="button" class="ntf-btn ghost" onclick="pushTest(this)">Send a test</button><button type="button" class="ntf-btn ghost" onclick="pushCoachToggle(true)">Turn off</button>' : ''}
               </div>
               <label class="ntf-sw-row">
-                <span><b>Email me bookings and cancels</b><small>Sent to ${ahEsc(getBusinessInfo().email)} (Settings › Business)</small></span>
+                <span><b>Email me bookings and cancels</b><small>Sent to ${ahEsc(emailAlertsTo())}</small></span>
                 <input type="checkbox" class="nsw" ${state.cal.coachEmailAlerts !== false ? 'checked' : ''} onchange="setCoachEmailAlerts(this.checked)">
               </label>
+              <button type="button" class="ntf-set" onclick="openEmailSettingsSheet()">${uiIcon('mail', 'w-4 h-4')}<span>Email addresses <small class="eml-sub">From ${ahEsc(getEmailSettings().senders.reminder)}@${EMAIL_DOMAIN}</small></span>${uiIcon('chevronRight', 'w-4 h-4')}</button>
               <div class="flex flex-wrap items-center gap-2"><button type="button" class="ntf-btn ghost" onclick="emailTest(this)">Send a test email</button></div>
-              <p class="ntf-note">Families with Email on and an email on their profile get a reminder at 6 PM the day before each session, plus new recaps and moved or canceled sessions. Replies go to your business email. Families without an email on file get nothing by email.</p>
+              <p class="ntf-note">Families with Email on and an email on their profile get a reminder at 6 PM the day before each session, plus new recaps and moved or canceled sessions. Replies go to the reply address in Email addresses. Families without an email on file get nothing by email.</p>
               <div class="ntf-sect">Sent log (${all.length})</div>
               <div>${rows}</div>
               ${all.length > 12 ? `<button type="button" class="ntf-btn ghost" onclick="state.ntfShowAll=!state.ntfShowAll;render(false)">${state.ntfShowAll ? 'Show fewer' : 'Show all ' + all.length}</button>` : ''}
@@ -5973,10 +5985,58 @@
       let msg = 'Couldn’t reach the email server. Try again.';
       try {
         const j = await (await gfeFetch(STATE_WORKER_URL + '/notify/test', { method: 'POST' })).json();
-        msg = j.ok ? `Test email sent to ${j.to}. Check the inbox (and spam) in a minute.` : (j.error === 'email not configured' || j.error === 'not found' ? 'Email isn’t switched on yet (the server needs its Resend key).' : 'Couldn’t send: ' + (j.error || 'unknown error'));
+        msg = j.ok ? `Test email sent to ${j.to}${j.from ? ' from ' + String(j.from).replace(/^.*</, '').replace('>', '') : ''}. Check the inbox (and spam) in a minute.` : (j.error === 'email not configured' || j.error === 'not found' ? 'Email isn’t switched on yet (the server needs its Resend key).' : 'Couldn’t send: ' + (j.error || 'unknown error'));
       } catch (e) {}
       showToast(msg);
       if (btn) { btn.disabled = false; btn.textContent = 'Send a test email'; }
+    }
+    // ---- Settings › Email addresses (state.cal.emailSettings; the state worker reads it when sending) ----
+    const EMAIL_DOMAIN = 'gfuchselite.com';
+    const EMAIL_KINDS = [
+      { key: 'reminder', label: '6 PM session reminders', def: 'notifications' },
+      { key: 'recap', label: 'New recap notices', def: 'notifications' },
+      { key: 'schedule', label: 'Moved / canceled sessions', def: 'notifications' },
+      { key: 'alert', label: 'Your booking & cancel alerts', def: 'notifications' },
+      { key: 'confirmation', label: 'Booking confirmations', def: 'confirmation', later: true },
+      { key: 'receipt', label: 'Payment receipts', def: 'receipt', later: true }
+    ];
+    function getEmailSettings() {
+      const es = state.cal.emailSettings || {};
+      const senders = {};
+      EMAIL_KINDS.forEach(k => { senders[k.key] = String((es.senders || {})[k.key] || k.def); });
+      return { fromName: es.fromName || 'Coach Gina', senders, alertsTo: es.alertsTo || '', replyTo: es.replyTo || '' };
+    }
+    function emailAlertsTo() { return getEmailSettings().alertsTo || getBusinessInfo().email; }
+    function openEmailSettingsSheet() {
+      const es = getEmailSettings(), biz = getBusinessInfo().email;
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      const sender = (k) => `<div class="eml-row"><label for="eml-${k.key}">${k.label}${k.later ? ' <em>not sent yet</em>' : ''}</label>
+          <div class="eml-addr"><input id="eml-${k.key}" name="s_${k.key}" value="${esc(es.senders[k.key])}" placeholder="${k.def}" autocapitalize="none" autocorrect="off" spellcheck="false" /><span>@${EMAIL_DOMAIN}</span></div></div>`;
+      openSheetModal({
+        eyebrow: 'Email', title: 'Email addresses', subtitle: `Which @${EMAIL_DOMAIN} address sends each email, and where yours go.`,
+        formOnsubmit: 'saveEmailSettings(event)',
+        bodyHtml: `
+          <div class="eml-sect">Sent from</div>
+          <div class="eml-row"><label for="eml-name">Sender name</label><input id="eml-name" name="fromName" value="${esc(es.fromName)}" placeholder="Coach Gina" /></div>
+          ${EMAIL_KINDS.map(sender).join('')}
+          <div class="eml-sect">Delivered to</div>
+          <div class="eml-row"><label for="eml-to">Send my alerts to</label><input id="eml-to" name="alertsTo" type="email" value="${esc(es.alertsTo)}" placeholder="${esc(biz)}" autocapitalize="none" autocorrect="off" /></div>
+          <div class="eml-row"><label for="eml-reply">Family replies go to</label><input id="eml-reply" name="replyTo" type="email" value="${esc(es.replyTo)}" placeholder="${esc(biz)}" autocapitalize="none" autocorrect="off" /></div>
+          <p class="ntf-note">Blank uses your Business email (${esc(biz)}). Any name works before @${EMAIL_DOMAIN}; set up forwarding in Cloudflare for addresses you want replies or alerts to reach.</p>`,
+        footerHtml: `<button type="submit" class="ap-save">Save</button>`
+      });
+    }
+    function saveEmailSettings(e) {
+      e.preventDefault();
+      const f = e.target.elements, bad = [];
+      const local = (v, def) => { let x = String(v || '').trim().toLowerCase(); if (x.endsWith('@' + EMAIL_DOMAIN)) x = x.split('@')[0]; if (!x) return def; if (!/^[a-z0-9][a-z0-9._+-]{0,40}$/.test(x)) { bad.push(x); return def; } return x; };
+      const mail = (v, label) => { const x = String(v || '').trim(); if (x && !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(x)) { bad.push(label); return ''; } return x; };
+      const senders = {};
+      EMAIL_KINDS.forEach(k => { senders[k.key] = local(f['s_' + k.key] && f['s_' + k.key].value, k.def); });
+      state.cal.emailSettings = { fromName: String(f.fromName.value || '').replace(/["<>]/g, '').trim().slice(0, 60) || 'Coach Gina', senders, alertsTo: mail(f.alertsTo.value, 'alerts address'), replyTo: mail(f.replyTo.value, 'reply address'), _modifiedAt: Date.now() };
+      saveLocalState(); pushStateToSupabase(true);
+      closeModal(); render(false);
+      showToast(bad.length ? `Saved. Kept the default for: ${bad.join(', ')}` : 'Email addresses saved');
     }
     function setCoachEmailAlerts(on) { state.cal.coachEmailAlerts = !!on; saveLocalState(); pushStateToSupabase(); render(false); }
     // The 6 PM reminder emails are sent by the worker's cron; Gina's device copies them into the sent log.
@@ -22361,6 +22421,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           notifDefaults: state.cal.notifDefaults || null,
           coachNotifSeenAt: Number(state.cal.coachNotifSeenAt) || 0,
           coachEmailAlerts: state.cal.coachEmailAlerts === false ? false : true,
+          emailSettings: state.cal.emailSettings || null,
           groupNames: Array.isArray(state.cal.groupNames) ? state.cal.groupNames : [],
           customCues: state.cal.customCues || null
         }
@@ -22584,6 +22645,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         }
         if (cloudData.cal.business && (preferCloud || !state.cal.business)) state.cal.business = cloudData.cal.business;
         if (Number(cloudData.cal.coachNotifSeenAt) > (Number(state.cal.coachNotifSeenAt) || 0)) state.cal.coachNotifSeenAt = Number(cloudData.cal.coachNotifSeenAt);
+        if (cloudData.cal.emailSettings && typeof cloudData.cal.emailSettings === 'object' && (preferCloud || !state.cal.emailSettings || (Number(cloudData.cal.emailSettings._modifiedAt) || 0) > (Number(state.cal.emailSettings._modifiedAt) || 0))) state.cal.emailSettings = cloudData.cal.emailSettings;
         if (typeof cloudData.cal.coachEmailAlerts === 'boolean' && (preferCloud || state.cal.coachEmailAlerts === undefined)) state.cal.coachEmailAlerts = cloudData.cal.coachEmailAlerts;
         if (cloudData.cal.notifDefaults && typeof cloudData.cal.notifDefaults === 'object' && (preferCloud || !state.cal.notifDefaults)) state.cal.notifDefaults = cloudData.cal.notifDefaults;
         if (cloudData.cal.sessionMode && typeof cloudData.cal.sessionMode === 'object' && (preferCloud || !state.cal.sessionMode)) state.cal.sessionMode = cloudData.cal.sessionMode;
