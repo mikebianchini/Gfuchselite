@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.136.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.137.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -7712,13 +7712,14 @@
           <div class="grid grid-cols-2 gap-2.5">
             <div>
               <label class="block text-[var(--text-muted)] font-bold mb-1">Cash Price ($)</label>
-              <input name="cashPrice" type="number" min="0" step="1" value="${existing ? getCashPrice(existing) : 75}" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold" required />
+              <input name="cashPrice" type="number" min="0" step="1" oninput="cloverHintUpdate(this.form)" value="${existing ? getCashPrice(existing) : 75}" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold" required />
             </div>
             <div>
               <label class="block text-[var(--text-muted)] font-bold mb-1">Card / Clover Price ($)</label>
-              <input name="cardPrice" type="number" min="0" step="1" value="${existing ? getCardPrice(existing) : 78}" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold" required />
+              <input name="cardPrice" type="number" min="0" step="1" oninput="cloverHintUpdate(this.form)" value="${existing ? getCardPrice(existing) : 78}" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold" required />
             </div>
           </div>
+          <div id="clover-hint" class="text-xs text-[var(--text-muted)] -mt-1">${cloverHintHtml(existing ? getCashPrice(existing) : 75, existing ? getCardPrice(existing) : 78)}</div>
           <div>
             <label class="block text-[var(--text-muted)] font-bold mb-1">Location / Cage</label>
             ${locationSelectHtml('location', existing ? existing.location : (state.cal.locations?.[0]?.name || ''), 'w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold text-sm')}
@@ -18512,6 +18513,66 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       if (!Number.isFinite(Number(state.cal.finance.taxPct))) state.cal.finance.taxPct = 25;
       if (!Number.isFinite(Number(state.cal.finance.taxPaid))) state.cal.finance.taxPaid = 0;
     }
+    // ---- Clover fees: 2.90% + $0.30 per non-swiped card payment, plus a monthly platform fee ----
+    function cloverCfg() {
+      const f = (state.cal && state.cal.finance && state.cal.finance.clover) || {};
+      const num = (v, d) => (v === '' || v == null || !Number.isFinite(Number(v))) ? d : Number(v);
+      return { on: f.on !== false, pct: num(f.pct, 2.9), perTxn: num(f.perTxn, 0.30), monthly: num(f.monthly, 4.95) };
+    }
+    function cloverFeeFor(amount) { const c = cloverCfg(); return Math.round(((Number(amount) || 0) * c.pct / 100 + c.perTxn) * 100) / 100; }
+    // One estimated expense per month: fees on that month's card payments plus the monthly fee. Not stored; rebuilt from payments.
+    function cloverFeeEntries(ledger) {
+      const c = cloverCfg(); if (!c.on) return [];
+      const rows = (ledger || buildPaymentLedger()).filter(r => r.paid && r.iso && payTypeOf(r.method) === 'Card');
+      if (!rows.length) return [];
+      const by = new Map(), seen = new Set();
+      rows.forEach(r => { const k = r.payId || r.key; if (seen.has(k)) return; seen.add(k); const m = r.iso.slice(0, 7); const o = by.get(m) || { fee: 0, n: 0 }; o.fee += (Number(r.amount) || 0) * c.pct / 100 + c.perTxn; o.n++; by.set(m, o); });
+      const today = getTodayIsoEst(), todayM = today.slice(0, 7);
+      let [y, mo] = [...by.keys()].sort()[0].split('-').map(Number);
+      const out = [];
+      for (let guard = 0; guard < 240; guard++) {
+        const key = `${y}-${String(mo).padStart(2, '0')}`; if (key > todayM) break;
+        const o = by.get(key) || { fee: 0, n: 0 };
+        const last = new Date(y, mo, 0).getDate();
+        out.push({ id: 'clover-' + key, kind: 'expense', category: 'Clover fees (est.)', amount: Math.round((o.fee + c.monthly) * 100) / 100, dateIso: key === todayM ? today : `${key}-${String(last).padStart(2, '0')}`, _auto: true, note: `${o.n} card payment${o.n === 1 ? '' : 's'} + monthly fee` });
+        mo++; if (mo > 12) { mo = 1; y++; }
+      }
+      return out;
+    }
+    function openCloverFeeSheet() {
+      ensureFinance();
+      const c = cloverCfg();
+      openSheetModal({
+        eyebrow: 'Business',
+        title: 'Clover fees',
+        subtitle: 'Estimated from your card payments and counted as an expense, so profit is closer to real.',
+        bodyHtml: `<form id="clover-fee-form" class="space-y-3 text-[13px]" onsubmit="saveCloverFees(event)">
+          <label class="flex items-center justify-between gap-3 p-3 rounded-2xl surface-soft cursor-pointer"><span><b>Include Clover fees in profit</b></span><input type="checkbox" name="on" ${c.on ? 'checked' : ''} class="w-5 h-5 accent-[#010101]" /></label>
+          <div class="grid grid-cols-3 gap-2">
+            <label class="block font-bold text-[var(--text-muted)]">Monthly fee ($)<input name="monthly" type="number" min="0" step="0.01" value="${c.monthly}" class="w-full mt-1 px-3 py-2.5 rounded-xl surface-soft font-semibold" /></label>
+            <label class="block font-bold text-[var(--text-muted)]">Percent (%)<input name="pct" type="number" min="0" step="0.01" value="${c.pct}" class="w-full mt-1 px-3 py-2.5 rounded-xl surface-soft font-semibold" /></label>
+            <label class="block font-bold text-[var(--text-muted)]">Per payment ($)<input name="perTxn" type="number" min="0" step="0.01" value="${c.perTxn}" class="w-full mt-1 px-3 py-2.5 rounded-xl surface-soft font-semibold" /></label>
+          </div>
+          <p class="text-xs text-[var(--text-muted)]">Defaults are the non-swiped rates: Platform Access Monthly Fee $4.95, 2.90% plus $0.30 per transaction. Card-reader (swiped) payments may cost less, so this is an estimate. Check your Clover statement and adjust.</p>
+          <button type="submit" class="w-full h-12 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer shadow-md">Save</button>
+        </form>`
+      });
+    }
+    function saveCloverFees(e) {
+      e.preventDefault(); ensureFinance();
+      const f = e.target;
+      state.cal.finance = { ...state.cal.finance, clover: { on: !!f.on.checked, monthly: Math.max(0, Number(f.monthly.value) || 0), pct: Math.max(0, Number(f.pct.value) || 0), perTxn: Math.max(0, Number(f.perTxn.value) || 0) }, _modifiedAt: Date.now() };
+      closeModal(); render();
+      showToast('Clover fees saved.');
+    }
+    function cloverHintUpdate(f) { const el = document.getElementById('clover-hint'); if (el && f) el.textContent = cloverHintHtml(f.cashPrice.value, f.cardPrice.value); }
+    function cloverHintHtml(cash, card) {
+      const c = cloverCfg(); const cardN = Number(card) || 0, cashN = Number(cash) || 0;
+      if (!cardN) return '';
+      const fee = cloverFeeFor(cardN), keep = Math.round((cardN - fee) * 100) / 100;
+      const need = Math.ceil(((cashN + c.perTxn) / (1 - c.pct / 100)) * 100) / 100;
+      return `Clover takes about $${fee.toFixed(2)} (${c.pct}% + $${c.perTxn.toFixed(2)}), so you keep about $${keep.toFixed(2)} of $${cardN}. ${keep >= cashN ? 'That covers your cash price.' : `To keep $${cashN}, charge about $${need.toFixed(2)}.`}`;
+    }
     function expenseAmount(e) {
       if (!e) return 0;
       return e.kind === 'mileage' ? Math.round((Number(e.miles) || 0) * (Number(e.rate) || 0) * 100) / 100 : Math.round((Number(e.amount) || 0) * 100) / 100;
@@ -18554,6 +18615,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       return { iso: hit[0], label: hit[1], days };
     }
     function openExpenseSheet(id = null, kind = 'expense') {
+      if (String(id || '').startsWith('clover-')) { openCloverFeeSheet(); return; }
       ensureFinance();
       const ex = id ? state.cal.expenses.find(e => e.id === id) : null;
       const k = ex ? (ex.kind || 'expense') : kind;
@@ -18634,7 +18696,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const R = window._bizR || { s: '0000-01-01', e: '9999-12-31', label: 'All time' };
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const money = (n) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      const list = state.cal.expenses.filter(x => x.dateIso >= R.s && x.dateIso <= R.e).sort((a, b) => b.dateIso.localeCompare(a.dateIso));
+      const list = state.cal.expenses.concat(cloverFeeEntries()).filter(x => x.dateIso >= R.s && x.dateIso <= R.e).sort((a, b) => b.dateIso.localeCompare(a.dateIso));
       const total = list.reduce((n, x) => n + expenseAmount(x), 0);
       const rows = list.map(x => `<button type="button" onclick="openExpenseSheet('${x.id}')" class="sp-row w-full text-left cursor-pointer"><div class="sp-main"><b>${esc(x.kind === 'mileage' ? 'Mileage · ' + x.miles + ' mi' : x.category)}</b><span>${esc(payDateLabel(x.dateIso, true))}${x.note ? ' · ' + esc(x.note) : ''}</span></div><div class="sp-num"><b>${money(expenseAmount(x))}</b></div></button>`).join('');
       openSheetModal({
@@ -18689,7 +18751,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         if (!(share > 0)) return;
         rows.push(['Facility fee', x.iso, x.title, `${x.location || 'No location'} · ${x.minutes} min @ $${x.rate}/hr${share < 1 ? ' · reported share ' + Math.round(share * 100) + '%' : ''}`, '-' + (x.facility * share).toFixed(2)]);
       });
-      state.cal.expenses.filter(x => x.dateIso >= R.s && x.dateIso <= R.e).sort((a, b) => a.dateIso.localeCompare(b.dateIso)).forEach(x => rows.push([x.kind === 'mileage' ? 'Mileage' : 'Expense', x.dateIso, x.kind === 'mileage' ? `${x.miles} mi @ $${x.rate}/mi` : x.category, x.note || '', '-' + expenseAmount(x).toFixed(2)]));
+      state.cal.expenses.concat(cloverFeeEntries(ledger)).filter(x => x.dateIso >= R.s && x.dateIso <= R.e).sort((a, b) => a.dateIso.localeCompare(b.dateIso)).forEach(x => rows.push([x.kind === 'mileage' ? 'Mileage' : 'Expense', x.dateIso, x.kind === 'mileage' ? `${x.miles} mi @ $${x.rate}/mi` : x.category, x.note || '', '-' + expenseAmount(x).toFixed(2)]));
       if (!_withCash) rows.push(['Note', '', 'Cash payments are not included (not reported).', '', '']);
       const csv = rows.map(r => r.map(q).join(',')).join('\n');
       try {
@@ -18891,7 +18953,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const econAll = buildSessionEconomics(ledger);
       const inR = (x, a, b) => x.iso >= a && x.iso <= b;
       const econ = econAll.filter(x => inR(x, R.s, R.e));
-      const allEx = state.cal.expenses || [];
+      const allEx = (state.cal.expenses || []).concat(cloverFeeEntries(ledger));
       const exIn = (a, b) => allEx.filter(e => e.dateIso >= a && e.dateIso <= b);
       const exSplit = (list) => ({ other: list.filter(e => e.kind !== 'mileage').reduce((n, e) => n + expenseAmount(e), 0), miles: list.filter(e => e.kind === 'mileage').reduce((n, e) => n + expenseAmount(e), 0) });
       const tot = (list, exList) => {
@@ -18990,6 +19052,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <div class="flex gap-2 mt-3 flex-wrap">
             <button type="button" onclick="openExpenseSheet(null,'expense')" class="bz-btn">+ Add expense</button>
             <button type="button" onclick="openExpenseSheet(null,'mileage')" class="bz-btn is-ghost">Log miles</button>
+            <button type="button" onclick="openCloverFeeSheet()" class="bz-btn is-ghost">Clover fees</button>
             ${exR.length ? `<button type="button" onclick="openExpenseList()" class="bz-btn is-ghost">See all</button>` : ''}
           </div>
         </section>`;
@@ -19175,7 +19238,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         ${athHtml ? `<section class="bz-card"><div class="bz-h">Top athletes by money paid</div>${athHtml}${concentration !== null ? `<p class="bz-muted mt-2">Your top 5 athletes are ${concentration}% of money collected.</p>` : ''}</section>` : ''}
         <section class="bz-card"><div class="bz-h">Payments by type</div>${payTypeCardHtml(payTypes, money)}</section>
         <section class="bz-card"><div class="bz-h">Facility fees by location</div>${locHtml || '<p class="bz-muted">No sessions in this period.</p>'}</section>
-        <p class="sp-note">What you keep = money actually collected minus facility fees (session length × the location's hourly fee) minus the expenses and mileage you log. Card processing fees count only if you log them. Taxes (Taxes tab) count only non-cash payments.</p>
+        <p class="sp-note">What you keep = money actually collected minus facility fees (session length × the location's hourly fee) minus the expenses and mileage you log. Clover card fees are estimated for you (change them with Clover fees on the Expenses tab). Taxes (Taxes tab) count only non-cash payments.</p>
         <div class="flex gap-2 mt-3 flex-wrap">
           <button type="button" onclick="state.payView='profit'; state.payPeriod='month'; setTab('payments')" class="bz-btn is-ghost flex-1">Profit day by day</button>
           <button type="button" onclick="exportBusinessCsv()" class="bz-btn is-ghost flex-1">Export for tax preparer</button>
@@ -20997,10 +21060,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.136.1';
+    const APP_VERSION = 'v3.137.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T17:20:00-05:00';
+    const APP_UPDATED_AT = '2026-12-05T09:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.137.0", "date": "2026-12-05", "title": "Clover fees in your profit", "items": ["Business now counts estimated Clover fees (2.90% + $0.30 per card payment, plus the $4.95 monthly fee) as an expense, so profit is closer to real. Change the rates with Clover fees on the Expenses tab.", "The lesson editor shows how much Clover takes from the card price and what to charge to keep the cash price."] },
       { "version": "v3.136.1", "date": "2026-12-04", "title": "Cleaner Schedule tiles", "items": ["Lesson tiles on the Schedule page no longer show paid or recap/draft tags. Canceled, No-Show and Late Cancel still show. Home and other pages are unchanged."] },
       { "version": "v3.136.0", "date": "2026-12-04", "title": "Duplicate a day", "items": ["Open a day on the Schedule → Duplicate this day.", "Pick days on a calendar or use quick picks (same weekday for 4 or 8 weeks, rest of the week).", "Copies the day's availability and, if you choose, its lesson availability."] },
       { "version": "v3.135.5", "date": "2026-12-04", "title": "Session mode no longer skips ahead", "items": ["When the next session starts while you are still working on the previous one, session mode now stays on the one you are in and shows a banner with a Switch button.", "The screen no longer redraws while you have a note box selected, so typing or dictating is not interrupted when the clock moves on."] },
@@ -21561,7 +21625,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Cleaner Schedule tiles: no paid or recap tags.';
+    const APP_RELEASE_NOTES = 'Business profit now includes estimated Clover fees.';
 
     function reloadLatestAppVersion() {
       try {
