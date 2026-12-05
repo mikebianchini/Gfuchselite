@@ -68,6 +68,20 @@ Coaching web app for Gina Fuchs, a fastpitch softball instructor. Owner/develope
 - The app is used mostly on an iPhone. Check phone layout first.
 - Mike's local copy: `./serve-local.sh` serves http://localhost:8000 and auto-pulls new commits from `main` (see README). A stale localhost version is not a failed deploy.
 
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues on `mikebianchini/Gfuchselite`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context (root `CONTEXT.md` + `docs/adr/`, created when first needed). See `docs/agents/domain.md`.
+
 ## Open items (as of Dec 1, 2026)
 
 - Receipt contact details default to Gina's email/phone in `getBusinessInfo()` (v3.114.3).
