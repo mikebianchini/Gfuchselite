@@ -67,7 +67,8 @@ npx wrangler secret put RESEND_API_KEY     # paste the re_... key
 npx wrangler deploy                        # also turns on the 6 PM cron
 curl https://data.gfuchselite.com/health   # ..."email":1
 ```
-3. In the app: Settings › Messages & notifications › Send a test email (goes to the Business email, or the COACH_EMAIL var).
+3. In the app: Settings › Messages & notifications › Send a test email (goes to the alerts address in Email addresses, else the Business email).
+- Sender addresses per kind of email, the alerts address and reply-to are set in the app (Email addresses) and stored in `cal.emailSettings`. Senders must be `@gfuchselite.com` (EMAIL_DOMAIN); any name works on Resend's verified domain.
 - Who gets what: families with Email on and an email on their profile get the 6 PM reminder for tomorrow's sessions, new recaps and moved/canceled notices. Gina gets booking/cancel emails.
 - The cron runs at 22:00 and 23:00 UTC; only the run that is 18:00 in New York sends. Each reminder/notification sends once (markers under `email/` in R2). Failed sends are kept in `email/errors/`.
 - Admin: `curl -X POST -H "x-admin-key: $ADMIN_KEY" https://data.gfuchselite.com/notify/remind-now` sends tomorrow's reminders right away (still once per session).
