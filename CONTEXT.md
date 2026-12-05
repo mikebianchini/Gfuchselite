@@ -32,6 +32,10 @@ _Avoid_: Employee, user
 A kind of training Gina sells, with a cash price and a card price.
 _Avoid_: Service, class
 
+**Group Lesson**:
+A Lesson that allows more than one Athlete per Session, such as a camp or clinic.
+_Avoid_: Camp, clinic, group session (as separate concepts)
+
 **Session**:
 One booked time slot of a Lesson.
 _Avoid_: Lesson (for a booked time), appointment
