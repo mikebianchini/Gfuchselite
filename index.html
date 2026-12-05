@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.147.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.147.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5582,7 +5582,7 @@
       { key: 'inapp', label: 'In app', sub: 'Bell on the Athlete Hub', live: true },
       { key: 'email', label: 'Email', sub: 'Reminders, bookings, receipts, recaps', live: true },
       { key: 'push', label: 'Push', sub: 'Alerts on this phone', live: true },
-      { key: 'text', label: 'Text', sub: 'Session reminders, 24 hours before', live: true }
+      { key: 'text', label: 'Text', sub: 'Session reminders and schedule changes', live: true }
     ];
     const NTF_TYPE_LABEL = { confirmation: 'Booking confirmed', receipt: 'Receipt', message: 'New message', recap: 'New recap', moved: 'Session moved', canceled: 'Session canceled', athlete_cancel: 'Athlete canceled', athlete_reschedule: 'Athlete rescheduled', booking: 'New booking', reminder: 'Reminder', email_change: 'Email changed', text_reply: 'Text reply' };
     // Text is never on by default: each family opts in themselves (consent), so it's left out of the defaults.
@@ -6314,12 +6314,12 @@
       if (!out.length && other) out.push(other);
       return [...new Set(out)];
     }
-    const SMS_CONSENT = 'By turning this on, you agree to get session reminder texts from Gina Fuchs Elite, about one per booked session. Msg & data rates may apply. Reply STOP to opt out or HELP for help. Consent is not a condition of booking.';
+    const SMS_CONSENT = 'By turning this on, you agree to get texts from Gina Fuchs Elite about your sessions: reminders, and cancellations, delays or time changes. Message frequency varies. Msg & data rates may apply. Reply STOP to opt out or HELP for help. Consent is not a condition of booking.';
     function smsSwitchRow(athId, vals) {
       const ath = state.athletes.find(a => a.id === athId) || {};
       const nums = smsNumbersFor(ath);
       const out = (window._smsOptouts || []).filter(x => nums.includes(String(x).replace(/^\+1/, '')));
-      const sub = !nums.length ? 'Add a phone number on this profile first' : out.length ? 'Turned off by replying STOP. Text START to turn back on.' : `Session reminders, 24 hours before, to ${nums.map(fmtPhone).join(' & ')}`;
+      const sub = !nums.length ? 'Add a phone number on this profile first' : out.length ? 'Turned off by replying STOP. Text START to turn back on.' : `Reminders and schedule changes, to ${nums.map(fmtPhone).join(' & ')}`;
       return `
         <label class="ntf-sw-row">
           <span><b>Text</b><small>${ahEsc(sub)}</small></span>
@@ -6331,7 +6331,7 @@
       if (!el.checked) { smsSetPref(a, false); showToast('Texts turned off'); return; }
       el.checked = false;
       openSheetModal({
-        eyebrow: 'Text reminders', title: 'Get session reminders by text?',
+        eyebrow: 'Text reminders', title: 'Get session texts?',
         bodyHtml: `<p class="ntf-note">${ahEsc(SMS_CONSENT)}</p><p class="ntf-note">Texts go to ${smsNumbersFor(a).map(fmtPhone).join(' & ') || 'the phone on this profile'}.</p>`,
         footerHtml: `<button type="button" class="ap-save" onclick="smsConfirm('${athId}')">Yes, text me reminders</button>`
       });
@@ -21561,10 +21561,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.147.0';
+    const APP_VERSION = 'v3.147.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-05T00:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-05T07:55:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.147.1", "date": "2026-12-05", "title": "Text sign-up covers schedule changes", "items": ["The Text agreement families accept now covers cancellations, delays and time changes as well as reminders, so those can be added later without asking everyone again"] },
       { "version": "v3.147.0", "date": "2026-12-05", "title": "Text reminders (switched off for now)", "items": ["Session reminder texts, 24 hours before each session, held to 8 AM - 9 PM", "Families turn on Text themselves on their Hub and agree to the texting terms", "Replying STOP turns texts off; replies show in your notifications", "Settings > Messages & notifications > Text reminders, with a test text. Stays off until a text provider is connected"] },
       { "version": "v3.146.1", "date": "2026-12-04", "title": "Settings polish", "items": ["Each Settings page shows its name next to the Back button", "Clearer card titles, bigger buttons and real icons instead of symbols", "Email sign-in button no longer squeezes on phones; the date in the Settings header fits"] },
       { "version": "v3.146.0", "date": "2026-12-04", "title": "Simpler payment statuses", "items": ["Payments use four words everywhere: Paid, Due, Upcoming (a future session, not owed yet) and Waived.", "Old Pending, Pending Cash, Unpaid and Scheduled entries are switched to Due automatically; totals don't change."] },
@@ -22148,7 +22149,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Text reminders are built and ready, switched off until a text provider is set up.';
+    const APP_RELEASE_NOTES = 'Text sign-up wording now covers cancellations and delays too (texts still off).';
 
     function reloadLatestAppVersion() {
       try {
