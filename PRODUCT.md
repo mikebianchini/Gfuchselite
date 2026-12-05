@@ -61,7 +61,7 @@ Built for one coach and her families, not for a generic studio or league. The co
 ## Evidence on Hand
 
 - Real usage data: 54 athletes, 289 recaps and 24 payments in the app as of Dec 3, 2026.
-- Photos: `assets/images/` (hitter, slapper, fielding, catcher, group, recovery). Whether they show Gina's own athletes or are stock is not recorded; confirm before presenting them as her players.
+- Photos: `assets/images/` (hitter, slapper, fielding, catcher, group, recovery). These are stock photos, not Gina's athletes (Mike, Dec 5 2026). Never caption or present them as her players, results or facility.
 - No testimonials, reviews, results or credentials are on file. Do not invent any; "Your profile" is where Gina records her credentials.
 
 ## Product Principles
