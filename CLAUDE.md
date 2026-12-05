@@ -58,6 +58,7 @@ Coaching web app for Gina Fuchs, a fastpitch softball instructor. Owner/develope
 - Page headers: `PAGE_HERO_META` (icons match the nav icons, descriptions say what each page does).
   - `renderPageHeroDesktop` / `renderPageHeroMobile`.
 - **No zoom when typing on phones (Mike's default, Dec 2026)**: every page (app, `note.html`, worker-rendered pages, landing page) keeps `maximum-scale=1` in the viewport meta, and every input, textarea and select renders at 16px or larger on touch devices (the app's `@media (pointer: coarse)` rule near the top of the CSS). Don't add inputs with smaller inline font sizes or inside scaled containers.
+- **No zoom when typing on mobile (default, Mike Dec 2026).** Every input, textarea and select must be 16px or larger; the global rule near the top of the `<style>` block ("Prevent iOS Safari auto-zoom") enforces it in `index.html`. Don't override it with a smaller font size. Same rule applies to `note.html` and the landing site repo `gfuchselite-landing`.
 - Dark mode: use the theme variables (`--ad-card`, `--ad-line`, `--ad-label`, `--card-white-bg`, `--text-muted`), which are defined for light and dark. Don't hard-code white card backgrounds.
 
 ## Testing
