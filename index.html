@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.147.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.148.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3151,6 +3151,15 @@
     .pf-ntf .ntf-sw { gap: 0; }
     .pf-ntf .ntf-sw-row { border: 0; border-radius: 0; border-top: 1px solid var(--ad-line, rgba(100,116,139,.25)); padding: 11px 14px; }
     .pf-ntf .ntf-sw-row:first-child { border-top: 0; }
+    .sms-ban { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: var(--card-white-bg, #fff); border: 1.5px solid var(--ad-line, rgba(15,23,42,.12)); }
+    .sms-ban-t { flex: 1; min-width: 0; font-size: 13px; line-height: 1.35; color: var(--text-muted); }
+    .sms-ban-t b { display: block; font-size: 15px; font-weight: 800; color: inherit; }
+    .sms-ban-go { flex-shrink: 0; min-height: 44px; padding: 0 16px; border-radius: 14px; border: 0; background: #010101; color: #D5FF5F; font-size: 14px; font-weight: 800; cursor: pointer; }
+    .sms-ban-x { flex-shrink: 0; min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--text-muted); font-size: 13px; font-weight: 700; cursor: pointer; }
+    .sms-opt { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 16px; border: 1.5px solid var(--ad-line, rgba(15,23,42,.12)); cursor: pointer; }
+    .sms-opt input { width: 22px; height: 22px; margin-top: 1px; flex-shrink: 0; accent-color: #010101; }
+    .sms-opt span { font-size: 13px; line-height: 1.4; color: var(--text-muted); }
+    .sms-opt b { color: inherit; font-weight: 800; }
     .ntf-note { font-size: 13px; color: var(--text-muted); line-height: 1.4; }
     .ntf-leave { font-size: 13px; font-weight: 700; color: var(--text-muted); text-decoration: underline; background: none; border: 0; padding: 4px 0; cursor: pointer; text-align: left; }
     .ntf-url { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--ad-line, rgba(100,116,139,.3)); background: var(--ad-card, transparent); color: inherit; font-size: 13px; }
@@ -6341,6 +6350,17 @@
       smsSetPref(a, true);
       closeModal(); render(false); showToast('Text reminders on');
     }
+    // Hub banner: one-tap way to turn on Text. Only when Gina has text on, the family has a phone, and they haven't opted in.
+    // Never pre-selected: tapping opens the agreement and they confirm there.
+    function smsBannerHtml(ath) {
+      try {
+        if (!ath || !smsOn() || (ath.notifPrefs && ath.notifPrefs.text === true) || !smsNumbersFor(ath).length) return '';
+        const t = Number(localStorage.getItem('gfe.smsban.' + ath.id)) || 0;
+        if (t && Date.now() - t < 14 * 86400000) return '';
+        return `<div class="sms-ban">${uiIcon('bell', 'w-5 h-5')}<div class="sms-ban-t"><b>Get reminders by text</b>Session reminders and schedule changes</div><button type="button" class="sms-ban-go" onclick="smsToggle('${ath.id}',{checked:true})">Turn on</button><button type="button" class="sms-ban-x" onclick="smsBannerLater('${ath.id}')" aria-label="Remind me later">Later</button></div>`;
+      } catch (e) { return ''; }
+    }
+    function smsBannerLater(athId) { try { localStorage.setItem('gfe.smsban.' + athId, String(Date.now())); } catch (e) {} render(false); }
     // Consent record: when, by whom (family link or Gina's app), and the exact wording shown.
     function smsSetPref(a, on) {
       const by = window._familyMode ? 'family' : window._ahPreviewing ? 'coach' : state.role === 'parent' ? 'family' : 'coach';
@@ -6810,6 +6830,7 @@
         ${state.role === 'parent' && !window._familyMode ? ahViewAsBanner(ath) : ''}
         ${renderAthleteHero(ath)}
         <div class="ah-stack">
+          ${smsBannerHtml(ath)}
           ${renderAthleteHomeSessions(ath)}
         </div>
 
@@ -7117,6 +7138,13 @@
       const parentName = e.target.parentName.value;
       const email = e.target.email.value;
       const phone = fmtPhone(e.target.phone.value);
+      try {
+        const bAth = getActiveAthlete();
+        if (bAth && e.target.smsOptIn && e.target.smsOptIn.checked && smsOn()) {
+          // Consent is for the number they just confirmed on this form, so that number becomes the one we text.
+          if (smsNumbersFor({ parentPhone: phone }).length) { bAth.parentPhone = phone; smsSetPref(bAth, true); }
+        }
+      } catch (err) {}
       const isCash = state.cal.checkoutMethod === 'cash';
       const { activeTotal } = calCartTotals();
       const confirmedItems = [];
@@ -7356,9 +7384,11 @@
                 </div>
               </div>
               <div>
-                <label class="block text-[var(--text-muted)] font-bold mb-1">Mobile Phone (24h SMS Reminders) *</label>
+                <label class="block text-[var(--text-muted)] font-bold mb-1">Mobile Phone *</label>
                 <input name="phone" type="tel" inputmode="tel" value="${fmtPhone(ath.parentPhone)}" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold" required />
               </div>
+              ${smsOn() && !(ath.notifPrefs && ath.notifPrefs.text === true) ? `
+              <label class="sms-opt"><input type="checkbox" name="smsOptIn" /><span><b>Text me about my sessions (optional)</b><br>${ahEsc(SMS_CONSENT)}</span></label>` : ''}
               <div>
                 <label class="block text-[var(--text-muted)] font-bold mb-1">Focus Notes for Coach Gina (Optional)</label>
                 <textarea name="notes" rows="2" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft" placeholder="e.g., Inside pitch barrel path, slapping footwork, infield transfers, pre-tournament tune-up..."></textarea>
@@ -21561,10 +21591,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.147.2';
+    const APP_VERSION = 'v3.148.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-05T08:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-05T08:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.148.0", "date": "2026-12-05", "title": "Text opt-in for families", "items": ["Hub banner and an unchecked Text box on booking let families opt in (shown only once texting is switched on)", "The booking phone field no longer says it sends SMS reminders"] },
       { "version": "v3.147.2", "date": "2026-12-05", "title": "Text sign-up covers day-of details", "items": ["The Text agreement also covers day-of details such as parking or which entrance to use"] },
       { "version": "v3.147.1", "date": "2026-12-05", "title": "Text sign-up covers schedule changes", "items": ["The Text agreement families accept now covers cancellations, delays and time changes as well as reminders, so those can be added later without asking everyone again"] },
       { "version": "v3.147.0", "date": "2026-12-05", "title": "Text reminders (switched off for now)", "items": ["Session reminder texts, 24 hours before each session, held to 8 AM - 9 PM", "Families turn on Text themselves on their Hub and agree to the texting terms", "Replying STOP turns texts off; replies show in your notifications", "Settings > Messages & notifications > Text reminders, with a test text. Stays off until a text provider is connected"] },
@@ -22150,7 +22181,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Text sign-up wording also covers day-of details like parking (texts still off).';
+    const APP_RELEASE_NOTES = 'Families can opt in to texts from their Hub or when booking (texts still off).';
 
     function reloadLatestAppVersion() {
       try {
