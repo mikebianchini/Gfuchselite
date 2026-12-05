@@ -1,0 +1,79 @@
+# Deploys the Cloudflare workers when their code changes on main.
+# Needs one repo secret: CLOUDFLARE_API_TOKEN (Cloudflare "Edit Cloudflare Workers" token).
+# Secrets set with `wrangler secret put` and dashboard vars on the state worker (keep_vars) are not touched.
+name: Deploy Cloudflare workers
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'cloudflare/**'
+      - '.github/workflows/deploy-workers.yml'
+  workflow_dispatch:
+    inputs:
+      worker:
+        description: 'Which worker to deploy'
+        type: choice
+        options: [all, state, media, recap, push]
+        default: all
+
+concurrency:
+  group: deploy-workers
+  cancel-in-progress: false
+
+jobs:
+  pick:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.pick.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: pick
+        env:
+          BEFORE: ${{ github.event.before }}
+          CHOICE: ${{ github.event.inputs.worker }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "$CHOICE" = "all" ]; then list='["state","media","recap","push"]'; else list="[\"$CHOICE\"]"; fi
+          else
+            if [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then BEFORE="$(git rev-parse HEAD~1)"; fi
+            files="$(git diff --name-only "$BEFORE" HEAD)"
+            echo "$files"
+            picked=()
+            echo "$files" | grep -q '^cloudflare/state/' && picked+=('"state"')
+            echo "$files" | grep -q '^cloudflare/recap/' && picked+=('"recap"')
+            echo "$files" | grep -q '^cloudflare/push/' && picked+=('"push"')
+            echo "$files" | grep -Eq '^cloudflare/(src/|wrangler\.toml|package\.json)' && picked+=('"media"')
+            list="[$(IFS=,; echo "${picked[*]}")]"
+          fi
+          echo "Deploying: $list"
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: pick
+    if: needs.pick.outputs.list != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        worker: ${{ fromJSON(needs.pick.outputs.list) }}
+    name: deploy ${{ matrix.worker }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 3fa75c40b9e6c110c4d8591aa2cf7ebe
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::error::Add the CLOUDFLARE_API_TOKEN repo secret first."; exit 1; fi
+          case "${{ matrix.worker }}" in
+            media) dir=cloudflare ;;
+            *) dir="cloudflare/${{ matrix.worker }}" ;;
+          esac
+          cd "$dir"
+          npx --yes wrangler@4 deploy
