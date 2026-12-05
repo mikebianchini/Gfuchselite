@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.142.5' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.143.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4030,6 +4030,16 @@
     .sb-badge i{width:7px;height:7px;border-radius:50%;background:#9ED11E;display:inline-block}
     .sb-badge.is-admin{background:#010101;color:#D5FF5F;border-color:#010101}
     .sb-badge.is-out{color:var(--text-muted);font-weight:700}
+    .sg-wrap{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--app-bg,#0b0d10);background:radial-gradient(1200px 600px at 50% -10%,rgba(213,255,95,.12),transparent 60%),#0b0d10}
+    .sg-card{width:100%;max-width:380px;background:#14171c;border:1px solid rgba(255,255,255,.08);border-radius:28px;padding:28px 22px;color:#fff;display:flex;flex-direction:column;gap:12px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+    .sg-card .ah-logo{width:44px;height:44px;color:#D5FF5F}
+    .sg-h{font-size:26px;font-weight:800;margin:4px 0 0}
+    .sg-p{font-size:15px;line-height:1.45;color:rgba(255,255,255,.72);margin:0}
+    .sg-in{width:100%;height:50px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:#0b0d10;color:#fff;padding:0 14px;font-size:16px;font-weight:600}
+    .sg-btn{height:52px;border:0;border-radius:16px;background:#D5FF5F;color:#010101;font-size:16px;font-weight:800;cursor:pointer}
+    .sg-link{background:none;border:0;color:rgba(255,255,255,.7);font-weight:700;font-size:14px;cursor:pointer}
+    .sg-msg{font-size:14px;color:#fca5a5;margin:0}
+    .sg-fine{font-size:12.5px;color:rgba(255,255,255,.5);margin:6px 0 0;text-align:center}
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -5809,6 +5819,7 @@
     }
     async function acctFinishSignIn(j) {
       setStaffSession({ session: j.session, email: j.email, role: j.role, at: Date.now() });
+      if (window._staffGate) { location.reload(); return; } // start fresh: load Gina's data now that this device may
       const a = window._acct; a.step = 'out'; a.msg = ''; a.devices = a.staff = a.log = null;
       showToast('Signed in as ' + j.email);
       if (state.role === 'coach') render(false);
@@ -5853,6 +5864,7 @@
     }
     async function acctAdminLoad() {
       const a = window._acct;
+      try { const hj = await fetch(STATE_WORKER_URL + '/health', { cache: 'no-store' }).then(r => r.json()); window._lockOn = !!(hj && hj.lock); } catch (e) {}
       const [d, st] = await Promise.all([authCall('sessions'), authCall('staff')]);
       a.devices = Array.isArray(d.j) ? d.j : []; a.staff = Array.isArray(st.j) ? st.j : [];
       render(false);
@@ -5867,6 +5879,50 @@
       if (!/^\S+@\S+\.\S+$/.test(e)) { showToast('Enter a valid email.'); return; }
       const list = (window._acct.staff || []).filter(x => x.email !== e).concat([{ email: e, role: 'coach' }]);
       acctStaffSave(list);
+    }
+    // ---- staff lock: when the admin turns it on, Gina's side needs a signed-in device (family links still work) ----
+    async function staffGateCheck() {
+      try {
+        if (famLinkToken() || staffSession()) return false;
+        const j = await fetch(STATE_WORKER_URL + '/health', { cache: 'no-store' }).then(r => r.json());
+        window._lockOn = !!(j && j.lock);
+        if (window._lockOn) { staffGateShow(); return true; }
+      } catch (e) {}
+      return false;
+    }
+    function staffGateShow() {
+      if (famLinkToken()) return;
+      if (staffSession()) setStaffSession(null); // signed out elsewhere or removed from staff
+      if (!window._staffGate) {
+        window._staffGate = true;
+        // this device isn't signed in: don't keep or show Gina's data here
+        try { localStorage.removeItem(LOCAL_STATE_KEY_FULL); } catch (e) {}
+        ['athletes', 'sessions', 'sessionRecaps', 'videos', 'payments', 'threads', 'waitlist', 'notifications'].forEach(k => { state[k] = []; });
+      }
+      staffGateRender();
+    }
+    function staffGateRender() {
+      if (!window._staffGate) return;
+      let el = document.getElementById('staff-gate');
+      if (!el) { el = document.createElement('div'); el.id = 'staff-gate'; el.className = 'sg-wrap'; document.body.appendChild(el); }
+      const a = window._acct;
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      const form = a.step === 'sent'
+        ? `<p class="sg-p">If <b>${esc(a.email)}</b> is on the staff list, a sign-in link is on its way. Tap it on this device, or type the 6-digit code from the email.</p>
+           <input id="acct-code" class="sg-in" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="6-digit code">
+           <button type="button" class="sg-btn" onclick="acctVerifyCode()">${a.busy ? 'Checking…' : 'Sign in'}</button>
+           <button type="button" class="sg-link" onclick="window._acct.step='out';window._acct.msg='';staffGateRender()">Use a different email</button>`
+        : `<p class="sg-p">Coach Gina and admin only. Enter your email and we'll send a sign-in link. No password.</p>
+           <input id="acct-email" class="sg-in" type="email" autocomplete="email" value="${esc(a.email)}" placeholder="you@email.com">
+           <button type="button" class="sg-btn" onclick="acctSendLink()">${a.busy ? 'Sending…' : 'Email me a link'}</button>`;
+      el.innerHTML = `<div class="sg-card">${AH_LOGO}<h1 class="sg-h">Sign in</h1>${form}${a.msg ? `<p class="sg-msg">${esc(a.msg)}</p>` : ''}
+        <p class="sg-fine">Athletes and families: open the link Coach Gina sent you.</p></div>`;
+    }
+    async function acctSetLock(on) {
+      const r = await authCall('lock', { method: 'POST', body: JSON.stringify({ on }) });
+      if (r.ok) { window._lockOn = !!r.j.on; showToast(on ? 'Sign-in is now required for Gina\'s side.' : 'Sign-in is no longer required.'); }
+      else showToast('Could not change the lock.');
+      render(false);
     }
     function acctStaffRemove(e) { acctStaffSave((window._acct.staff || []).filter(x => x.email !== e)); }
     function acctDeviceName(ua) {
@@ -5891,7 +5947,9 @@
             <div class="ntf-log-r">${x.role === 'admin' ? '' : `<button type="button" class="ntf-btn ghost" onclick="acctStaffRemove('${esc(x.email)}')">Remove</button>`}</div></div>`).join('');
           const devs = a.devices.length ? a.devices.map(d => `<div class="ntf-log"><div class="min-w-0"><b>${esc(d.email)}</b><small>${esc(acctDeviceName(d.ua))} · last used ${ntfAgo(d.lastSeen)}${d.me ? ' · this device' : ''}</small></div>
             <div class="ntf-log-r">${d.me ? '' : `<button type="button" class="ntf-btn ghost" onclick="acctRevoke('${esc(d.id)}')">Sign out</button>`}</div></div>`).join('') : '<div class="ntf-empty">No devices signed in.</div>';
-          body += `<div class="ntf-sect">Who can sign in</div><div>${staff}</div>
+          body += `<label class="ntf-sw-row"><span><b>Require sign-in for Gina's side</b><small>On: a device must be signed in to see or change anything. Family links, recap links and payment links keep working.</small></span>
+            <input type="checkbox" class="nsw" ${window._lockOn ? 'checked' : ''} onchange="acctSetLock(this.checked)"></label>
+            <div class="ntf-sect">Who can sign in</div><div>${staff}</div>
             <div class="flex gap-2"><input id="acct-staff-new" type="email" placeholder="Add an email" class="flex-1 px-3.5 py-2.5 rounded-2xl surface-soft font-semibold" />
             <button type="button" class="ntf-btn" onclick="acctStaffAdd()">Add</button></div>
             <div class="ntf-sect">Signed-in devices</div><div>${devs}</div>`;
@@ -21298,10 +21356,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.142.5';
+    const APP_VERSION = 'v3.143.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-04T22:35:00-05:00';
+    const APP_UPDATED_AT = '2026-12-04T23:05:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.143.0", "date": "2026-12-04", "title": "Lock Gina's side", "items": ["Admin: Settings › Account › Staff and devices › Require sign-in for Gina's side.", "When it's on, a device that isn't signed in sees only a sign-in screen, and its saved copy of the data is removed.", "Family links, recap links and payment links keep working without signing in.", "Family phones can only send their own booking confirmations and alerts."] },
       { "version": "v3.142.5", "date": "2026-12-04", "title": "Smaller appearance switch", "items": ["The Auto / Light / Dark icon switch in the menu is now a compact pill."] },
       { "version": "v3.142.4", "date": "2026-12-04", "title": "Appearance icons", "items": ["The Auto / Light / Dark switch in the menu now uses icons (half circle, sun, moon)."] },
       { "version": "v3.142.3", "date": "2026-12-04", "title": "Popups in session mode", "items": ["The session mode bar (Previous, Next, Record, Menu, Exit) now hides while a popup is open, so it no longer covers the popup's buttons."] },
@@ -21874,7 +21933,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Smaller appearance switch in the menu.';
+    const APP_RELEASE_NOTES = 'Admin switch to require sign-in for Gina\'s side.';
 
     function reloadLatestAppVersion() {
       try {
@@ -22383,11 +22442,17 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     let _gfeHdrProbe = null;
     const gfeHdrReady = () => _gfeHdrProbe || (_gfeHdrProbe = Promise.all([STATE_WORKER_URL, MEDIA_WORKER_URL].map(u => fetch(u + '/health', { cache: 'no-store' }).then(r => r.json()).then(j => !!(j && j.hdr)).catch(() => false))).then(a => a.every(Boolean)));
     // Signed-in staff also send their session to the state Worker (the media Worker doesn't use it).
-    const staffHdr = (url) => { const ss = String(url).startsWith(STATE_WORKER_URL) && staffSession(); return ss && ss.session ? { 'x-gfe-session': ss.session } : {}; };
+    const staffHdr = (url) => {
+      if (!String(url).startsWith(STATE_WORKER_URL)) return {};
+      const ss = staffSession();
+      if (ss && ss.session) return { 'x-gfe-session': ss.session };
+      const ft = famLinkToken(); // family phones identify themselves for the few Hub endpoints they may use
+      return ft && window._healthJ && 'lock' in window._healthJ ? { 'x-gfe-family': ft } : {}; // only once the Worker accepts this header
+    };
     const gfeFetch = async (url, opts = {}) => fetch(url, { ...opts, headers: { ...(opts.headers || {}), ...staffHdr(url), ...((await gfeHdrReady()) ? { 'x-gfe-key': GFE_KEY } : {}) } });
     // Family links read and write /family/<token> (only that family's data) once the state Worker supports it (/health fam:1).
     let _famProbe = null;
-    const famRouteReady = () => _famProbe || (_famProbe = fetch(STATE_WORKER_URL + '/health', { cache: 'no-store' }).then(r => r.json()).then(j => !!(j && j.fam)).catch(() => false));
+    const famRouteReady = () => _famProbe || (_famProbe = fetch(STATE_WORKER_URL + '/health', { cache: 'no-store' }).then(r => r.json()).then(j => { window._healthJ = j || {}; return !!(j && j.fam); }).catch(() => false));
     function makeCfClient() {
       const base = STATE_WORKER_URL.replace(/\/$/, '');
       // where a row lives: the whole document, or (family link) this family's slice; null = nothing to do on a family phone
@@ -22404,6 +22469,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
             if (!u) return { data: null, error: null };
             const res = await gfeFetch(u, { cache: 'no-store' });
             if (res.status === 404) { if (u.includes('/family/')) window._famLinkDead = true; return { data: null, error: null }; }
+            if (res.status === 401) { staffGateShow(); return fail('Sign in required'); }
             if (!res.ok) return fail(`Cloud read failed (${res.status})`);
             return { data: { data: await res.json(), updated_at: res.headers.get('x-updated-at') }, error: null };
           } catch (e) { return fail(e && e.message || 'network'); }
@@ -22413,6 +22479,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
             const u = await rowUrl(row.id);
             if (!u) return { error: null };
             const res = await gfeFetch(u, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(row.data) });
+            if (res.status === 401) { staffGateShow(); return { error: { message: 'Sign in required' } }; }
             return res.ok ? { error: null } : { error: { message: `Cloud write failed (${res.status})` } };
           } catch (e) { return { error: { message: e && e.message || 'network' } }; }
         }
@@ -24953,6 +25020,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     }
 
     function render(shouldSync = true) {
+      if (window._staffGate) { staffGateRender(); return; }
       applyFamilyMode();
       normalizeAthleteStats();
       renderChrome();
@@ -25021,7 +25089,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     captureFamilyLink();
     loadLocalState();
     render(false);
-    initSupabaseSync();
+    staffGateCheck().then(gated => { if (!gated) initSupabaseSync(); });
     // Bring existing private note links up to the latest snapshot format (adds session details)
     setTimeout(() => {
       try {

@@ -15,7 +15,8 @@
 // Keys are only ever `rows/<id>.json` and `snaps/<id>/<name>.json`; ids are [A-Za-z0-9_-].
 import { emailForNotification, sendTomorrowReminders, sendTestEmail, reminderLog, sendEmail, layout, para, coachEmail } from './email.js';
 import { FAM_TOKEN_RE, buildFamilySlice, applyFamilyPut } from './family.js';
-import { authRoute } from './auth.js';
+import { authRoute, staffFromReq, lockOn } from './auth.js';
+import { familyAthletes } from './family.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const SNAP_RE = /^[0-9TZ-]{8,40}$/;
@@ -31,7 +32,7 @@ function cors(env, req) {
     h: {
       'Access-Control-Allow-Origin': ok ? origin : 'null',
       'Access-Control-Allow-Methods': 'GET,HEAD,PUT,POST,OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type,x-admin-key,x-gfe-key,x-gfe-session',
+      'Access-Control-Allow-Headers': 'Content-Type,x-admin-key,x-gfe-key,x-gfe-session,x-gfe-family',
       'Access-Control-Expose-Headers': 'x-updated-at,etag',
       'Access-Control-Max-Age': '86400',
       'Vary': 'Origin',
@@ -328,7 +329,7 @@ export default {
     const canUse = (originOk && keyOk) || isAdmin;
     const parts = url.pathname.split('/').filter(Boolean);
 
-    if (parts[0] === 'health') return json({ ok: true, v: 1, hdr: 1, pay: 1, fam: 1, auth: 1, email: env.RESEND_API_KEY ? 1 : 0 }, 200, h);
+    if (parts[0] === 'health') return json({ ok: true, v: 1, hdr: 1, pay: 1, fam: 1, auth: 1, lock: (await lockOn(env)) ? 1 : 0, email: env.RESEND_API_KEY ? 1 : 0 }, 200, h);
 
     // Public payment pages + Clover webhook (pay.gfuchselite.com/<token>, or /pay/<token> on any host).
     const onPayHost = url.hostname.startsWith('pay.');
@@ -351,6 +352,21 @@ export default {
     }
     if (!canUse) return json({ error: 'forbidden' }, 403, h);
 
+    // Staff lock (admin switch, auth/lock.json): the whole database, sync and app-only tools need a staff sign-in.
+    // A family phone (x-gfe-family: its link token) may still use the few endpoints the Hub needs, for its own athletes.
+    let fam = null;
+    if (!isAdmin && await lockOn(env) && !(await staffFromReq(env, req))) {
+      const tok = req.headers.get('x-gfe-family') || '';
+      const famOk = FAM_TOKEN_RE.test(tok) && ((parts[0] === 'payapi' && ((parts[1] === 'status' && req.method === 'GET') || (parts[1] === 'intent' && req.method === 'PUT') || (parts[1] === 'events' && req.method === 'GET')))
+        || (parts[0] === 'notify' && ((parts[1] === 'status' && req.method === 'GET') || (parts[1] === 'email' && req.method === 'POST'))));
+      if (famOk) {
+        const row = await getJSON(env, ROW_MAIN);
+        const aths = row ? familyAthletes(row, tok) : [];
+        if (aths.length) fam = new Set(aths.map(a => a.id));
+      }
+      if (!fam) return json({ error: 'sign in required', signin: 1 }, 401, h);
+    }
+
     // App-only payment endpoints
     if (parts[0] === 'payapi') {
       if (parts[1] === 'status' && req.method === 'GET') {
@@ -358,6 +374,7 @@ export default {
       }
       if (parts[1] === 'intent' && TOK_RE.test(parts[2] || '') && req.method === 'PUT') {
         let doc; try { doc = JSON.parse(await req.text()); } catch (_) { return json({ error: 'invalid json' }, 400, h); }
+        if (fam && !fam.has(String(doc.athleteId || ''))) return json({ error: 'forbidden' }, 403, h);
         const key = `pay/intents/${parts[2]}.json`;
         const prev = await getJSON(env, key);
         if (prev && prev.paid) return json({ ok: true, paid: true }, 200, h);
@@ -410,6 +427,8 @@ export default {
         const l = await env.STATE.list({ prefix: 'pay/events/', startAfter: `pay/events/${String(since).padStart(13, '0')}`, limit: 100 });
         const out = [];
         for (const o of l.objects) { const e = await getJSON(env, o.key); if (e) out.push(e); }
+        // a family only learns which of its own sessions were paid
+        if (fam) return json(out.map(e => ({ at: e.at, keys: (e.keys || []).filter(k => fam.has(String(k).split(':')[2] || '')) })).filter(e => e.keys.length), 200, h);
         return json(out, 200, h);
       }
       return json({ error: 'not found' }, 404, h);
@@ -421,6 +440,13 @@ export default {
       if (parts[1] === 'email' && req.method === 'POST') {
         let n; try { n = JSON.parse(await req.text()); } catch (_) { return json({ error: 'invalid json' }, 400, h); }
         if (!env.RESEND_API_KEY) return json({ ok: false, error: 'email not configured' }, 200, h);
+        if (fam) {
+          // a family phone may only send its own booking confirmation and the matching alerts to Gina
+          const okFam = n && n.audience !== 'coach' && n.type === 'confirmation' && fam.has(String(n.athleteId || ''));
+          const okCoach = n && n.audience === 'coach' && ['booking', 'athlete_cancel', 'athlete_reschedule'].includes(n.type) && (!n.athleteId || fam.has(String(n.athleteId)));
+          if (!okFam && !okCoach) return json({ error: 'forbidden' }, 403, h);
+          n.manual = false;
+        }
         return json(await emailForNotification(env, n || {}), 200, h);
       }
       if (parts[1] === 'test' && req.method === 'POST') return json(await sendTestEmail(env), 200, h);

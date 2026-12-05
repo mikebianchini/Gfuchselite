@@ -11,6 +11,7 @@
 //   POST /auth/sessions/:id/revoke (admin)
 //   GET  /auth/staff | PUT /auth/staff (admin) -> [{ email, role }]
 //   GET  /auth/log                 (admin)  -> recent sign-ins
+//   POST /auth/lock { on }         (admin)  -> turn the staff lock on/off (on = the full data needs a staff sign-in)
 //
 // A device stays signed in as long as it is used at least once every SESSION_IDLE_DAYS (default 90).
 // Backup: secret ADMIN_BACKUP_CODE works once as the code for ADMIN_EMAIL (change the secret to get a new one).
@@ -25,6 +26,8 @@ const norm = (e) => String(e || '').trim().toLowerCase();
 function rand(bytes) { const a = new Uint8Array(bytes); crypto.getRandomValues(a); return [...a].map(b => b.toString(16).padStart(2, '0')).join(''); }
 async function sha(s) { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(s))); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join(''); }
 function sixDigits() { const a = new Uint32Array(1); crypto.getRandomValues(a); return String(a[0] % 1000000).padStart(6, '0'); }
+
+export async function lockOn(env) { const o = await env.STATE.get('auth/lock.json'); if (!o) return false; try { return !!(await o.json()).on; } catch (_) { return false; } }
 
 export async function staffList(env) {
   const admin = norm(env.ADMIN_EMAIL);
@@ -139,6 +142,12 @@ export async function authRoute(env, req, parts, h, json) {
     for (const o of l.objects) await env.STATE.delete(o.key);
     await logEvent(env, { kind: 'revoked', email: me.email });
     return json({ ok: true }, 200, h);
+  }
+  if (p === 'lock' && req.method === 'POST') {
+    const b = await read();
+    await putJSON(env, 'auth/lock.json', { on: !!b.on, at: Date.now(), by: me.email });
+    await logEvent(env, { kind: b.on ? 'locked' : 'unlocked', email: me.email });
+    return json({ ok: true, on: !!b.on }, 200, h);
   }
   if (p === 'staff' && req.method === 'GET') return json(await staffList(env), 200, h);
   if (p === 'staff' && req.method === 'PUT') {

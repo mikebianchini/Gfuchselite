@@ -95,3 +95,11 @@ Optional backup if email is ever down (works once per value):
     npx wrangler secret put ADMIN_BACKUP_CODE
 
 Then sign in with the admin email and that number as the code.
+
+## Staff lock (v3.143.0)
+
+The admin turns it on in the app (Settings › Account › Staff and devices › Require sign-in for Gina's side);
+it's stored at `auth/lock.json`. While on, `/row`, `/payapi` and `/notify` need a staff session (`x-gfe-session`)
+or the admin key. Family phones send `x-gfe-family: <famToken>` and may only use `payapi/status|intent|events` and
+`notify/status|email` for their own athletes. `/family`, `/auth`, `/pay`, `/health` and the media worker's recap
+snapshots are not affected. To unlock without the app: delete `auth/lock.json` from the R2 bucket.
