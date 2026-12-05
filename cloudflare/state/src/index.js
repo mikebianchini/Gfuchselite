@@ -165,13 +165,14 @@ const putJSON = (env, key, obj) => env.STATE.put(key, JSON.stringify(obj), { htt
 const money = (c) => '$' + (Number(c || 0) / 100).toFixed(2).replace(/\.00$/, '');
 const escH = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 function page(title, inner, status = 200) {
-  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(title)}</title>
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>${escH(title)}</title>
 <meta name="robots" content="noindex"><style>
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#eef1f4;color:#010101;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
 .c{background:#fff;border-radius:24px;max-width:420px;width:100%;padding:24px;box-shadow:0 10px 30px rgba(0,0,0,.08)}
 h1{font-size:22px;margin:0 0 4px}p{color:#4b5563;margin:6px 0 0;line-height:1.45}.b{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#6b7280}
 .r{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #eef0f2;font-weight:600}.r em{display:block;font-style:normal;color:#6b7280;font-size:13px;font-weight:500}
 .t{display:flex;justify-content:space-between;margin-top:12px;font-size:20px;font-weight:800}
+input,select,textarea{font-size:16px}
 button{margin-top:18px;width:100%;height:52px;border:0;border-radius:16px;background:#010101;color:#D5FF5F;font-size:16px;font-weight:800;cursor:pointer}
 .n{margin-top:12px;font-size:12.5px;color:#6b7280;text-align:center}
 .u{background:#fef3c7;color:#92400e;border-radius:12px;padding:8px 10px;font-size:13.5px}.k{display:block;margin-top:16px;text-align:center;color:#010101;font-weight:700;font-size:14px}</style></head><body><div class="c">${inner}</div></body></html>`,

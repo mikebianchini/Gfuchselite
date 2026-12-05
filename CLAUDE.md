@@ -57,6 +57,7 @@ Coaching web app for Gina Fuchs, a fastpitch softball instructor. Owner/develope
   - Tags (`athlete.tags`), saved groups (`rosterFilters`), and natural-language search (`parseRosterQuery`, e.g. "3+ lessons", "owes money", "last seen less than 4 weeks ago", "starts with B").
 - Page headers: `PAGE_HERO_META` (icons match the nav icons, descriptions say what each page does).
   - `renderPageHeroDesktop` / `renderPageHeroMobile`.
+- **No zoom when typing on phones (Mike's default, Dec 2026)**: every page (app, `note.html`, worker-rendered pages, landing page) keeps `maximum-scale=1` in the viewport meta, and every input, textarea and select renders at 16px or larger on touch devices (the app's `@media (pointer: coarse)` rule near the top of the CSS). Don't add inputs with smaller inline font sizes or inside scaled containers.
 - Dark mode: use the theme variables (`--ad-card`, `--ad-line`, `--ad-label`, `--card-white-bg`, `--text-muted`), which are defined for light and dark. Don't hard-code white card backgrounds.
 
 ## Testing
