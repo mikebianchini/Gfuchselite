@@ -19,7 +19,7 @@ import { emailForNotification, sendTomorrowReminders, sendTestEmail, reminderLog
 import { FAM_TOKEN_RE, buildFamilySlice, applyFamilyPut } from './family.js';
 import { authRoute, staffFromReq, lockOn } from './auth.js';
 import { familyAthletes, athleteApproved } from './family.js';
-import { smsProvider, smsSettings, sendDueTextReminders, sendTestText, smsLog, smsOptouts, smsInbound } from './sms.js';
+import { smsProvider, smsSettings, sendDueTextReminders, sendTestText, smsLog, smsOptouts, smsInbound, previewTextNotice, sendTextNotice } from './sms.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const SNAP_RE = /^[0-9TZ-]{8,40}$/;
@@ -513,8 +513,14 @@ export default {
       if (parts[1] === 'test' && req.method === 'POST') return json(await sendTestEmail(env), 200, h);
       if (parts[1] === 'log' && req.method === 'GET') return json(await reminderLog(env, Number(url.searchParams.get('since') || 0)), 200, h);
       if (parts[1] === 'sms-test' && req.method === 'POST') return json(await sendTestText(env), 200, h);
+      // Text data and sends are staff-only whatever the staff-lock switch says (a family phone must never reach them).
+      if (parts[1] && parts[1].startsWith('sms-') && !isAdmin && !(await staffFromReq(env, req))) return json({ error: 'sign in required', signin: 1 }, 401, h);
       if (parts[1] === 'sms-log' && req.method === 'GET') return json(await smsLog(env, Number(url.searchParams.get('since') || 0)), 200, h);
       if (parts[1] === 'sms-optouts' && req.method === 'GET') return json(await smsOptouts(env), 200, h);
+      if ((parts[1] === 'sms-audience' || parts[1] === 'sms-notice') && req.method === 'POST') {
+        let b; try { b = JSON.parse(await req.text()) || {}; } catch (_) { return json({ error: 'invalid json' }, 400, h); }
+        return json(parts[1] === 'sms-audience' ? await previewTextNotice(env, b.sessionIds) : await sendTextNotice(env, b), 200, h);
+      }
       // Admin only: what the text cron would send right now (sends nothing), or run it now.
       if (parts[1] === 'text-dry-run' && isAdmin && req.method === 'GET') return json(await sendDueTextReminders(env, { dryRun: true, now: Number(url.searchParams.get('at')) || Date.now() }), 200, h);
       if (parts[1] === 'text-now' && isAdmin && req.method === 'POST') return json(await sendDueTextReminders(env), 200, h);

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.148.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.149.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3151,6 +3151,18 @@
     .pf-ntf .ntf-sw { gap: 0; }
     .pf-ntf .ntf-sw-row { border: 0; border-radius: 0; border-top: 1px solid var(--ad-line, rgba(100,116,139,.25)); padding: 11px 14px; }
     .pf-ntf .ntf-sw-row:first-child { border-top: 0; }
+    .smt-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 14px; border-radius: 14px; border: 1.5px solid var(--ad-line, rgba(15,23,42,.14)); background: var(--card-white-bg, #fff); color: inherit; font-size: 14px; font-weight: 800; cursor: pointer; text-align: left; }
+    .smt-lbl { display: block; margin: 14px 0 6px; font-size: 13px; font-weight: 800; color: var(--ad-label, var(--text-muted)); text-transform: uppercase; letter-spacing: .04em; }
+    .smt-ses { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; border-radius: 12px; border: 1.5px solid var(--ad-line, rgba(15,23,42,.12)); font-size: 14px; font-weight: 700; cursor: pointer; margin-bottom: 6px; }
+    .smt-ses input { width: 22px; height: 22px; flex-shrink: 0; accent-color: #010101; }
+    .smt-ses small { display: block; font-weight: 600; color: var(--text-muted); }
+    .smt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .smt-chip { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--ad-line, rgba(15,23,42,.14)); background: transparent; color: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+    .smt-ta { width: 100%; padding: 12px 14px; border-radius: 14px; border: 1.5px solid var(--ad-line, rgba(15,23,42,.14)); background: var(--card-white-bg, #fff); color: inherit; font-size: 16px; font-family: inherit; }
+    .smt-prev { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: rgba(15,23,42,.05); font-size: 13px; line-height: 1.4; }
+    .dark .smt-prev { background: rgba(255,255,255,.07); }
+    .smt-aud { margin-top: 12px; font-size: 13px; line-height: 1.45; color: var(--text-muted); }
+    .smt-aud b { color: inherit; }
     .sms-ban { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: var(--card-white-bg, #fff); border: 1.5px solid var(--ad-line, rgba(15,23,42,.12)); }
     .sms-ban-t { flex: 1; min-width: 0; font-size: 13px; line-height: 1.35; color: var(--text-muted); }
     .sms-ban-t b { display: block; font-size: 15px; font-weight: 800; color: inherit; }
@@ -5593,7 +5605,7 @@
       { key: 'push', label: 'Push', sub: 'Alerts on this phone', live: true },
       { key: 'text', label: 'Text', sub: 'Reminders, schedule changes and day-of details', live: true }
     ];
-    const NTF_TYPE_LABEL = { confirmation: 'Booking confirmed', receipt: 'Receipt', message: 'New message', recap: 'New recap', moved: 'Session moved', canceled: 'Session canceled', athlete_cancel: 'Athlete canceled', athlete_reschedule: 'Athlete rescheduled', booking: 'New booking', reminder: 'Reminder', email_change: 'Email changed', text_reply: 'Text reply' };
+    const NTF_TYPE_LABEL = { confirmation: 'Booking confirmed', receipt: 'Receipt', message: 'New message', recap: 'New recap', moved: 'Session moved', canceled: 'Session canceled', athlete_cancel: 'Athlete canceled', athlete_reschedule: 'Athlete rescheduled', booking: 'New booking', reminder: 'Reminder', email_change: 'Email changed', text_reply: 'Text reply', text_notice: 'Text sent' };
     // Text is never on by default: each family opts in themselves (consent), so it's left out of the defaults.
     function getNtfDefaults() { const d = Object.assign({ inapp: true, email: true, push: true }, state.cal.notifDefaults || {}); delete d.text; return d; }
     function getNtfPrefs(ath) { const p = Object.assign({}, getNtfDefaults(), (ath && ath.notifPrefs) || {}); p.text = !!(ath && ath.notifPrefs && ath.notifPrefs.text === true); return p; }
@@ -6350,6 +6362,104 @@
       smsSetPref(a, true);
       closeModal(); render(false); showToast('Text reminders on');
     }
+    // ---- Gina texts families about today's sessions (cancel, delay, parking or entrance change). Only when she taps Send. ----
+    function smsReadyCached() {
+      if (window._smsStat) return !!window._smsStat.configured;
+      if (!window._smsStatAsked) { window._smsStatAsked = true; smsStatus().then(v => { window._smsStat = v; if (v.configured) render(false); }); }
+      return false;
+    }
+    function smTextBtnHtml(iso) {
+      try { if (state.role !== 'coach' || !smsOn() || !smsReadyCached()) return ''; } catch (e) { return ''; }
+      return `<button type="button" onclick="openTextFamiliesSheet('${iso}')" class="smt-btn">${uiIcon('message', 'w-4 h-4')}<span>Text families about today</span></button>`;
+    }
+    const SMT_TEMPLATES = [
+      ['Canceled', 'Today\'s sessions are canceled. Coach Gina will reach out to reschedule.'],
+      ['Running late', 'Coach Gina is running about 15 minutes late. Sessions will start a little later today.'],
+      ['Parking / entrance', 'Heads up for today: please park in the lot next door and use the back entrance.']
+    ];
+    window._smt = window._smt || { iso: '', ids: [], text: '', msgId: '', aud: null, busy: false };
+    function smtDays() { const t = getTodayIsoEst(); const d = (n) => { const x = new Date(t + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); }; return [[t, 'Today'], [d(1), 'Tomorrow'], [d(2), 'In 2 days']]; }
+    function smtSessions(iso) { return sortSessionsByTimeAsc(state.sessions.filter(x => x.dateIso === iso && !x._test)); }
+    async function openTextFamiliesSheet(iso, keepText) {
+      const m = window._smt;
+      iso = iso || getTodayIsoEst();
+      const list = smtSessions(iso);
+      m.iso = iso; m.ids = list.map(x => x.id); m.aud = null; m.busy = false;
+      if (!keepText) { m.text = ''; m.msgId = 'tn-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+      smtRender();
+      try { await pushStateToSupabase(true); } catch (e) {}
+      smtAudience();
+    }
+    function smtRender() {
+      const m = window._smt, list = smtSessions(m.iso);
+      const days = smtDays().map(([i, l]) => `<option value="${i}" ${i === m.iso ? 'selected' : ''}>${l}</option>`).join('');
+      const rows = list.length ? list.map(x => `<label class="smt-ses"><input type="checkbox" ${m.ids.includes(x.id) ? 'checked' : ''} onchange="smtToggle('${x.id}',this.checked)"><span>${ahEsc(x.time || '')} ${ahEsc(x.lessonTitle || x.focus || 'Session')}${x.status === 'Canceled' ? ' (canceled)' : ''}<small>${ahEsc((x.athletes || []).join(', '))}</small></span></label>`).join('') : '<p class="ntf-note">No sessions on this day.</p>';
+      openSheetModal({
+        eyebrow: 'Text families', title: 'Send a text about a session',
+        bodyHtml: `
+          <label class="smt-lbl" for="smt-day">Day</label>
+          <select id="smt-day" class="smt-ta" onchange="openTextFamiliesSheet(this.value)">${days}</select>
+          <span class="smt-lbl">Sessions</span>${rows}
+          <div class="smt-aud" id="smt-aud">Checking who will get it…</div>
+          <span class="smt-lbl">Message</span>
+          <div class="smt-chips">${SMT_TEMPLATES.map((t, i) => `<button type="button" class="smt-chip" onclick="smtTemplate(${i})">${t[0]}</button>`).join('')}</div>
+          <textarea id="smt-text" class="smt-ta" rows="4" maxlength="260" placeholder="Type your message" oninput="smtInput(this.value)">${ahEsc(m.text)}</textarea>
+          <div class="smt-prev" id="smt-prev"></div>`,
+        footerHtml: `<button type="button" id="smt-send" class="ap-save" onclick="smtSend()" disabled>Send text</button>`
+      });
+      smtPreview(); smtAudView();
+    }
+    function smtPreview() {
+      const el = document.getElementById('smt-prev'); if (!el) return;
+      const t = String(window._smt.text || '').replace(/\s+/g, ' ').trim();
+      const full = t ? `GF Elite: ${t} Reply STOP to opt out.` : '';
+      el.textContent = full ? `${full}  (${full.length} characters${full.length > 160 ? ', more than one text segment' : ''})` : 'Preview appears here. Texts start with "GF Elite:" and end with "Reply STOP to opt out."';
+    }
+    function smtAudView() {
+      const m = window._smt, a = m.aud, el = document.getElementById('smt-aud'), btn = document.getElementById('smt-send');
+      if (!el) return;
+      if (!m.ids.length) { el.textContent = 'Pick at least one session.'; if (btn) btn.disabled = true; return; }
+      if (!a) { el.textContent = 'Checking who will get it…'; if (btn) btn.disabled = true; return; }
+      if (a.error) { el.textContent = a.error; if (btn) btn.disabled = true; return; }
+      const nm = (l) => l.map(ahEsc).join(', ');
+      el.innerHTML = `<b>${a.will.length} ${a.will.length === 1 ? 'family' : 'families'} will get it</b>${a.will.length ? ': ' + nm(a.will) : ''}.` +
+        (a.notOptedIn.length ? `<br>Not opted in to texts (tell them another way): ${nm(a.notOptedIn)}.` : '') +
+        (a.noPhone.length ? `<br>No phone on file: ${nm(a.noPhone)}.` : '') + (a.optedOut.length ? `<br>Replied STOP: ${nm(a.optedOut)}.` : '');
+      if (btn) { btn.disabled = !(a.will.length && String(m.text || '').trim()) || m.busy; btn.textContent = a.will.length ? `Send text to ${a.will.length} ${a.will.length === 1 ? 'family' : 'families'}` : 'Send text'; }
+    }
+    let _smtT = null;
+    function smtAudience() {
+      const m = window._smt;
+      m.aud = null; smtAudView();
+      clearTimeout(_smtT);
+      _smtT = setTimeout(async () => {
+        const mine = m.ids.slice();
+        if (!mine.length) return;
+        try {
+          const r = await gfeFetch(STATE_WORKER_URL + '/notify/sms-audience', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionIds: mine }) });
+          const j = await r.json();
+          if (mine.join() !== m.ids.join()) return;
+          m.aud = j && j.ok ? j : { error: 'Couldn’t check who will get it. Try again.' };
+        } catch (e) { m.aud = { error: 'Couldn’t reach the server. Try again.' }; }
+        smtAudView();
+      }, 250);
+    }
+    function smtToggle(id, on) { const m = window._smt; m.ids = on ? [...new Set([...m.ids, id])] : m.ids.filter(x => x !== id); smtAudience(); }
+    function smtInput(v) { window._smt.text = v; smtPreview(); smtAudView(); }
+    function smtTemplate(i) { const t = SMT_TEMPLATES[i][1]; window._smt.text = t; const ta = document.getElementById('smt-text'); if (ta) ta.value = t; smtPreview(); smtAudView(); }
+    async function smtSend() {
+      const m = window._smt; if (m.busy || !m.aud || !m.aud.will || !m.aud.will.length || !String(m.text).trim()) return;
+      m.busy = true; const btn = document.getElementById('smt-send'); if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+      let msg = 'Couldn’t reach the server. Nothing was sent.';
+      try {
+        try { await pushStateToSupabase(true); } catch (e) {}
+        const r = await gfeFetch(STATE_WORKER_URL + '/notify/sms-notice', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: m.msgId, sessionIds: m.ids, text: m.text }) });
+        const j = await r.json();
+        if (j && j.ok) { msg = j.failed ? `Texted ${j.sent}. ${j.failed} didn’t go through, so tap Send again to retry.` : `Texted ${j.sent} ${j.sent === 1 ? 'family' : 'families'}.`; if (!j.failed) { closeModal(); m.text = ''; m.msgId = ''; } smsPullLog(true); }
+        else msg = j && j.error ? j.error : msg;
+      } catch (e) {}
+      m.busy = false; showToast(msg); smtAudView();
+    }
     // Hub banner: one-tap way to turn on Text. Only when Gina has text on, the family has a phone, and they haven't opted in.
     // Never pre-selected: tapping opens the agreement and they confirm there.
     function smsBannerHtml(ath) {
@@ -6382,7 +6492,7 @@
                 <input type="checkbox" class="nsw" ${st.enabled ? 'checked' : ''} ${!ready && !st.enabled ? 'disabled' : ''} onchange="setSmsEnabled(this.checked)">
               </label>
               ${st.enabled || ready ? `<label class="ntf-sw-row"><span><b>Also text the athlete's own phone</b><small>Off: parent's phone only (athlete's phone if there's no parent phone)</small></span><input type="checkbox" class="nsw" ${st.toAthlete ? 'checked' : ''} onchange="setSmsSetting('toAthlete', this.checked)"></label>` : ''}
-              ${ready ? '<div class="flex flex-wrap items-center gap-2"><button type="button" class="ntf-btn ghost" onclick="smsTest(this)">Send a test text</button></div>' : ''}
+              ${ready ? `<div class="flex flex-wrap items-center gap-2"><button type="button" class="ntf-btn ghost" onclick="smsTest(this)">Send a test text</button>${st.enabled ? `<button type="button" class="ntf-btn ghost" onclick="openTextFamiliesSheet('${getTodayIsoEst()}')">Text families about a session</button>` : ''}</div>` : ''}
               <p class="ntf-note">Families turn on Text themselves on their Hub (Profile › Notifications) and agree to get texts. Anyone who replies STOP gets no more texts. Texts aren't sent before 8 AM or after 9 PM.</p>`;
     }
     function setSmsSetting(key, val) {
@@ -6421,7 +6531,7 @@
         let added = 0;
         list.forEach(e => {
           if (!e || !e.id || have.has(e.id) || gone.has(e.id)) return;
-          state.notifications.push({ id: e.id, at: Number(e.at) || Date.now(), type: e.type === 'text_reply' ? 'text_reply' : 'reminder', audience: e.audience === 'coach' ? 'coach' : 'family', athleteId: e.athleteId || '', athleteName: e.athleteName || '', title: String(e.title || 'Text'), body: String(e.body || ''), tab: 'home', channels: Object.assign({ inapp: false, email: false, push: false, text: false }, e.channels || {}), ...(e.textSent ? { textSent: Number(e.textSent) || 1 } : {}), _modifiedAt: Date.now() });
+          state.notifications.push({ id: e.id, at: Number(e.at) || Date.now(), type: (e.type === 'text_reply' || e.type === 'text_notice') ? e.type : 'reminder', audience: e.audience === 'coach' ? 'coach' : 'family', athleteId: e.athleteId || '', athleteName: e.athleteName || '', title: String(e.title || 'Text'), body: String(e.body || ''), tab: 'home', channels: Object.assign({ inapp: false, email: false, push: false, text: false }, e.channels || {}), ...(e.textSent ? { textSent: Number(e.textSent) || 1 } : {}), _modifiedAt: Date.now() });
           added++;
         });
         if (added) { state.notifications.sort((a, b) => (b.at || 0) - (a.at || 0)); saveLocalState(); pushStateToSupabase(); render(false); }
@@ -11376,6 +11486,7 @@
               </div>
               ${todaySessions.length ? `<button type="button" onclick="openAddSessionModal('${today.iso}')" class="hm-plus" aria-label="Book a session today" title="Book a session today">${uiIcon('plus', 'w-5 h-5')}</button>` : ''}
             </div>
+            ${todaySessions.length ? smTextBtnHtml(today.iso) : ''}
             ${todaySessions.some(smCanEnter) ? `<button type="button" onclick="smStart()" class="hm-smbar" aria-label="Start session mode">${uiIcon('clock', 'w-5 h-5')}<span><b>Start session mode</b><em>Focused screen for today's lessons</em></span>${uiIcon('chevronRight', 'w-4 h-4')}</button>` : ''}
 
             ${todaySessions.length ? `
@@ -21591,10 +21702,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.148.0';
+    const APP_VERSION = 'v3.149.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-05T08:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-05T22:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.149.0", "date": "2026-12-06", "title": "Text families about a session", "items": ["New Text families button on Today and in Settings: pick the day and sessions, tap a quick message (canceled, running late, parking or entrance) or type your own, see who will get it, then Send", "Goes only to families who opted in to texts, never before 8 AM or after 9 PM, and only when you tap Send. Still off until the text provider is approved"] },
       { "version": "v3.148.0", "date": "2026-12-05", "title": "Text opt-in for families", "items": ["Hub banner and an unchecked Text box on booking let families opt in (shown only once texting is switched on)", "The booking phone field no longer says it sends SMS reminders"] },
       { "version": "v3.147.2", "date": "2026-12-05", "title": "Text sign-up covers day-of details", "items": ["The Text agreement also covers day-of details such as parking or which entrance to use"] },
       { "version": "v3.147.1", "date": "2026-12-05", "title": "Text sign-up covers schedule changes", "items": ["The Text agreement families accept now covers cancellations, delays and time changes as well as reminders, so those can be added later without asking everyone again"] },
@@ -22181,7 +22293,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Families can opt in to texts from their Hub or when booking (texts still off).';
+    const APP_RELEASE_NOTES = 'Gina can text families about a cancel, delay or entrance change (texts still off).';
 
     function reloadLatestAppVersion() {
       try {

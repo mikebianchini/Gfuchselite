@@ -147,3 +147,8 @@ curl -H "x-admin-key: $ADMIN_KEY" "https://data.gfuchselite.com/notify/text-dry-
 ```
 
 Then Settings › Text reminders › Send a test text (goes to the Business phone).
+
+### Day-of texts Gina sends (v3.149.0)
+Today tab (and Settings › Text reminders) › "Text families": pick day + sessions, quick message or her own, see who will get it, tap Send.
+`POST /notify/sms-audience` and `/notify/sms-notice` (staff session required even if the staff lock is off). Only opted-in, non-STOP numbers;
+8 AM – 9 PM Eastern only; one text per number per message id (double tap safe); logged in the sent log as "Text sent to …".

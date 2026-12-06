@@ -17,6 +17,8 @@
 //   POST /notify/sms-test       -> one test text to Gina's Business phone (needs a provider; ignores the app switch)
 //   GET  /notify/sms-log?since= -> reminder texts sent + replies received (the app adds them to its sent log)
 //   GET  /notify/sms-optouts    -> numbers that replied STOP (staff only)
+//   POST /notify/sms-audience   { sessionIds }        -> who a day-of text would reach / who it wouldn't (staff only)
+//   POST /notify/sms-notice     { id, sessionIds, text } -> Gina taps Send: one text to each opted-in family of those sessions (staff only)
 
 const ROW = 'rows/main_v2.json';
 const TZ = 'America/New_York';
@@ -284,4 +286,79 @@ export async function smsInbound(env, req) {
     id: `ntf-txtin-${at}`, at, type: 'text_reply', audience: 'coach', athleteId: ath ? ath.id : '', athleteName: name, title, body: clip(m.text, 300), tab: 'home', channels: { inapp: true, email: false, push: false, text: false }
   });
   return ok;
+}
+
+// ---------- day-of notices Gina sends by tapping Send (cancellations, delays, parking/entrance changes) ----------
+// Never automatic. Gina picks the sessions and types the message in the app; the Worker finds the families
+// (opted in to Text, not STOPped) from the stored data, so the app never names a recipient or a number.
+export const NOTICE_MAX = 300;
+export function noticeText(text) {
+  let msg = gsmSafe(text).replace(/^GF Elite:\s*/i, '');
+  msg = clip(msg, NOTICE_MAX);
+  if (!msg) return '';
+  msg = `GF Elite: ${msg}`;
+  if (!/\bSTOP\b/i.test(msg)) msg += ' Reply STOP to opt out.';
+  return msg;
+}
+export async function textAudience(env, data, sessionIds) {
+  const ids = new Set((Array.isArray(sessionIds) ? sessionIds : []).map(String).slice(0, 200));
+  const st = smsSettings(data);
+  const athletes = new Map((data.athletes || []).filter(a => a && a.id).map(a => [a.id, a]));
+  const seen = new Set(), will = [], notOptedIn = [], noPhone = [], optedOut = [];
+  for (const s of data.sessions || []) {
+    if (!s || !ids.has(String(s.id)) || s._test) continue;
+    const aids = new Set([...(Array.isArray(s.athleteIds) ? s.athleteIds : []), s.athleteId].filter(Boolean));
+    for (const aid of aids) {
+      if (seen.has(aid)) continue; seen.add(aid);
+      const ath = athletes.get(aid); if (!ath || ath.archived) continue;
+      const first = String(ath.name || '').split(' ')[0] || 'Athlete';
+      if (!wantsText(ath)) { notOptedIn.push(first); continue; }
+      const nums = athletePhones(ath, st);
+      if (!nums.length) { noPhone.push(first); continue; }
+      const ok = [];
+      for (const n of nums) { if (await isOptedOut(env, n)) continue; ok.push(n); }
+      if (!ok.length) { optedOut.push(first); continue; }
+      will.push({ athlete: ath, first, nums: ok });
+    }
+  }
+  return { will, notOptedIn, noPhone, optedOut };
+}
+const pubAudience = (a) => ({ will: a.will.map(w => w.first), notOptedIn: a.notOptedIn, noPhone: a.noPhone, optedOut: a.optedOut });
+
+export async function previewTextNotice(env, sessionIds) {
+  const data = await getJSON(env, ROW);
+  if (!data) return { ok: false, error: 'no data' };
+  return { ok: true, configured: !!smsProvider(env), enabled: smsSettings(data).enabled, ...pubAudience(await textAudience(env, data, sessionIds)) };
+}
+
+export async function sendTextNotice(env, { id, sessionIds, text, now = Date.now() }) {
+  if (!smsProvider(env)) return { ok: false, error: 'text not configured' };
+  const key = String(id || '');
+  if (!/^[A-Za-z0-9_-]{6,60}$/.test(key)) return { ok: false, error: 'bad id' };
+  const data = await getJSON(env, ROW);
+  if (!data) return { ok: false, error: 'no data' };
+  if (!smsSettings(data).enabled) return { ok: false, error: 'text switched off in the app' };
+  const body = noticeText(text);
+  if (!body) return { ok: false, error: 'write a message first' };
+  const mins = etMinutesOf(now);
+  if (mins < QUIET_START || mins > 21 * 60) return { ok: false, error: 'Texts can only go out between 8 AM and 9 PM Eastern.' };
+  const aud = await textAudience(env, data, sessionIds);
+  let sent = 0, failed = 0;
+  const who = [];
+  for (const w of aud.will) {
+    let fresh = 0;
+    for (const num of w.nums) {
+      const mark = `sms/bc/${key}_${w.athlete.id}_${num.replace('+', '')}`;
+      if (await env.STATE.head(mark)) continue; // double tap / retry: already sent
+      const r = await sendSms(env, num, body);
+      if (r.ok) { await env.STATE.put(mark, JSON.stringify({ at: Date.now(), id: r.id })); fresh++; sent++; } else failed++;
+    }
+    if (fresh) who.push(w);
+  }
+  for (const w of who) {
+    const at = Date.now();
+    await putJSON(env, `sms/log/${pad13(at)}_${w.athlete.id}.json`, { id: `ntf-txtn-${key}-${w.athlete.id}`, at, type: 'text_notice', audience: 'family', athleteId: w.athlete.id, athleteName: w.athlete.name || '',
+      title: `Text sent to ${w.first}'s family`, body, tab: 'home', channels: { inapp: false, email: false, push: false, text: true }, textSent: w.nums.length });
+  }
+  return { ok: true, sent, failed, ...pubAudience(aud) };
 }
