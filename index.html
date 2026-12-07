@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.150.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.150.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4089,6 +4089,7 @@
     .sg-fine{font-size:12.5px;color:rgba(255,255,255,.5);margin:6px 0 0;text-align:center}
 .acct-role{font:inherit;font-size:13px;font-weight:700;padding:6px 10px;border-radius:12px;background:var(--ad-card);color:inherit;border:1px solid var(--ad-line)}
 @media (pointer: coarse){.acct-role{font-size:16px}}
+.sms-legal a{color:inherit;text-decoration:underline;text-underline-offset:2px;font-weight:600}
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -6344,6 +6345,7 @@
       if (!out.length && other) out.push(other);
       return [...new Set(out)];
     }
+    const SMS_LEGAL_HTML = 'See our <a href="https://www.gfuchselite.com/privacy.html" target="_blank" rel="noopener">Privacy Policy</a> and <a href="https://www.gfuchselite.com/terms.html" target="_blank" rel="noopener">Terms &amp; Conditions</a>.';
     const SMS_CONSENT = 'By turning this on, you agree to get texts from Gina Fuchs Elite about your sessions: reminders, cancellations, delays or time changes, and day-of details like parking or which entrance to use. Message frequency varies. Msg & data rates may apply. Reply STOP to opt out or HELP for help. Consent is not a condition of booking.';
     function smsSwitchRow(athId, vals) {
       const ath = state.athletes.find(a => a.id === athId) || {};
@@ -6362,7 +6364,7 @@
       el.checked = false;
       openSheetModal({
         eyebrow: 'Text reminders', title: 'Get session texts?',
-        bodyHtml: `<p class="ntf-note">${ahEsc(SMS_CONSENT)}</p><p class="ntf-note">Texts go to ${smsNumbersFor(a).map(fmtPhone).join(' & ') || 'the phone on this profile'}.</p>`,
+        bodyHtml: `<p class="ntf-note">${ahEsc(SMS_CONSENT)}</p><p class="ntf-note sms-legal">${SMS_LEGAL_HTML}</p><p class="ntf-note">Texts go to ${smsNumbersFor(a).map(fmtPhone).join(' & ') || 'the phone on this profile'}.</p>`,
         footerHtml: `<button type="button" class="ap-save" onclick="smsConfirm('${athId}')">Yes, text me reminders</button>`
       });
     }
@@ -7507,7 +7509,7 @@
                 <input name="phone" type="tel" inputmode="tel" value="${fmtPhone(ath.parentPhone)}" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold" required />
               </div>
               ${smsOn() && !(ath.notifPrefs && ath.notifPrefs.text === true) ? `
-              <label class="sms-opt"><input type="checkbox" name="smsOptIn" /><span><b>Text me about my sessions (optional)</b><br>${ahEsc(SMS_CONSENT)}</span></label>` : ''}
+              <label class="sms-opt"><input type="checkbox" name="smsOptIn" /><span><b>Text me about my sessions (optional)</b><br>${ahEsc(SMS_CONSENT)} <span class="sms-legal">${SMS_LEGAL_HTML}</span></span></label>` : ''}
               <div>
                 <label class="block text-[var(--text-muted)] font-bold mb-1">Focus Notes for Coach Gina (Optional)</label>
                 <textarea name="notes" rows="2" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft" placeholder="e.g., Inside pitch barrel path, slapping footwork, infield transfers, pre-tournament tune-up..."></textarea>
@@ -21711,10 +21713,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.150.0';
+    const APP_VERSION = 'v3.150.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-06T23:45:00-05:00';
+    const APP_UPDATED_AT = '2026-12-07T09:20:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.150.1", "date": "2026-12-07", "title": "Privacy and Terms links on text opt-in", "items": ["The text message agreement in the Hub and the optional box when booking now link to the Privacy Policy and Terms & Conditions (needed for carrier approval)."] },
       { "version": "v3.150.0", "date": "2026-12-06", "title": "Open time slots on Home", "items": ["Home day list shows Open rows for free time inside your hours for that day (e.g. 8:00–8:30 PM), tap one to book that time", "Days with no hours set show gaps between the first and last lesson", "Lesson cards on phones show the full time range, e.g. 6:00–7:00 PM"] },
       { "version": "v3.149.0", "date": "2026-12-06", "title": "Text families about a session", "items": ["New Text families button on Today and in Settings: pick the day and sessions, tap a quick message (canceled, running late, parking or entrance) or type your own, see who will get it, then Send", "Goes only to families who opted in to texts, never before 8 AM or after 9 PM, and only when you tap Send. Still off until the text provider is approved"] },
       { "version": "v3.148.0", "date": "2026-12-05", "title": "Text opt-in for families", "items": ["Hub banner and an unchecked Text box on booking let families opt in (shown only once texting is switched on)", "The booking phone field no longer says it sends SMS reminders"] },
@@ -22303,7 +22306,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Home shows open time slots between lessons, and lesson cards show the full time range.';
+    const APP_RELEASE_NOTES = 'Text opt-in now links the Privacy Policy and Terms.';
 
     function reloadLatestAppVersion() {
       try {
