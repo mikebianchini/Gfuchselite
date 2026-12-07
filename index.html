@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.149.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.150.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3390,6 +3390,15 @@
 
     .sc-w-mob { display: none; }
     .st-tile { cursor: pointer; }
+    .ho-open { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 50px; padding: 10px 12px; border-radius: 16px; border: 1.5px dashed var(--ad-line, rgba(78,96,117,0.35)); background: transparent; color: var(--text-main); text-align: left; cursor: pointer; font-family: inherit; }
+    .ho-open:hover { border-color: #3A5A7C; }
+    html.dark .ho-open { border-color: rgba(213,255,95,0.35); }
+    .ho-open-t { display: inline-flex; align-items: baseline; gap: 3px; font-size: 17px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .ho-open-t small { font-size: 12px; font-weight: 800; color: var(--text-muted); }
+    .ho-open-tag { padding: 2px 8px; border-radius: 9999px; background: #D5FF5F; color: #010101; font-size: 12px; font-weight: 800; }
+    .ho-open-dur { font-size: 13px; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
+    .ho-open-add { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; font-size: 13px; font-weight: 800; color: var(--text-muted); white-space: nowrap; }
+    @media (min-width: 768px) { .st-end { display: none; } }
     .st-time em { padding: 2px 8px; border-radius: 9999px; background: rgba(255,255,255,0.12); }
     .st-tile.is-off .st-time em { background: transparent; padding: 0; }
     @media (max-width: 640px) {
@@ -11549,7 +11558,7 @@
                       <span class="text-xs font-extrabold uppercase tracking-wider text-[#4E6075] dark:text-[#9AC0D6]">${d.isTomorrow ? `Tomorrow • ${d.shortLabel}` : d.shortLabel}</span>
                       <span class="text-[13px] font-bold text-[var(--text-muted)]">${d.sessions.length} session${d.sessions.length === 1 ? '' : 's'}</span>
                     </div>
-                    ${d.sessions.map(s => renderCoachSessionRow(s, false)).join('')}
+                    ${homeDayRowsHtml(d)}
                   </div>
                 `).join('<hr class="section-divider opacity-70" aria-hidden="true" />')}
               </div>
@@ -21702,10 +21711,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.149.0';
+    const APP_VERSION = 'v3.150.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-05T22:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-06T23:45:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.150.0", "date": "2026-12-06", "title": "Open time slots on Home", "items": ["Home day list shows Open rows for free time inside your hours for that day (e.g. 8:00–8:30 PM), tap one to book that time", "Days with no hours set show gaps between the first and last lesson", "Lesson cards on phones show the full time range, e.g. 6:00–7:00 PM"] },
       { "version": "v3.149.0", "date": "2026-12-06", "title": "Text families about a session", "items": ["New Text families button on Today and in Settings: pick the day and sessions, tap a quick message (canceled, running late, parking or entrance) or type your own, see who will get it, then Send", "Goes only to families who opted in to texts, never before 8 AM or after 9 PM, and only when you tap Send. Still off until the text provider is approved"] },
       { "version": "v3.148.0", "date": "2026-12-05", "title": "Text opt-in for families", "items": ["Hub banner and an unchecked Text box on booking let families opt in (shown only once texting is switched on)", "The booking phone field no longer says it sends SMS reminders"] },
       { "version": "v3.147.2", "date": "2026-12-05", "title": "Text sign-up covers day-of details", "items": ["The Text agreement also covers day-of details such as parking or which entrance to use"] },
@@ -22293,7 +22303,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Gina can text families about a cancel, delay or entrance change (texts still off).';
+    const APP_RELEASE_NOTES = 'Home shows open time slots between lessons, and lesson cards show the full time range.';
 
     function reloadLatestAppVersion() {
       try {
@@ -24447,6 +24457,80 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       `);
     }
 
+    // Home day list: open gaps in Gina's day. Window = her hours that day (Schedule), or first-session start to last-session end when no hours are set; booked sessions are removed; gaps under 15 min and past times today are skipped.
+    function homeOpenGaps(iso, sessions) {
+      const toMin = (hm) => { const [h, m] = String(hm || '0:0').split(':').map(Number); return h * 60 + (m || 0); };
+      const busy = (sessions || []).filter(x => x && x.status !== 'Canceled' && x.time).map(x => {
+        const st = toMin(parseTime12To24(x.time) || '00:00');
+        return [st, st + (Number(x.durationMin) || sessionDurationMinutes(x.duration) || 60)];
+      }).sort((a, b) => a[0] - b[0]);
+      if (!busy.length) return [];
+      const win = [];
+      try {
+        const eff = getEffectiveDayAvailability(iso);
+        if (eff && !eff.off) (eff.blocks || []).forEach(b => { if (b && !b.at && b.start && b.end && toMin(b.end) > toMin(b.start)) win.push([toMin(b.start), toMin(b.end)]); });
+      } catch (e) {}
+      if (!win.length) win.push([busy[0][0], Math.max(...busy.map(b => b[1]))]);
+      win.sort((a, b) => a[0] - b[0]);
+      const merged = [];
+      win.forEach(w => { const last = merged[merged.length - 1]; if (last && w[0] <= last[1]) last[1] = Math.max(last[1], w[1]); else merged.push([w[0], w[1]]); });
+      let nowMin = -1;
+      if (iso === getTodayIsoEst()) nowMin = toMin(new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'America/New_York' }));
+      const out = [];
+      merged.forEach(([ws, we]) => {
+        let cur = ws;
+        const pushGap = (a, z) => { a = Math.max(a, nowMin); if (z - a >= 15) out.push({ start: a, end: z }); };
+        busy.forEach(([a, z]) => { if (z <= cur || a >= we) return; if (a > cur) pushGap(cur, Math.min(a, we)); cur = Math.max(cur, z); });
+        if (cur < we) pushGap(cur, we);
+      });
+      return out;
+    }
+    function homeMinLabel(min, withMer = true) {
+      const h = Math.floor(min / 60) % 24, m = min % 60;
+      return `${h % 12 || 12}:${String(m).padStart(2, '0')}${withMer ? (h >= 12 ? ' PM' : ' AM') : ''}`;
+    }
+    function homeRangeHtml(a, z, esc) {
+      const ma = Math.floor(a / 60) % 24 >= 12 ? 'PM' : 'AM', mz = Math.floor(z / 60) % 24 >= 12 ? 'PM' : 'AM';
+      return ma === mz ? `${homeMinLabel(a, false)}–${homeMinLabel(z, false)}<small>${mz}</small>` : `${homeMinLabel(a, false)}<small>${ma}</small>–${homeMinLabel(z, false)}<small>${mz}</small>`;
+    }
+    function homeDurText(n) { return n >= 60 ? `${Math.floor(n / 60)} hr${n % 60 ? ' ' + (n % 60) + ' min' : ''}` : `${n} min`; }
+    function homeOpenRowHtml(iso, g) {
+      const hm = `${String(Math.floor(g.start / 60)).padStart(2, '0')}:${String(g.start % 60).padStart(2, '0')}`;
+      const len = g.end - g.start;
+      return `<button type="button" class="ho-open" onclick="homeOpenSlotTap('${iso}', '${hm}', ${len})" aria-label="Open ${homeMinLabel(g.start)} to ${homeMinLabel(g.end)}, ${homeDurText(len)}. Tap to book">
+        <span class="ho-open-t">${homeRangeHtml(g.start, g.end)}</span>
+        <span class="ho-open-tag">Open</span>
+        <span class="ho-open-dur">${homeDurText(len)}</span>
+        <span class="ho-open-add">${uiIcon('plus', 'w-4 h-4')} Book</span>
+      </button>`;
+    }
+    function homeDayRowsHtml(d) {
+      const list = d.sessions || [];
+      let gaps = [];
+      try { gaps = homeOpenGaps(d.iso, list); } catch (e) { gaps = []; }
+      const toMin = (x) => { const t = parseTime12To24(x.time || '23:59') || '23:59'; const [h, m] = t.split(':').map(Number); return h * 60 + (m || 0); };
+      let gi = 0, html = '';
+      list.forEach(s => {
+        const st = toMin(s);
+        while (gi < gaps.length && gaps[gi].start < st) html += homeOpenRowHtml(d.iso, gaps[gi++]);
+        html += renderCoachSessionRow(s, false);
+      });
+      while (gi < gaps.length) html += homeOpenRowHtml(d.iso, gaps[gi++]);
+      return html;
+    }
+    function homeOpenSlotTap(iso, hm, len) {
+      openAddSessionModal(iso);
+      const f = document.querySelector('#modal-root form');
+      if (!f) return;
+      const cur = Number(f.querySelector('input[name="durationMin"]:checked')?.value) || 60;
+      if (len < cur) {
+        const opts = [...f.querySelectorAll('input[name="durationMin"]')].map(r => Number(r.value)).filter(v => v <= len);
+        const fit = opts.length ? Math.max(...opts) : 0;
+        const r = fit && f.querySelector(`input[name="durationMin"][value="${fit}"]`);
+        if (r) { r.checked = true; try { refreshAddSessionSlots(); } catch (e) {} }
+      }
+      if (f.time) pickAddSessionTime(hm);
+    }
     function renderScheduleTile(s, iso, clean = false) {   // clean: Schedule page hides paid / recap tags
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const grp = getSessionGroupInfo(s);
@@ -24462,7 +24546,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const openNotes = aths[0] ? `openSessionRecapModal('${aths[0].id}', '${s.id}')` : `scheduleSelectDate('${iso}', 'day')`;
       return `<div class="st-tile ${canceled ? 'is-off' : ''}" onclick="${canceled ? `openManageSessionModal('${s.id}')` : openNotes}">
         <button type="button" onclick="event.stopPropagation(); ${canceled ? `openManageSessionModal('${s.id}')` : openNotes}" class="st-body">
-          <span class="st-time">${m ? esc(m[1]) : esc(s.time || '—')}<small>${m ? esc((m[2] || '').toUpperCase()) : ''}</small>${dur ? `<em>${esc(dur)}</em>` : ''}</span>
+          <span class="st-time">${(() => { const t24 = m ? parseTime12To24(s.time) : ''; const len = Number(s.durationMin) || sessionDurationMinutes(s.duration) || 0; if (!t24 || !len) return `${m ? esc(m[1]) : esc(s.time || '—')}<small>${m ? esc((m[2] || '').toUpperCase()) : ''}</small>`; const [h, mi] = t24.split(':').map(Number); const a = h * 60 + mi; const z = a + len; const ma = h >= 12 ? 'PM' : 'AM'; const mz = Math.floor(z / 60) % 24 >= 12 ? 'PM' : 'AM'; return ma === mz ? `<span>${esc(m[1])}<span class="st-end">–${homeMinLabel(z, false)}</span></span><small>${mz}</small>` : `${esc(m[1])}<small>${ma}</small><span class="st-end">–${homeMinLabel(z, false)}<small>${mz}</small></span>`; })()}${dur ? `<em>${esc(dur)}</em>` : ''}</span>
           <span class="st-who ${canceled ? 'line-through' : ''}">${esc(who)}</span>
           ${firstNames ? `<span class="st-names">${esc(firstNames)}</span>` : ''}
           <span class="st-sub">${esc([s.lessonTitle || s.focus || s.type, s.location].filter(Boolean).join(' · '))}</span>
