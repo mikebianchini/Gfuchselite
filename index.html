@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.151.4' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.151.5' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3239,6 +3239,15 @@
     .pf-stat b { display: block; font-size: 22px; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
     .pf-stat b.is-volt { color: #D5FF5F; }
     .pf-stat span { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; color: rgba(226,236,246,.88); }
+    /* Athlete profile header without the cover photo / dark background (Mike, Dec 2026) */
+    .pf-hero.is-plain { background: none; border: 0; color: var(--text-main); overflow: visible; display: flex; align-items: center; gap: 12px; padding: 4px 2px; }
+    .pf-hero.is-plain .pf-body { flex: 1; min-width: 0; margin-top: 0; padding: 0; }
+    .pf-hero.is-plain .pf-id { align-items: center; }
+    .pf-hero.is-plain .pf-meta { color: var(--text-muted); }
+    .pf-hero.is-plain .av-tile { box-shadow: none; background: linear-gradient(150deg, #0b1b2b 0%, #12304a 100%); border-radius: 23px; }
+    .pf-hero.is-plain .pf-edit { position: static; order: 2; flex-shrink: 0; background: var(--card-white-bg, #fff); border: 1px solid var(--ad-line, rgba(0,0,0,.12)); color: var(--text-main); }
+    @media (max-width: 480px) { .pf-hero.is-plain .pf-edit { padding: 0 12px; font-size: 13px; } }
+    @media (min-width: 900px) { .pf-hero.is-plain .pf-body { padding: 0; } }
     @media (min-width: 900px) { .pf-cover { height: 190px; } .pf-body { padding: 0 28px 24px; } .pf-name { font-size: 32px; } .pf-stats { max-width: 520px; } }
     .pf-gt { margin: 0 0 6px 2px; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ad-label, var(--text-muted)); opacity: .75; }
     .pf-list { border: 1px solid var(--ad-line, rgba(100,116,139,.25)); border-radius: 16px; overflow: hidden; }
@@ -7888,7 +7897,6 @@
 
     function ensureAthleteProfileExtras(ath) {
       if (!ath.team) ath.team = ath.id === 'ath-1' ? 'Pittsburgh Passion 14U Premier' : ath.id === 'ath-2' ? 'Pittsburgh Passion 12U Gold' : 'Elite Travel Fastpitch';
-      if (!ath.height) ath.height = ath.id === 'ath-1' ? '5\'6"' : ath.id === 'ath-2' ? '5\'1"' : '5\'7"';
       if (!ath.measurables) {
         ath.measurables = false
           ? [
@@ -7965,9 +7973,8 @@
             <label class="block text-[var(--text-muted)] font-bold mb-1">Travel / School Team</label>
             <input name="team" value="${esc(ath.team || '')}" class="w-full px-3 py-2 rounded-2xl surface-soft font-semibold" />
           </div>
-          <div class="grid grid-cols-3 gap-2.5">
+          <div class="grid grid-cols-2 gap-2.5">
             <div><label class="block text-[var(--text-muted)] font-bold mb-1">Grad Year</label><input name="gradYear" type="number" value="${esc(ath.gradYear || '')}" class="w-full px-3 py-2 rounded-2xl surface-soft font-semibold" /></div>
-            <div><label class="block text-[var(--text-muted)] font-bold mb-1">Height</label><input name="height" value="${esc(ath.height || '')}" class="w-full px-3 py-2 rounded-2xl surface-soft font-semibold" /></div>
             <div><label class="block text-[var(--text-muted)] font-bold mb-1">Bats / Throws</label><input name="batsThrows" value="${esc(ath.batsThrows || '')}" class="w-full px-3 py-2 rounded-2xl surface-soft font-semibold" /></div>
           </div>
           <div><label class="block text-[var(--text-muted)] font-bold mb-1">Primary / Secondary Position</label><input name="position" value="${esc(ath.position || '')}" class="w-full px-3 py-2 rounded-2xl surface-soft font-semibold" /></div>
@@ -8121,14 +8128,12 @@
     function renderAthleteProfile() {
       const ath = ensureAthleteProfileExtras(getActiveAthlete());
       const recaps = getSortedRecapsForAthlete(ath.id, false);
-      const coverImg = getAthleteCoverImg(ath);
 
       return `
         ${renderSiblingBar()}
 
         <!-- Athlete profile hero -->
-        <section class="pf-hero">
-          <div class="pf-cover"><img src="${coverImg}" alt="" loading="lazy" decoding="async"></div>
+        <section class="pf-hero is-plain">
           <button type="button" onclick="openEditBioModal('${ath.id}')" class="pf-edit">${uiIcon('edit', 'w-4 h-4')} Edit Profile</button>
           <div class="pf-body">
             <div class="pf-id">
@@ -8154,7 +8159,6 @@
                 ${pfRow(ath.id, 'Team', ath.team)}
                 ${pfRow(ath.id, 'Grad year', ath.gradYear ? String(ath.gradYear) : '')}
                 ${pfRow(ath.id, 'Position', ath.position)}
-                ${pfRow(ath.id, 'Height', ath.height)}
                 ${pfRow(ath.id, 'Bats / throws', ath.batsThrows)}
                 ${pfRow(ath.id, 'Birthday', ath.birthday ? formatAthleteBirthday(ath.birthday) : '')}
               </div>
@@ -15534,7 +15538,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const firstName = (sel.firstName || String(sel.name || '').split(' ')[0] || 'Athlete');
       const initials = (sel.initials || String(sel.name || '').split(/\s+/).map(w => w[0] || '').join('').slice(0, 2) || 'A').toUpperCase();
-      const metaBits = [sel.position, sel.batsThrows ? `B/T ${sel.batsThrows}` : '', sel.height, sel.team].filter(Boolean);
+      const metaBits = [sel.position, sel.batsThrows ? `B/T ${sel.batsThrows}` : '', sel.team].filter(Boolean);
       const contactPhone = sel.parentPhone || sel.playerPhone || '';
       const digits = (v) => String(v || '').replace(/[^\d+]/g, '');
       const upcoming = athSessions.filter(s => s.status !== 'Canceled');
@@ -21703,10 +21707,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.151.4';
+    const APP_VERSION = 'v3.151.5';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-07T22:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-07T22:35:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.151.5", "date": "2026-12-07", "title": "Plain profile header", "items": ["Athlete profile: removed the cover photo and dark background behind the name; avatar, name and Edit Profile stay", "Height removed: no longer shown on the profile or coach athlete page, and no longer asked in Edit Profile"] },
       { "version": "v3.151.4", "date": "2026-12-07", "title": "Simpler athlete profile", "items": ["Athlete profile (athlete view and family links) now shows only the name header, Details, Notifications and Parent / guardian", "Removed streak/reps/recap stats, Training consistency, Skill ratings, Season goals and Recent recaps from that page"] },
       { "version": "v3.151.3", "date": "2026-12-07", "title": "Cleaner athlete menu", "items": ["Athlete view and family links: the menu no longer shows the version, What's new or Check for updates (coach view keeps them)"] },
       { "version": "v3.151.2", "date": "2026-12-07", "title": "Tap me! hint", "items": ["Athlete page no longer shows the Tap me! hint once the athlete has a profile photo or avatar; it only invites them to add one"] },
@@ -22301,7 +22306,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Athlete profile shows only Details, Notifications and Parent / guardian.';
+    const APP_RELEASE_NOTES = 'Athlete profile header no longer has the photo background, and height is gone.';
 
     function reloadLatestAppVersion() {
       try {
