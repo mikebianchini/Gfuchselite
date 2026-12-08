@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.162.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.162.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2898,12 +2898,6 @@
     .ah-bar i.is-done { background: #D5FF5F; box-shadow: inset 0 0 0 1px rgba(1,1,1,.12); }
     .ah-bar i.is-booked { background: repeating-linear-gradient(45deg, rgba(213,255,95,.55), rgba(213,255,95,.55) 4px, rgba(213,255,95,.25) 4px, rgba(213,255,95,.25) 8px); }
     .ah-goal-sub { margin-top: 6px; font-size: 13px; color: var(--text-muted); }
-    .ah-badges { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 14px; }
-    .ah-badge { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
-    .ah-badge span { width: 100%; max-width: 48px; aspect-ratio: 1; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; border: 2px dashed rgba(127,150,170,.5); color: var(--text-muted); }
-    .ah-badge small { font-size: 12px; line-height: 1.15; color: var(--text-muted); font-weight: 700; }
-    .ah-badge.is-on span { background: #010101; color: #D5FF5F; border: 2px solid #D5FF5F; box-shadow: 0 0 0 3px rgba(213,255,95,.25); }
-    .ah-badge.is-on small { color: inherit; }
     .ah-goalpick { display: flex; gap: 8px; }
     .ah-goalpick button { flex: 1; min-height: 52px; border-radius: 16px; font-size: 20px; font-weight: 800; background: rgba(127,150,170,.16); border: 0; cursor: pointer; color: inherit; }
     .ah-goalpick button.is-on { background: #010101; color: #D5FF5F; }
@@ -5492,7 +5486,7 @@
 
 
     // =========================================================================
-    // ATHLETE HOME: next session, last session, to-do, easy rebooking, badges and goals
+    // ATHLETE HOME: next session, last session, to-do, easy rebooking and goals
     // =========================================================================
     function ahEsc(v) { return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
     function ahIso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -5512,13 +5506,6 @@
       if (!weeks.has(w)) w = ahAddDays(w, -7);
       while (weeks.has(w)) { n++; w = ahAddDays(w, -7); }
       return n;
-    }
-    const AH_BADGES = [[1, 'First lesson'], [5, 'Rolling'], [10, 'Double digits'], [25, 'Regular'], [50, 'All-star'], [100, 'Hall of fame']];
-    function ahBadgeInfo(n) {
-      const earned = AH_BADGES.filter(b => n >= b[0]);
-      const next = AH_BADGES.find(b => n < b[0]) || null;
-      const prev = earned.length ? earned[earned.length - 1][0] : 0;
-      return { earned, next, pct: next ? Math.round((n - prev) / (next[0] - prev) * 100) : 100 };
     }
     function ahMonthCounts(ath) {
       const t = getTodayIsoEst(), ym = t.slice(0, 7);
@@ -5684,7 +5671,7 @@
       return window.confirm(`You are viewing as ${ath.name}. This will really ${what} on their account. Continue?`);
     }
 
-    // ---- goals, badges, celebration ----
+    // ---- goals, celebration ----
     function ahEditGoal(athId) {
       const ath = state.athletes.find(x => x.id === athId); if (!ath) return;
       const cur = Number(ath.monthlyGoal) || 4;
@@ -5713,21 +5700,6 @@
       document.body.appendChild(host);
       setTimeout(() => host.remove(), 3600);
     }
-    // runs after the home page is drawn: celebrate a badge once, and wave hello
-    function ahAfterHome() {
-      const ath = getActiveAthlete(); if (!ath || !ath.id) return;
-      const info = ahBadgeInfo(ahLessonCount(ath));
-      const top = info.earned.length ? info.earned[info.earned.length - 1] : null;
-      let seenKey = 'gfe.badge.' + ath.id, seen = 0;
-      try { seen = Number(localStorage.getItem(seenKey)) || 0; } catch (e) {}
-      if (top && top[0] > seen) {
-        if (state.role !== 'parent' || !window._ahPreviewing) { try { localStorage.setItem(seenKey, String(top[0])); } catch (e) {} }
-        if (seen > 0 || top[0] > 1) {
-          setTimeout(() => { ahConfetti(); showToast(`${top[1]} badge unlocked!`); if (typeof playAvatar === 'function' && ath.avatar) playAvatar(ath.id); }, 500);
-        }
-      }
-    }
-
     // ---- the page ----
     // =========================================================================
     // NOTIFICATIONS: in-app bell, family links, sent log, push (cloudflare/push) and email (state worker /notify, Resend)
@@ -6813,7 +6785,7 @@
       const today = getTodayIsoEst();
       const dateLabel = new Date(today + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
       const nx = getAthleteNextSession(ath.id);
-      const n = ahLessonCount(ath), streak = ahWeekStreak(ath), info = ahBadgeInfo(n);
+      const n = ahLessonCount(ath), streak = ahWeekStreak(ath);
       let line;
       if (nx && nx.day === 'Today') line = `Your session is today at ${ahEsc(nx.time)}. Let’s get after it!`;
       else if (nx && nx.day === 'Tomorrow') line = `See you tomorrow at ${ahEsc(nx.time)}. Get a good night’s sleep!`;
@@ -6822,7 +6794,6 @@
       else line = 'Welcome! Book your first lesson with Coach Gina below.';
       const hint = (() => { try { const k = 'gfe.avhint.' + ath.id; const c = Number(localStorage.getItem(k)) || 0; if (!ath.avatar && !hasPhotoPic(ath) && c < 3) { localStorage.setItem(k, String(c + 1)); return true; } } catch (e) {} return false; })();
       const nudge = ahNudge(ath);
-      const showStats = n > 0 || streak > 0 || info.earned.length > 0;
       const mark = AH_LOGO.replace('class="ah-logo"', 'class="%CLS%"');
       const s0 = nx && nx.session;
       const m = s0 ? String(s0.time || '').match(/^(\d{1,2}:\d{2})\s*(AM|PM)?/i) : null;
@@ -6839,7 +6810,6 @@
               <h1 class="${tcls}">${homeGreeting()}, ${ahEsc(first)}</h1>
             </div>
           </div>`;
-      const chips = (cls, bcls) => [['check', n, n === 1 ? 'Lesson' : 'Lessons'], ['flame', streak, 'Week streak'], ['sparkle', info.earned.length, info.earned.length === 1 ? 'Badge' : 'Badges']].map(x => `<div class="${cls}"><b>${x[1]}</b><span>${x[2]}</span></div>`).join('');
       const tail = `${ahHeroAgenda(ath)}${nudge ? `
           <div class="ah-nudge">
             <button type="button" onclick="${nudge.go}" class="ah-nudge-main"><span class="ah-nudge-dot" aria-hidden="true"></span><span class="min-w-0"><b>${ahEsc(nudge.title)}</b><small>${ahEsc(nudge.sub)}</small></span><span class="ah-nudge-go">${ahEsc(nudge.cta)} ›</span></button>
@@ -7032,22 +7002,18 @@
     }
 
     function renderAthleteHomeProgress(ath) {
-      const n = ahLessonCount(ath), info = ahBadgeInfo(n);
       const goal = Number(ath.monthlyGoal) || 4, mc = ahMonthCounts(ath);
       const donePct = Math.min(100, Math.round(mc.done / goal * 100)), bookedPct = Math.min(100 - donePct, Math.round(mc.booked / goal * 100));
       const monthName = new Date(getTodayIsoEst() + 'T12:00:00').toLocaleDateString('en-US', { month: 'long' });
       const reached = mc.done >= goal;
       return `
         <section class="ah-card">
-          <div class="ah-eyebrow">Goals &amp; badges</div>
+          <div class="ah-eyebrow">Monthly goal</div>
           <div class="ah-goal">
             <div class="ah-goal-top"><b>${reached ? 'Goal crushed!' : `${mc.done} of ${goal} lessons in ${ahEsc(monthName)}`}</b><button type="button" onclick="ahEditGoal('${ath.id}')" class="ah-link">Change goal</button></div>
             <div class="ah-bar" role="img" aria-label="${mc.done} of ${goal} lessons done, ${mc.booked} booked"><i class="is-done" style="width:${donePct}%"></i><i class="is-booked" style="width:${bookedPct}%"></i></div>
             <div class="ah-goal-sub">${mc.booked ? `${mc.booked} more booked this month` : (reached ? 'Keep it rolling!' : 'Book a lesson to get closer')}</div>
           </div>
-          <div class="ah-badges">${AH_BADGES.map(b => `<div class="ah-badge${n >= b[0] ? ' is-on' : ''}" title="${ahEsc(b[1])}"><span>${b[0]}</span><small>${ahEsc(b[1])}</small></div>`).join('')}</div>
-          <div class="ah-goal-sub">${info.next ? `${info.next[0] - n} more ${info.next[0] - n === 1 ? 'lesson' : 'lessons'} to unlock <b>${ahEsc(info.next[1])}</b>` : 'You have every badge. Legend!'}</div>
-          ${info.next ? `<div class="ah-bar is-thin"><i class="is-done" style="width:${info.pct}%"></i></div>` : ''}
         </section>`;
     }
 
@@ -22117,10 +22083,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.162.1';
+    const APP_VERSION = 'v3.162.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-08T11:05:00-05:00';
+    const APP_UPDATED_AT = '2026-12-08T12:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.162.2", "date": "2026-12-08", "title": "No more badges for athletes", "items": ["Removed the \"badge unlocked\" pop-up and confetti on the athlete home, plus the unused Goals & badges card code."] },
       { "version": "v3.162.1", "date": "2026-12-08", "title": "Sturdier video uploads", "items": ["A failed clip shows why it failed and has a Retry button that uses the copy saved on the phone.", "One slow network check at startup no longer makes every upload fail until a full reload.", "Clips made in Test mode say “practice clip” instead of “NOT UPLOADED”."] },
       { "version": "v3.162.0", "date": "2026-12-08", "title": "Back to text-box drills", "items": ["Session mode drills are back to the text boxes with saved-drill buttons. The new drill entry is off, including in Test mode."] },
       { "version": "v3.161.0", "date": "2026-12-08", "title": "New drill entry for everyone", "items": ["Session mode drills: tap a saved drill or type or dictate one. The new drill lights up, and the red Record button saves video straight onto it.", "The open drill has a comment box with a mic. Tap a drill to edit, move or delete it.", "Settings > Session mode can switch a device back to text boxes."] },
@@ -22733,7 +22700,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Upload fixes: Retry from the saved copy, error shown on the clip, sturdier key check.';
+    const APP_RELEASE_NOTES = 'Athletes no longer see badge pop-ups or confetti.';
 
     function reloadLatestAppVersion() {
       try {
@@ -25931,7 +25898,6 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const dvs = document.getElementById('drawer-version-sub'); if (dvs) { const ud = new Date(APP_UPDATED_AT); dvs.textContent = Number.isNaN(ud.getTime()) ? `Updated ${APP_BUILD_DATE}` : `Updated ${ud.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${ud.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`; }
       applyDesktopPageHero(root);
       mountAvatars();
-      if (state.role === 'parent' && state.parentTab === 'home' && typeof ahAfterHome === 'function') ahAfterHome();
       // Pinned compact bar must live outside #app-root (its view animation uses transform)
       document.getElementById('hcb-live')?.remove();
       const freshBar = root && root.querySelector('#home-compact-bar');
