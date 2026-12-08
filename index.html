@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.163.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.163.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3605,6 +3605,7 @@
     .sm-dict { position: absolute; right: 8px; bottom: 8px; width: 44px; height: 44px; border-radius: 9999px; display: flex; align-items: center; justify-content: center; background: #010101; color: #D5FF5F; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s; }
     html.dark .sm-dict { background: #D5FF5F; color: #010101; }
     .sm-dict:active { transform: scale(.9); }
+    .sm-live-txt { margin-top: 6px; padding: 8px 12px; border-radius: 14px; font-size: 16px; line-height: 1.35; color: var(--text-muted); background: var(--ad-card, rgba(0,0,0,.04)); border: 1px dashed var(--ad-line, rgba(0,0,0,.15)); }
     .sm-dict.on { background: #e5251b !important; color: #fff !important; animation: smRec 1.2s infinite; }
     @keyframes smRec { 0% { box-shadow: 0 0 0 0 rgba(229,37,27,.55); } 70% { box-shadow: 0 0 0 12px rgba(229,37,27,0); } 100% { box-shadow: 0 0 0 0 rgba(229,37,27,0); } }
     .sm-snap { cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -11237,7 +11238,7 @@
       const r = new SR(); r.lang = 'en-US'; r.interimResults = true; r.continuous = false;
       let text = '';
       r.onresult = (e) => { text = Array.from(e.results).map(x => x[0].transcript).join(' '); const el = document.getElementById('sm-input'); if (el) el.value = text; };
-      r.onerror = (e) => { _smListening = false; smMicUI(false); if (e.error === 'not-allowed' || e.error === 'service-not-allowed') showToast('Allow microphone access to dictate notes.'); };
+      r.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { _smListening = false; smMicUI(false); showToast('Allow microphone access to dictate notes.'); } };
       r.onend = () => { const was = _smListening; _smListening = false; smMicUI(false); const v = text.trim(); if (was && v) { const el = document.getElementById('sm-input'); if (el) el.value = ''; smAdd(v); } };
       _smRec = r; _smListening = true; smMicUI(true);
       try { r.start(); } catch (e) { _smListening = false; smMicUI(false); }
@@ -11269,27 +11270,60 @@
     let _smDRec = null, _smDId = '';
     const SM_MIC_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
     function smDictUI(id, on) { document.querySelectorAll('.sm-dict').forEach(b => { const a = b.dataset.t === id && on; b.classList.toggle('on', a); b.setAttribute('aria-pressed', a ? 'true' : 'false'); }); }
+    let _smDStop = false, _smDLive = null;
+    function smDictLive(id, txt) {
+      const el = document.getElementById(id); if (!el) return;
+      const host = el.closest('.sm-ta'); if (!host) return;
+      if (!txt) { if (_smDLive) { _smDLive.remove(); _smDLive = null; } return; }
+      if (!_smDLive || !_smDLive.isConnected) { _smDLive = document.createElement('div'); _smDLive.className = 'sm-live-txt'; _smDLive.setAttribute('aria-live', 'polite'); host.insertAdjacentElement('afterend', _smDLive); }
+      _smDLive.textContent = '🎙 ' + txt;
+    }
     function smDictate(id) {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) { showToast('Voice notes need a browser with speech recognition, like Safari or Chrome.'); return; }
-      if (_smDRec) { const same = _smDId === id; try { _smDRec.stop(); } catch (e) {} if (same) return; }
+      // Tap the same mic again: stop and keep what was heard. Tap another mic: stop this one, then start the new one.
+      if (_smDRec) { const same = _smDId === id; _smDStop = true; try { _smDRec.r && _smDRec.r.stop(); } catch (e) {} if (same) return; }
       const el = document.getElementById(id); if (!el) return;
-      const r = new SR(); r.lang = 'en-US'; r.interimResults = false; r.continuous = true;
-      let text = '';
-      r.onresult = (e) => { text = Array.from(e.results).map(x => x[0].transcript).join(' ').trim(); };
-      r.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') showToast('Allow microphone access to dictate.'); };
-      r.onend = () => {
-        if (_smDRec === r) { _smDRec = null; _smDId = ''; }
-        smDictUI(id, false);
-        const v = text.trim(); const t = document.getElementById(id); if (!v || !t) return;
+      let text = '', interim = '', quick = 0, gotAny = false, lastFinal = '';
+      const session = {};
+      const finish = () => {
+        if (_smDRec === session) { _smDRec = null; _smDId = ''; _smDStop = false; }
+        if (_smDId === id || !_smDRec) smDictLive(id, '');
+        if (!_smDRec) smDictUI(id, false); else smDictUI(_smDId, true);
+        const v = (text + ' ' + interim).trim(); const t = document.getElementById(id); if (!v || !t) return;
         const cur = t.value.replace(/\s+$/, '');
         t.value = t.dataset.plain ? (cur ? cur + ' ' : '') + v : (cur ? cur + '\n' : '') + '• ' + v;
         t.dispatchEvent(new Event('input', { bubbles: true }));
         if (t.dataset.autoadd) smQuickAdd(t.dataset.autoadd);
         if (t.dataset.ondict && window[t.dataset.ondict]) window[t.dataset.ondict](t);
       };
-      _smDRec = r; _smDId = id; smDictUI(id, true);
-      try { r.start(); } catch (e) { _smDRec = null; _smDId = ''; smDictUI(id, false); }
+      const begin = () => {
+        const r = new SR(); r.lang = 'en-US'; r.interimResults = true; r.continuous = true;
+        session.r = r; const t0 = Date.now();
+        r.onresult = (e) => {
+          gotAny = true; interim = '';
+          for (let i = e.resultIndex; i < e.results.length; i++) {
+            const res = e.results[i]; const tr = String(res[0].transcript || '').trim(); if (!tr) continue;
+            if (res.isFinal) { if (tr !== lastFinal) { text = (text + ' ' + tr).trim(); lastFinal = tr; } } else interim = tr;
+          }
+          smDictLive(id, (text + ' ' + interim).trim());
+        };
+        r.onerror = (e) => {
+          const c = e && e.error;
+          if (c === 'not-allowed' || c === 'service-not-allowed') { _smDStop = true; showToast(navigator.standalone ? 'Voice dictation isn’t available in the home-screen app here. Use the keyboard mic, or open in Safari.' : 'Allow microphone access to dictate.'); }
+          else if (c === 'audio-capture') { _smDStop = true; showToast('No microphone found.'); }
+          else if (c === 'network') { _smDStop = true; showToast('Dictation needs a connection. Try again.'); }
+        };
+        r.onend = () => {
+          if (_smDRec !== session) { finish(); return; }
+          // Safari ends recognition after a pause. If the coach didn't tap stop, keep listening (unless it keeps failing right away).
+          if (!_smDStop) { quick = (Date.now() - t0 < 900 && !gotAny) ? quick + 1 : 0; if (quick < 3) { gotAny = false; interim = ''; try { begin(); return; } catch (e) {} } }
+          finish();
+        };
+        r.start();
+      };
+      _smDRec = session; _smDId = id; _smDStop = false; smDictUI(id, true);
+      try { begin(); } catch (e) { _smDRec = null; _smDId = ''; smDictUI(id, false); }
     }
     function smDictBtn(id) { return smMicOk() ? `<button type="button" class="sm-dict" data-t="${id}" aria-label="Dictate" aria-pressed="false" onclick="smDictate('${id}')">${SM_MIC_SVG}</button>` : ''; }
     function smSectionsHtml(rec, ath) {
@@ -22144,10 +22178,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.163.1';
+    const APP_VERSION = 'v3.163.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-08T12:05:00-05:00';
+    const APP_UPDATED_AT = '2026-12-08T12:45:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.163.2", "date": "2026-12-08", "title": "Sturdier dictation in Session mode", "items": ["Mic keeps listening through pauses instead of stopping on its own", "See your words appear live while you talk", "Words are no longer lost when the mic hits an error", "Clear message when the mic is blocked or offline"] },
       { "version": "v3.163.1", "date": "2026-12-08", "title": "Refresh", "items": ["Small refresh so every device picks up the new What We Did Today layout."] },
       { "version": "v3.163.0", "date": "2026-12-08", "title": "Cleaner What We Did Today", "items": ["Each drill is its own row: name, comment underneath, and a Clip button right beside it.", "The duplicate Attached Clips thumbnails are gone (station clips play from their drill row). A clip with a description shows just a play icon next to it; only clips without one are labeled Clip 1, Clip 2. Clips stay in number order.", "Same look on the family recap page, light and dark."] },
       { "version": "v3.162.1", "date": "2026-12-08", "title": "Sturdier video uploads", "items": ["A failed clip shows why it failed and has a Retry button that uses the copy saved on the phone.", "One slow network check at startup no longer makes every upload fail until a full reload.", "Clips made in Test mode say “practice clip” instead of “NOT UPLOADED”."] },
@@ -22762,7 +22797,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Small refresh so every device picks up the new What We Did Today layout.';
+    const APP_RELEASE_NOTES = 'Dictation in Session mode keeps listening through pauses and shows your words live.';
 
     function reloadLatestAppVersion() {
       try {
