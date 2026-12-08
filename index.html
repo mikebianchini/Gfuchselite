@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.162.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.162.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -11506,7 +11506,7 @@
       if (lines.length) { const cur = String(rec[p.sec] || '').replace(/\s+$/, ''); rec[p.sec] = (cur ? cur + '\n' : '') + lines.join('\n'); }
       rec._modifiedAt = Date.now(); _smOpen[p.sec] = true; render(false);
       showToast(`Saved to ${label}${_smTest ? '' : ' — uploading…'}`);
-      if (_smTest) { added.forEach(a => { a.clip.uploading = false; }); return; }
+      if (_smTest) { added.forEach(a => { a.clip.uploading = false; a.clip.practice = true; }); render(false); return; }
       let ok = 0;
       for (const { file, clip } of added) {
         _smClipFiles.set(clip, { file, folder: `session-videos-${ath.name}-${p.sec}` });
@@ -11523,9 +11523,10 @@
       try {
         const res = await uploadMediaToSupabase(info.file, info.folder, null, clip.fileName, { athleteId: rec.athleteId, sessionId: rec.sessionId, recapId: rec.id, fileName: clip.fileName, title: clip.title, station: clip.station, stationLabel: clip.stationLabel, isVideo: clip.isVideo });
         if (res.pendingId) clip.pendingId = res.pendingId;
+        clip.upStatus = res.status || 0;
         clip.uploading = false;
         if (res.cloud && res.url) { const was = clip.url; clip.url = res.url; if (!clip.isVideo) clip.img = res.url; clip.cloud = true; if (rec.videoUrl === was) rec.videoUrl = res.url; _smClipFiles.delete(clip); return true; }
-      } catch (e) { clip.uploading = false; }
+      } catch (e) { clip.uploading = false; clip.upStatus = 0; }
       clip.cloud = false;
       return false;
     }
@@ -11553,7 +11554,21 @@
     function smClipListHtml(rec, k) {
       const list = (rec && Array.isArray(rec.clips) ? rec.clips : []).map((c, i) => ({ c, i })).filter(x => x.c.station === k);
       if (!list.length) return '';
-      return `<div class="sm-clips">${list.map(({ c, i }) => `<div class="sm-clipchip${!c.uploading && c.cloud === false ? ' is-failed' : ''}"><span>${uiIcon('video', 'w-4 h-4')} Clip ${c.stationClipNum || ''}${c.uploading ? ' · uploading' : (c.cloud === false ? ' · NOT UPLOADED' : '')}${c.note ? ' · ' + ahEsc(c.note) : ''}</span>${!c.uploading && c.cloud === false ? (_smClipFiles.has(c) ? `<button type="button" onclick="smClipRetry(${i})">Retry</button>` : `<button type="button" onclick="smClipDrop(${i})">Remove</button>`) : `<button type="button" onclick="smClipMove(${i})">Move</button>`}</div>`).join('')}</div>`;
+      const why = (c) => c.upStatus === 0 ? ' (no connection)' : c.upStatus === 413 ? ' (file too big, 95 MB max)' : c.upStatus ? ` (server error ${c.upStatus})` : '';
+      return `<div class="sm-clips">${list.map(({ c, i }) => { const failed = !c.uploading && c.cloud === false && !c.practice;
+        const btn = failed ? (_smClipFiles.has(c) ? `<button type="button" onclick="smClipRetry(${i})">Retry</button>` : c.pendingId ? `<button type="button" onclick="smClipRetryPending(${i})">Retry</button>` : `<button type="button" onclick="smClipDrop(${i})">Remove</button>`) : `<button type="button" onclick="smClipMove(${i})">Move</button>`;
+        return `<div class="sm-clipchip${failed ? ' is-failed' : ''}"><span>${uiIcon('video', 'w-4 h-4')} Clip ${c.stationClipNum || ''}${c.uploading ? ' · uploading' : c.practice ? ' · practice clip (Test mode)' : (c.cloud === false ? ' · NOT UPLOADED' + why(c) : '')}${c.note ? ' · ' + ahEsc(c.note) : ''}</span>${btn}</div>`; }).join('')}</div>`;
+    }
+    // A failed clip whose video is still saved on this phone (the "videos waiting" store): retry from that saved copy, even after a refresh.
+    async function smClipRetryPending(i) {
+      const s = smTarget(), ath = smAthlete(s); const rec = s && ath ? smRecFor(s, ath, false) : null;
+      const clip = rec && rec.clips && rec.clips[i]; if (!clip || !clip.pendingId) return;
+      clip.uploading = true; render(false); showToast('Uploading…');
+      let ok = false; try { ok = await puRetryOne(clip.pendingId); } catch (e) {}
+      const cur = rec.clips.find(c => c === clip) || clip; cur.uploading = false;
+      if (ok) { cur.cloud = true; delete cur.pendingId; delete cur.upStatus; } else { try { const it = await puGet(clip.pendingId); cur.upStatus = it ? (it.lastStatus || 0) : cur.upStatus; } catch (e) {} }
+      rec._modifiedAt = Date.now(); render();
+      showToast(ok ? 'Clip uploaded' : 'Still could not upload. Check your connection and try again.');
     }
     function smBarHtml() {
       const s = smTarget(); const { pv, nx } = smNeighbors(s);
@@ -14964,6 +14979,7 @@
           if (rres.ok) { await puDelete(pid); return { url: `${MEDIA_WORKER_URL}/${encPath(rPath)}`, cloud: true, reused: false }; }
           lastStatus = rres.status;
           console.warn('R2 upload failed:', rres.status);
+          if (rres.status === 403 && attempt === 0) { _gfeHdrProbe = null; continue; } // refused: re-check the access key once
           if (rres.status >= 400 && rres.status < 500) break; // refused: retrying will not help
         } catch (err) {
           console.warn('R2 upload error (attempt ' + (attempt + 1) + '):', err);
@@ -14971,7 +14987,7 @@
       }
       const kept = await puGet(pid); if (kept) { kept.tries = 1; kept.lastStatus = lastStatus; await puSave(kept); }
       puRefreshBanner();
-      return { url: URL.createObjectURL(file), cloud: false, reused: false, pendingId: pid };
+      return { url: URL.createObjectURL(file), cloud: false, reused: false, pendingId: pid, status: lastStatus };
     }
 
     function resolveAthleteNameFromPath(relPath) {
@@ -22101,10 +22117,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.162.0';
+    const APP_VERSION = 'v3.162.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-08T11:05:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.162.1", "date": "2026-12-08", "title": "Sturdier video uploads", "items": ["A failed clip shows why it failed and has a Retry button that uses the copy saved on the phone.", "One slow network check at startup no longer makes every upload fail until a full reload.", "Clips made in Test mode say “practice clip” instead of “NOT UPLOADED”."] },
       { "version": "v3.162.0", "date": "2026-12-08", "title": "Back to text-box drills", "items": ["Session mode drills are back to the text boxes with saved-drill buttons. The new drill entry is off, including in Test mode."] },
       { "version": "v3.161.0", "date": "2026-12-08", "title": "New drill entry for everyone", "items": ["Session mode drills: tap a saved drill or type or dictate one. The new drill lights up, and the red Record button saves video straight onto it.", "The open drill has a comment box with a mic. Tap a drill to edit, move or delete it.", "Settings > Session mode can switch a device back to text boxes."] },
       { "version": "v3.160.1", "date": "2026-12-08", "title": "New drill entry in Test mode", "items": ["Test mode (practice athlete) now uses the new drill entry, so it can be tried without touching real notes."] },
@@ -22716,7 +22733,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Back to text-box drills.';
+    const APP_RELEASE_NOTES = 'Upload fixes: Retry from the saved copy, error shown on the clip, sturdier key check.';
 
     function reloadLatestAppVersion() {
       try {
@@ -23216,7 +23233,9 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const GFE_KEY = '5222bede5b63d3f9b15c9dd25563ab606ba83640406bddd6';
     // Only send the key once both workers report they accept it (/health says hdr:1), so an app update can never get ahead of a worker redeploy.
     let _gfeHdrProbe = null;
-    const gfeHdrReady = () => _gfeHdrProbe || (_gfeHdrProbe = Promise.all([STATE_WORKER_URL, MEDIA_WORKER_URL].map(u => fetch(u + '/health', { cache: 'no-store' }).then(r => r.json()).then(j => !!(j && j.hdr)).catch(() => false))).then(a => a.every(Boolean)));
+    // Each /health check gives up after 6 s, and a "no" answer is forgotten after 15 s (it used to stick for the whole page life, so one bad moment
+    // sent every upload without the access key until a full reload).
+    const gfeHdrReady = () => _gfeHdrProbe || (_gfeHdrProbe = Promise.all([STATE_WORKER_URL, MEDIA_WORKER_URL].map(u => { const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 6000); return fetch(u + '/health', { cache: 'no-store', signal: ac.signal }).then(r => r.json()).then(j => !!(j && j.hdr)).catch(() => false).finally(() => clearTimeout(tm)); })).then(a => { const ok = a.every(Boolean); if (!ok) setTimeout(() => { _gfeHdrProbe = null; }, 15000); return ok; }));
     // Signed-in staff also send their session to the state Worker (the media Worker doesn't use it).
     const staffHdr = (url) => {
       if (!String(url).startsWith(STATE_WORKER_URL)) return {};
