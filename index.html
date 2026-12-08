@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.156.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.156.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3505,7 +3505,7 @@
     #sm-bar button.rec:active { background: linear-gradient(180deg, rgba(255,255,255,.8), rgba(255,255,255,.5)); }
     #sm-clipsheet { position: fixed; inset: 0; z-index: 90; display: flex; align-items: flex-end; justify-content: center; }
     .sm-cs-bg { position: absolute; inset: 0; background: rgba(0,0,0,.45); }
-    .sm-cs { position: relative; width: 100%; max-width: 520px; border-radius: 28px 28px 0 0; padding: 20px 16px calc(env(safe-area-inset-bottom, 0px) + 18px); background: #fff; color: var(--text-main); display: flex; flex-direction: column; gap: 14px; }
+    .sm-cs { position: relative; width: 100%; max-width: 520px; max-height: 100%; overflow-y: auto; border-radius: 28px 28px 0 0; padding: 20px 16px calc(env(safe-area-inset-bottom, 0px) + 18px); background: #fff; color: var(--text-main); display: flex; flex-direction: column; gap: 14px; }
     html.dark .sm-cs { background: #1c2128; }
     .sm-cs-t { font-size: 20px; font-weight: 800; }
     .sm-cs-chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -21872,10 +21872,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.156.1';
+    const APP_VERSION = 'v3.156.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-08T10:10:00-05:00';
+    const APP_UPDATED_AT = '2026-12-08T10:25:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.156.2", "date": "2026-12-08", "title": "Clip comment box stays visible", "items": ["When adding a clip and typing a comment, the sheet now sits above the keyboard so you can see what you type."] },
       { "version": "v3.156.1", "date": "2026-12-08", "title": "Squarer font", "items": ["Allo is now less round, with squarer corners."] },
       { "version": "v3.156.0", "date": "2026-12-07", "title": "Move clips between sections", "items": ["Open a saved recap clip and tap a section under Move clip to section (Warm Up, Tee, Front Toss, Machine, Homework or General).", "While editing a recap, each clip has a section dropdown to move it."] },
       { "version": "v3.155.0", "date": "2026-12-08", "title": "New Allo font", "items": ["The whole app and the private recap page now use the Allo typeface."] },
@@ -22480,7 +22481,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Allo font is now squarer (less round).';
+    const APP_RELEASE_NOTES = 'Clip comment box stays above the keyboard.';
 
     function reloadLatestAppVersion() {
       try {
@@ -26230,7 +26231,21 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
 
       // Keep popups (#modal-root) inside the visible area so the iOS keyboard never covers them
       const modalRoot = document.getElementById('modal-root');
+      // The clip sheet (#sm-clipsheet) is position:fixed outside #modal-root, so size it to the visible area too
+      const syncClipSheetForViewport = () => {
+        const cs = document.getElementById('sm-clipsheet');
+        if (!cs) return;
+        const vv = window.visualViewport;
+        if (window.innerWidth >= 1024 || !vv || vv.height < 200) {
+          cs.style.top = ''; cs.style.height = ''; cs.style.bottom = '';
+          return;
+        }
+        cs.style.top = `${Math.round(vv.offsetTop || 0)}px`;
+        cs.style.height = `${Math.round(vv.height)}px`;
+        cs.style.bottom = 'auto';
+      };
       const syncModalForViewport = () => {
+        syncClipSheetForViewport();
         if (!modalRoot) return;
         const vv = window.visualViewport;
         if (window.innerWidth >= 1024 || !vv || vv.height < 200) {
@@ -26249,6 +26264,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         modalRoot.classList.toggle('modal-kb-open', h < window.innerHeight * 0.82);
       };
       const keepModalFieldVisible = (el) => {
+        if (el && el.closest && el.closest('#sm-clipsheet')) { syncClipSheetForViewport(); try { el.scrollIntoView({ block: 'nearest' }); } catch (_) {} return; }
         if (!el || !modalRoot || !modalRoot.contains(el)) return;
         try { el.scrollIntoView({ block: 'nearest' }); } catch (_) {}
       };
