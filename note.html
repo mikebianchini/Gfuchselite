@@ -292,7 +292,7 @@
     const stationRows = (drills, list) => {
       const used = new Set();
       const num = (c, i) => c.stationClipNum || (i + 1);
-      const btn = (c, i) => `<button type="button" class="play-btn" data-clip="${esc(c.url)}" data-img="${c.isVideo === false ? '1' : ''}" data-poster="${safeUrl(c.img)}" data-title="${esc(c.stationLabel ? c.stationLabel + ' · Clip ' + num(c, i) : 'Clip ' + (i + 1))}" data-note="${esc(String(c.note || '').trim())}" aria-label="Play clip ${num(c, i)}"><span aria-hidden="true">&#9654;</span>Clip ${num(c, i)}</button>`;
+      const btn = (c, i, label) => `<button type="button" class="play-btn" data-clip="${esc(c.url)}" data-img="${c.isVideo === false ? '1' : ''}" data-poster="${safeUrl(c.img)}" data-title="${esc(c.stationLabel ? c.stationLabel + ' · Clip ' + num(c, i) : 'Clip ' + (i + 1))}" data-note="${esc(String(c.note || '').trim())}" aria-label="Play clip ${num(c, i)}"><span aria-hidden="true">&#9654;</span>${label || 'Clip ' + num(c, i)}</button>`;
       const playable = list.filter(c => playUrl(c));
       const rows = drills.map((d) => {
         const m = d.match(/^clip\s*#?(\d+)\b/i);
@@ -301,7 +301,7 @@
         const body = c ? d.replace(/^clip\s*#?\d+\s*[-–—:]?\s*/i, '') : d;
         const k = body.indexOf(' — ');
         const name = k > 0 ? body.slice(0, k) : body, note = k > 0 ? body.slice(k + 3) : '';
-        return { c, html: `<li><div class="d-text"><span class="d-name">${esc(name || 'Video clip')}</span>${note ? `<span class="d-note">${esc(note)}</span>` : ''}</div>${c ? btn(c, list.indexOf(c)) : ''}</li>` };
+        return { c, html: `<li><div class="d-text"><span class="d-name">${esc(name || 'Video clip')}</span>${note ? `<span class="d-note">${esc(note)}</span>` : ''}</div>${c ? btn(c, list.indexOf(c), name ? 'Play' : '') : ''}</li>` };
       });
       const slots = rows.map((r, i) => r.c ? i : -1).filter(i => i >= 0);
       const sorted = slots.map(i => rows[i]).sort((a, b) => num(a.c, list.indexOf(a.c)) - num(b.c, list.indexOf(b.c)));
