@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.163.7' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.163.8' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -14738,7 +14738,14 @@
       const parts = [athPart, datePart];
       if (stPart && stPart.toLowerCase() !== 'session') parts.push(stPart);
       parts.push(`Clip${clipNum || 1}`);
-      return `${parts.join('_')}.${ext}`;
+      // A name Gina removed (or cleared) before is remembered in removedClipKeys so syncs don't revive it.
+      // Re-using it for a new clip made the sync drop the new clip, so pick a free name instead.
+      const base = parts.join('_');
+      const used = new Set(typeof _recapRemovedKeys !== 'undefined' ? _recapRemovedKeys : []);
+      (state.sessionRecaps || []).forEach(r => (r.removedClipKeys || []).forEach(k => used.add(k)));
+      let name = `${base}.${ext}`, n = 1;
+      while (used.has(name)) name = `${base}_v${++n}.${ext}`;
+      return name;
     }
 
     const MEDIA_MAX_MB = 95; // the media worker refuses bigger files
@@ -22010,10 +22017,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.163.7';
+    const APP_VERSION = 'v3.163.8';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-08T14:10:00-05:00';
+    const APP_UPDATED_AT = '2026-12-08T18:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.163.8", "date": "2026-12-08", "title": "Videos save to the note again", "items": ["A clip added after removing or clearing an earlier one no longer vanishes after syncing"] },
       { "version": "v3.163.7", "date": "2026-12-08", "title": "No more badges for athletes", "items": ["Removed the \"badge unlocked\" pop-up and confetti on the athlete home, plus the unused Goals & badges card code."] },
       { "version": "v3.163.6", "date": "2026-12-08", "title": "Dictation uses the keyboard mic", "items": ["Removed the in-app mic buttons from Session mode", "Tap a note box and use the mic on your phone keyboard to dictate"] },
       { "version": "v3.163.5", "date": "2026-12-08", "title": "Dictation back to continuous listening", "items": ["Mic listens continuously again, which Safari handles better", "Your words appear in the box as you speak", "Anything heard is kept when the mic stops"] },
@@ -22634,7 +22642,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Athletes no longer see badge pop-ups or confetti.';
+    const APP_RELEASE_NOTES = 'Videos added after clearing or removing a clip now stay on the note.';
 
     function reloadLatestAppVersion() {
       try {
