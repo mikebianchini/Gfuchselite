@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.152.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.152.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -6635,8 +6635,10 @@
     function leaveFamilyLink() { try { localStorage.removeItem('gfe.family'); } catch (e) {} location.reload(); }
     // App sign-in ("Email me my link") needs Gina's or the admin's OK (same rule as the state Worker's athleteApproved).
     // Family links work without it. Before the one-time switch-over (cal.accessV2), athletes with a family link counted as approved.
+    // App sign-in sends the link to an email on the profile, so approval needs at least one (athlete or parent; Mike, Dec 8 2026)
+    function athHasEmail(ath) { return !!ath && [ath.parentEmail, ath.playerEmail, ath.email].some(e => /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(String(e || '').trim())); }
     function athAccessOn(ath) {
-      if (!ath || ath.archived) return false;
+      if (!ath || ath.archived || !athHasEmail(ath)) return false;
       if (ath.accessApproved === true) return true;
       return ath.accessApproved === undefined && !!ath.famToken && !(state.cal && state.cal.accessV2);
     }
@@ -6645,11 +6647,19 @@
       if (state.role !== 'coach' || window._familyMode || !state.cal || state.cal.accessV2) return;
       if (typeof _sbHydrating !== 'undefined' && _sbHydrating) return;
       const now = Date.now();
-      (state.athletes || []).forEach(a => { if (a && a.accessApproved === undefined) { a.accessApproved = athAccessOn(a); a._modifiedAt = now; } });
+      (state.athletes || []).forEach(a => { if (a && a.accessApproved === undefined) { a.accessApproved = !a.archived && !!a.famToken; a._modifiedAt = now; } });
       state.cal.accessV2 = true;
     }
     function setAthAccess(athId, on, from) {
       const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
+      if (on && !athHasEmail(ath)) {
+        const f0 = String(ath.name || '').split(' ')[0];
+        render(false);
+        openSheetModal({ eyebrow: ahEsc(ath.name), title: 'Add an email first', subtitle: `${ahEsc(f0)} needs an athlete or parent email before you can turn on app access.`,
+          bodyHtml: `<p class="ntf-note">Sign-in sends the link to that email, so the app needs one on file.</p>
+            <div class="flex gap-2"><button type="button" class="ntf-btn" onclick="closeModal();openEditAthleteModal('${ath.id}')">Add email</button></div>` });
+        return;
+      }
       ath.accessApproved = !!on; ath._modifiedAt = Date.now();
       saveLocalState(); pushStateToSupabase(true);
       const first = String(ath.name || '').split(' ')[0];
@@ -21725,10 +21735,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.152.0';
+    const APP_VERSION = 'v3.152.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-07T22:45:00-05:00';
+    const APP_UPDATED_AT = '2026-12-07T22:40:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.152.1", "date": "2026-12-07", "title": "App access needs an email", "items": ["Turning on App access asks for an athlete or parent email first, with a button to add one."] },
       { "version": "v3.152.0", "date": "2026-12-07", "title": "Gina approves app sign-in", "items": ["Athlete profile: App access switch. Only athletes switched on can sign in to the app with their email.", "Athletes who aren't approved see: contact Coach Gina at gina@gfuchselite.com to get approved.", "Family links work without approval.", "Athletes who already had a family link stay approved. New athletes start off."] },
       { "version": "v3.151.5", "date": "2026-12-07", "title": "Plain profile header", "items": ["Athlete profile: removed the cover photo and dark background behind the name; avatar, name and Edit Profile stay", "Height removed: no longer shown on the profile or coach athlete page, and no longer asked in Edit Profile"] },
       { "version": "v3.151.4", "date": "2026-12-07", "title": "Simpler athlete profile", "items": ["Athlete profile (athlete view and family links) now shows only the name header, Details, Notifications and Parent / guardian", "Removed streak/reps/recap stats, Training consistency, Skill ratings, Season goals and Recent recaps from that page"] },
@@ -22325,7 +22336,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'App access switch on each athlete profile. Unapproved athletes are told to contact Gina; family links still work.';
+    const APP_RELEASE_NOTES = 'App access needs an athlete or parent email on the profile before it can be turned on.';
 
     function reloadLatestAppVersion() {
       try {
