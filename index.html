@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.163.4' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.163.5' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -11292,12 +11292,12 @@
       if (wait > 0) { setTimeout(() => { if (!_smDRec) smDictate(id); }, wait); return; }
       const el0 = document.getElementById(id); if (!el0) return;
       const session = { r: null };
-      let text = '', written = '', lastFinal = '', tries = 0, heard = false, timer = null;
+      let text = '', written = '', tries = 0, heard = false, timer = null;
       const t = () => document.getElementById(id);
-      const write = () => {
-        const el = t(); if (!el || !text) return;
+      const write = (full) => {
+        const el = t(); if (!el || !full) return;
         let cur = el.value; if (written && cur.endsWith(written)) cur = cur.slice(0, -written.length); cur = cur.replace(/\s+$/, '');
-        written = el.dataset.plain ? (cur ? ' ' : '') + text : (cur ? '\n' : '') + '• ' + text;
+        written = el.dataset.plain ? (cur ? ' ' : '') + full : (cur ? '\n' : '') + '• ' + full;
         el.value = cur + written;
         el.dispatchEvent(new Event('input', { bubbles: true }));
       };
@@ -11311,19 +11311,20 @@
         const nx = _smDNext; _smDNext = ''; if (nx) setTimeout(() => smDictate(nx), 420);
       };
       const begin = () => {
-        const r = new SR(); r.lang = 'en-US'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
-        session.r = r; const t0 = Date.now(); let got = false, started = false;
+        const r = new SR(); r.lang = 'en-US'; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
+        session.r = r; let got = false, inst = '';
         clearTimeout(timer);
         // Safari sometimes opens the mic but never delivers anything: after 5 s of nothing, start over with a fresh recognizer.
-        timer = setTimeout(() => { if (!got && !_smDStop && _smDRec === session) { smDictLive(id, 'Restarting mic…'); try { r.abort(); } catch (e) {} } }, 5000);
-        r.onstart = () => { started = true; if (!heard) smDictLive(id, 'Listening… speak now'); };
+        timer = setTimeout(() => { if (!got && !_smDStop && _smDRec === session) { smDictLive(id, 'Restarting mic…'); try { r.abort(); } catch (e) {} } }, 8000);
+        r.onstart = () => { if (!heard) smDictLive(id, 'Listening… speak now'); };
         r.onresult = (e) => {
-          got = heard = true; let interim = '';
-          for (let i = e.resultIndex; i < e.results.length; i++) {
+          got = heard = true; let fin = '', interim = '', prev = '';
+          for (let i = 0; i < e.results.length; i++) {
             const res = e.results[i]; const tr = String(res[0].transcript || '').trim(); if (!tr) continue;
-            if (res.isFinal) { if (tr !== lastFinal) { text = (text + ' ' + tr).trim(); lastFinal = tr; write(); } } else interim = tr;
+            if (res.isFinal) { if (tr !== prev) { fin = (fin + ' ' + tr).trim(); prev = tr; } } else interim = tr;
           }
-          smDictLive(id, (interim || text) ? '🎙 ' + (interim || text) : 'Listening…');
+          inst = (fin + ' ' + interim).trim();
+          const full = (text + ' ' + inst).trim(); write(full); smDictLive(id, full ? '🎙 ' + (interim || fin) : 'Listening…');
         };
         r.onerror = (e) => {
           const c = e && e.error;
@@ -11332,7 +11333,7 @@
           else if (c === 'network') { _smDStop = true; showToast('Dictation needs a connection. Try again.'); }
         };
         r.onend = () => {
-          clearTimeout(timer);
+          clearTimeout(timer); if (inst) { text = (text + ' ' + inst).trim(); inst = ''; write(text); }
           if (_smDRec !== session) { finish(); return; }
           if (!_smDStop) {
             tries = (!got) ? tries + 1 : 0;
@@ -22217,10 +22218,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.163.4';
+    const APP_VERSION = 'v3.163.5';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-08T13:20:00-05:00';
+    const APP_UPDATED_AT = '2026-12-08T13:35:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.163.5", "date": "2026-12-08", "title": "Dictation back to continuous listening", "items": ["Mic listens continuously again, which Safari handles better", "Your words appear in the box as you speak", "Anything heard is kept when the mic stops"] },
       { "version": "v3.163.4", "date": "2026-12-08", "title": "Trash button clears the whole note", "items": ["Clears every section, private note, homework, tags and clips, and it no longer comes back after syncing", "Videos already uploaded stay in storage"] },
       { "version": "v3.163.3", "date": "2026-12-08", "title": "More reliable dictation", "items": ["Words are saved into the box as you speak", "Mic restarts itself if Safari stops listening", "Switching mics waits for the last one to finish", "Shows Listening so you know it is ready"] },
       { "version": "v3.163.2", "date": "2026-12-08", "title": "Sturdier dictation in Session mode", "items": ["Mic keeps listening through pauses instead of stopping on its own", "See your words appear live while you talk", "Words are no longer lost when the mic hits an error", "Clear message when the mic is blocked or offline"] },
@@ -22838,7 +22840,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'The trash button now clears the whole note, and it stays cleared after syncing.';
+    const APP_RELEASE_NOTES = 'Dictation listens continuously again and writes words into the box as you speak.';
 
     function reloadLatestAppVersion() {
       try {
