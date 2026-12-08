@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.156.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.157.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -1256,6 +1256,8 @@
     .rc-group { border-radius: 18px; padding: 0 12px; box-shadow: 0 0 0 1px var(--border-subtle); }
 
     /* Clips shown inside the drill station they were added to */
+    .sn-line-text { flex: 1 1 auto; min-width: 0; }
+    .sn-line-play { flex: 0 0 auto; width: 30px; height: 30px; margin: 1px 0 1px auto; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; padding-left: 2px; font-size: 12px; line-height: 1; background: #D5FF5F; color: #010101; box-shadow: 0 2px 8px rgba(0,0,0,0.18); cursor: pointer; }
     .sn-station-clips { display: flex; gap: 8px; overflow-x: auto; padding-top: 8px; scroll-snap-type: x mandatory; }
     .sn-mini-clip { position: relative; flex: 0 0 auto; width: 118px; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: #010101; scroll-snap-align: start; cursor: pointer; }
     .sn-mini-clip img { width: 100%; height: 100%; object-fit: cover; opacity: 0.85; }
@@ -17514,15 +17516,20 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const r = normalizeRecapForDisplay(rawRecap);
       const allClips = opts.stationClips ? sessionNoteClips(rawRecap).map((c, i) => ({ ...c, _idx: i })) : [];
       const clipsFor = (st) => allClips.filter(c => c.station === st);
-      const clipStrip = (st) => {
+      // Clips sit inline: a line like "Clip 2 - Top hand" gets a play icon (no thumbnail). Clips with no matching line get their own "Clip N" row.
+      const playBtn = (c) => `<button type="button" onclick="openRecapViewerModal('${rawRecap.id}', ${c._idx})" class="sn-line-play" aria-label="Play clip">▶</button>`;
+      const stationList = (text, st) => {
         const list = clipsFor(st);
-        if (!list.length) return '';
-        return `<div class="sn-station-clips no-scrollbar">${list.map(c => `
-          <button type="button" onclick="openRecapViewerModal('${rawRecap.id}', ${c._idx})" class="sn-mini-clip" aria-label="Play ${String(c.stationLabel || '')} clip">
-            <img src="${c.img || rawRecap.videoImg || 'assets/images/fastpitch-fielding.jpg'}" alt="" loading="lazy" decoding="async" />
-            <span class="sn-mini-play">▶</span>
-            <span class="sn-mini-label">Clip ${c.stationClipNum || (list.indexOf(c) + 1)}</span>
-          </button>`).join('')}</div>`;
+        const num = (c) => c.stationClipNum || (list.indexOf(c) + 1);
+        const used = new Set();
+        const rows = String(text || '').split('\n').map(l => l.trim().replace(/^[•\-*]\s*/, '')).filter(Boolean).map(l => {
+          const m = l.match(/^clip\s*#?(\d+)\b/i);
+          const c = m ? list.find(x => !used.has(x) && num(x) === Number(m[1])) : null;
+          if (c) used.add(c);
+          return `<li class="flex items-start gap-1.5"><span class="text-[#4E6075] dark:text-[#D5FF5F] font-extrabold">•</span><span class="sn-line-text">${l}</span>${c ? playBtn(c) : ''}</li>`;
+        });
+        list.filter(c => !used.has(c)).forEach(c => rows.push(`<li class="flex items-start gap-1.5"><span class="text-[#4E6075] dark:text-[#D5FF5F] font-extrabold">•</span><span class="sn-line-text">Clip ${num(c)}</span>${playBtn(c)}</li>`));
+        return rows.length ? `<ul class="space-y-1 text-sm leading-snug">${rows.join('')}</ul>` : '';
       };
       const hasTee = r.tee || clipsFor('tee').length, hasFt = r.ft || clipsFor('ft').length, hasMachine = r.machine || clipsFor('machine').length;
       if (!r.focus && !hasTee && !hasFt && !hasMachine && !r.warmup && !r.homework) {
@@ -17574,22 +17581,19 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                 ${hasTee ? `
                   <div class="${boxCls} rounded-2xl p-3 space-y-1 min-w-0">
                     <div class="text-[13px] font-extrabold tracking-tight text-[var(--text-main)] flex items-center gap-1.5">Tee${upd('tee') ? updChip : ''}</div>
-                    ${r.tee ? `<ul class="space-y-1 text-sm leading-snug">${formatBulletLines(r.tee)}</ul>` : ''}
-                    ${clipStrip('tee')}
+                    ${stationList(r.tee, 'tee')}
                   </div>
                 ` : ''}
                 ${hasFt ? `
                   <div class="${boxCls} rounded-2xl p-3 space-y-1 min-w-0">
                     <div class="text-[13px] font-extrabold tracking-tight text-[var(--text-main)] flex items-center gap-1.5">FT (Front Toss)${upd('ft') ? updChip : ''}</div>
-                    ${r.ft ? `<ul class="space-y-1 text-sm leading-snug">${formatBulletLines(r.ft)}</ul>` : ''}
-                    ${clipStrip('ft')}
+                    ${stationList(r.ft, 'ft')}
                   </div>
                 ` : ''}
                 ${hasMachine ? `
                   <div class="${boxCls} rounded-2xl p-3 space-y-1 min-w-0">
                     <div class="text-[13px] font-extrabold tracking-tight text-[var(--text-main)] flex items-center gap-1.5">Machine${upd('machine') ? updChip : ''}</div>
-                    ${r.machine ? `<ul class="space-y-1 text-sm leading-snug">${formatBulletLines(r.machine)}</ul>` : ''}
-                    ${clipStrip('machine')}
+                    ${stationList(r.machine, 'machine')}
                   </div>
                 ` : ''}
               </div>
@@ -21872,11 +21876,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.156.2';
+    const APP_VERSION = 'v3.157.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-08T10:25:00-05:00';
+    const APP_UPDATED_AT = '2026-12-08T10:40:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.156.2", "date": "2026-12-08", "title": "Clip comment box stays visible", "items": ["When adding a clip and typing a comment, the sheet now sits above the keyboard so you can see what you type."] },
+      { "version": "v3.157.0", "date": "2026-12-08", "title": "Clips play from their own line", "items": ["In a recap, a line like “Clip 2 - Top hand” now has a play icon right on it, instead of a row of thumbnails below the section.", "Any clip with no matching line shows as its own “Clip N” row with a play icon."] },
+      { "version": "v3.157.0", "date": "2026-12-08", "title": "Clip comment box stays visible", "items": ["When adding a clip and typing a comment, the sheet now sits above the keyboard so you can see what you type."] },
       { "version": "v3.156.1", "date": "2026-12-08", "title": "Squarer font", "items": ["Allo is now less round, with squarer corners."] },
       { "version": "v3.156.0", "date": "2026-12-07", "title": "Move clips between sections", "items": ["Open a saved recap clip and tap a section under Move clip to section (Warm Up, Tee, Front Toss, Machine, Homework or General).", "While editing a recap, each clip has a section dropdown to move it."] },
       { "version": "v3.155.0", "date": "2026-12-08", "title": "New Allo font", "items": ["The whole app and the private recap page now use the Allo typeface."] },
@@ -22481,7 +22486,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Clip comment box stays above the keyboard.';
+    const APP_RELEASE_NOTES = 'Recap clips are now play icons right on their lines.';
 
     function reloadLatestAppVersion() {
       try {
