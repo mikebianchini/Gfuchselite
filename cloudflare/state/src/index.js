@@ -281,7 +281,8 @@ async function payPage(env, req, token) {
   }
   const changed = items.length !== (intent.items || []).length || total !== intent.totalCents;
   const ready = env.CLOVER_PRIVATE_KEY && env.CLOVER_MERCHANT_ID;
-  if (req.method === 'POST') {
+  // ?go=1 (the app's own Pay buttons and checkout) skips the summary and goes straight to Clover.
+  if (req.method === 'POST' || url.searchParams.get('go') === '1') {
     if (!ready) return page('Not available', `${brand}<h1>Online card payment isn't set up yet</h1><p>You can pay by cash or card at your next session.</p>`, 503);
     if (total < 50) return page('Not available', `${brand}<h1>Nothing to charge</h1><p>Ask Coach Gina for an updated link.</p>`, 400);
     const host = (env.CLOVER_API_HOST || 'https://api.clover.com').replace(/\/$/, '');

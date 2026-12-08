@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.152.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.153.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4073,6 +4073,38 @@
     .clv-paynow { width: 100%; padding: 16px; border-radius: 18px; background: #D5FF5F; color: #010101; font-weight: 800; font-size: 16px; border: 0; cursor: pointer; box-shadow: 0 8px 20px rgba(0,0,0,.12); }
     .clv-paid { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 12px; border-radius: 16px; background: rgba(21,128,61,.1); color: #15803d; font-weight: 800; }
     html.dark .clv-paid { color: #86efac; }
+    .clv-paynow { display: flex; align-items: center; justify-content: center; gap: 8px; }
+    /* Checkout payment picker + submit (v3.153.0) */
+    .pm-field { border: 0; padding: 0; margin: 0; min-width: 0; }
+    .pm-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    .pm-opt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 14px; border-radius: 18px; text-align: left; cursor: pointer; background: var(--card-white-bg, #fff); border: 2px solid var(--ad-line, rgba(1,1,1,.12)); color: inherit; transition: border-color .15s, box-shadow .15s, background .15s; -webkit-tap-highlight-color: transparent; }
+    .pm-opt:hover { border-color: rgba(1,1,1,.35); }
+    .pm-opt.on { border-color: #010101; background: rgba(213,255,95,.22); box-shadow: 0 0 0 3px rgba(213,255,95,.55); }
+    html.dark .pm-opt:hover { border-color: rgba(255,255,255,.35); }
+    html.dark .pm-opt.on { border-color: #D5FF5F; background: rgba(213,255,95,.10); box-shadow: 0 0 0 3px rgba(213,255,95,.18); }
+    .pm-opt:focus-visible { outline: 3px solid #4E6075; outline-offset: 2px; }
+    .pm-radio { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--text-muted, #6b7280); flex-shrink: 0; position: relative; }
+    .pm-opt.on .pm-radio { border-color: #010101; background: #010101; }
+    .pm-opt.on .pm-radio::after { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: #D5FF5F; }
+    html.dark .pm-opt.on .pm-radio { border-color: #D5FF5F; background: #D5FF5F; }
+    html.dark .pm-opt.on .pm-radio::after { background: #010101; }
+    .pm-ico { width: 36px; height: 36px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: var(--ad-line, rgba(1,1,1,.06)); }
+    .pm-opt.on .pm-ico { background: #010101; color: #D5FF5F; }
+    .pm-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+    .pm-title { font-weight: 800; font-size: 14px; line-height: 1.25; }
+    .pm-sub { font-size: 12.5px; color: var(--text-muted); margin-top: 2px; }
+    .pm-amt { font-weight: 800; font-size: 16px; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+    .pm-note { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; padding: 11px 13px; border-radius: 14px; font-size: 13px; line-height: 1.45; background: var(--ad-line, rgba(1,1,1,.05)); }
+    .pm-note svg { margin-top: 1px; }
+    .pm-note.is-online { background: rgba(78,96,117,.10); border: 1px solid rgba(78,96,117,.25); }
+    html.dark .pm-note.is-online { background: rgba(154,192,214,.10); border-color: rgba(154,192,214,.25); }
+    .co-submit { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px 16px; min-height: 56px; border-radius: 18px; border: 0; background: #D5FF5F; color: #010101; cursor: pointer; box-shadow: 0 8px 20px rgba(0,0,0,.12); transition: filter .15s, transform .1s; }
+    .co-submit:hover { filter: brightness(.96); }
+    .co-submit:active { transform: scale(.985); }
+    .co-submit-main { display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; font-size: 16px; }
+    .co-submit-sub { font-size: 12.5px; font-weight: 700; opacity: .7; }
+    .pm-redirect { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 16px; border-radius: 18px; background: #D5FF5F; color: #010101; font-weight: 800; }
+    @media (prefers-reduced-motion: reduce) { .pm-opt, .co-submit { transition: none; } .co-submit:active { transform: none; } }
     .clv-switch { position: relative; flex-shrink: 0; width: 52px; height: 32px; border-radius: 999px; background: var(--ad-line); border: 0; cursor: pointer; transition: background .2s; }
     .clv-switch span { position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
     .clv-switch.is-on { background: #010101; } .clv-switch.is-on span { transform: translateX(20px); background: #D5FF5F; }
@@ -7304,7 +7336,7 @@
       if (!ahPreviewOk(getActiveAthlete(), 'book this session')) return;
       const focusNote = e.target.notes.value.trim();
       const parentName = e.target.parentName.value;
-      const email = e.target.email.value;
+      const email = (getActiveAthlete() || {}).parentEmail || '';
       const phone = fmtPhone(e.target.phone.value);
       try {
         const bAth = getActiveAthlete();
@@ -7410,6 +7442,17 @@
       if (fullSkipped) showToast(fullSkipped === 1 ? 'That session filled up while you were booking. Join the waitlist.' : `${fullSkipped} sessions filled up. Join their waitlists.`);
       if (confirmedItems.length) ntfNewBooking(confirmedItems, parentName);
       render();
+      if (confirmedItems.length && !isCash && cloverAuto() && payKeys.length) {
+        // Card + online: save the booking to the cloud first, then go straight to Clover's checkout.
+        state.cal.lastBooking.redirecting = true;
+        render(false);
+        const keys = payKeys.join(',');
+        Promise.race([pushStateToSupabase(true).catch(() => {}), new Promise(r => setTimeout(r, 5000))]).then(() => {
+          if (state.cal.lastBooking) state.cal.lastBooking.redirecting = false;
+          cloverPayNow(keys).finally(() => render(false));
+        });
+        return;
+      }
       if (confirmedItems.length) showToast(`Confirmed ${confirmedItems.length} ${confirmedItems.length === 1 ? 'session' : 'sessions'}!`);
     }
 
@@ -7458,6 +7501,32 @@
       showToast(`Copied booking link: ${url}`);
     }
 
+    // Checkout payment picker: radio cards so the chosen method is obvious, plus a line saying what happens next.
+    function renderCheckoutPayPicker(isCash, cashTotal, cardTotal) {
+      const online = cloverAuto();
+      const opt = (key, on, icon, title, sub, amt) => `
+        <button type="button" role="radio" aria-checked="${on}" onclick="state.cal.checkoutMethod='${key}'; render(false);" class="pm-opt${on ? ' on' : ''}">
+          <span class="pm-radio" aria-hidden="true"></span>
+          <span class="pm-ico" aria-hidden="true">${uiIcon(icon, 'w-5 h-5')}</span>
+          <span class="pm-body"><span class="pm-title">${title}</span><span class="pm-sub">${sub}</span></span>
+          <span class="pm-amt">$${amt}</span>
+        </button>`;
+      const note = isCash
+        ? `<div class="pm-note">${uiIcon('cash', 'w-4 h-4')}<span>Your spots are booked now. Bring <b>$${cashTotal} cash</b> to the lesson.</span></div>`
+        : online
+          ? `<div class="pm-note is-online">${uiIcon('lock', 'w-4 h-4')}<span><b>You’ll pay online right after you book.</b> We’ll take you to Clover’s secure checkout page to pay $${cardTotal}. Your card details go to Clover, never to this app. If you leave checkout, your spots stay booked and you can pay later.</span></div>`
+          : `<div class="pm-note">${uiIcon('card', 'w-4 h-4')}<span>Your spots are booked now. Pay Gina <b>$${cardTotal} by card</b> at the lesson.</span></div>`;
+      return `
+        <fieldset class="pm-field">
+          <legend class="block text-[var(--text-muted)] font-bold mb-1.5">How do you want to pay?</legend>
+          <div class="pm-grid" role="radiogroup" aria-label="Payment method">
+            ${opt('clover', !isCash, 'card', online ? 'Card · pay online now' : 'Card at the lesson', online ? 'Card, Apple Pay or Google Pay' : 'Pay Gina on her card reader', cardTotal)}
+            ${opt('cash', isCash, 'cash', 'Cash at the lesson', 'Pay Gina in person', cashTotal)}
+          </div>
+          ${note}
+        </fieldset>`;
+    }
+
     function renderParentBook() {
       const ath = getActiveAthlete();
       const evt = state.cal.eventTypes.find(e => e.id === state.cal.eventTypeId) || state.cal.eventTypes[0];
@@ -7490,8 +7559,8 @@
               <span class="text-[var(--text-muted)]">Total Applied</span>
               <span>$${b.cardTotal} (${b.checkoutMethod === 'cash' ? 'cash at lesson' : b.payOnline ? 'card · not paid yet' : 'card at lesson'})</span>
             </div>
-            ${b.payOnline && (b.payKeys || []).length && findLedgerRows(b.payKeys.join(',')).some(r => !r.paid) ? `<button type="button" onclick="cloverPayNow('${b.payKeys.join(',')}')" class="clv-paynow">Pay $${b.cardTotal} now by card</button>
-            <div class="text-xs text-[var(--text-muted)] -mt-2">Secure checkout by Clover · card, Apple Pay or Google Pay</div>` : b.payOnline && (b.payKeys || []).length ? `<div class="clv-paid">${uiIcon('check', 'w-4 h-4')} Paid — thank you!</div>` : ''}
+            ${b.payOnline && b.redirecting ? `<div class="pm-redirect" role="status">${uiIcon('lock', 'w-4 h-4')} Taking you to secure Clover checkout…</div>` : b.payOnline && (b.payKeys || []).length && findLedgerRows(b.payKeys.join(',')).some(r => !r.paid) ? `<button type="button" onclick="cloverPayNow('${b.payKeys.join(',')}')" class="clv-paynow">${uiIcon('lock', 'w-[18px] h-[18px]')} Pay $${b.cardTotal} now by card</button>
+            <div class="text-xs text-[var(--text-muted)] -mt-2">Opens Clover’s secure checkout · card, Apple Pay or Google Pay</div>` : b.payOnline && (b.payKeys || []).length ? `<div class="clv-paid">${uiIcon('check', 'w-4 h-4')} Paid — thank you!</div>` : ''}
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button onclick="downloadIcs()" class="py-3 rounded-2xl bg-[#D5FF5F] text-[#010101] text-[13px] font-extrabold cursor-pointer">📅 Add All to Calendar (.ics)</button>
               <button onclick="state.cal.step='calendar'; state.cal.selectedTime=null; render();" class="py-3 rounded-2xl surface-soft text-[13px] font-extrabold cursor-pointer">Book More Sessions</button>
@@ -7547,13 +7616,9 @@
                   <input name="parentName" value="${escTag(ath.parentName)}" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold" required />
                 </div>
                 <div>
-                  <label class="block text-[var(--text-muted)] font-bold mb-1">Email for Calendar Invites *</label>
-                  <input name="email" type="email" value="sarah.miller@example.com" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold" required />
+                  <label class="block text-[var(--text-muted)] font-bold mb-1">Mobile Phone *</label>
+                  <input name="phone" type="tel" inputmode="tel" value="${fmtPhone(ath.parentPhone)}" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold" required />
                 </div>
-              </div>
-              <div>
-                <label class="block text-[var(--text-muted)] font-bold mb-1">Mobile Phone *</label>
-                <input name="phone" type="tel" inputmode="tel" value="${fmtPhone(ath.parentPhone)}" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold" required />
               </div>
               ${smsOn() && !(ath.notifPrefs && ath.notifPrefs.text === true) ? `
               <label class="sms-opt"><input type="checkbox" name="smsOptIn" /><span><b>Text me about my sessions (optional)</b><br>${ahEsc(SMS_CONSENT)} <span class="sms-legal">${SMS_LEGAL_HTML}</span></span></label>` : ''}
@@ -7561,34 +7626,21 @@
                 <label class="block text-[var(--text-muted)] font-bold mb-1">Focus Notes for Coach Gina (Optional)</label>
                 <textarea name="notes" rows="2" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft" placeholder="e.g., Inside pitch barrel path, slapping footwork, infield transfers, pre-tournament tune-up..."></textarea>
               </div>
-              ${activeTotal > 0 ? `
-                <div>
-                  <label class="block text-[var(--text-muted)] font-bold mb-1.5">Choose Payment Method</label>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <button type="button" onclick="state.cal.checkoutMethod='clover'; render(false);" class="p-3.5 rounded-2xl border text-left cursor-pointer transition ${!isCashSelected ? 'bg-[#010101] text-white border-[#010101] shadow-md' : 'surface-soft'}">
-                      <div class="flex items-center justify-between">
-                        <span class="font-extrabold">${cloverAuto() ? 'Card · pay online now' : 'Card at lesson'} • $${cardTotal}</span>
-                        ${!isCashSelected ? `<span class="px-2 py-0.5 rounded-full bg-[#D5FF5F] text-[#010101] text-xs font-extrabold">Selected</span>` : ''}
-                      </div>
-                      <div class="text-[13px] opacity-75 mt-1">${cloverAuto() ? 'Secure Clover checkout right after you book · card, Apple Pay, Google Pay' : 'Reserve now • Pay Gina by card (Clover) at the lesson'}</div>
-                    </button>
-                    <button type="button" onclick="state.cal.checkoutMethod='cash'; render(false);" class="p-3.5 rounded-2xl border text-left cursor-pointer transition ${isCashSelected ? 'bg-[#010101] text-white border-[#010101] shadow-md' : 'surface-soft'}">
-                      <div class="flex items-center justify-between">
-                        <span class="font-extrabold">Cash at Lesson • $${cashTotal}</span>
-                        ${isCashSelected ? `<span class="px-2 py-0.5 rounded-full bg-[#D5FF5F] text-[#010101] text-xs font-extrabold">Selected</span>` : ''}
-                      </div>
-                      <div class="text-[13px] opacity-75 mt-1">Reserve now • Pay Gina $${cashTotal} cash at lesson</div>
-                    </button>
-                  </div>
-                </div>
-              ` : ''}
+              ${activeTotal > 0 ? renderCheckoutPayPicker(isCashSelected, cashTotal, cardTotal) : ''}
               <label class="flex items-center gap-2 cursor-pointer pt-1">
                 <input type="checkbox" checked required class="w-4 h-4 accent-[#010101]" />
                 <span class="text-[13px] text-[var(--text-muted)]">I agree to the 24-hour reschedule &amp; cancellation policy for all sessions in my cart.</span>
               </label>
-              <button type="submit" class="w-full py-3.5 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer shadow-lg hover:brightness-95 transition">
-                ${isCashSelected ? `Book ${state.cal.cart.length === 1 ? 'session' : state.cal.cart.length + ' sessions'} • $${cashTotal} cash at lesson` : cloverAuto() ? `Book & continue to payment • $${cardTotal}` : `Book ${state.cal.cart.length === 1 ? 'session' : state.cal.cart.length + ' sessions'} • $${cardTotal} card at lesson`} →
-              </button>
+              ${(() => {
+                const n = state.cal.cart.length, what = n === 1 ? 'session' : n + ' sessions';
+                const online = !isCashSelected && cloverAuto() && activeTotal > 0;
+                const main = activeTotal <= 0 ? `Book ${what}` : online ? `Book &amp; pay $${cardTotal} by card` : isCashSelected ? `Book ${what} · pay $${cashTotal} cash` : `Book ${what} · pay $${cardTotal} card`;
+                const sub = activeTotal <= 0 ? '' : online ? 'Next: secure Clover checkout' : 'Pay Gina at the lesson';
+                return `<button type="submit" class="co-submit${online ? ' is-online' : ''}">
+                  <span class="co-submit-main">${online ? uiIcon('lock', 'w-[18px] h-[18px]') : ''}<span>${main}</span><span aria-hidden="true">→</span></span>
+                  ${sub ? `<span class="co-submit-sub">${sub}</span>` : ''}
+                </button>`;
+              })()}
             </form>
           </div>
         `;
@@ -16715,7 +16767,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       if (!link) { showToast('Online payment isn’t available. You can pay at the lesson.'); return; }
       showToast('Opening secure checkout…');
       try { await _cloverPut.get(link.split('/').pop()); } catch (e) {}
-      window.location.href = link;
+      window.location.href = link + (link.includes('?') ? '&' : '?') + 'go=1'; // straight to Clover, no summary page
     }
     window._clvUnconfirmed = window._clvUnconfirmed || [];
     function cloverConfirmReturn(sid, paid) {
@@ -21725,10 +21777,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.152.0';
+    const APP_VERSION = 'v3.153.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-07T22:45:00-05:00';
+    const APP_UPDATED_AT = '2026-12-07T22:50:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.153.0", "date": "2026-12-07", "title": "Clearer checkout", "items": ["Removed the calendar-invite email field from checkout", "Payment method is now a clear radio choice with the price on each option", "Card payments say you pay online now and go straight to Clover's secure checkout after booking (no extra summary page)", "Bigger, clearer Book button that says what happens next"] },
       { "version": "v3.152.0", "date": "2026-12-07", "title": "Gina approves app sign-in", "items": ["Athlete profile: App access switch. Only athletes switched on can sign in to the app with their email.", "Athletes who aren't approved see: contact Coach Gina at gina@gfuchselite.com to get approved.", "Family links work without approval.", "Athletes who already had a family link stay approved. New athletes start off."] },
       { "version": "v3.151.5", "date": "2026-12-07", "title": "Plain profile header", "items": ["Athlete profile: removed the cover photo and dark background behind the name; avatar, name and Edit Profile stay", "Height removed: no longer shown on the profile or coach athlete page, and no longer asked in Edit Profile"] },
       { "version": "v3.151.4", "date": "2026-12-07", "title": "Simpler athlete profile", "items": ["Athlete profile (athlete view and family links) now shows only the name header, Details, Notifications and Parent / guardian", "Removed streak/reps/recap stats, Training consistency, Skill ratings, Season goals and Recent recaps from that page"] },
@@ -22325,7 +22378,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'App access switch on each athlete profile. Unapproved athletes are told to contact Gina; family links still work.';
+    const APP_RELEASE_NOTES = 'Clearer checkout: pick cash or card at a glance, card goes straight to Clover checkout.';
 
     function reloadLatestAppVersion() {
       try {
