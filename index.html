@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.161.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.162.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -11227,10 +11227,10 @@
       try { r.start(); } catch (e) { _smListening = false; smMicUI(false); }
     }
     function smMicUI(on) { const b = document.getElementById('sm-mic'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); } const el = document.getElementById('sm-input'); if (el) el.placeholder = on ? 'Listening… tap the mic to finish' : 'Type or tap the mic, then Add'; }
-    // New drill entry is the default. A device can go back to the old text boxes with ?drill2=0 (or the switch in Settings), and back with ?drill2=1.
-    try { const q = new URLSearchParams(location.search).get('drill2'); if (q === '0') localStorage.setItem('gfe.drillV2', '0'); else if (q === '1') localStorage.removeItem('gfe.drillV2'); } catch (e) {}
-    function smDrillV2Toggle() { try { if (smDrillV2()) localStorage.setItem('gfe.drillV2', '0'); else localStorage.removeItem('gfe.drillV2'); } catch (e) {} showToast(smDrillV2() ? 'New drill entry is on' : 'Back to text boxes on this device'); render(false); }
-    function smDrillV2() { if (_smTest) return true; try { return localStorage.getItem('gfe.drillV2') !== '0'; } catch (e) { return true; } }
+    // New drill entry is OFF for everyone (Mike turned it back off, Dec 8). A device can opt in with ?drill2=1 or the Settings switch; ?drill2=0 turns it off again.
+    try { const q = new URLSearchParams(location.search).get('drill2'); if (q === '1') localStorage.setItem('gfe.drillV2', '1'); else if (q === '0') localStorage.removeItem('gfe.drillV2'); } catch (e) {}
+    function smDrillV2Toggle() { try { if (smDrillV2()) localStorage.removeItem('gfe.drillV2'); else localStorage.setItem('gfe.drillV2', '1'); } catch (e) {} showToast(smDrillV2() ? 'New drill entry is on for this device' : 'Back to text boxes on this device'); render(false); }
+    function smDrillV2() { try { return localStorage.getItem('gfe.drillV2') === '1'; } catch (e) { return false; } }
     const SM_SECS = [['warmup', 'Warm Up', 'warmup'], ['focus', 'Player notes & focus', ''], ['tee', 'Tee', 'tee'], ['ft', 'Front Toss', 'ft'], ['machine', 'Machine', 'machine'], ['homework', 'Homework', 'homework'], ['privateCoachNote', 'Private coach note', '']];
     let _smOpen = {}, _smSaveT = null;
     function smGrow(el) { if (!el) return; el.style.height = 'auto'; el.style.height = Math.min(Math.max(el.scrollHeight + 2, el.dataset.min ? +el.dataset.min : 44), 320) + 'px'; }
@@ -11662,8 +11662,8 @@
               ${sw('pay', 'Show the Paid button', 'Quick access to mark a lesson paid')}
               <button type="button" class="ntf-btn" onclick="smStart(); setTab('today')">${uiIcon('clock', 'w-3.5 h-3.5')} Start session mode now</button>
               <div class="smset-tags">
-                <b>Drill entry</b><small>Tap a saved drill or type/dictate one, and the red Record button saves video to the open drill. Turn this off to go back to text boxes on this device only.</small>
-                <div class="flex flex-wrap gap-2"><button type="button" class="ntf-btn${smDrillV2() ? ' ghost' : ''}" onclick="smDrillV2Toggle()">${smDrillV2() ? 'Switch this device to text boxes' : 'Use the new drill entry'}</button></div>
+                <b>New drill entry (experimental)</b><small>Off by default. Turning it on only changes this device.</small>
+                <div class="flex flex-wrap gap-2"><button type="button" class="ntf-btn${smDrillV2() ? '' : ' ghost'}" onclick="smDrillV2Toggle()">${smDrillV2() ? 'On for this device. Tap to turn off' : 'Turn on for this device'}</button></div>
               </div>
               <div class="smset-tags">
                 <b>Try it out</b><small>Runs Session mode with a practice athlete and a pretend clock, so you can see every stage without a real lesson. Nothing is saved or sent.</small>
@@ -22101,10 +22101,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.161.0';
+    const APP_VERSION = 'v3.162.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-08T11:05:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.162.0", "date": "2026-12-08", "title": "Back to text-box drills", "items": ["Session mode drills are back to the text boxes with saved-drill buttons. The new drill entry is off, including in Test mode."] },
       { "version": "v3.161.0", "date": "2026-12-08", "title": "New drill entry for everyone", "items": ["Session mode drills: tap a saved drill or type or dictate one. The new drill lights up, and the red Record button saves video straight onto it.", "The open drill has a comment box with a mic. Tap a drill to edit, move or delete it.", "Settings > Session mode can switch a device back to text boxes."] },
       { "version": "v3.160.1", "date": "2026-12-08", "title": "New drill entry in Test mode", "items": ["Test mode (practice athlete) now uses the new drill entry, so it can be tried without touching real notes."] },
       { "version": "v3.160.0", "date": "2026-12-08", "title": "Drill entry rebuild (switched off)", "items": ["The rebuilt drill entry is in the app but off for everyone. Nothing changes until it is switched on."] },
@@ -22715,7 +22716,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'New drill entry is now the default.';
+    const APP_RELEASE_NOTES = 'Back to text-box drills.';
 
     function reloadLatestAppVersion() {
       try {
