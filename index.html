@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.158.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.158.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -11282,21 +11282,27 @@
     function smDrillSheet(d) {
       let el = document.getElementById('sm-clipsheet'); if (el) el.remove();
       const p = _smDr; if (!p) return;
-      const bank = (SM_SECS.find(x => x[0] === p.k) || [])[2] || p.k; const label = (SM_SECS.find(x => x[0] === p.k) || [0, 'Drill'])[1];
+      const sec = p.to || p.k; const bank = (SM_SECS.find(x => x[0] === sec) || [])[2] || sec; const label = (SM_SECS.find(x => x[0] === sec) || [0, 'Drill'])[1];
       const q = (id) => `'${id}'`; const cues = getCustomCues(bank);
       const has = p.oldCi >= 0 && !p.dropOld;
       el = document.createElement('div'); el.id = 'sm-clipsheet';
-      el.innerHTML = `<div class="sm-cs-bg" onclick="smDrillCancel()"></div><div class="sm-cs"><div class="sm-cs-t">${d ? 'Edit drill' : 'Add drill'} · ${ahEsc(label)}</div>
+      el.innerHTML = `<div class="sm-cs-bg" onclick="smDrillCancel()"></div><div class="sm-cs"><div class="sm-cs-t">${p.idx >= 0 ? 'Edit drill' : 'Add drill'}</div>
+        <div class="sm-dr-lab">Section</div><div class="sm-cs-chips sm-dr-secs">${SM_SECS.filter(x => x[2]).map(([sk, sl]) => `<button type="button" data-k="${sk}" class="${sk === (p.to || p.k) ? 'on' : ''}" onclick="smDrillSec('${sk}')">${ahEsc(sl)}</button>`).join('')}</div>
         ${cues.length ? `<div class="sm-dr-lab">Pick a saved drill</div><div class="sm-pills sm-dr-pills">${cues.map(c => `<button type="button" class="drill-pill" data-v="${ahEsc(c)}" onclick="smDrillPick(this)"><span>${ahEsc(c)}</span></button>`).join('')}</div>` : ''}
         <div class="sm-dr-lab">Drill${cues.length ? ' (or type your own)' : ''}</div><input id="sm-dr-name" class="sm-dr-in" type="text" maxlength="80" autocomplete="off" placeholder="Drill name" value="${ahEsc(d ? d.name : '')}" />
         <div class="sm-dr-lab">Comment (optional)</div><div class="sm-ta"><textarea id="sm-dr-note" data-plain="1" rows="2" placeholder="What to remember about this drill">${ahEsc(d ? d.comment : '')}</textarea>${smDictBtn('sm-dr-note')}</div>
         <div class="sm-dr-lab">Video</div><div class="sm-dr-vid"><label class="sm-dr-btn">${uiIcon('video', 'w-4 h-4')} Record video<input type="file" accept="video/*" capture="environment" class="hidden" onchange="smDrillFile(this)" /></label><label class="sm-dr-btn">${uiIcon('plus', 'w-4 h-4')} Attach<input type="file" accept="video/*,image/*" class="hidden" onchange="smDrillFile(this)" /></label></div>
         <div class="sm-dr-vs" id="sm-dr-vs">${has ? 'Video attached. <button type="button" onclick="smDrillDropVideo()">Remove</button>' : ''}</div>
         <label class="sm-dr-chk"><input type="checkbox" id="sm-dr-keep" checked /> Save to my ${ahEsc(label)} drills</label>
-        <div class="sm-cs-acts">${d ? `<button type="button" onclick="smDrillDelete()" style="flex:0 0 auto;padding:0 16px;color:#ef4444">Delete</button>` : ''}<button type="button" onclick="smDrillCancel()">Cancel</button><button type="button" class="go" onclick="smDrillSave()">Save drill</button></div></div>`;
+        <div class="sm-cs-acts">${p.idx >= 0 ? `<button type="button" onclick="smDrillDelete()" style="flex:0 0 auto;padding:0 16px;color:#ef4444">Delete</button>` : ''}<button type="button" onclick="smDrillCancel()">Cancel</button><button type="button" class="go" onclick="smDrillSave()">Save drill</button></div></div>`;
       document.body.appendChild(el);
       const nm = document.getElementById('sm-dr-name'); smDrillMark(nm.value);
       nm.addEventListener('input', () => smDrillMark(nm.value));
+    }
+    function smDrillSec(k) {
+      const p = _smDr; if (!p) return; const nm = document.getElementById('sm-dr-name'), nt = document.getElementById('sm-dr-note');
+      const keep = { name: nm ? nm.value : '', note: nt ? nt.value : '' };
+      p.to = k; smDrillSheet({ name: keep.name, comment: keep.note, _to: k });
     }
     function smDrillMark(v) { document.querySelectorAll('.sm-dr-pills .drill-pill').forEach(b => b.classList.toggle('drill-pill-active', b.dataset.v.toLowerCase() === String(v).trim().toLowerCase())); }
     function smDrillPick(b) { const nm = document.getElementById('sm-dr-name'); if (nm) { nm.value = b.dataset.v; smDrillMark(nm.value); } }
@@ -11323,13 +11329,18 @@
       const keep = document.getElementById('sm-dr-keep').checked;
       const s = smTarget(), ath = smAthlete(s); smDrillCancel(); if (!s || !ath) return;
       const rec = smRecFor(s, ath, true); if (!rec) return; if (!Array.isArray(rec.clips)) rec.clips = [];
-      const k = p.k, label = (SM_CLIP_SECS.find(x => x[0] === k) || [0, 'Session'])[1], bank = (SM_SECS.find(x => x[0] === k) || [])[2] || k;
-      const ds = smParseDrills(rec[k]); const cur = p.idx >= 0 ? ds[p.idx] : null;
+      const k0 = p.k, k = p.to || p.k, label = (SM_CLIP_SECS.find(x => x[0] === k) || [0, 'Session'])[1], bank = (SM_SECS.find(x => x[0] === k) || [])[2] || k;
+      const ds0 = smParseDrills(rec[k0]); const cur = p.idx >= 0 ? ds0[p.idx] : null;
       let clipNum = cur ? cur.clipNum : 0;
-      if (p.dropOld && cur) { const ci = smDrillClip(rec, k, cur); if (ci >= 0) smDrillDropClip(rec, ci); clipNum = 0; }
+      const nextNum = () => rec.clips.filter(x => x.station === k).reduce((m, x) => Math.max(m, Number(x.stationClipNum) || 0), 0) + 1;
+      if (p.dropOld && cur) { const ci = smDrillClip(rec, k0, cur); if (ci >= 0) smDrillDropClip(rec, ci); clipNum = 0; }
+      else if (cur && k !== k0 && clipNum) { // moving the drill: its video comes along
+        const ci = smDrillClip(rec, k0, cur);
+        if (ci >= 0 && !p.file) { const c = rec.clips[ci]; clipNum = nextNum(); c.station = k; c.stationLabel = label; c.stationClipNum = clipNum; if (c.title) c.title = c.title.replace(/•\s*.*$/, `• ${label} Clip ${clipNum}`); } else clipNum = 0;
+      }
       let added = null;
       if (p.file) {
-        const file = p.file; clipNum = rec.clips.filter(x => x.station === k).reduce((m, x) => Math.max(m, Number(x.stationClipNum) || 0), 0) + 1;
+        const file = p.file; clipNum = nextNum();
         const isVideo = /\.(mp4|mov|m4v|webm|3gp|avi)$/i.test(file.name) || (file.type || '').startsWith('video/');
         const fileName = buildCleanClipFilename({ athleteName: ath.name, dateIso: s.dateIso || getTodayIsoEst(), stationLabel: label, clipNum, origName: file.name, mimeType: file.type });
         const local = URL.createObjectURL(file);
@@ -11338,8 +11349,11 @@
         if (!rec.videoUrl) { rec.videoUrl = clip.url; rec.videoTitle = clip.title; rec.videoImg = clip.img; }
       }
       const text = (clipNum ? `Clip ${clipNum} - ` : '') + name + (note ? ' — ' + note : '');
-      if (cur) ds[p.idx] = { raw: text }; else ds.push({ raw: text });
-      rec[k] = ds.map(x => '• ' + x.raw).join('\n');
+      if (cur && k === k0) { ds0[p.idx] = { raw: text }; rec[k] = ds0.map(x => '• ' + x.raw).join('\n'); }
+      else {
+        if (cur) { ds0.splice(p.idx, 1); rec[k0] = ds0.map(x => '• ' + x.raw).join('\n'); }
+        const dsT = smParseDrills(rec[k]); dsT.push({ raw: text }); rec[k] = dsT.map(x => '• ' + x.raw).join('\n');
+      }
       if (keep) { const list = getCustomCues(bank); if (!list.some(x => String(x).toLowerCase() === name.toLowerCase())) state.cal.customCues[bank] = [...list, name]; }
       rec._modifiedAt = Date.now(); _smOpen[k] = true; _smLastSec = k; render(false); smDrillPersist();
       showToast(added && !_smTest ? 'Drill saved. Uploading video…' : 'Drill saved');
@@ -21994,13 +22008,14 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.158.0';
+    const APP_VERSION = 'v3.158.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-08T10:40:00-05:00';
+    const APP_UPDATED_AT = '2026-12-08T10:50:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.158.0", "date": "2026-12-08", "title": "Add drills one at a time", "items": ["Session mode: each section (Warm Up, Tee, Front Toss, Machine, Homework) now lists drills with an Add drill button instead of one big text box.", "Pick a saved drill or type your own, add a comment, record or attach a video, and save. Tap a drill to edit or delete it."] },
-      { "version": "v3.158.0", "date": "2026-12-08", "title": "Clips play from their own line", "items": ["In a recap, a line like “Clip 2 - Top hand” now has a play icon right on it, instead of a row of thumbnails below the section.", "Any clip with no matching line shows as its own “Clip N” row with a play icon."] },
-      { "version": "v3.158.0", "date": "2026-12-08", "title": "Clip comment box stays visible", "items": ["When adding a clip and typing a comment, the sheet now sits above the keyboard so you can see what you type."] },
+      { "version": "v3.158.1", "date": "2026-12-08", "title": "Move a drill to another section", "items": ["The drill sheet has a Section row. Pick another section and save to move the drill, with its video."] },
+      { "version": "v3.158.1", "date": "2026-12-08", "title": "Add drills one at a time", "items": ["Session mode: each section (Warm Up, Tee, Front Toss, Machine, Homework) now lists drills with an Add drill button instead of one big text box.", "Pick a saved drill or type your own, add a comment, record or attach a video, and save. Tap a drill to edit or delete it."] },
+      { "version": "v3.158.1", "date": "2026-12-08", "title": "Clips play from their own line", "items": ["In a recap, a line like “Clip 2 - Top hand” now has a play icon right on it, instead of a row of thumbnails below the section.", "Any clip with no matching line shows as its own “Clip N” row with a play icon."] },
+      { "version": "v3.158.1", "date": "2026-12-08", "title": "Clip comment box stays visible", "items": ["When adding a clip and typing a comment, the sheet now sits above the keyboard so you can see what you type."] },
       { "version": "v3.156.1", "date": "2026-12-08", "title": "Squarer font", "items": ["Allo is now less round, with squarer corners."] },
       { "version": "v3.156.0", "date": "2026-12-07", "title": "Move clips between sections", "items": ["Open a saved recap clip and tap a section under Move clip to section (Warm Up, Tee, Front Toss, Machine, Homework or General).", "While editing a recap, each clip has a section dropdown to move it."] },
       { "version": "v3.155.0", "date": "2026-12-08", "title": "New Allo font", "items": ["The whole app and the private recap page now use the Allo typeface."] },
@@ -22605,7 +22620,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Add drills one at a time, with a saved-drill picker, comment and video.';
+    const APP_RELEASE_NOTES = 'Drills can be moved to another section, video included.';
 
     function reloadLatestAppVersion() {
       try {
