@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.163.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.163.4' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -18152,7 +18152,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       openSheetModal({
         eyebrow: 'Clear All',
         title: 'Clear this draft?',
-        subtitle: 'Removes everything typed in this note, its tags and attached clips. This can’t be undone.',
+        subtitle: 'Clears every section, the private note, homework, tags and attached clips from this note. Videos already uploaded stay in storage. This can’t be undone.',
         bodyHtml: '',
         footerHtml: `<div class="grid grid-cols-[auto_1fr] gap-2">
           <button type="button" onclick="closeModal()" class="px-5 h-[52px] rounded-2xl surface-soft text-[15px] font-extrabold cursor-pointer">Keep</button>
@@ -18162,16 +18162,33 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     }
 
     function clearRecapDraft(athId, sessionId) {
-      try { localStorage.removeItem(getRecapDraftStorageKey(athId, sessionId || null)); } catch (_) {}
-      const draftId = getSessionNoteDraftId(athId, sessionId || null);
-      state.sessionRecaps = state.sessionRecaps.filter(r => r.id !== draftId);
+      sessionId = sessionId || null;
+      clearTimeout(_recapAutoSaveTimer);
+      try { localStorage.removeItem(getRecapDraftStorageKey(athId, sessionId)); } catch (_) {}
+      const draftId = getSessionNoteDraftId(athId, sessionId);
+      // Blank every copy of this note in place (keep the id and bump _modifiedAt) so a cloud sync
+      // can't bring the old text or clips back. Clips are listed in removedClipKeys; the uploaded
+      // files themselves stay in storage.
+      const now = Date.now();
+      state.sessionRecaps.forEach(r => {
+        const mine = r.id === _recapEditRecapId || (sessionId
+          ? (r.athleteId === athId && (r.sessionId === sessionId || r.id === draftId))
+          : (r.id === draftId && r.isDraft));
+        if (!mine) return;
+        const gone = (Array.isArray(r.clips) ? r.clips : []).map(clipKeyOf).filter(Boolean);
+        r.removedClipKeys = [...new Set([...(r.removedClipKeys || []), ...gone, ..._recapRemovedKeys, ..._recapDraftClips.map(clipKeyOf).filter(Boolean)])];
+        Object.assign(r, { warmup: '', focus: '', tee: '', ft: '', machine: '', sessionNotes: '', privateCoachNote: '', homework: GINA_HOMEWORK_DEFAULT, tags: [], clips: [], videoUrl: null, note: 'Session note', _modifiedAt: now });
+      });
       _recapDraftTags = [];
       _recapDraftVideoUrl = null;
       _recapDraftVideoName = null;
       _recapDraftClips = [];
       _recapRemovedKeys = [];
+      if (typeof saveLocalState === 'function') saveLocalState();
+      clearTimeout(window._recapDraftCloudTimer);
+      if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
       render();
-      showToast('Draft cleared');
+      showToast('Note cleared');
     }
 
     function saveRecapAsDraftAndClose() {
@@ -22200,10 +22217,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.163.3';
+    const APP_VERSION = 'v3.163.4';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-08T13:15:00-05:00';
+    const APP_UPDATED_AT = '2026-12-08T13:20:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.163.4", "date": "2026-12-08", "title": "Trash button clears the whole note", "items": ["Clears every section, private note, homework, tags and clips, and it no longer comes back after syncing", "Videos already uploaded stay in storage"] },
       { "version": "v3.163.3", "date": "2026-12-08", "title": "More reliable dictation", "items": ["Words are saved into the box as you speak", "Mic restarts itself if Safari stops listening", "Switching mics waits for the last one to finish", "Shows Listening so you know it is ready"] },
       { "version": "v3.163.2", "date": "2026-12-08", "title": "Sturdier dictation in Session mode", "items": ["Mic keeps listening through pauses instead of stopping on its own", "See your words appear live while you talk", "Words are no longer lost when the mic hits an error", "Clear message when the mic is blocked or offline"] },
       { "version": "v3.163.1", "date": "2026-12-08", "title": "Refresh", "items": ["Small refresh so every device picks up the new What We Did Today layout."] },
@@ -22820,7 +22838,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'More reliable dictation: words save as you speak and the mic restarts if Safari drops it.';
+    const APP_RELEASE_NOTES = 'The trash button now clears the whole note, and it stays cleared after syncing.';
 
     function reloadLatestAppVersion() {
       try {
