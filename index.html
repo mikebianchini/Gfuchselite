@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.151.5' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.152.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2195,6 +2195,10 @@
     .pr-pill.is-ok { background: rgba(213,255,95,0.16); color: #D5FF5F; }
     .pr-pill.is-warn, .pr-pill.is-due { background: rgba(251,191,36,0.22); color: #FDE68A; }
     .pr-pill.is-due { cursor: pointer; }
+    .pr-pill.pr-access { cursor: pointer; gap: 6px; padding-left: 4px; }
+    .pr-access-sw.nsw { width: 32px; height: 20px; }
+    .pr-access-sw.nsw::after { top: 2px; left: 2px; width: 16px; height: 16px; }
+    .pr-access-sw.nsw:checked::after { transform: translateX(12px); }
     .pr-stats { margin-top: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
     .pr-stat { display: flex; flex-direction: column; padding: 9px 12px; border-radius: 14px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); }
     .pr-stat b { font-size: 20px; font-weight: 800; line-height: 1.1; }
@@ -4100,6 +4104,8 @@
     .sg-btn{height:52px;border:0;border-radius:16px;background:#D5FF5F;color:#010101;font-size:16px;font-weight:800;cursor:pointer}
     .sg-link{background:none;border:0;color:rgba(255,255,255,.7);font-weight:700;font-size:14px;cursor:pointer}
     .sg-msg{font-size:14px;color:#fca5a5;margin:0}
+    .sg-warn{font-size:15px;line-height:1.45;color:#FDE68A;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.3);border-radius:14px;padding:12px 14px}
+    .sg-warn a{color:#D5FF5F;font-weight:800}
     .sg-fine{font-size:12.5px;color:rgba(255,255,255,.5);margin:6px 0 0;text-align:center}
 .acct-role{font:inherit;font-size:13px;font-weight:700;padding:6px 10px;border-radius:12px;background:var(--ad-card);color:inherit;border:1px solid var(--ad-line)}
 @media (pointer: coarse){.acct-role{font-size:16px}}
@@ -6001,14 +6007,18 @@
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
       if (window._gateMode === 'athlete') {
         const f = window._athSign || (window._athSign = { step: 'out', email: '', msg: '', busy: false });
+        const again = `<button type="button" class="sg-link" onclick="window._athSign.step='out';staffGateRender()">Use a different email</button>`;
         const body = f.step === 'sent'
-          ? `<p class="sg-p">If <b>${esc(f.email)}</b> is on an athlete's profile and Coach Gina has approved Hub access, your link is on its way. Open the email on this phone and tap the button. Your phone remembers it after that.</p>
-             <button type="button" class="sg-link" onclick="window._athSign.step='out';staffGateRender()">Use a different email</button>`
+          ? `<p class="sg-p">Your link is on its way to <b>${esc(f.email)}</b>. Open the email on this phone and tap the button. Your phone remembers it after that.</p>${again}`
+          : f.step === 'not_approved'
+          ? `<div class="sg-warn"><b>You're not approved to use the app yet.</b><br>Contact Coach Gina at <a href="mailto:gina@gfuchselite.com">gina@gfuchselite.com</a> to get approved. If she already sent you a family link, that link still works.</div>${again}`
+          : f.step === 'limit'
+          ? `<p class="sg-p">Too many tries. Wait an hour, then try again.</p>${again}`
           : `<p class="sg-p">Athletes and parents: enter the email Coach Gina has on file and we'll send your Athlete Hub link. No password.</p>
              <input id="ath-email" class="sg-in" type="email" autocomplete="email" value="${esc(f.email)}" placeholder="you@email.com">
              <button type="button" class="sg-btn" onclick="athSendLink()">${f.busy ? 'Sending…' : 'Email me my link'}</button>`;
         el.innerHTML = `<div class="sg-card">${AH_LOGO}<h1 class="sg-h">Athlete sign in</h1>${body}${f.msg ? `<p class="sg-msg">${esc(f.msg)}</p>` : ''}
-          <p class="sg-fine">New to Coach Gina? Ask her to add you. Every athlete is approved by Coach Gina.<br><button type="button" class="sg-link" onclick="window._gateMode='staff';staffGateRender()">Coach or admin? Sign in here</button></p></div>`;
+          <p class="sg-fine">New to Coach Gina? Ask her to add you. Coach Gina approves every athlete before they can sign in.<br><button type="button" class="sg-link" onclick="window._gateMode='staff';staffGateRender()">Coach or admin? Sign in here</button></p></div>`;
         return;
       }
       const form = a.step === 'sent'
@@ -6027,10 +6037,10 @@
       const email = String((document.getElementById('ath-email') || {}).value || '').trim().toLowerCase();
       if (!/^\S+@\S+\.\S+$/.test(email)) { f.msg = 'Enter a valid email.'; staffGateRender(); return; }
       f.email = email; f.busy = true; f.msg = ''; staffGateRender();
-      let ok = false;
-      try { const r = await fetch(STATE_WORKER_URL + '/family-link', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email }) }); ok = r.ok; } catch (e) {}
+      let ok = false, status = '';
+      try { const r = await fetch(STATE_WORKER_URL + '/family-link', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email }) }); ok = r.ok; status = ((await r.json().catch(() => ({}))) || {}).status || ''; } catch (e) {}
       f.busy = false;
-      if (ok) f.step = 'sent'; else f.msg = 'Could not send right now. Check your connection and try again.';
+      if (ok) f.step = ['not_approved', 'limit'].includes(status) ? status : 'sent'; else f.msg = 'Could not send right now. Check your connection and try again.';
       staffGateRender();
     }
     async function acctSetLock(on) {
@@ -6623,24 +6633,31 @@
       if (ath) state.activeSiblingId = ath.id;
     }
     function leaveFamilyLink() { try { localStorage.removeItem('gfe.family'); } catch (e) {} location.reload(); }
-    // Hub access needs Gina's or the admin's OK (same rule as the state Worker's athleteApproved)
-    function athAccessOn(ath) { return !!ath && !ath.archived && (ath.accessApproved === true || (!!ath.famToken && ath.accessApproved !== false)); }
-    function setAthAccess(athId, on) {
+    // App sign-in ("Email me my link") needs Gina's or the admin's OK (same rule as the state Worker's athleteApproved).
+    // Family links work without it. Before the one-time switch-over (cal.accessV2), athletes with a family link counted as approved.
+    function athAccessOn(ath) {
+      if (!ath || ath.archived) return false;
+      if (ath.accessApproved === true) return true;
+      return ath.accessApproved === undefined && !!ath.famToken && !(state.cal && state.cal.accessV2);
+    }
+    // one-time: write down who is approved today, so making a family link later doesn't approve anyone by itself
+    function migrateAppAccess() {
+      if (state.role !== 'coach' || window._familyMode || !state.cal || state.cal.accessV2) return;
+      if (typeof _sbHydrating !== 'undefined' && _sbHydrating) return;
+      const now = Date.now();
+      (state.athletes || []).forEach(a => { if (a && a.accessApproved === undefined) { a.accessApproved = athAccessOn(a); a._modifiedAt = now; } });
+      state.cal.accessV2 = true;
+    }
+    function setAthAccess(athId, on, from) {
       const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
       ath.accessApproved = !!on; ath._modifiedAt = Date.now();
       saveLocalState(); pushStateToSupabase(true);
-      showToast(on ? `${String(ath.name || '').split(' ')[0]} can use the Athlete Hub` : 'Hub access is off. Their link stops working.');
-      openFamilyLinkSheet(athId);
+      const first = String(ath.name || '').split(' ')[0];
+      showToast(on ? `${first} can sign in to the app` : `${first} can't sign in to the app. Their family link still works.`);
+      if (from === 'sheet') openFamilyLinkSheet(athId); else render(false);
     }
     function openFamilyLinkSheet(athId) {
       const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
-      if (!athAccessOn(ath)) {
-        const first0 = String(ath.name || '').split(' ')[0];
-        openSheetModal({ eyebrow: ahEsc(ath.name), title: 'Athlete Hub access', subtitle: `${first0} can't open the Athlete Hub yet.`,
-          bodyHtml: `<p class="ntf-note">Turn access on to make ${first0}'s private link. Once it's on, the family can also get their link by email from Athlete sign in on gfuchselite.com (only to the email on ${first0}'s profile).</p>
-            <div class="flex gap-2"><button type="button" class="ntf-btn" onclick="setAthAccess('${ath.id}', true)">Approve Hub access</button></div>` });
-        return;
-      }
       const url = familyLinkUrl(ath);
       const first = String(ath.name || '').split(' ')[0];
       openSheetModal({
@@ -6654,8 +6671,8 @@
             <button type="button" class="ntf-btn ghost" onclick="regenFamilyLink('${ath.id}')">${uiIcon('refresh', 'w-3.5 h-3.5')} New link</button>
           </div>
           <p class="ntf-note">Nothing sends by itself. Copy or share it when you’re ready. Anyone with the link can open this athlete’s Hub, so send it only to the family. “New link” turns the old one off.</p>
-          <label class="ntf-sw-row"><span><b>Athlete Hub access</b><small>Off: the link stops working and “Email me my link” won't send it.</small></span>
-            <input type="checkbox" class="nsw" checked onchange="setAthAccess('${ath.id}', this.checked)"></label>`
+          <label class="ntf-sw-row"><span><b>Allowed to use the app</b><small>On: ${ahEsc(first)} can sign in at app.gfuchselite.com with the email on their profile. Off: they're told to contact you. This link works either way.</small></span>
+            <input type="checkbox" class="nsw" ${athAccessOn(ath) ? 'checked' : ''} onchange="setAthAccess('${ath.id}', this.checked, 'sheet')"></label>`
       });
     }
     function copyFamilyLink(athId) {
@@ -15682,6 +15699,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                   ${(() => { const nx = getAthleteNextSession(sel.id); return nx ? `<span class="pr-pill is-ok">${uiIcon('calendar', 'w-3 h-3')} Next ${esc(nx.day)} ${esc(nx.time)}</span>` : `<span class="pr-pill">${uiIcon('calendar', 'w-3 h-3')} Not booked</span>`; })()}
                   <button type="button" onclick="viewAsAthlete('${sel.id}')" class="pr-pill">${uiIcon('eye', 'w-3 h-3')} View as ${esc(firstName)}</button>
                   <button type="button" onclick="openFamilyLinkSheet('${sel.id}')" class="pr-pill">${uiIcon('link', 'w-3 h-3')} Family link</button>
+                  ${window._familyMode ? '' : `<label class="pr-pill pr-access ${athAccessOn(sel) ? 'is-ok' : ''}" title="Allowed to sign in to the app"><input type="checkbox" class="nsw pr-access-sw" ${athAccessOn(sel) ? 'checked' : ''} onchange="setAthAccess('${sel.id}', this.checked)" aria-label="Allowed to use the app"> ${athAccessOn(sel) ? 'App access on' : 'App access off'}</label>`}
                   ${unpaidInfo.total > 0 ? `<button type="button" onclick="openAthletePaySheet('${sel.id}')" class="pr-pill is-due">${uiIcon('dollar', 'w-3 h-3')}$${unpaidInfo.total} due</button>` : ''}
                 </div>
                 </div>
@@ -21707,10 +21725,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.151.5';
+    const APP_VERSION = 'v3.152.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-07T22:35:00-05:00';
+    const APP_UPDATED_AT = '2026-12-07T22:45:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.152.0", "date": "2026-12-07", "title": "Gina approves app sign-in", "items": ["Athlete profile: App access switch. Only athletes switched on can sign in to the app with their email.", "Athletes who aren't approved see: contact Coach Gina at gina@gfuchselite.com to get approved.", "Family links work without approval.", "Athletes who already had a family link stay approved. New athletes start off."] },
       { "version": "v3.151.5", "date": "2026-12-07", "title": "Plain profile header", "items": ["Athlete profile: removed the cover photo and dark background behind the name; avatar, name and Edit Profile stay", "Height removed: no longer shown on the profile or coach athlete page, and no longer asked in Edit Profile"] },
       { "version": "v3.151.4", "date": "2026-12-07", "title": "Simpler athlete profile", "items": ["Athlete profile (athlete view and family links) now shows only the name header, Details, Notifications and Parent / guardian", "Removed streak/reps/recap stats, Training consistency, Skill ratings, Season goals and Recent recaps from that page"] },
       { "version": "v3.151.3", "date": "2026-12-07", "title": "Cleaner athlete menu", "items": ["Athlete view and family links: the menu no longer shows the version, What's new or Check for updates (coach view keeps them)"] },
@@ -22306,7 +22325,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Athlete profile header no longer has the photo background, and height is gone.';
+    const APP_RELEASE_NOTES = 'App access switch on each athlete profile. Unapproved athletes are told to contact Gina; family links still work.';
 
     function reloadLatestAppVersion() {
       try {
@@ -22988,6 +23007,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           rosterFilters: Array.isArray(state.cal.rosterFilters) ? state.cal.rosterFilters : [],
           business: state.cal.business || null,
           reminderTemplate: state.cal.reminderTemplate || '',
+          accessV2: !!state.cal.accessV2,
           recapShareTemplate: state.cal.recapShareTemplate || '',
           sessionMode: state.cal.sessionMode || null,
           notesView: state.cal.notesView || null,
@@ -23239,6 +23259,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         if (Array.isArray(cloudData.cal.dismissedNotes)) state.cal.dismissedNotes = Array.from(new Set([...(Array.isArray(state.cal.dismissedNotes) ? state.cal.dismissedNotes : []), ...cloudData.cal.dismissedNotes]));
         if (cloudData.cal.notesView && typeof cloudData.cal.notesView === 'object' && (preferCloud || !state.cal.notesView)) state.cal.notesView = cloudData.cal.notesView;
         if (typeof cloudData.cal.recapShareTemplate === 'string' && (preferCloud || !state.cal.recapShareTemplate)) state.cal.recapShareTemplate = cloudData.cal.recapShareTemplate;
+        if (cloudData.cal.accessV2 === true) state.cal.accessV2 = true;
         if (typeof cloudData.cal.reminderTemplate === 'string' && (preferCloud || !state.cal.reminderTemplate)) state.cal.reminderTemplate = cloudData.cal.reminderTemplate;
         if (Array.isArray(cloudData.cal.rosterFilters) && (preferCloud || !Array.isArray(state.cal.rosterFilters) || !state.cal.rosterFilters.length)) {
           state.cal.rosterFilters = cloudData.cal.rosterFilters;
@@ -24948,6 +24969,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       try { purgeDeletedSessionLeftovers(); } catch (e) {}
       try { if (state.role === 'coach' && !(typeof _sbHydrating !== 'undefined' && _sbHydrating)) migratePayStatuses(); } catch (e) {}
       ensureVirtualLocation();
+      try { migrateAppAccess(); } catch (e) {}
       (state.athletes || []).forEach(a => {
         if (!a) return;
         if (Array.isArray(a.drills) && a.drills.length && !a._drillsCleaned) {

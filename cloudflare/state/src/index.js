@@ -6,7 +6,7 @@
 //   HEAD   /row/:id        -> headers only (x-updated-at, etag) for cheap change checks
 //   PUT    /row/:id        -> store the JSON document (origin-restricted, or x-admin-key)
 //   GET/HEAD/PUT /family/:token -> one family's slice of main_v2 (family.js; the token is the family link)
-//   POST   /family-link    -> { email }: emails that family their Hub link(s) if the address is on an APPROVED athlete (approved Dec 2026)
+//   POST   /family-link    -> { email }: emails that family their Hub link(s) if the address is on an APPROVED athlete; else status not_approved
 //   /auth/*                -> Gina + admin sign-in with magic links (auth.js)
 //   GET    /health         -> { ok: true }
 //   /notify/*              -> email notifications + 6 PM reminders (email.js), text reminders (sms.js)
@@ -119,22 +119,30 @@ async function familyRoute(env, ctx, req, token, h) {
 }
 
 // "Email me my link": a family types the email on their athlete's profile and gets their Hub link (one email, every
-// athlete on that address). Unknown addresses get the same answer, so nobody can tell who trains with Gina.
-async function sendFamilyLinks(env, emailIn) {
+// athlete on that address). Only approved athletes get it; anyone else is told to ask Gina for approval (Mike, Dec 8 2026).
+// Answers: { ok, status: 'sent' | 'not_approved' | 'limit' }
+async function sendFamilyLinks(env, emailIn, ip) {
   const EMAIL_RE = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
   const email = String(emailIn || '').trim().toLowerCase();
   if (!EMAIL_RE.test(email)) return { ok: false, error: 'Enter a valid email.' };
-  if (!env.RESEND_API_KEY) return { ok: true };
-  // at most 3 per address per hour
-  const hourKey = `family-link/rl/${encodeURIComponent(email)}_${Math.floor(Date.now() / 3600000)}`;
-  const n = Number((await env.STATE.get(hourKey).then(o => o && o.text())) || 0);
-  if (n >= 3) return { ok: true };
-  await env.STATE.put(hourKey, String(n + 1));
+  const hour = Math.floor(Date.now() / 3600000);
+  // at most 20 lookups per network per hour, so nobody can test a list of emails
+  if (ip) {
+    const ipKey = `family-link/rl/ip_${encodeURIComponent(ip)}_${hour}`;
+    const m = Number((await env.STATE.get(ipKey).then(o => o && o.text())) || 0);
+    if (m >= 20) return { ok: true, status: 'limit' };
+    await env.STATE.put(ipKey, String(m + 1));
+  }
   for (let attempt = 0; attempt < 3; attempt++) {
-    const o = await env.STATE.get(ROW_MAIN); if (!o) return { ok: true };
+    const o = await env.STATE.get(ROW_MAIN); if (!o) return { ok: true, status: 'not_approved' };
     const data = await o.json();
-    const aths = (data.athletes || []).filter(a => athleteApproved(a) && athleteEmails(a).includes(email));
-    if (!aths.length) return { ok: true };
+    const aths = (data.athletes || []).filter(a => athleteApproved(a, data) && athleteEmails(a).includes(email));
+    if (!aths.length) return { ok: true, status: 'not_approved' };
+    if (!env.RESEND_API_KEY) return { ok: true, status: 'sent' };
+    // at most 3 emails per address per hour
+    const hourKey = `family-link/rl/${encodeURIComponent(email)}_${hour}`;
+    const n = Number((await env.STATE.get(hourKey).then(o => o && o.text())) || 0);
+    if (n >= 3) return { ok: true, status: 'limit' };
     // approved athletes Gina hasn't made a link for yet get one now (same format as the app's)
     let minted = false;
     for (const a of aths) if (!a.famToken) { const r = new Uint8Array(9); crypto.getRandomValues(r); a.famToken = [...r].map(x => x.toString(36).padStart(2, '0')).join('').slice(0, 14); a._modifiedAt = Date.now(); minted = true; }
@@ -143,15 +151,16 @@ async function sendFamilyLinks(env, emailIn) {
       const put = await env.STATE.put(ROW_MAIN, JSON.stringify(data), { onlyIf: { etagMatches: o.etag }, httpMetadata: { contentType: 'application/json' }, customMetadata: { updatedAt: data._updatedAt } });
       if (!put) continue;
     }
+    await env.STATE.put(hourKey, String(n + 1));
     const firsts = aths.map(a => String(a.name || '').split(' ')[0]).filter(Boolean);
     const title = aths.length > 1 ? 'Your Athlete Hub links' : `${firsts[0] || 'Your'}'s Athlete Hub link`;
     const lines = aths.map(a => `${a.name || 'Athlete'}: ${famLink(env, a)}`);
     const intro = 'Tap the button to open the Athlete Hub. Your phone will remember it, so you only need to do this once per device.';
     const html = layout(title, para(intro) + (aths.length > 1 ? aths.map(a => `<p style="margin:10px 0"><a href="${famLink(env, a).replace(/"/g, '&quot;')}" style="font-weight:800;color:#0a0a0a">Open ${String(a.name || 'Athlete').replace(/[<>&"]/g, '')}'s Hub</a></p>`).join('') : ''), aths.length === 1 ? { label: `Open ${firsts[0] || 'the'} Hub`, url: famLink(env, aths[0]) } : null);
     await sendEmail(env, data, { to: email, subject: title, html, text: [title, '', intro, '', ...lines].join('\n'), type: 'confirmation' }).catch(() => {});
-    return { ok: true };
+    return { ok: true, status: 'sent' };
   }
-  return { ok: true };
+  return { ok: true, status: 'sent' };
 }
 
 // A family changed an email on their profile: tell Gina + the admin, and the OLD address. (Approved Dec 2026.)
@@ -394,7 +403,7 @@ export default {
       const hh = lo.includes(o) ? { ...h, 'Access-Control-Allow-Origin': o } : h;
       if (!originOk && !lo.includes(o) && !isAdmin) return json({ error: 'forbidden' }, 403, hh);
       let b = {}; try { b = JSON.parse(await req.text()) || {}; } catch (_) {}
-      return json(await sendFamilyLinks(env, b.email), 200, hh);
+      return json(await sendFamilyLinks(env, b.email, req.headers.get('CF-Connecting-IP') || ''), 200, hh);
     }
     // Staff sign-in (magic links). The browser must be the app (origin check); the email/session is the key.
     if (parts[0] === 'auth') {

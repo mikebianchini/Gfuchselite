@@ -48,13 +48,16 @@ function to24(t) {
 }
 const slotKey = (s) => (s && s.dateIso ? `${s.dateIso}@${to24(s.time)}` : '');
 
-// Hub access needs Gina's or the admin's OK: an athlete is approved when they turned access on (accessApproved: true),
-// or when Gina already made a family link and never turned access off. accessApproved: false blocks the link.
-export function athleteApproved(a) {
-  return !!a && !a.archived && !a._test && (a.accessApproved === true || (!!a.famToken && a.accessApproved !== false));
+// App sign-in ("Email me my link") needs Gina's or the admin's OK (Mike, Dec 8 2026): accessApproved: true.
+// Before the app's one-time switch-over (cal.accessV2), athletes Gina already made a family link for count as approved,
+// so nobody who already had access got locked out. Family links themselves work without approval.
+export function athleteApproved(a, data) {
+  if (!a || a.archived || a._test) return false;
+  if (a.accessApproved === true) return true;
+  return a.accessApproved === undefined && !!a.famToken && !(data && data.cal && data.cal.accessV2);
 }
 export function familyAthletes(data, token) {
-  return (data.athletes || []).filter(a => a && a.famToken && a.famToken === token && athleteApproved(a));
+  return (data.athletes || []).filter(a => a && !a.archived && !a._test && a.famToken && a.famToken === token);
 }
 function threadIsOwn(t, aths) {
   return aths.some(a => t.athleteId === a.id || (t.parent && t.parent === (a.parentName || a.name)) || (a.name && String(t.athletes || '').includes(a.name)));
