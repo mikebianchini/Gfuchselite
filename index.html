@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.159.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.159.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -11289,7 +11289,7 @@
       const linked = new Set(drills.map(d => smDrillClip(rec, k, d)).filter(i => i >= 0));
       const rows = drills.map((d, i) => { if (_smDr && _smDr.k === k && _smDr.idx === i) return smDrillFormHtml(_smDr.d); const ci = smDrillClip(rec, k, d); const c = ci >= 0 ? rec.clips[ci] : null;
         const st = c ? (c.uploading ? 'uploading' : c.cloud === false ? 'NOT UPLOADED' : '') : '';
-        return `<div class="sm-drill"><button type="button" class="sm-drill-main" onclick="smDrillOpen('${k}', ${i})"><span class="sm-drill-t"><b>${ahEsc(d.name)}</b>${d.comment ? `<small>${ahEsc(d.comment)}</small>` : ''}</span>${c ? `<span class="sm-drill-v${st === 'NOT UPLOADED' ? ' bad' : ''}">${uiIcon('video', 'w-4 h-4')}${st ? ahEsc(st) : ''}</span>` : ''}</button>${c ? '' : `<label class="sm-drill-cam" aria-label="Record video for ${ahEsc(d.name)}">${uiIcon('video', 'w-5 h-5')}<input type="file" accept="video/*" capture="environment" class="hidden" onchange="smDrillQuickVideo('${k}', ${i}, this)" /></label>`}</div>`; }).join('');
+        return `<div class="sm-drill"><button type="button" class="sm-drill-main" onclick="smDrillOpen('${k}', ${i})"><span class="sm-drill-t"><b>${ahEsc(d.name)}</b>${d.comment ? `<small>${ahEsc(d.comment)}</small>` : ''}</span>${c ? `<span class="sm-drill-v${st === 'NOT UPLOADED' ? ' bad' : ''}">${uiIcon('video', 'w-4 h-4')}${st ? ahEsc(st) : ''}</span>` : ''}</button>${c ? (st === 'NOT UPLOADED' && _smClipFiles.has(c) ? `<button type="button" class="sm-drill-cam" aria-label="Retry upload" onclick="smClipRetry(${ci})"><b>Retry</b></button>` : '') : `<button type="button" class="sm-drill-cam" aria-label="Record video for ${ahEsc(d.name)}" onclick="smDrillCam('${k}', ${i})">${uiIcon('video', 'w-5 h-5')}</button>`}</div>`; }).join('');
       const orphans = (rec && Array.isArray(rec.clips) ? rec.clips : []).map((c, i) => ({ c, i })).filter(x => x.c.station === k && !linked.has(x.i));
       const bank = (SM_SECS.find(x => x[0] === k) || [])[2] || k; const have = new Set(drills.map(d => d.name.toLowerCase()));
       const chips = getCustomCues(bank).filter(c => !have.has(String(c).toLowerCase()));
@@ -11306,8 +11306,24 @@
       if (refocus) setTimeout(() => { const el = document.getElementById('sm-qa-' + k); if (el) el.focus(); }, 30);
     }
     function smQuickAdd(k) { const el = document.getElementById('sm-qa-' + k); if (el) smQuickAddName(k, el.value, true); }
-    function smDrillQuickVideo(k, i, inp) {
-      const f = inp.files && inp.files[0]; if (!f) return; const s = smTarget(), ath = smAthlete(s); if (!s || !ath) return;
+    // One hidden file input lives on <body> for good (like the session Record button). Inputs inside the section get thrown away on every
+    // redraw, and a phone can lose a recording whose input is gone before the upload reads it.
+    let _smDrTarget = null;
+    function smDrillPicker(target, capture) {
+      let inp = document.getElementById('sm-drill-in');
+      if (!inp) { inp = document.createElement('input'); inp.type = 'file'; inp.id = 'sm-drill-in'; inp.className = 'hidden'; inp.onchange = () => smDrillPicked(inp); document.body.appendChild(inp); }
+      _smDrTarget = target; inp.value = '';
+      if (capture) { inp.accept = 'video/*'; inp.setAttribute('capture', 'environment'); } else { inp.accept = 'video/*,image/*'; inp.removeAttribute('capture'); }
+      inp.click();
+    }
+    function smDrillCam(k, i) { smDrillPicker({ k, i }, true); }
+    function smDrillPicked(inp) {
+      const f = inp.files && inp.files[0]; const t = _smDrTarget; if (!f) return;
+      if (t && t.form) { if (_smDr) { _smDr.file = f; _smDr.dropOld = _smDr.oldCi >= 0; const el = document.getElementById('sm-dr-vs'); if (el) el.textContent = 'New video ready: ' + (f.name || 'video'); } return; }
+      if (t) smDrillQuickVideo(t.k, t.i, f);
+    }
+    function smDrillQuickVideo(k, i, f) {
+      if (!f) return; const s = smTarget(), ath = smAthlete(s); if (!s || !ath) return;
       const rec = smRecFor(s, ath, true); const d = smParseDrills(rec && rec[k])[i]; if (!d) return;
       _smDr = { k, idx: i, d, file: f, dropOld: false, oldCi: smDrillClip(rec, k, d) };
       smDrillSave({ name: d.name, note: d.comment, keep: false });
@@ -11330,7 +11346,7 @@
         ${cues.length ? `<div class="sm-dr-lab">Pick a saved drill</div><div class="sm-pills sm-dr-pills">${cues.map(c => `<button type="button" class="drill-pill" data-v="${ahEsc(c)}" onclick="smDrillPick(this)"><span>${ahEsc(c)}</span></button>`).join('')}</div>` : ''}
         <div class="sm-dr-lab">Drill${cues.length ? ' (or type your own)' : ''}</div><input id="sm-dr-name" class="sm-dr-in" type="text" maxlength="80" autocomplete="off" placeholder="Drill name" value="${ahEsc(d ? d.name : '')}" oninput="smDrillMark(this.value)" />
         <div class="sm-dr-lab">Comment (optional)</div><div class="sm-ta"><textarea id="sm-dr-note" data-plain="1" rows="2" placeholder="What to remember about this drill">${ahEsc(d ? d.comment : '')}</textarea>${smDictBtn('sm-dr-note')}</div>
-        <div class="sm-dr-lab">Video</div><div class="sm-dr-vid"><label class="sm-dr-btn">${uiIcon('video', 'w-4 h-4')} Record video<input type="file" accept="video/*" capture="environment" class="hidden" onchange="smDrillFile(this)" /></label><label class="sm-dr-btn">${uiIcon('plus', 'w-4 h-4')} Attach<input type="file" accept="video/*,image/*" class="hidden" onchange="smDrillFile(this)" /></label></div>
+        <div class="sm-dr-lab">Video</div><div class="sm-dr-vid"><button type="button" class="sm-dr-btn" onclick="smDrillPicker({ form: 1 }, true)">${uiIcon('video', 'w-4 h-4')} Record video</button><button type="button" class="sm-dr-btn" onclick="smDrillPicker({ form: 1 }, false)">${uiIcon('plus', 'w-4 h-4')} Attach</button></div>
         <div class="sm-dr-vs" id="sm-dr-vs">${p.file ? 'New video ready: ' + ahEsc(p.file.name || 'video') : has ? 'Video attached. <button type="button" onclick="smDrillDropVideo()">Remove</button>' : p.dropOld ? 'Video will be removed when you save.' : ''}</div>
         <label class="sm-dr-chk"><input type="checkbox" id="sm-dr-keep" checked /> Save to my ${ahEsc(label)} drills</label>
         <div class="sm-cs-acts">${p.idx >= 0 ? `<button type="button" onclick="smDrillDelete()" style="flex:0 0 auto;padding:0 16px;color:#ef4444">Delete</button>` : ''}<button type="button" onclick="smDrillCancel()">Cancel</button><button type="button" class="go" onclick="smDrillSave()">Save drill</button></div></div>`;
@@ -11343,7 +11359,6 @@
     }
     function smDrillMark(v) { document.querySelectorAll('.sm-dr-pills .drill-pill').forEach(b => b.classList.toggle('drill-pill-active', b.dataset.v.toLowerCase() === String(v).trim().toLowerCase())); }
     function smDrillPick(b) { const nm = document.getElementById('sm-dr-name'); if (nm) { nm.value = b.dataset.v; smDrillMark(nm.value); } }
-    function smDrillFile(inp) { const f = inp.files && inp.files[0]; if (!f || !_smDr) return; _smDr.file = f; _smDr.dropOld = _smDr.oldCi >= 0; const el = document.getElementById('sm-dr-vs'); if (el) el.textContent = 'New video ready: ' + (f.name || 'video'); inp.value = ''; }
     function smDrillDropVideo() { if (!_smDr) return; _smDr.dropOld = true; _smDr.file = null; const el = document.getElementById('sm-dr-vs'); if (el) el.textContent = 'Video will be removed when you save.'; }
     function smDrillCancel() { if (!_smDr) return; _smDr = null; render(false); }
     function smDrillDropClip(rec, ci) {
@@ -22045,16 +22060,17 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.159.1';
+    const APP_VERSION = 'v3.159.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-08T11:05:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.159.1", "date": "2026-12-08", "title": "Dictate a drill, smaller bottom bar", "items": ["The quick-add drill box has a mic: say a drill and it is added.", "The session mode bottom bar is smaller so it covers less of the screen."] },
-      { "version": "v3.159.1", "date": "2026-12-08", "title": "Drill form opens in place", "items": ["Add drill and Edit drill now open right inside the section instead of a pop-up menu."] },
-      { "version": "v3.159.1", "date": "2026-12-08", "title": "Move a drill to another section", "items": ["The drill sheet has a Section row. Pick another section and save to move the drill, with its video."] },
-      { "version": "v3.159.1", "date": "2026-12-08", "title": "Add drills one at a time", "items": ["Session mode: each section (Warm Up, Tee, Front Toss, Machine, Homework) now lists drills with an Add drill button instead of one big text box.", "Pick a saved drill or type your own, add a comment, record or attach a video, and save. Tap a drill to edit or delete it."] },
-      { "version": "v3.159.1", "date": "2026-12-08", "title": "Clips play from their own line", "items": ["In a recap, a line like “Clip 2 - Top hand” now has a play icon right on it, instead of a row of thumbnails below the section.", "Any clip with no matching line shows as its own “Clip N” row with a play icon."] },
-      { "version": "v3.159.1", "date": "2026-12-08", "title": "Clip comment box stays visible", "items": ["When adding a clip and typing a comment, the sheet now sits above the keyboard so you can see what you type."] },
+      { "version": "v3.159.2", "date": "2026-12-08", "title": "Fix drill video upload", "items": ["Videos recorded from a drill now upload reliably (the camera picker is no longer thrown away mid-upload).", "A drill video that fails to upload shows a Retry button."] },
+      { "version": "v3.159.2", "date": "2026-12-08", "title": "Dictate a drill, smaller bottom bar", "items": ["The quick-add drill box has a mic: say a drill and it is added.", "The session mode bottom bar is smaller so it covers less of the screen."] },
+      { "version": "v3.159.2", "date": "2026-12-08", "title": "Drill form opens in place", "items": ["Add drill and Edit drill now open right inside the section instead of a pop-up menu."] },
+      { "version": "v3.159.2", "date": "2026-12-08", "title": "Move a drill to another section", "items": ["The drill sheet has a Section row. Pick another section and save to move the drill, with its video."] },
+      { "version": "v3.159.2", "date": "2026-12-08", "title": "Add drills one at a time", "items": ["Session mode: each section (Warm Up, Tee, Front Toss, Machine, Homework) now lists drills with an Add drill button instead of one big text box.", "Pick a saved drill or type your own, add a comment, record or attach a video, and save. Tap a drill to edit or delete it."] },
+      { "version": "v3.159.2", "date": "2026-12-08", "title": "Clips play from their own line", "items": ["In a recap, a line like “Clip 2 - Top hand” now has a play icon right on it, instead of a row of thumbnails below the section.", "Any clip with no matching line shows as its own “Clip N” row with a play icon."] },
+      { "version": "v3.159.2", "date": "2026-12-08", "title": "Clip comment box stays visible", "items": ["When adding a clip and typing a comment, the sheet now sits above the keyboard so you can see what you type."] },
       { "version": "v3.156.1", "date": "2026-12-08", "title": "Squarer font", "items": ["Allo is now less round, with squarer corners."] },
       { "version": "v3.156.0", "date": "2026-12-07", "title": "Move clips between sections", "items": ["Open a saved recap clip and tap a section under Move clip to section (Warm Up, Tee, Front Toss, Machine, Homework or General).", "While editing a recap, each clip has a section dropdown to move it."] },
       { "version": "v3.155.0", "date": "2026-12-08", "title": "New Allo font", "items": ["The whole app and the private recap page now use the Allo typeface."] },
@@ -22659,7 +22675,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Dictate a drill into the quick-add box; smaller bottom bar.';
+    const APP_RELEASE_NOTES = 'Fix drill video upload; Retry button on a failed drill video.';
 
     function reloadLatestAppVersion() {
       try {
