@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.162.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.163.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -1254,6 +1254,22 @@
     .sn-sectioned > div > div.bg-amber-400\/15 { background: rgba(251,191,36,0.14) !important; box-shadow: 0 0 0 1px rgba(251,191,36,0.4) !important; }
 
     .rc-group { border-radius: 18px; padding: 0 12px; box-shadow: 0 0 0 1px var(--border-subtle); }
+
+
+    /* What We Did Today: one row per drill, comment under the name, play button right beside it */
+    .wd-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 12px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-muted); }
+    .wd-list { list-style: none; margin: 0; padding: 0; }
+    .wd-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 9px 0; min-height: 44px; }
+    .wd-row + .wd-row { border-top: 1px solid var(--ad-line, rgba(1,1,1,0.08)); }
+    .wd-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 0 1 auto; }
+    .wd-name { font-size: 15.5px; font-weight: 700; line-height: 1.3; color: var(--text-main); }
+    .wd-note { font-size: 13.5px; font-weight: 500; line-height: 1.35; color: var(--text-muted); }
+    .wd-play { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 10px; border: 0; border-radius: 9999px; font: inherit; font-size: 12.5px; font-weight: 800; background: #D5FF5F; color: #010101; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,0.16); }
+    .wd-play span { font-size: 10px; }
+    .wd-play.is-icon { width: 32px; height: 32px; padding: 0 0 0 2px; justify-content: center; }
+    .wd-play.is-icon span { font-size: 12px; }
+    .wd-play:active { transform: scale(0.95); }
+    .wd-extra .wd-note { font-weight: 700; }
 
     /* Clips shown inside the drill station they were added to */
     .sn-line-text { flex: 1 1 auto; min-width: 0; }
@@ -17758,7 +17774,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const allClips = opts.stationClips ? sessionNoteClips(rawRecap).map((c, i) => ({ ...c, _idx: i })) : [];
       const clipsFor = (st) => allClips.filter(c => c.station === st);
       // Clips sit inline: a line like "Clip 2 - Top hand" gets a play icon (no thumbnail). Clips with no matching line get their own "Clip N" row.
-      const playBtn = (c) => `<button type="button" onclick="openRecapViewerModal('${rawRecap.id}', ${c._idx})" class="sn-line-play" aria-label="Play clip">▶</button>`;
+      const playBtn = (c, n, label) => `<button type="button" onclick="openRecapViewerModal('${rawRecap.id}', ${c._idx})" class="wd-play${label === 'icon' ? ' is-icon' : ''}" aria-label="Play clip ${n}"><span aria-hidden="true">▶</span>${label === 'icon' ? '' : 'Clip ' + n}</button>`;
       const stationList = (text, st) => {
         const list = clipsFor(st);
         const num = (c) => c.stationClipNum || (list.indexOf(c) + 1);
@@ -17767,10 +17783,19 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           const m = l.match(/^clip\s*#?(\d+)\b/i);
           const c = m ? list.find(x => !used.has(x) && num(x) === Number(m[1])) : null;
           if (c) used.add(c);
-          return `<li class="flex items-start gap-1.5"><span class="text-[#4E6075] dark:text-[#D5FF5F] font-extrabold">•</span><span class="sn-line-text">${l}</span>${c ? playBtn(c) : ''}</li>`;
+          const body = c ? l.replace(/^clip\s*#?\d+\s*[-–—:]?\s*/i, '') : l;
+          const k = body.indexOf(' — ');
+          const name = k > 0 ? body.slice(0, k) : body, note = k > 0 ? body.slice(k + 3) : '';
+          return { c, html: `<li class="wd-row${c ? ' has-clip' : ''}"><div class="wd-text"><span class="wd-name">${name || 'Video clip'}</span>${note ? `<span class="wd-note">${note}</span>` : ''}</div>${c ? playBtn(c, num(c), name ? 'icon' : '') : ''}</li>` };
         });
-        list.filter(c => !used.has(c)).forEach(c => rows.push(`<li class="flex items-start gap-1.5"><span class="text-[#4E6075] dark:text-[#D5FF5F] font-extrabold">•</span><span class="sn-line-text">Clip ${num(c)}</span>${playBtn(c)}</li>`));
-        return rows.length ? `<ul class="space-y-1 text-sm leading-snug">${rows.join('')}</ul>` : '';
+        // keep clip lines in clip-number order (other lines stay where they are)
+        const slots = rows.map((r, i) => r.c ? i : -1).filter(i => i >= 0);
+        const sorted = slots.map(i => rows[i]).sort((a, b) => num(a.c) - num(b.c));
+        slots.forEach((i, k) => { rows[i] = sorted[k]; });
+        const extra = list.filter(c => !used.has(c)).sort((a, b) => num(a) - num(b));
+        const out = rows.map(r => r.html);
+        if (extra.length) out.push(`<li class="wd-row wd-extra"><span class="wd-note">Clips</span>${extra.map(c => playBtn(c, num(c))).join('')}</li>`);
+        return out.length ? `<ul class="wd-list">${out.join('')}</ul>` : '';
       };
       const hasTee = r.tee || clipsFor('tee').length, hasFt = r.ft || clipsFor('ft').length, hasMachine = r.machine || clipsFor('machine').length;
       if (!r.focus && !hasTee && !hasFt && !hasMachine && !r.warmup && !r.homework) {
@@ -17784,6 +17809,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const hwLines = (r.homework || '').split('\n').map(l => l.trim()).filter(Boolean);
       const hwHead = hwLines[0] || '';
       const hwBullets = hwLines.slice(1);
+      // clips that belong to Tee/FT/Machine play from their drill row, so only the rest get thumbnails
+      const looseClips = (r.clips || []).map((c, cIdx) => ({ c, cIdx })).filter(({ c }) => !(opts.stationClips && ['tee', 'ft', 'machine'].includes(c.station)));
       const drillCols = [hasTee, hasFt, hasMachine].filter(Boolean).length;
       const gridColsCls = drillCols === 1 ? 'grid-cols-1' : drillCols === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-3';
       return `
@@ -17821,19 +17848,19 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               <div class="grid ${gridColsCls} gap-2.5">
                 ${hasTee ? `
                   <div class="${boxCls} rounded-2xl p-3 space-y-1 min-w-0">
-                    <div class="text-[13px] font-extrabold tracking-tight text-[var(--text-main)] flex items-center gap-1.5">Tee${upd('tee') ? updChip : ''}</div>
+                    <div class="wd-head">Tee${upd('tee') ? updChip : ''}</div>
                     ${stationList(r.tee, 'tee')}
                   </div>
                 ` : ''}
                 ${hasFt ? `
                   <div class="${boxCls} rounded-2xl p-3 space-y-1 min-w-0">
-                    <div class="text-[13px] font-extrabold tracking-tight text-[var(--text-main)] flex items-center gap-1.5">FT (Front Toss)${upd('ft') ? updChip : ''}</div>
+                    <div class="wd-head">FT (Front Toss)${upd('ft') ? updChip : ''}</div>
                     ${stationList(r.ft, 'ft')}
                   </div>
                 ` : ''}
                 ${hasMachine ? `
                   <div class="${boxCls} rounded-2xl p-3 space-y-1 min-w-0">
-                    <div class="text-[13px] font-extrabold tracking-tight text-[var(--text-main)] flex items-center gap-1.5">Machine${upd('machine') ? updChip : ''}</div>
+                    <div class="wd-head">Machine${upd('machine') ? updChip : ''}</div>
                     ${stationList(r.machine, 'machine')}
                   </div>
                 ` : ''}
@@ -17850,11 +17877,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             </div>
           ` : ''}
 
-          ${r.clips && r.clips.length > 1 ? `
+          ${looseClips.length > 1 ? `
             <div class="space-y-1.5 recap-clips-block">
-              <div class="text-xs font-extrabold uppercase tracking-wider text-[#4E6075] dark:text-[#9AC0D6]">${uiIcon('video')} Attached Clips (${r.clips.length})</div>
+              <div class="text-xs font-extrabold uppercase tracking-wider text-[#4E6075] dark:text-[#9AC0D6]">${uiIcon('video')} Session Clips (${looseClips.length})</div>
               <div class="grid grid-cols-2 gap-2">
-                ${r.clips.map((c, cIdx) => `
+                ${looseClips.map(({ c, cIdx }) => `
                   <button type="button" onclick="openRecapViewerModal('${r.id}', ${cIdx})" class="relative h-20 rounded-2xl overflow-hidden text-left group cursor-pointer min-w-0">
                     <img src="${c.img || r.videoImg}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" alt="Fastpitch softball training" loading="lazy" decoding="async">
                     <div class="absolute inset-0 bg-gradient-to-t from-[#010101]/80 via-[#010101]/20 to-transparent flex flex-col justify-between p-2 min-w-0">
@@ -22117,10 +22144,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.162.1';
+    const APP_VERSION = 'v3.163.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-08T11:05:00-05:00';
+    const APP_UPDATED_AT = '2026-12-08T12:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.163.0", "date": "2026-12-08", "title": "Cleaner What We Did Today", "items": ["Each drill is its own row: name, comment underneath, and a Clip button right beside it.", "The duplicate Attached Clips thumbnails are gone (station clips play from their drill row). A clip with a description shows just a play icon next to it; only clips without one are labeled Clip 1, Clip 2. Clips stay in number order.", "Same look on the family recap page, light and dark."] },
       { "version": "v3.162.1", "date": "2026-12-08", "title": "Sturdier video uploads", "items": ["A failed clip shows why it failed and has a Retry button that uses the copy saved on the phone.", "One slow network check at startup no longer makes every upload fail until a full reload.", "Clips made in Test mode say “practice clip” instead of “NOT UPLOADED”."] },
       { "version": "v3.162.0", "date": "2026-12-08", "title": "Back to text-box drills", "items": ["Session mode drills are back to the text boxes with saved-drill buttons. The new drill entry is off, including in Test mode."] },
       { "version": "v3.161.0", "date": "2026-12-08", "title": "New drill entry for everyone", "items": ["Session mode drills: tap a saved drill or type or dictate one. The new drill lights up, and the red Record button saves video straight onto it.", "The open drill has a comment box with a mic. Tap a drill to edit, move or delete it.", "Settings > Session mode can switch a device back to text boxes."] },
@@ -22733,7 +22761,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Upload fixes: Retry from the saved copy, error shown on the clip, sturdier key check.';
+    const APP_RELEASE_NOTES = 'Cleaner What We Did Today: one row per drill with its comment and a Clip button beside it, clips in order.';
 
     function reloadLatestAppVersion() {
       try {
