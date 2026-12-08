@@ -1266,6 +1266,8 @@
     .wd-note { font-size: 13.5px; font-weight: 500; line-height: 1.35; color: var(--text-muted); }
     .wd-play { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 10px; border: 0; border-radius: 9999px; font: inherit; font-size: 12.5px; font-weight: 800; background: #D5FF5F; color: #010101; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,0.16); }
     .wd-play span { font-size: 10px; }
+    .wd-play.is-icon { width: 32px; height: 32px; padding: 0 0 0 2px; justify-content: center; }
+    .wd-play.is-icon span { font-size: 12px; }
     .wd-play:active { transform: scale(0.95); }
     .wd-extra .wd-note { font-weight: 700; }
 
@@ -17772,7 +17774,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const allClips = opts.stationClips ? sessionNoteClips(rawRecap).map((c, i) => ({ ...c, _idx: i })) : [];
       const clipsFor = (st) => allClips.filter(c => c.station === st);
       // Clips sit inline: a line like "Clip 2 - Top hand" gets a play icon (no thumbnail). Clips with no matching line get their own "Clip N" row.
-      const playBtn = (c, n, label) => `<button type="button" onclick="openRecapViewerModal('${rawRecap.id}', ${c._idx})" class="wd-play" aria-label="Play clip ${n}"><span aria-hidden="true">▶</span>${label || 'Clip ' + n}</button>`;
+      const playBtn = (c, n, label) => `<button type="button" onclick="openRecapViewerModal('${rawRecap.id}', ${c._idx})" class="wd-play${label === 'icon' ? ' is-icon' : ''}" aria-label="Play clip ${n}"><span aria-hidden="true">▶</span>${label === 'icon' ? '' : 'Clip ' + n}</button>`;
       const stationList = (text, st) => {
         const list = clipsFor(st);
         const num = (c) => c.stationClipNum || (list.indexOf(c) + 1);
@@ -17784,7 +17786,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           const body = c ? l.replace(/^clip\s*#?\d+\s*[-–—:]?\s*/i, '') : l;
           const k = body.indexOf(' — ');
           const name = k > 0 ? body.slice(0, k) : body, note = k > 0 ? body.slice(k + 3) : '';
-          return { c, html: `<li class="wd-row${c ? ' has-clip' : ''}"><div class="wd-text"><span class="wd-name">${name || 'Video clip'}</span>${note ? `<span class="wd-note">${note}</span>` : ''}</div>${c ? playBtn(c, num(c), name ? 'Play' : '') : ''}</li>` };
+          return { c, html: `<li class="wd-row${c ? ' has-clip' : ''}"><div class="wd-text"><span class="wd-name">${name || 'Video clip'}</span>${note ? `<span class="wd-note">${note}</span>` : ''}</div>${c ? playBtn(c, num(c), name ? 'icon' : '') : ''}</li>` };
         });
         // keep clip lines in clip-number order (other lines stay where they are)
         const slots = rows.map((r, i) => r.c ? i : -1).filter(i => i >= 0);
@@ -22144,7 +22146,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-08T12:00:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.163.0", "date": "2026-12-08", "title": "Cleaner What We Did Today", "items": ["Each drill is its own row: name, comment underneath, and a Clip button right beside it.", "A clip with a description shows a Play button next to it; only clips without one are labeled Clip 1, Clip 2. Clips stay in number order.", "Same look on the family recap page, light and dark."] },
+      { "version": "v3.163.0", "date": "2026-12-08", "title": "Cleaner What We Did Today", "items": ["Each drill is its own row: name, comment underneath, and a Clip button right beside it.", "A clip with a description shows just a play icon next to it; only clips without one are labeled Clip 1, Clip 2. Clips stay in number order.", "Same look on the family recap page, light and dark."] },
       { "version": "v3.162.1", "date": "2026-12-08", "title": "Sturdier video uploads", "items": ["A failed clip shows why it failed and has a Retry button that uses the copy saved on the phone.", "One slow network check at startup no longer makes every upload fail until a full reload.", "Clips made in Test mode say “practice clip” instead of “NOT UPLOADED”."] },
       { "version": "v3.162.0", "date": "2026-12-08", "title": "Back to text-box drills", "items": ["Session mode drills are back to the text boxes with saved-drill buttons. The new drill entry is off, including in Test mode."] },
       { "version": "v3.161.0", "date": "2026-12-08", "title": "New drill entry for everyone", "items": ["Session mode drills: tap a saved drill or type or dictate one. The new drill lights up, and the red Record button saves video straight onto it.", "The open drill has a comment box with a mic. Tap a drill to edit, move or delete it.", "Settings > Session mode can switch a device back to text boxes."] },
