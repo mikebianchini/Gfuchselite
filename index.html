@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.150.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.151.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3399,6 +3399,11 @@
     .ho-open-dur { font-size: 13px; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
     .ho-open-add { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; font-size: 13px; font-weight: 800; color: var(--text-muted); white-space: nowrap; }
     @media (min-width: 768px) { .st-end { display: none; } }
+    .ho-open.is-compact { flex-wrap: wrap; gap: 2px 6px; min-height: 0; padding: 7px 9px; border-radius: 14px; }
+    .ho-open.is-compact .ho-open-t { width: 100%; font-size: 14px; }
+    .ho-open.is-compact .ho-open-tag { font-size: 11.5px; padding: 1px 6px; }
+    .ho-open.is-compact .ho-open-dur { font-size: 12px; }
+    .ho-open.is-compact .ho-open-add { display: none; }
     .st-time em { padding: 2px 8px; border-radius: 9999px; background: rgba(255,255,255,0.12); }
     .st-tile.is-off .st-time em { background: transparent; padding: 0; }
     @media (max-width: 640px) {
@@ -11416,8 +11421,9 @@
 
       const rawDayFilter = state.homeDayFilter || 'all7';
       const activeDayFilter = rawDayFilter !== 'all7' && !days.some(d => d.iso === rawDayFilter) ? 'all7' : rawDayFilter;
+      const dayHasRows = (d) => d.sessions.length > 0 || (() => { try { return homeOpenGaps(d.iso, d.sessions).length > 0; } catch (e) { return false; } })();
       const filtered7Days = activeDayFilter === 'all7'
-        ? next7DaysWithSessions.filter(d => d.sessions.length > 0)
+        ? next7DaysWithSessions.filter(dayHasRows)
         : next7DaysWithSessions.filter(d => d.iso === activeDayFilter);
 
       const isReordering = Boolean(state.homeReordering);
@@ -11502,7 +11508,7 @@
 
             ${todaySessions.length ? `
               <div class="space-y-3">
-                ${todaySessions.map(s => renderCoachSessionRow(s, false)).join('')}
+                ${homeDayRowsHtml({ iso: today.iso, sessions: todaySessions })}
               </div>
             ` : `
               <div class="card-white rounded-[22px] p-4 flex items-center justify-between gap-3">
@@ -11552,13 +11558,13 @@
             </div>
 
             <!-- 7-Day Agenda List -->
-            ${filtered7Days.some(d => d.sessions.length > 0) ? `
+            ${filtered7Days.some(dayHasRows) ? `
               <div class="space-y-5">
-                ${filtered7Days.filter(d => d.sessions.length).map(d => `
+                ${filtered7Days.filter(dayHasRows).map(d => `
                   <div class="space-y-2.5">
                     <div class="flex items-center justify-between px-1">
                       <span class="text-xs font-extrabold uppercase tracking-wider text-[#4E6075] dark:text-[#9AC0D6]">${d.isTomorrow ? `Tomorrow • ${d.shortLabel}` : d.shortLabel}</span>
-                      <span class="text-[13px] font-bold text-[var(--text-muted)]">${d.sessions.length} session${d.sessions.length === 1 ? '' : 's'}</span>
+                      <span class="text-[13px] font-bold text-[var(--text-muted)]">${d.sessions.length ? `${d.sessions.length} session${d.sessions.length === 1 ? '' : 's'}` : 'Nothing booked'}</span>
                     </div>
                     ${homeDayRowsHtml(d)}
                   </div>
@@ -21713,10 +21719,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.150.1';
+    const APP_VERSION = 'v3.151.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-07T09:20:00-05:00';
+    const APP_UPDATED_AT = '2026-12-07T22:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.151.0", "date": "2026-12-07", "title": "Open time slots everywhere", "items": ["Schedule page shows Open rows between lessons (week grid on computer, day card on phone), including days with hours but nothing booked", "Home: Today shows Open rows too, and Next 7 Days lists days that are open but have nothing booked", "Past days never show open time"] },
       { "version": "v3.150.1", "date": "2026-12-07", "title": "Privacy and Terms links on text opt-in", "items": ["The text message agreement in the Hub and the optional box when booking now link to the Privacy Policy and Terms & Conditions (needed for carrier approval)."] },
       { "version": "v3.150.0", "date": "2026-12-06", "title": "Open time slots on Home", "items": ["Home day list shows Open rows for free time inside your hours for that day (e.g. 8:00–8:30 PM), tap one to book that time", "Days with no hours set show gaps between the first and last lesson", "Lesson cards on phones show the full time range, e.g. 6:00–7:00 PM"] },
       { "version": "v3.149.0", "date": "2026-12-06", "title": "Text families about a session", "items": ["New Text families button on Today and in Settings: pick the day and sessions, tap a quick message (canceled, running late, parking or entrance) or type your own, see who will get it, then Send", "Goes only to families who opted in to texts, never before 8 AM or after 9 PM, and only when you tap Send. Still off until the text provider is approved"] },
@@ -22306,7 +22313,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Text opt-in now links the Privacy Policy and Terms.';
+    const APP_RELEASE_NOTES = 'Open time slots now show on the Schedule page and in Today on Home, on phone and computer.';
 
     function reloadLatestAppVersion() {
       try {
@@ -24460,20 +24467,20 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       `);
     }
 
-    // Home day list: open gaps in Gina's day. Window = her hours that day (Schedule), or first-session start to last-session end when no hours are set; booked sessions are removed; gaps under 15 min and past times today are skipped.
+    // Home day list: open gaps in Gina's day. Window = her hours that day (Schedule), or first-session start to last-session end when no hours are set; booked sessions are removed; gaps under 15 min, past days and past times today are skipped.
     function homeOpenGaps(iso, sessions) {
       const toMin = (hm) => { const [h, m] = String(hm || '0:0').split(':').map(Number); return h * 60 + (m || 0); };
       const busy = (sessions || []).filter(x => x && x.status !== 'Canceled' && x.time).map(x => {
         const st = toMin(parseTime12To24(x.time) || '00:00');
         return [st, st + (Number(x.durationMin) || sessionDurationMinutes(x.duration) || 60)];
       }).sort((a, b) => a[0] - b[0]);
-      if (!busy.length) return [];
+      if (iso < getTodayIsoEst()) return [];
       const win = [];
       try {
         const eff = getEffectiveDayAvailability(iso);
         if (eff && !eff.off) (eff.blocks || []).forEach(b => { if (b && !b.at && b.start && b.end && toMin(b.end) > toMin(b.start)) win.push([toMin(b.start), toMin(b.end)]); });
       } catch (e) {}
-      if (!win.length) win.push([busy[0][0], Math.max(...busy.map(b => b[1]))]);
+      if (!win.length) { if (!busy.length) return []; win.push([busy[0][0], Math.max(...busy.map(b => b[1]))]); }
       win.sort((a, b) => a[0] - b[0]);
       const merged = [];
       win.forEach(w => { const last = merged[merged.length - 1]; if (last && w[0] <= last[1]) last[1] = Math.max(last[1], w[1]); else merged.push([w[0], w[1]]); });
@@ -24497,17 +24504,18 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       return ma === mz ? `${homeMinLabel(a, false)}–${homeMinLabel(z, false)}<small>${mz}</small>` : `${homeMinLabel(a, false)}<small>${ma}</small>–${homeMinLabel(z, false)}<small>${mz}</small>`;
     }
     function homeDurText(n) { return n >= 60 ? `${Math.floor(n / 60)} hr${n % 60 ? ' ' + (n % 60) + ' min' : ''}` : `${n} min`; }
-    function homeOpenRowHtml(iso, g) {
+    function homeOpenRowHtml(iso, g, compact = false) {
       const hm = `${String(Math.floor(g.start / 60)).padStart(2, '0')}:${String(g.start % 60).padStart(2, '0')}`;
       const len = g.end - g.start;
-      return `<button type="button" class="ho-open" onclick="homeOpenSlotTap('${iso}', '${hm}', ${len})" aria-label="Open ${homeMinLabel(g.start)} to ${homeMinLabel(g.end)}, ${homeDurText(len)}. Tap to book">
+      return `<button type="button" class="ho-open ${compact ? 'is-compact' : ''}" onclick="homeOpenSlotTap('${iso}', '${hm}', ${len})" aria-label="Open ${homeMinLabel(g.start)} to ${homeMinLabel(g.end)}, ${homeDurText(len)}. Tap to book">
         <span class="ho-open-t">${homeRangeHtml(g.start, g.end)}</span>
         <span class="ho-open-tag">Open</span>
         <span class="ho-open-dur">${homeDurText(len)}</span>
         <span class="ho-open-add">${uiIcon('plus', 'w-4 h-4')} Book</span>
       </button>`;
     }
-    function homeDayRowsHtml(d) {
+    // Lessons for one day with Open rows slotted in between. rowFn draws a lesson; compact = narrow week-grid columns.
+    function homeDayRowsHtml(d, rowFn = (s) => renderCoachSessionRow(s, false), compact = false) {
       const list = d.sessions || [];
       let gaps = [];
       try { gaps = homeOpenGaps(d.iso, list); } catch (e) { gaps = []; }
@@ -24515,10 +24523,10 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       let gi = 0, html = '';
       list.forEach(s => {
         const st = toMin(s);
-        while (gi < gaps.length && gaps[gi].start < st) html += homeOpenRowHtml(d.iso, gaps[gi++]);
-        html += renderCoachSessionRow(s, false);
+        while (gi < gaps.length && gaps[gi].start < st) html += homeOpenRowHtml(d.iso, gaps[gi++], compact);
+        html += rowFn(s);
       });
-      while (gi < gaps.length) html += homeOpenRowHtml(d.iso, gaps[gi++]);
+      while (gi < gaps.length) html += homeOpenRowHtml(d.iso, gaps[gi++], compact);
       return html;
     }
     function homeOpenSlotTap(iso, hm, len) {
@@ -24595,7 +24603,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <button type="button" onclick="openEventSheet(null, '${iso}')" class="sch-open is-alt">${uiIcon('plus', 'w-4 h-4')} Add lesson availability<small>One lesson at a set time</small></button>
         </div>
         <div class="sch-list">
-          ${sessions.length ? sessions.map(x => renderScheduleTile(x, iso, true)).join('') : `<div class="sch-empty">${eff.off && !(eff.events || []).length ? 'Closed. Families cannot book this day.' : 'No lessons booked yet.'}</div>`}
+          ${sessions.length || homeOpenGaps(iso, sessions).length ? homeDayRowsHtml({ iso, sessions }, (x) => renderScheduleTile(x, iso, true)) : `<div class="sch-empty">${eff.off && !(eff.events || []).length ? 'Closed. Families cannot book this day.' : 'No lessons booked yet.'}</div>`}
         </div>
         <div class="sch-foot">
           <button type="button" onclick="openDuplicateDaySheet('${iso}')" class="sch-weekly">${uiIcon('copy', 'w-4 h-4')} Duplicate this day</button>
@@ -24689,7 +24697,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
                   ${dayEventsHtml(d.iso, true)}
 
                   <div class="space-y-1.5">
-                    ${d.sessions.length ? d.sessions.map(s => renderScheduleTile(s, d.iso, true)).join('') : `<div class="text-[13px] text-[var(--text-muted)] py-2 text-center opacity-70">No lessons</div>`}
+                    ${d.sessions.length || homeOpenGaps(d.iso, d.sessions).length ? homeDayRowsHtml(d, (s) => renderScheduleTile(s, d.iso, true), true) : `<div class="text-[13px] text-[var(--text-muted)] py-2 text-center opacity-70">No lessons</div>`}
                   </div>
                 </div>
 
