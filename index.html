@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.159.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.159.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3513,6 +3513,15 @@
     .sm-drill-v.bad { background: rgba(239,68,68,.15); color: #ef4444; }
     .sm-drill u { flex: 0 0 auto; text-decoration: none; font-size: 14px; font-weight: 800; color: #4E6075; }
     html.dark .sm-drill u { color: #9AC0D6; }
+    .sm-qa .sm-ta { flex: 1 1 auto; min-width: 0; }
+    .sm-qa .sm-ta .sm-dr-in { padding-right: 52px; }
+    .sm-qa .sm-dict { width: 38px; height: 38px; right: 5px; bottom: 5px; }
+    body.sm-on #app-root { padding-bottom: 92px; }
+    #sm-bar { bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); padding: 4px 8px; border-radius: 26px; }
+    #sm-bar button { min-height: 40px; font-size: 11px; gap: 1px; border-radius: 18px; }
+    #sm-bar button svg { width: 18px; height: 18px; }
+    #sm-bar button.rec { flex: 0 0 52px; width: 52px; height: 52px; min-height: 52px; margin-top: -14px; }
+    #sm-bar button.rec i { width: 24px; height: 24px; }
     .sm-drill { display: flex; align-items: stretch; gap: 8px; }
     .sm-drill-main { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 14px; border-radius: 14px; text-align: left; cursor: pointer; background: var(--bg-elevated, rgba(1,1,1,.05)); color: var(--text-main); }
     .sm-drill-cam { flex: 0 0 52px; display: inline-flex; align-items: center; justify-content: center; border-radius: 14px; cursor: pointer; background: #010101; color: #D5FF5F; }
@@ -11248,6 +11257,7 @@
         const cur = t.value.replace(/\s+$/, '');
         t.value = t.dataset.plain ? (cur ? cur + ' ' : '') + v : (cur ? cur + '\n' : '') + '• ' + v;
         t.dispatchEvent(new Event('input', { bubbles: true }));
+        if (t.dataset.autoadd) smQuickAdd(t.dataset.autoadd);
       };
       _smDRec = r; _smDId = id; smDictUI(id, true);
       try { r.start(); } catch (e) { _smDRec = null; _smDId = ''; smDictUI(id, false); }
@@ -11283,7 +11293,7 @@
       const orphans = (rec && Array.isArray(rec.clips) ? rec.clips : []).map((c, i) => ({ c, i })).filter(x => x.c.station === k && !linked.has(x.i));
       const bank = (SM_SECS.find(x => x[0] === k) || [])[2] || k; const have = new Set(drills.map(d => d.name.toLowerCase()));
       const chips = getCustomCues(bank).filter(c => !have.has(String(c).toLowerCase()));
-      const adder = !ath ? '' : `<div class="sm-qa"><input id="sm-qa-${k}" class="sm-dr-in" type="text" maxlength="80" autocomplete="off" enterkeyhint="done" placeholder="Type a drill, press Enter" onkeydown="if (event.key === 'Enter') { event.preventDefault(); smQuickAdd('${k}'); }" /><button type="button" onclick="smQuickAdd('${k}')">Add</button></div>${chips.length ? `<div class="sm-pills sm-qa-pills">${chips.map(c => `<button type="button" class="drill-pill" data-v="${ahEsc(c)}" onclick="smQuickAddName('${k}', this.dataset.v)"><span class="drill-pill-prefix">+</span><span>${ahEsc(c)}</span></button>`).join('')}</div>` : ''}`;
+      const adder = !ath ? '' : `<div class="sm-qa"><div class="sm-ta"><input id="sm-qa-${k}" class="sm-dr-in" type="text" maxlength="80" autocomplete="off" enterkeyhint="done" data-plain="1" data-autoadd="${k}" placeholder="Type or dictate a drill" onkeydown="if (event.key === 'Enter') { event.preventDefault(); smQuickAdd('${k}'); }" />${smDictBtn('sm-qa-' + k)}</div><button type="button" onclick="smQuickAdd('${k}')">Add</button></div>${chips.length ? `<div class="sm-pills sm-qa-pills">${chips.map(c => `<button type="button" class="drill-pill" data-v="${ahEsc(c)}" onclick="smQuickAddName('${k}', this.dataset.v)"><span class="drill-pill-prefix">+</span><span>${ahEsc(c)}</span></button>`).join('')}</div>` : ''}`;
       return `<div class="sm-drills">${rows}${orphans.length ? smClipListHtml({ clips: rec.clips.map((c, i) => linked.has(i) ? { station: '_' } : c) }, k) : ''}${_smDr && _smDr.k === k && _smDr.idx < 0 ? smDrillFormHtml(_smDr.d) : adder}</div>`;
     }
     function smQuickAddName(k, name, refocus) {
@@ -22035,15 +22045,16 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.159.0';
+    const APP_VERSION = 'v3.159.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-08T11:05:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.159.0", "date": "2026-12-08", "title": "Drill form opens in place", "items": ["Add drill and Edit drill now open right inside the section instead of a pop-up menu."] },
-      { "version": "v3.159.0", "date": "2026-12-08", "title": "Move a drill to another section", "items": ["The drill sheet has a Section row. Pick another section and save to move the drill, with its video."] },
-      { "version": "v3.159.0", "date": "2026-12-08", "title": "Add drills one at a time", "items": ["Session mode: each section (Warm Up, Tee, Front Toss, Machine, Homework) now lists drills with an Add drill button instead of one big text box.", "Pick a saved drill or type your own, add a comment, record or attach a video, and save. Tap a drill to edit or delete it."] },
-      { "version": "v3.159.0", "date": "2026-12-08", "title": "Clips play from their own line", "items": ["In a recap, a line like “Clip 2 - Top hand” now has a play icon right on it, instead of a row of thumbnails below the section.", "Any clip with no matching line shows as its own “Clip N” row with a play icon."] },
-      { "version": "v3.159.0", "date": "2026-12-08", "title": "Clip comment box stays visible", "items": ["When adding a clip and typing a comment, the sheet now sits above the keyboard so you can see what you type."] },
+      { "version": "v3.159.1", "date": "2026-12-08", "title": "Dictate a drill, smaller bottom bar", "items": ["The quick-add drill box has a mic: say a drill and it is added.", "The session mode bottom bar is smaller so it covers less of the screen."] },
+      { "version": "v3.159.1", "date": "2026-12-08", "title": "Drill form opens in place", "items": ["Add drill and Edit drill now open right inside the section instead of a pop-up menu."] },
+      { "version": "v3.159.1", "date": "2026-12-08", "title": "Move a drill to another section", "items": ["The drill sheet has a Section row. Pick another section and save to move the drill, with its video."] },
+      { "version": "v3.159.1", "date": "2026-12-08", "title": "Add drills one at a time", "items": ["Session mode: each section (Warm Up, Tee, Front Toss, Machine, Homework) now lists drills with an Add drill button instead of one big text box.", "Pick a saved drill or type your own, add a comment, record or attach a video, and save. Tap a drill to edit or delete it."] },
+      { "version": "v3.159.1", "date": "2026-12-08", "title": "Clips play from their own line", "items": ["In a recap, a line like “Clip 2 - Top hand” now has a play icon right on it, instead of a row of thumbnails below the section.", "Any clip with no matching line shows as its own “Clip N” row with a play icon."] },
+      { "version": "v3.159.1", "date": "2026-12-08", "title": "Clip comment box stays visible", "items": ["When adding a clip and typing a comment, the sheet now sits above the keyboard so you can see what you type."] },
       { "version": "v3.156.1", "date": "2026-12-08", "title": "Squarer font", "items": ["Allo is now less round, with squarer corners."] },
       { "version": "v3.156.0", "date": "2026-12-07", "title": "Move clips between sections", "items": ["Open a saved recap clip and tap a section under Move clip to section (Warm Up, Tee, Front Toss, Machine, Homework or General).", "While editing a recap, each clip has a section dropdown to move it."] },
       { "version": "v3.155.0", "date": "2026-12-08", "title": "New Allo font", "items": ["The whole app and the private recap page now use the Allo typeface."] },
@@ -22648,7 +22659,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Faster drills: one-tap saved drills, type-and-Enter, camera button on each drill.';
+    const APP_RELEASE_NOTES = 'Dictate a drill into the quick-add box; smaller bottom bar.';
 
     function reloadLatestAppVersion() {
       try {
