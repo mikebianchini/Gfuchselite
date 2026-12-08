@@ -48,13 +48,10 @@ function to24(t) {
 }
 const slotKey = (s) => (s && s.dateIso ? `${s.dateIso}@${to24(s.time)}` : '');
 
-// App sign-in ("Email me my link") needs Gina's or the admin's OK (Mike, Dec 8 2026): accessApproved: true.
-// Before the app's one-time switch-over (cal.accessV2), athletes Gina already made a family link for count as approved,
-// so nobody who already had access got locked out. Family links themselves work without approval.
-export function athleteApproved(a, data) {
-  if (!a || a.archived || a._test) return false;
-  if (a.accessApproved === true) return true;
-  return a.accessApproved === undefined && !!a.famToken && !(data && data.cal && data.cal.accessV2);
+// App sign-in ("Email me my link") needs Gina or an admin to turn it on: athlete.appAccess === true.
+// Everyone starts off, family link or not (Mike, Dec 8 2026). Family links themselves work without it.
+export function athleteApproved(a) {
+  return !!a && !a.archived && !a._test && a.appAccess === true;
 }
 export function familyAthletes(data, token) {
   return (data.athletes || []).filter(a => a && !a.archived && !a._test && a.famToken && a.famToken === token);

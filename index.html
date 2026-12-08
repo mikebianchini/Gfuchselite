@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.153.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.153.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -6665,23 +6665,11 @@
       if (ath) state.activeSiblingId = ath.id;
     }
     function leaveFamilyLink() { try { localStorage.removeItem('gfe.family'); } catch (e) {} location.reload(); }
-    // App sign-in ("Email me my link") needs Gina's or the admin's OK (same rule as the state Worker's athleteApproved).
-    // Family links work without it. Before the one-time switch-over (cal.accessV2), athletes with a family link counted as approved.
+    // App sign-in ("Email me my link") needs Gina or an admin to turn it on (same rule as the state Worker's athleteApproved).
+    // Everyone starts off, family link or not (Mike, Dec 8 2026). Family links work without it. Stored as athlete.appAccess.
     // App sign-in sends the link to an email on the profile, so approval needs at least one (athlete or parent; Mike, Dec 8 2026)
     function athHasEmail(ath) { return !!ath && [ath.parentEmail, ath.playerEmail, ath.email].some(e => /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(String(e || '').trim())); }
-    function athAccessOn(ath) {
-      if (!ath || ath.archived || !athHasEmail(ath)) return false;
-      if (ath.accessApproved === true) return true;
-      return ath.accessApproved === undefined && !!ath.famToken && !(state.cal && state.cal.accessV2);
-    }
-    // one-time: write down who is approved today, so making a family link later doesn't approve anyone by itself
-    function migrateAppAccess() {
-      if (state.role !== 'coach' || window._familyMode || !state.cal || state.cal.accessV2) return;
-      if (typeof _sbHydrating !== 'undefined' && _sbHydrating) return;
-      const now = Date.now();
-      (state.athletes || []).forEach(a => { if (a && a.accessApproved === undefined) { a.accessApproved = !a.archived && !!a.famToken; a._modifiedAt = now; } });
-      state.cal.accessV2 = true;
-    }
+    function athAccessOn(ath) { return !!ath && !ath.archived && athHasEmail(ath) && ath.appAccess === true; }
     function setAthAccess(athId, on, from) {
       const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
       if (on && !athHasEmail(ath)) {
@@ -6692,7 +6680,7 @@
             <div class="flex gap-2"><button type="button" class="ntf-btn" onclick="closeModal();openEditAthleteModal('${ath.id}')">Add email</button></div>` });
         return;
       }
-      ath.accessApproved = !!on; ath._modifiedAt = Date.now();
+      ath.appAccess = !!on; ath._modifiedAt = Date.now();
       saveLocalState(); pushStateToSupabase(true);
       const first = String(ath.name || '').split(' ')[0];
       showToast(on ? `${first} can sign in to the app` : `${first} can't sign in to the app. Their family link still works.`);
@@ -21787,10 +21775,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.153.1';
+    const APP_VERSION = 'v3.153.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-07T22:55:00-05:00';
+    const APP_UPDATED_AT = '2026-12-07T22:58:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.153.2", "date": "2026-12-07", "title": "App access off by default", "items": ["Every athlete starts with App access off, even with a family link. Only Gina or admin can turn it on.", "Family links still work without it."] },
       { "version": "v3.153.1", "date": "2026-12-07", "title": "App access needs an email", "items": ["Turning on App access asks for an athlete or parent email first, with a button to add one."] },
       { "version": "v3.153.0", "date": "2026-12-07", "title": "Clearer checkout", "items": ["Removed the calendar-invite email field from checkout", "Payment method is now a clear radio choice with the price on each option", "Card payments say you pay online now and go straight to Clover's secure checkout after booking (no extra summary page)", "Bigger, clearer Book button that says what happens next"] },
       { "version": "v3.152.0", "date": "2026-12-07", "title": "Gina approves app sign-in", "items": ["Athlete profile: App access switch. Only athletes switched on can sign in to the app with their email.", "Athletes who aren't approved see: contact Coach Gina at gina@gfuchselite.com to get approved.", "Family links work without approval.", "Athletes who already had a family link stay approved. New athletes start off."] },
@@ -22389,7 +22378,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'App access needs an athlete or parent email on the profile before it can be turned on.';
+    const APP_RELEASE_NOTES = 'App access starts off for every athlete until Gina or admin turns it on.';
 
     function reloadLatestAppVersion() {
       try {
@@ -23071,7 +23060,6 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           rosterFilters: Array.isArray(state.cal.rosterFilters) ? state.cal.rosterFilters : [],
           business: state.cal.business || null,
           reminderTemplate: state.cal.reminderTemplate || '',
-          accessV2: !!state.cal.accessV2,
           recapShareTemplate: state.cal.recapShareTemplate || '',
           sessionMode: state.cal.sessionMode || null,
           notesView: state.cal.notesView || null,
@@ -23323,7 +23311,6 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         if (Array.isArray(cloudData.cal.dismissedNotes)) state.cal.dismissedNotes = Array.from(new Set([...(Array.isArray(state.cal.dismissedNotes) ? state.cal.dismissedNotes : []), ...cloudData.cal.dismissedNotes]));
         if (cloudData.cal.notesView && typeof cloudData.cal.notesView === 'object' && (preferCloud || !state.cal.notesView)) state.cal.notesView = cloudData.cal.notesView;
         if (typeof cloudData.cal.recapShareTemplate === 'string' && (preferCloud || !state.cal.recapShareTemplate)) state.cal.recapShareTemplate = cloudData.cal.recapShareTemplate;
-        if (cloudData.cal.accessV2 === true) state.cal.accessV2 = true;
         if (typeof cloudData.cal.reminderTemplate === 'string' && (preferCloud || !state.cal.reminderTemplate)) state.cal.reminderTemplate = cloudData.cal.reminderTemplate;
         if (Array.isArray(cloudData.cal.rosterFilters) && (preferCloud || !Array.isArray(state.cal.rosterFilters) || !state.cal.rosterFilters.length)) {
           state.cal.rosterFilters = cloudData.cal.rosterFilters;
@@ -25033,7 +25020,6 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       try { purgeDeletedSessionLeftovers(); } catch (e) {}
       try { if (state.role === 'coach' && !(typeof _sbHydrating !== 'undefined' && _sbHydrating)) migratePayStatuses(); } catch (e) {}
       ensureVirtualLocation();
-      try { migrateAppAccess(); } catch (e) {}
       (state.athletes || []).forEach(a => {
         if (!a) return;
         if (Array.isArray(a.drills) && a.drills.length && !a._drillsCleaned) {
