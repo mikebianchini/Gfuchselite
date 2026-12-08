@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.150.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.151.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4090,6 +4090,21 @@
 .acct-role{font:inherit;font-size:13px;font-weight:700;padding:6px 10px;border-radius:12px;background:var(--ad-card);color:inherit;border:1px solid var(--ad-line)}
 @media (pointer: coarse){.acct-role{font-size:16px}}
 .sms-legal a{color:inherit;text-decoration:underline;text-underline-offset:2px;font-weight:600}
+    /* Birthday picker (Month / Day / Year selects) */
+    .bday-sels { display: grid; grid-template-columns: 1.15fr 0.85fr 1.1fr; gap: 6px; }
+    .bday-sels select {
+      -webkit-appearance: none; appearance: none; width: 100%; min-width: 0; height: 44px; font-size: 16px; font-weight: 600;
+      padding: 0 26px 0 12px; border-radius: 12px; border: 1px solid var(--ad-line, rgba(15,23,42,0.12));
+      background: var(--card-white-bg, #fff) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 9px center;
+      color: var(--ad-label, inherit); cursor: pointer;
+    }
+    .bday-sels select:focus { outline: none; box-shadow: 0 0 0 2px #D5FF5F; }
+    .bday-sels select:has(option[value=""]:checked) { color: var(--text-muted); font-weight: 500; }
+    .bday-age { font-size: 13px; font-weight: 600; color: var(--text-muted); margin-top: 5px; min-height: 0; }
+    .bday-age:empty { display: none; }
+    .bday-bare { padding: 7px 0; }
+    .bday-bare .bday-sels select { height: 40px; background-color: var(--ap-bg, transparent); border-color: transparent; color: var(--ap-label, inherit); }
+    .bday-bare .bday-age { margin-top: 4px; }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -7965,7 +7980,7 @@
             </div>
             <div>
               <label class="block text-[var(--text-muted)] font-bold mb-1">Birthday</label>
-              <input name="birthday" type="date" value="${esc(ath.birthday || '')}" class="w-full px-3 py-2 rounded-2xl surface-soft" />
+              ${bdayPickerHtml(ath.birthday || '', 'boxed')}
             </div>
           </div>
 
@@ -7990,6 +8005,60 @@
           <button type="submit" class="w-full py-3 rounded-2xl bg-[#D5FF5F] text-[#010101] font-extrabold cursor-pointer">Save Athlete Profile</button>
         </form>
       `);
+    }
+
+    // Birthday picker (v3.151.0): Month / Day / Year selects (fast wheels on iPhone) that fill a hidden `birthday` input (YYYY-MM-DD).
+    function bdayParse(v) {
+      const s = String(v || '').trim();
+      let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+      if (m) return { y: +m[1], m: +m[2], d: +m[3] };
+      m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (m) return { y: +m[3], m: +m[1], d: +m[2] };
+      return { y: 0, m: 0, d: 0 };
+    }
+    function bdayDaysIn(y, m) { return m ? new Date(y || 2000, m, 0).getDate() : 31; }
+    function bdayPickerHtml(value, variant) {
+      const b = bdayParse(value);
+      const thisYear = new Date().getFullYear();
+      const years = []; for (let y = thisYear - 4; y >= thisYear - 30; y--) years.push(y);
+      if (b.y && !years.includes(b.y)) { years.push(b.y); years.sort((a, c) => c - a); }
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const opt = (v, label, on) => `<option value="${v}"${on ? ' selected' : ''}>${label}</option>`;
+      const days = []; for (let d = 1; d <= bdayDaysIn(b.y, b.m); d++) days.push(d);
+      const iso = b.y && b.m && b.d ? `${b.y}-${String(b.m).padStart(2, '0')}-${String(b.d).padStart(2, '0')}` : '';
+      return `<div class="bday-pick bday-${variant || 'boxed'}">
+        <div class="bday-sels">
+          <select class="bday-m" aria-label="Birth month" onchange="bdaySync(this)">${opt('', 'Month', !b.m)}${months.map((n, i) => opt(i + 1, n, b.m === i + 1)).join('')}</select>
+          <select class="bday-d" aria-label="Birth day" onchange="bdaySync(this)">${opt('', 'Day', !b.d)}${days.map(d => opt(d, d, b.d === d)).join('')}</select>
+          <select class="bday-y" aria-label="Birth year" onchange="bdaySync(this)">${opt('', 'Year', !b.y)}${years.map(y => opt(y, y, b.y === y)).join('')}</select>
+        </div>
+        <input type="hidden" name="birthday" value="${iso || escTag(String(value || '').trim())}" />
+        <div class="bday-age" aria-live="polite">${bdayAgeText(iso)}</div>
+      </div>`;
+    }
+    function bdayAgeText(iso) {
+      const b = bdayParse(iso); if (!b.y || !b.m || !b.d) return '';
+      const now = new Date(); let age = now.getFullYear() - b.y;
+      if (now.getMonth() + 1 < b.m || (now.getMonth() + 1 === b.m && now.getDate() < b.d)) age--;
+      return age >= 0 && age < 100 ? `Age ${age}` : '';
+    }
+    function bdaySync(el) {
+      const box = el.closest('.bday-pick'); if (!box) return;
+      const mSel = box.querySelector('.bday-m'), dSel = box.querySelector('.bday-d'), ySel = box.querySelector('.bday-y');
+      const y = +ySel.value || 0, m = +mSel.value || 0; let d = +dSel.value || 0;
+      const max = bdayDaysIn(y, m);
+      if (dSel.options.length - 1 !== max) {
+        if (d > max) d = max;
+        dSel.innerHTML = `<option value="">Day</option>` + Array.from({ length: max }, (_, i) => `<option value="${i + 1}"${d === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('');
+      }
+      const hid = box.querySelector('input[name="birthday"]');
+      const iso = y && m && d ? `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : '';
+      const any = !!(mSel.value || dSel.value || ySel.value);
+      // Full date saves; all three blank clears; a half-picked date isn't saved.
+      hid.value = iso;
+      box.querySelector('.bday-age').textContent = iso ? bdayAgeText(iso) : (any ? 'Pick month, day and year' : '');
+      hid.dispatchEvent(new Event('input', { bubbles: true }));
+      hid.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
     function formatAthleteBirthday(iso) {
@@ -12611,7 +12680,7 @@
             </div>
             <div>
               <label class="block font-bold text-[var(--text-muted)] mb-1">Birthday</label>
-              <input name="birthday" type="date" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft" />
+              ${bdayPickerHtml('', 'boxed')}
             </div>
           </div>
 
@@ -13019,7 +13088,7 @@
         <div class="ap-group">
           ${row('Phone', input('playerPhone', fmtPhone(ath.playerPhone || ''), 'type="tel" inputmode="tel" autocomplete="off" placeholder="412-555-0144"'), phoneActions)}
           ${row('Email', input('playerEmail', ath.playerEmail || '', 'type="email" inputmode="email" autocomplete="off" autocapitalize="off" placeholder="player@email.com"'), mailActions)}
-          ${row('Birthday', input('birthday', ath.birthday || '', 'type="date"'))}
+          ${row('Birthday', bdayPickerHtml(ath.birthday || '', 'bare'))}
         </div>
 
         <div class="ap-caption">Parent / Guardian</div>
@@ -21713,10 +21782,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.150.1';
+    const APP_VERSION = 'v3.151.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-07T09:20:00-05:00';
+    const APP_UPDATED_AT = '2026-12-07T22:25:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.151.0", "date": "2026-12-07", "title": "Faster birthday picker", "items": ["Birthday uses Month, Day and Year pickers instead of a calendar, so there is no scrolling back years.", "Shows the athlete's age as soon as a date is picked.", "Works in Add athlete and Edit athlete."] },
       { "version": "v3.150.1", "date": "2026-12-07", "title": "Privacy and Terms links on text opt-in", "items": ["The text message agreement in the Hub and the optional box when booking now link to the Privacy Policy and Terms & Conditions (needed for carrier approval)."] },
       { "version": "v3.150.0", "date": "2026-12-06", "title": "Open time slots on Home", "items": ["Home day list shows Open rows for free time inside your hours for that day (e.g. 8:00–8:30 PM), tap one to book that time", "Days with no hours set show gaps between the first and last lesson", "Lesson cards on phones show the full time range, e.g. 6:00–7:00 PM"] },
       { "version": "v3.149.0", "date": "2026-12-06", "title": "Text families about a session", "items": ["New Text families button on Today and in Settings: pick the day and sessions, tap a quick message (canceled, running late, parking or entrance) or type your own, see who will get it, then Send", "Goes only to families who opted in to texts, never before 8 AM or after 9 PM, and only when you tap Send. Still off until the text provider is approved"] },
@@ -22306,7 +22376,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Text opt-in now links the Privacy Policy and Terms.';
+    const APP_RELEASE_NOTES = 'Birthday is now quick Month / Day / Year pickers with age shown.';
 
     function reloadLatestAppVersion() {
       try {
