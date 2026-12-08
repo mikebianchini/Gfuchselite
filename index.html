@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.155.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.156.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4156,6 +4156,10 @@
     .bday-bare { padding: 7px 0; }
     .bday-bare .bday-sels select { height: 40px; background-color: var(--ap-bg, transparent); border-color: transparent; color: var(--ap-label, inherit); }
     .bday-bare .bday-age { margin-top: 4px; }
+    .clip-move-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .clip-move-chips button { min-height: 36px; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 800; border: 1px solid var(--ad-line, rgba(0,0,0,.12)); background: var(--ad-card, transparent); color: inherit; cursor: pointer; }
+    .clip-move-chips button.on { background: #D5FF5F; color: #010101; border-color: #D5FF5F; }
+    .clip-move-sel { min-height: 40px; max-width: 120px; padding: 0 8px; border-radius: 12px; font-size: 13px; font-weight: 800; border: 1px solid var(--ad-line, rgba(0,0,0,.12)); background: var(--ad-card, transparent); color: inherit; flex-shrink: 0; }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -18395,6 +18399,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                             ? `<span class="text-[13px] font-extrabold text-emerald-600 dark:text-[#D5FF5F] shrink-0" title="Saved in cloud">✓</span>`
                             : ''}
                       </button>
+                      <select aria-label="Move ${clipLabel} to section" onchange="moveRecapDraftClip(${c._idx}, this.value)" class="clip-move-sel">${[['tee','Tee'],['ft','Front Toss'],['machine','Machine']].map(([k,l]) => `<option value="${k}"${c.station === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
                       <button type="button" onclick="removeRecapDraftClip(${c._idx})" aria-label="Remove ${clipLabel}" class="w-10 h-10 rounded-xl inline-flex items-center justify-center text-xs font-bold text-[var(--text-muted)] hover:text-red-500 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer shrink-0">✕</button>
                     </div>
                     <input id="recap-clip-note-${c._idx}" type="text" value="${safeNote}" oninput="updateRecapDraftClipNote(${c._idx}, this.value)" onchange="autoSaveRecapDraft(true)" placeholder="Optional ${clipLabel} note (shown under video)…" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-white/85 dark:bg-black/25 border border-[var(--border-subtle)] text-sm font-medium focus:outline-none focus:border-[#010101] dark:focus:border-[#D5FF5F]" />
@@ -18916,6 +18921,34 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         : `Published — ${ath.name.split(' ')[0]} can now see these notes${payMsg}${rebookedMsg}`);
     }
 
+    const CLIP_MOVE_SECS = [['warmup', 'Warm Up'], ['tee', 'Tee'], ['ft', 'Front Toss'], ['machine', 'Machine'], ['homework', 'Homework'], ['general', 'General']];
+    function applyClipSection(c, sec, label, all) {
+      const oldLabel = c.stationLabel || '';
+      c.station = sec; c.stationLabel = label;
+      c.stationClipNum = all.filter(x => x !== c && x.station === sec).length + 1;
+      if (oldLabel && c.title && c.title.indexOf(oldLabel + ' Clip') >= 0) c.title = c.title.replace(oldLabel + ' Clip', label + ' Clip');
+    }
+    function moveSavedRecapClip(recapId, clipIdx, sec) {
+      const r = state.sessionRecaps.find(x => x.id === recapId);
+      const c = r && Array.isArray(r.clips) && r.clips[clipIdx];
+      if (!c || (c.station || 'general') === sec) return;
+      const label = (CLIP_MOVE_SECS.find(x => x[0] === sec) || [0, 'General'])[1];
+      applyClipSection(c, sec, label, r.clips);
+      r._modifiedAt = Date.now();
+      saveLocalState();
+      if (typeof pushStateToSupabase === 'function') pushStateToSupabase();
+      showToast('Moved to ' + label);
+      openRecapViewerModal(recapId, clipIdx);
+      render(false);
+    }
+    function moveRecapDraftClip(idx, sec) {
+      const c = _recapDraftClips[idx]; if (!c || c.station === sec) return;
+      const label = (CLIP_MOVE_SECS.find(x => x[0] === sec) || [0, 'General'])[1];
+      applyClipSection(c, sec, label, _recapDraftClips);
+      autoSaveRecapDraft(true);
+      showToast('Moved to ' + label);
+      render(false);
+    }
     function updateSavedRecapClipNote(recapId, clipIdx, value) {
       const r = state.sessionRecaps.find(x => x.id === recapId);
       if (!r) return;
@@ -18993,6 +19026,10 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                   ${activeClip.stationLabel ? `<span class="text-xs font-bold text-[#4E6075] dark:text-[#D5FF5F]">${activeClip.stationLabel}</span>` : ''}
                 </div>
                 <textarea rows="2" oninput="updateSavedRecapClipNote('${r.id}', ${clipIdx}, this.value)" placeholder="Add coaching notes for this clip…" class="w-full px-3 py-2 rounded-xl text-sm font-medium resize-none">${escHtml(activeClip.note || '')}</textarea>
+              </div>
+              <div class="p-3 rounded-2xl surface-soft space-y-1.5">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-[var(--text-muted)]">Move clip to section</div>
+                <div class="clip-move-chips">${CLIP_MOVE_SECS.map(([k, l]) => `<button type="button" class="${(activeClip.station || 'general') === k ? 'on' : ''}" onclick="moveSavedRecapClip('${r.id}', ${clipIdx}, '${k}')">${l}</button>`).join('')}</div>
               </div>
             ` : ((activeClip.note || '').trim() ? `
               <div class="p-3 rounded-2xl surface-soft space-y-1">
@@ -21835,10 +21872,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.155.0';
+    const APP_VERSION = 'v3.156.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-08T07:45:00-05:00';
+    const APP_UPDATED_AT = '2026-12-07T23:10:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.156.0", "date": "2026-12-07", "title": "Move clips between sections", "items": ["Open a saved recap clip and tap a section under Move clip to section (Warm Up, Tee, Front Toss, Machine, Homework or General).", "While editing a recap, each clip has a section dropdown to move it."] },
       { "version": "v3.155.0", "date": "2026-12-08", "title": "New Allo font", "items": ["The whole app and the private recap page now use the Allo typeface."] },
       { "version": "v3.154.0", "date": "2026-12-07", "title": "Real video thumbnails", "items": ["Video clips now show a frame from the video itself instead of a stock photo, in recaps, Session notes and family recap links", "Existing clips get their thumbnail in the background the next time the app is open on Gina's or the admin's device", "Also fixed the What's new label for v3.153.2"] },
       { "version": "v3.153.3", "date": "2026-12-07", "title": "Session mode: quick note removed", "items": ["Removed the quick note box, mic, Add button and note buttons from Session mode. Existing session notes are kept and still show in Full note.", "Removed the Quick note buttons setting."] },
@@ -22441,7 +22479,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'The app now uses the Allo typeface.';
+    const APP_RELEASE_NOTES = 'Coaches can move a clip to a different note section if it was recorded in the wrong one.';
 
     function reloadLatestAppVersion() {
       try {
