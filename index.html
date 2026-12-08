@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.151.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.151.4' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -8138,98 +8138,12 @@
                 <p class="pf-meta">${ahEsc([classOf(ath), ath.position, ath.team].filter(Boolean).join(' · '))}</p>
               </div>
             </div>
-            <div class="pf-stats">
-              <div class="pf-stat"><b class="is-volt">${Number(ath.streakDays) || 0}</b><span>Day streak</span></div>
-              <div class="pf-stat"><b>${Number(ath.weeklyReps) || 0}</b><span>Reps this week</span></div>
-              <div class="pf-stat"><b>${recaps.length}</b><span>${recaps.length === 1 ? 'Recap' : 'Recaps'}</span></div>
-            </div>
           </div>
         </section>
 
-        <!-- Training Activity & Skill Arsenal Row -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <!-- Weekly Training Activity -->
-          <div class="lg:col-span-6 card-mist rounded-[28px] p-6 space-y-4">
-            <div class="flex items-center justify-between">
-              <h2 class="text-[15px] font-extrabold">Training Consistency</h2>
-              <span class="px-2.5 py-1 rounded-full bg-[#010101] text-[#D5FF5F] text-xs font-extrabold">${(ath.weeklyDuration || 'ACTIVE').toUpperCase()}</span>
-            </div>
-            <div class="grid grid-cols-2 gap-3">
-              <div class="surface-soft rounded-2xl p-3.5">
-                <div class="text-[13px] text-[var(--text-muted)] font-semibold">Weekly Reps</div>
-                <div class="text-lg font-extrabold tabular-nums mt-0.5">${ath.weeklyReps} ${Number(ath.weeklyReps) === 1 ? 'rep' : 'reps'}</div>
-              </div>
-              <div class="surface-soft rounded-2xl p-3.5">
-                <div class="text-[13px] text-[var(--text-muted)] font-semibold">Active Streak</div>
-                <div class="text-lg font-extrabold tabular-nums mt-0.5">${ath.streakDays} ${Number(ath.streakDays) === 1 ? 'day' : 'days'}</div>
-              </div>
-            </div>
-            <div class="pt-1">${performanceAreaChart(ath)}</div>
-          </div>
-
-          <!-- Skill Ratings + Season Goals -->
-          <div class="lg:col-span-6 space-y-5">
-            <div class="card-white rounded-[28px] p-5 space-y-3.5">
-              <h2 class="text-[15px] font-extrabold">Skill Ratings</h2>
-              <div class="space-y-3">
-                ${ath.skills.map(sk => `
-                  <div class="space-y-1">
-                    <div class="flex justify-between text-sm font-bold">
-                      <span>${sk.name}</span>
-                      <span class="tabular-nums">${sk.pct}%</span>
-                    </div>
-                    <div class="h-2.5 rounded-full surface-soft overflow-hidden">
-                      <div class="h-full rounded-full bg-[#D5FF5F]" style="width:${sk.pct}%"></div>
-                    </div>
-                  </div>
-                `).join('')}
-              </div>
-            </div>
-
-            <!-- Interactive Season Goals -->
-            <div class="card-white rounded-[28px] p-5 space-y-3">
-              <h2 class="text-[15px] font-extrabold">Season goals</h2>
-              <div class="space-y-2">
-                ${ath.goals.map(g => `
-                  <label class="surface-soft rounded-2xl p-3 flex items-center gap-3 text-sm cursor-pointer">
-                    <input type="checkbox" ${g.done ? 'checked' : ''} onchange="toggleAthleteGoal('${ath.id}','${g.id}')" class="w-[22px] h-[22px] accent-[#010101] shrink-0" />
-                    <span class="font-bold ${g.done ? 'line-through text-[var(--text-muted)]' : ''}">${g.text}</span>
-                  </label>
-                `).join('')}
-              </div>
-              <form onsubmit="addAthleteGoal(event, '${ath.id}')" class="flex gap-2 pt-1">
-                <input name="goal" class="flex-1 px-3.5 min-h-[44px] rounded-2xl surface-soft text-sm" placeholder="Add a goal" required />
-                <button type="submit" class="px-4 min-h-[44px] rounded-2xl bg-[#010101] text-[#D5FF5F] text-[13px] font-extrabold cursor-pointer">Add</button>
-              </form>
-            </div>
-          </div>
-        </div>
-
-        <!-- Bottom Row: Session Video Locker -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div class="lg:col-span-6 card-white rounded-[28px] p-5 space-y-3">
-            <div class="flex items-center justify-between">
-              <h2 class="text-[15px] font-extrabold">Recent recaps</h2>
-              <button onclick="setTab('video')" class="text-[13px] font-extrabold text-[#4E6075] dark:text-[#9AC0D6] cursor-pointer">See All →</button>
-            </div>
-            <div class="space-y-2.5">
-              ${renderUpdatingNoticesHtml(ath.id)}
-              ${recaps.slice(0, 2).map(r => `
-                <button onclick="openRecapViewerModal('${r.id}')" class="w-full surface-soft rounded-2xl p-3 flex items-center gap-3 text-left cursor-pointer hover:border-[#010101] transition">
-                  <div class="relative w-16 h-12 rounded-xl overflow-hidden shrink-0">
-                    <img src="${r.videoImg}" class="w-full h-full object-cover" / alt="Fastpitch softball training" loading="lazy" decoding="async">
-                    <div class="absolute inset-0 bg-[#010101]/40 flex items-center justify-center text-[#D5FF5F] text-[13px]">▶</div>
-                  </div>
-                  <div class="min-w-0 flex-1">
-                    <div class="text-[13px] font-extrabold truncate">${sessionNoteDmy(r) || r.date} • ${r.sessionTitle || "Session"}</div>
-                    <div class="text-[13px] text-[var(--text-muted)] truncate">${escTag(r.note)}</div>
-                  </div>
-                </button>
-              `).join('')}
-            </div>
-          </div>
-
-          <div class="lg:col-span-6 card-white rounded-[28px] p-5 space-y-4">
+        <!-- Athlete portal: Details, Notifications and Parent / guardian only (Mike, Dec 2026) -->
+        <div>
+          <div class="card-white rounded-[28px] p-5 space-y-4">
             <div class="flex items-center justify-between">
               <h2 class="text-[15px] font-extrabold">Details</h2>
               <button type="button" onclick="openEditBioModal('${ath.id}')" class="pf-link">Edit</button>
@@ -21789,10 +21703,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.151.3';
+    const APP_VERSION = 'v3.151.4';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-07T22:25:00-05:00';
+    const APP_UPDATED_AT = '2026-12-07T22:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.151.4", "date": "2026-12-07", "title": "Simpler athlete profile", "items": ["Athlete profile (athlete view and family links) now shows only the name header, Details, Notifications and Parent / guardian", "Removed streak/reps/recap stats, Training consistency, Skill ratings, Season goals and Recent recaps from that page"] },
       { "version": "v3.151.3", "date": "2026-12-07", "title": "Cleaner athlete menu", "items": ["Athlete view and family links: the menu no longer shows the version, What's new or Check for updates (coach view keeps them)"] },
       { "version": "v3.151.2", "date": "2026-12-07", "title": "Tap me! hint", "items": ["Athlete page no longer shows the Tap me! hint once the athlete has a profile photo or avatar; it only invites them to add one"] },
       { "version": "v3.151.1", "date": "2026-12-07", "title": "Faster birthday picker", "items": ["Birthday uses Month, Day and Year pickers instead of a calendar, so there is no scrolling back years.", "Shows the athlete's age as soon as a date is picked.", "Works in Add athlete and Edit athlete."] },
@@ -22386,7 +22301,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Athlete menu no longer shows the version, What’s new or Check for updates.';
+    const APP_RELEASE_NOTES = 'Athlete profile shows only Details, Notifications and Parent / guardian.';
 
     function reloadLatestAppVersion() {
       try {
