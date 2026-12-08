@@ -17809,6 +17809,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const hwLines = (r.homework || '').split('\n').map(l => l.trim()).filter(Boolean);
       const hwHead = hwLines[0] || '';
       const hwBullets = hwLines.slice(1);
+      // clips that belong to Tee/FT/Machine play from their drill row, so only the rest get thumbnails
+      const looseClips = (r.clips || []).map((c, cIdx) => ({ c, cIdx })).filter(({ c }) => !(opts.stationClips && ['tee', 'ft', 'machine'].includes(c.station)));
       const drillCols = [hasTee, hasFt, hasMachine].filter(Boolean).length;
       const gridColsCls = drillCols === 1 ? 'grid-cols-1' : drillCols === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-3';
       return `
@@ -17875,11 +17877,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             </div>
           ` : ''}
 
-          ${r.clips && r.clips.length > 1 ? `
+          ${looseClips.length > 1 ? `
             <div class="space-y-1.5 recap-clips-block">
-              <div class="text-xs font-extrabold uppercase tracking-wider text-[#4E6075] dark:text-[#9AC0D6]">${uiIcon('video')} Attached Clips (${r.clips.length})</div>
+              <div class="text-xs font-extrabold uppercase tracking-wider text-[#4E6075] dark:text-[#9AC0D6]">${uiIcon('video')} Session Clips (${looseClips.length})</div>
               <div class="grid grid-cols-2 gap-2">
-                ${r.clips.map((c, cIdx) => `
+                ${looseClips.map(({ c, cIdx }) => `
                   <button type="button" onclick="openRecapViewerModal('${r.id}', ${cIdx})" class="relative h-20 rounded-2xl overflow-hidden text-left group cursor-pointer min-w-0">
                     <img src="${c.img || r.videoImg}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" alt="Fastpitch softball training" loading="lazy" decoding="async">
                     <div class="absolute inset-0 bg-gradient-to-t from-[#010101]/80 via-[#010101]/20 to-transparent flex flex-col justify-between p-2 min-w-0">
@@ -22146,7 +22148,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-08T12:00:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.163.0", "date": "2026-12-08", "title": "Cleaner What We Did Today", "items": ["Each drill is its own row: name, comment underneath, and a Clip button right beside it.", "A clip with a description shows just a play icon next to it; only clips without one are labeled Clip 1, Clip 2. Clips stay in number order.", "Same look on the family recap page, light and dark."] },
+      { "version": "v3.163.0", "date": "2026-12-08", "title": "Cleaner What We Did Today", "items": ["Each drill is its own row: name, comment underneath, and a Clip button right beside it.", "The duplicate Attached Clips thumbnails are gone (station clips play from their drill row). A clip with a description shows just a play icon next to it; only clips without one are labeled Clip 1, Clip 2. Clips stay in number order.", "Same look on the family recap page, light and dark."] },
       { "version": "v3.162.1", "date": "2026-12-08", "title": "Sturdier video uploads", "items": ["A failed clip shows why it failed and has a Retry button that uses the copy saved on the phone.", "One slow network check at startup no longer makes every upload fail until a full reload.", "Clips made in Test mode say “practice clip” instead of “NOT UPLOADED”."] },
       { "version": "v3.162.0", "date": "2026-12-08", "title": "Back to text-box drills", "items": ["Session mode drills are back to the text boxes with saved-drill buttons. The new drill entry is off, including in Test mode."] },
       { "version": "v3.161.0", "date": "2026-12-08", "title": "New drill entry for everyone", "items": ["Session mode drills: tap a saved drill or type or dictate one. The new drill lights up, and the red Record button saves video straight onto it.", "The open drill has a comment box with a mic. Tap a drill to edit, move or delete it.", "Settings > Session mode can switch a device back to text boxes."] },
