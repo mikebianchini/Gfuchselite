@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.153.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.154.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -16838,6 +16838,80 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     setTimeout(() => { cloverPollPayments(); if (state.role !== 'coach') cloverFetchPaidKeys(); }, 15000);
     setInterval(() => { if (document.visibilityState === 'visible') cloverPollPayments(); }, 120000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(() => { cloverPollPayments(); if (state.role !== 'coach') cloverFetchPaidKeys(); }, 3000); });
+    // Video clip thumbnails (Mike, Dec 8 2026): grab a real frame from each uploaded video clip, save it to R2 as thumbs/<clip path>.jpg,
+    // and use it as the clip's img (lists, recaps, note.html poster). Coach devices only, one clip at a time, in the background.
+    const _thumbTried = new Set(); let _thumbBusy = false, _thumbTimer = null;
+    function clipThumbKey(url) {
+      const pre = MEDIA_WORKER_URL + '/'; if (!String(url || '').startsWith(pre)) return '';
+      let p = ''; try { p = decodeURIComponent(String(url).slice(pre.length).split('?')[0]); } catch (e) { return ''; }
+      if (!p || p.startsWith('thumbs/') || p.startsWith('share/')) return '';
+      const k = ('thumbs/' + p.replace(/\.[^.\/]+$/, '')).replace(/[^A-Za-z0-9._\-\/]/g, '_').slice(0, 290) + '.jpg';
+      return k.includes('..') ? '' : k;
+    }
+    function clipNeedsThumb(c) {
+      return !!c && c.isVideo !== false && !c.thumb && c.cloud !== false && !c.uploading && !c.pendingId && !!clipThumbKey(c.url) && (c.thumbFails || 0) < 2;
+    }
+    function grabVideoFrame(src) {
+      return new Promise((resolve) => {
+        const v = document.createElement('video'); let done = false;
+        const finish = (blob) => { if (done) return; done = true; clearTimeout(t); try { v.removeAttribute('src'); v.load(); } catch (e) {} resolve(blob || null); };
+        const t = setTimeout(() => finish(null), 25000);
+        v.crossOrigin = 'anonymous'; v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto';
+        v.onerror = () => finish(null);
+        v.onloadedmetadata = () => { const d = isFinite(v.duration) ? v.duration : 0; try { v.currentTime = d > 0 ? Math.min(1, d * 0.25) : 0.1; } catch (e) { finish(null); } };
+        v.onseeked = () => {
+          try {
+            const w = v.videoWidth, h = v.videoHeight; if (!w || !h) return finish(null);
+            const s = Math.min(1, 640 / Math.max(w, h)); const cv = document.createElement('canvas');
+            cv.width = Math.round(w * s); cv.height = Math.round(h * s);
+            cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
+            cv.toBlob(b => finish(b), 'image/jpeg', 0.78);
+          } catch (e) { finish(null); }
+        };
+        v.src = src;
+      });
+    }
+    async function makeClipThumb(r, c) {
+      const key = clipThumbKey(c.url); if (!key) return false;
+      const turl = `${MEDIA_WORKER_URL}/${key}`;
+      let have = false;
+      try { const h = await fetch(turl, { method: 'HEAD', signal: AbortSignal.timeout(10000) }); have = h.ok; } catch (e) {}
+      if (!have) {
+        const blob = await grabVideoFrame(c.url);
+        if (!blob || blob.size < 500) { c.thumbFails = (c.thumbFails || 0) + 1; r._modifiedAt = Date.now(); return true; }
+        try { const res = await putFileWithStall(turl, blob, 'image/jpeg', 30000); have = res.ok; } catch (e) {}
+        if (!have) return false;
+      }
+      const oldImg = c.img;
+      c.img = turl; c.thumb = turl; delete c.thumbFails;
+      if (r.videoUrl === c.url || !r.videoImg || r.videoImg === oldImg || !/^https:\/\//i.test(String(r.videoImg))) r.videoImg = turl;
+      r._modifiedAt = Date.now();
+      return true;
+    }
+    async function ensureClipThumbs() {
+      if (_thumbBusy || state.role !== 'coach' || window._familyMode || window._staffGate) return;
+      if (typeof _sbHydrating !== 'undefined' && _sbHydrating) return;
+      if (document.visibilityState !== 'visible') return;
+      _thumbBusy = true; let changed = false, n = 0;
+      try {
+        for (const r of (state.sessionRecaps || [])) {
+          for (const c of ((r && r.clips) || [])) {
+            if (n >= 8) break;
+            if (!clipNeedsThumb(c) || _thumbTried.has(c.url)) continue;
+            _thumbTried.add(c.url); n++;
+            if (await makeClipThumb(r, c)) changed = true;
+          }
+          if (n >= 8) break;
+        }
+      } catch (e) {}
+      _thumbBusy = false;
+      if (changed) {
+        saveLocalState(); pushStateToSupabase(true);
+        const a = document.activeElement; const typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+        if (!typing && ![...document.querySelectorAll('video')].some(v => !v.paused)) render(false);
+      }
+    }
+    function clipThumbsSoon() { clearTimeout(_thumbTimer); _thumbTimer = setTimeout(() => { ensureClipThumbs(); }, 8000); }
     async function cloverLoadStatus() {
       const el = document.getElementById('clv-status');
       if (!el) return;
@@ -17944,7 +18018,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <div class="relative bg-[#010101] flex items-center justify-center min-h-[200px] max-h-[48vh]">
             ${isImage
               ? `<img src="${clip.url}" alt="${cleanLabel}" class="w-full max-h-[48vh] object-contain" />`
-              : `<video controls playsinline preload="metadata" class="w-full max-h-[48vh] object-contain"><source src="${clip.url}" type="video/mp4" /><source src="${clip.url}" type="video/quicktime" /></video>`}
+              : `<video controls playsinline preload="metadata"${clip.thumb ? ` poster="${clip.thumb}"` : ''} class="w-full max-h-[48vh] object-contain"><source src="${clip.url}" type="video/mp4" /><source src="${clip.url}" type="video/quicktime" /></video>`}
             <button type="button" onclick="autoSaveRecapDraft(true); closeModal();" aria-label="Close" class="absolute top-3 right-3 w-9 h-9 rounded-full flex items-center justify-center bg-white/15 backdrop-blur-md border border-white/25 text-white text-xs font-extrabold cursor-pointer hover:bg-white/25 transition">✕</button>
           </div>
           <div class="p-5 bg-white dark:bg-[#131820] space-y-4">
@@ -18879,7 +18953,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             ${activeUrl
               ? (activeIsImage
                   ? `<img src="${activeUrl}" alt="${activeClip.title || 'Session photo'}" class="w-full max-h-64 object-contain" />`
-                  : `<video controls playsinline preload="metadata" class="w-full max-h-64 object-contain"><source src="${activeUrl}" type="video/mp4" /><source src="${activeUrl}" type="video/quicktime" /></video>`)
+                  : `<video controls playsinline preload="metadata"${activeClip && activeClip.thumb ? ` poster="${activeClip.thumb}"` : ''} class="w-full max-h-64 object-contain"><source src="${activeUrl}" type="video/mp4" /><source src="${activeUrl}" type="video/quicktime" /></video>`)
               : `<div class="relative h-48"><img src="${r.videoImg}" class="w-full h-full object-cover" alt="Fastpitch softball training" loading="lazy" decoding="async" /><div class="absolute inset-0 bg-[#010101]/55 flex flex-col items-center justify-center gap-2 text-white px-4 text-center"><div class="w-12 h-12 rounded-full bg-[#D5FF5F] text-[#010101] flex items-center justify-center text-base font-extrabold shadow-xl">▶</div><span class="text-[13px] font-extrabold">No video uploaded to this note yet</span><label class="px-3.5 py-2 rounded-full bg-[#D5FF5F] text-[#010101] text-[13px] font-extrabold cursor-pointer">+ Upload Video Clip<input type="file" accept="video/*,image/*" multiple onchange="attachVideosToRecap('${r.id}', this).then(() => openRecapViewerModal('${r.id}', 0))" class="hidden" /></label></div></div>`
             }
             <button onclick="closeModal()" aria-label="Close" class="absolute top-3 right-3 w-9 h-9 rounded-full flex items-center justify-center bg-white/15 backdrop-blur-md border border-white/25 text-white text-xs font-extrabold cursor-pointer hover:bg-white/25 transition">✕</button>
@@ -21762,12 +21836,13 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.153.3';
+    const APP_VERSION = 'v3.154.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-07T22:50:00-05:00';
+    const APP_UPDATED_AT = '2026-12-07T23:20:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.154.0", "date": "2026-12-07", "title": "Real video thumbnails", "items": ["Video clips now show a frame from the video itself instead of a stock photo, in recaps, Session notes and family recap links", "Existing clips get their thumbnail in the background the next time the app is open on Gina's or the admin's device", "Also fixed the What's new label for v3.153.2"] },
       { "version": "v3.153.3", "date": "2026-12-07", "title": "Session mode: quick note removed", "items": ["Removed the quick note box, mic, Add button and note buttons from Session mode. Existing session notes are kept and still show in Full note.", "Removed the Quick note buttons setting."] },
-      { "version": "v3.153.3", "date": "2026-12-07", "title": "App access off by default", "items": ["Every athlete starts with App access off, even with a family link. Only Gina or admin can turn it on.", "Family links still work without it."] },
+      { "version": "v3.153.2", "date": "2026-12-07", "title": "App access off by default", "items": ["Every athlete starts with App access off, even with a family link. Only Gina or admin can turn it on.", "Family links still work without it."] },
       { "version": "v3.153.1", "date": "2026-12-07", "title": "App access needs an email", "items": ["Turning on App access asks for an athlete or parent email first, with a button to add one."] },
       { "version": "v3.153.0", "date": "2026-12-07", "title": "Clearer checkout", "items": ["Removed the calendar-invite email field from checkout", "Payment method is now a clear radio choice with the price on each option", "Card payments say you pay online now and go straight to Clover's secure checkout after booking (no extra summary page)", "Bigger, clearer Book button that says what happens next"] },
       { "version": "v3.152.0", "date": "2026-12-07", "title": "Gina approves app sign-in", "items": ["Athlete profile: App access switch. Only athletes switched on can sign in to the app with their email.", "Athletes who aren't approved see: contact Coach Gina at gina@gfuchselite.com to get approved.", "Family links work without approval.", "Athletes who already had a family link stay approved. New athletes start off."] },
@@ -22366,7 +22441,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Session mode no longer shows the quick note box and buttons.';
+    const APP_RELEASE_NOTES = 'Video clips show a real frame from the video as their thumbnail.';
 
     function reloadLatestAppVersion() {
       try {
@@ -25527,6 +25602,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       if (window._staffGate) { staffGateRender(); return; }
       applyFamilyMode();
       normalizeAthleteStats();
+      try { clipThumbsSoon(); } catch (e) {}
       renderChrome();
       const root = document.getElementById('app-root');
       const viewKey = state.role === 'coach'
