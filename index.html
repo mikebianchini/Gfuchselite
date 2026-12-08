@@ -11227,6 +11227,10 @@
       try { r.start(); } catch (e) { _smListening = false; smMicUI(false); }
     }
     function smMicUI(on) { const b = document.getElementById('sm-mic'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); } const el = document.getElementById('sm-input'); if (el) el.placeholder = on ? 'Listening… tap the mic to finish' : 'Type or tap the mic, then Add'; }
+    // Drill rework switch: off for everyone. Open the app once with ?drill2=1 to turn it on for that device, ?drill2=0 to turn it off.
+    try { const q = new URLSearchParams(location.search).get('drill2'); if (q === '1') localStorage.setItem('gfe.drillV2', '1'); else if (q === '0') localStorage.removeItem('gfe.drillV2'); } catch (e) {}
+    function smDrillV2Toggle() { try { if (smDrillV2()) localStorage.removeItem('gfe.drillV2'); else localStorage.setItem('gfe.drillV2', '1'); } catch (e) {} showToast(smDrillV2() ? 'New drill entry is on for this device' : 'New drill entry is off'); render(false); }
+    function smDrillV2() { try { return localStorage.getItem('gfe.drillV2') === '1'; } catch (e) { return false; } }
     const SM_SECS = [['warmup', 'Warm Up', 'warmup'], ['focus', 'Player notes & focus', ''], ['tee', 'Tee', 'tee'], ['ft', 'Front Toss', 'ft'], ['machine', 'Machine', 'machine'], ['homework', 'Homework', 'homework'], ['privateCoachNote', 'Private coach note', '']];
     let _smOpen = {}, _smSaveT = null;
     function smGrow(el) { if (!el) return; el.style.height = 'auto'; el.style.height = Math.min(Math.max(el.scrollHeight + 2, el.dataset.min ? +el.dataset.min : 44), 320) + 'px'; }
@@ -11279,6 +11283,7 @@
         const prev = val.split('\n').map(x => x.replace(/^\s*•\s*/, '').trim()).filter(Boolean).join(' · ');
         const id = 'sm-f-' + k;
         const pills = bank ? `<div class="sm-pills">${getCustomCues(bank).map(q => { const a = isDrillPresentInValue(val, q); return `<button type="button" data-target="${id}" data-drill="${ahEsc(q)}" aria-pressed="${a ? 'true' : 'false'}" onclick="appendQuickDrill('${id}','${esc(q)}')" class="drill-pill ${a ? 'drill-pill-active' : ''}"><span class="drill-pill-prefix">${a ? '✓' : '+'}</span><span>${ahEsc(q)}</span></button>`; }).join('')}</div>` : '';
+        if (!smDrillV2()) return `<div class="sm-sec ${_smOpen[k] ? 'open' : ''} ${k === 'privateCoachNote' ? 'priv' : ''}" id="sm-sec-${k}"><button type="button" class="sm-sec-h" onclick="smSec('${k}')"><b>${ahEsc(label)}</b><i class="sm-dot ${val.trim() ? 'on' : ''}"></i><span class="sm-prev">${ahEsc(prev)}</span><u>▾</u></button><div class="sm-sec-b">${pills}<div class="sm-ta"><textarea id="${id}" rows="2" data-min="96" ${ath ? '' : 'disabled'} oninput="smField('${k}',this.value)" placeholder="${k === 'privateCoachNote' ? 'Only you see this' : 'Tap a drill or type, or tap the mic'}">${ahEsc(val)}</textarea>${ath ? smDictBtn(id) : ''}</div>${smClipListHtml(rec, k)}</div></div>`;
         return `<div class="sm-sec ${_smOpen[k] ? 'open' : ''} ${k === 'privateCoachNote' ? 'priv' : ''}" id="sm-sec-${k}"><button type="button" class="sm-sec-h" onclick="smSec('${k}')"><b>${ahEsc(label)}</b><i class="sm-dot ${val.trim() ? 'on' : ''}"></i><span class="sm-prev">${ahEsc(prev)}</span><u>▾</u></button><div class="sm-sec-b">${bank ? smDrillsHtml(rec, k, ath) : `<div class="sm-ta"><textarea id="${id}" rows="2" data-min="96" ${ath ? '' : 'disabled'} oninput="smField('${k}',this.value)" placeholder="${k === 'privateCoachNote' ? 'Only you see this' : 'Tap a drill or type, or tap the mic'}">${ahEsc(val)}</textarea>${ath ? smDictBtn(id) : ''}</div>${smClipListHtml(rec, k)}`}</div></div>`;
       }).join('');
       return `<div class="sm-sections">${body}</div>`;
@@ -11656,6 +11661,10 @@
               ${sw('wake', 'Keep the screen awake', 'So your phone doesn’t lock mid-lesson')}
               ${sw('pay', 'Show the Paid button', 'Quick access to mark a lesson paid')}
               <button type="button" class="ntf-btn" onclick="smStart(); setTab('today')">${uiIcon('clock', 'w-3.5 h-3.5')} Start session mode now</button>
+              <div class="smset-tags">
+                <b>New drill entry (preview)</b><small>Tap-to-add drills with a Record button that saves to the open drill. Off for everyone by default, and this switch only changes this device.</small>
+                <div class="flex flex-wrap gap-2"><button type="button" class="ntf-btn${smDrillV2() ? '' : ' ghost'}" onclick="smDrillV2Toggle()">${smDrillV2() ? 'On for this device. Tap to turn off' : 'Turn on for this device'}</button></div>
+              </div>
               <div class="smset-tags">
                 <b>Try it out</b><small>Runs Session mode with a practice athlete and a pretend clock, so you can see every stage without a real lesson. Nothing is saved or sent.</small>
                 <div class="flex flex-wrap gap-2">${_smTest ? `<button type="button" class="ntf-btn" onclick="setTab('today'); render(false)">Open the test</button><button type="button" class="ntf-btn ghost" onclick="smTestEnd()">End test</button>` : `<button type="button" class="ntf-btn" onclick="smTestStart()">${uiIcon('play', 'w-3.5 h-3.5')} Start test mode</button>`}</div>
@@ -22096,14 +22105,10 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-08T11:05:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.160.0", "date": "2026-12-08", "title": "Drill entry, rebuilt", "items": ["Session mode drills: add by tapping a saved drill or typing/dictating one. The new drill lights up and a confirmation shows.", "The red Record button saves the video straight to the drill you just added or opened, no section picker.", "The open drill has a comment box (mic included). Tap a drill to edit, move or delete it."] },
-      { "version": "v3.160.0", "date": "2026-12-08", "title": "Fix drill video upload", "items": ["Videos recorded from a drill now upload reliably (the camera picker is no longer thrown away mid-upload).", "A drill video that fails to upload shows a Retry button."] },
-      { "version": "v3.160.0", "date": "2026-12-08", "title": "Dictate a drill, smaller bottom bar", "items": ["The quick-add drill box has a mic: say a drill and it is added.", "The session mode bottom bar is smaller so it covers less of the screen."] },
-      { "version": "v3.160.0", "date": "2026-12-08", "title": "Drill form opens in place", "items": ["Add drill and Edit drill now open right inside the section instead of a pop-up menu."] },
-      { "version": "v3.160.0", "date": "2026-12-08", "title": "Move a drill to another section", "items": ["The drill sheet has a Section row. Pick another section and save to move the drill, with its video."] },
-      { "version": "v3.160.0", "date": "2026-12-08", "title": "Add drills one at a time", "items": ["Session mode: each section (Warm Up, Tee, Front Toss, Machine, Homework) now lists drills with an Add drill button instead of one big text box.", "Pick a saved drill or type your own, add a comment, record or attach a video, and save. Tap a drill to edit or delete it."] },
-      { "version": "v3.160.0", "date": "2026-12-08", "title": "Clips play from their own line", "items": ["In a recap, a line like “Clip 2 - Top hand” now has a play icon right on it, instead of a row of thumbnails below the section.", "Any clip with no matching line shows as its own “Clip N” row with a play icon."] },
-      { "version": "v3.160.0", "date": "2026-12-08", "title": "Clip comment box stays visible", "items": ["When adding a clip and typing a comment, the sheet now sits above the keyboard so you can see what you type."] },
+      { "version": "v3.160.0", "date": "2026-12-08", "title": "Drill entry rebuild (switched off)", "items": ["The rebuilt drill entry is in the app but off for everyone. Nothing changes until it is switched on."] },
+      { "version": "v3.159.3", "date": "2026-12-08", "title": "Back to text-box drills, smaller bar", "items": ["Rolled back the Add drill rework (v3.158.0 to v3.159.2) while it is rebuilt.", "Clips still play from an icon on their line. The session mode bottom bar stays smaller."] },
+      { "version": "v3.157.0", "date": "2026-12-08", "title": "Clips play from their own line", "items": ["In a recap, a line like “Clip 2 - Top hand” now has a play icon right on it, instead of a row of thumbnails below the section.", "Any clip with no matching line shows as its own “Clip N” row with a play icon."] },
+      { "version": "v3.156.2", "date": "2026-12-08", "title": "Clip comment box stays visible", "items": ["When adding a clip and typing a comment, the sheet now sits above the keyboard so you can see what you type."] },
       { "version": "v3.156.1", "date": "2026-12-08", "title": "Squarer font", "items": ["Allo is now less round, with squarer corners."] },
       { "version": "v3.156.0", "date": "2026-12-07", "title": "Move clips between sections", "items": ["Open a saved recap clip and tap a section under Move clip to section (Warm Up, Tee, Front Toss, Machine, Homework or General).", "While editing a recap, each clip has a section dropdown to move it."] },
       { "version": "v3.155.0", "date": "2026-12-08", "title": "New Allo font", "items": ["The whole app and the private recap page now use the Allo typeface."] },
@@ -22708,7 +22713,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Drill entry rebuilt: new drill lights up, Record button saves to the open drill.';
+    const APP_RELEASE_NOTES = 'Drill entry rebuild added behind a per-device switch (off by default).';
 
     function reloadLatestAppVersion() {
       try {
