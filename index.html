@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.163.9' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.164.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -6179,8 +6179,9 @@
                 <input type="checkbox" class="nsw" ${state.cal.coachEmailAlerts !== false ? 'checked' : ''} onchange="setCoachEmailAlerts(this.checked)">
               </label>
               <button type="button" class="ntf-set" onclick="openEmailSettingsSheet()">${uiIcon('mail', 'w-4 h-4')}<span>Email addresses <small class="eml-sub">From ${ahEsc(getEmailSettings().senders.reminder)}@${EMAIL_DOMAIN}</small></span>${uiIcon('chevronRight', 'w-4 h-4')}</button>
+              <button type="button" class="ntf-set" onclick="openReminderEmailSheet()">${uiIcon('mail', 'w-4 h-4')}<span>Session reminder email <small class="eml-sub">${ahEsc(reminderEmailSummary())}</small></span>${uiIcon('chevronRight', 'w-4 h-4')}</button>
               <div class="flex flex-wrap items-center gap-2"><button type="button" class="ntf-btn ghost" onclick="emailTest(this)">Send a test email</button></div>
-              <p class="ntf-note">Families with Email on and an email on their profile get a reminder at 6 PM the day before each session, booking confirmations, receipts, new recaps and moved or canceled sessions. Replies go to the reply address in Email addresses. Families without an email on file get nothing by email.</p>
+              <p class="ntf-note">Families with Email on and an email on their profile get the session reminder email (6 PM the day before unless you change it in Session reminder email), booking confirmations, receipts, new recaps and moved or canceled sessions. Replies go to the reply address in Email addresses. Families without an email on file get nothing by email.</p>
               ${renderSmsSettingsBlock()}
               <div class="ntf-sect">Sent log (${all.length})</div>
               <div>${rows}</div>
@@ -6338,7 +6339,7 @@
     // ---- Settings › Email addresses (state.cal.emailSettings; the state worker reads it when sending) ----
     const EMAIL_DOMAIN = 'gfuchselite.com';
     const EMAIL_KINDS = [
-      { key: 'reminder', label: '6 PM session reminders', def: 'notifications' },
+      { key: 'reminder', label: 'Session reminders', def: 'notifications' },
       { key: 'recap', label: 'New recap notices', def: 'notifications' },
       { key: 'schedule', label: 'Moved / canceled sessions', def: 'notifications' },
       { key: 'alert', label: 'Your booking & cancel alerts', def: 'notifications' },
@@ -6381,10 +6382,80 @@
       const mail = (v, label) => { const x = String(v || '').trim(); if (x && !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(x)) { bad.push(label); return ''; } return x; };
       const senders = {};
       EMAIL_KINDS.forEach(k => { senders[k.key] = local(f['s_' + k.key] && f['s_' + k.key].value, k.def); });
-      state.cal.emailSettings = { fromName: String(f.fromName.value || '').replace(/["<>]/g, '').trim().slice(0, 60) || 'Coach Gina', senders, alertsTo: mail(f.alertsTo.value, 'alerts address'), replyTo: mail(f.replyTo.value, 'reply address'), autoConfirm: !!f.autoConfirm.checked, autoReceipts: !!f.autoReceipts.checked, _modifiedAt: Date.now() };
+      state.cal.emailSettings = { fromName: String(f.fromName.value || '').replace(/["<>]/g, '').trim().slice(0, 60) || 'Coach Gina', senders, alertsTo: mail(f.alertsTo.value, 'alerts address'), replyTo: mail(f.replyTo.value, 'reply address'), autoConfirm: !!f.autoConfirm.checked, autoReceipts: !!f.autoReceipts.checked, reminder: (state.cal.emailSettings || {}).reminder || undefined, _modifiedAt: Date.now() };
       saveLocalState(); pushStateToSupabase(true);
       closeModal(); render(false);
       showToast(bad.length ? `Saved. Kept the default for: ${bad.join(', ')}` : 'Email addresses saved');
+    }
+
+    // ---- Settings › Session reminder email (state.cal.emailSettings.reminder; the state worker's hourly cron reads it) ----
+    const REM_DEFAULTS = { enabled: true, hour: 18, leadDays: 1, subject: 'Reminder: {athlete} {verb} {when}', body: 'See you {date}!\n{sessions}\nNeed to cancel or move it? Use the Athlete Hub or reply to this email.' };
+    function getReminderEmailCfg() {
+      const r = (state.cal.emailSettings || {}).reminder || {};
+      const h = Number(r.hour), l = Number(r.leadDays);
+      return { enabled: r.enabled !== false, hour: Number.isInteger(h) && h >= 0 && h <= 23 && r.hour !== '' && r.hour != null ? h : REM_DEFAULTS.hour, leadDays: Number.isInteger(l) && l >= 0 && l <= 3 && r.leadDays !== '' && r.leadDays != null ? l : REM_DEFAULTS.leadDays, subject: String(r.subject || '').trim() || REM_DEFAULTS.subject, body: String(r.body || '').trim() || REM_DEFAULTS.body };
+    }
+    function remHourLabel(h) { return (h % 12 || 12) + ':00 ' + (h < 12 ? 'AM' : 'PM'); }
+    function remWhenWord(n) { return n === 0 ? 'the same day' : n === 1 ? 'the day before' : n + ' days before'; }
+    function reminderEmailSummary() { const c = getReminderEmailCfg(); return c.enabled ? `${remHourLabel(c.hour)}, ${remWhenWord(c.leadDays)}` : 'Off'; }
+    // Same placeholder rules as the worker (cloudflare/state/src/email.js fillReminder).
+    function fillReminderPreview(tpl, leadDays) {
+      const d = new Date(); d.setDate(d.getDate() + leadDays);
+      const date = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'America/New_York' });
+      const vals = { athlete: 'Ava', verb: 'has a session', when: leadDays === 0 ? 'today' : leadDays === 1 ? 'tomorrow' : 'in ' + leadDays + ' days', date, sessions: 'Ava: Private Hitting Lesson at 4:30 PM (GFE Training Center)', count: 1 };
+      return String(tpl || '').replace(/\{(athlete|verb|when|date|sessions|count)\}/g, (_, k) => String(vals[k]));
+    }
+    function openReminderEmailSheet() {
+      const c = getReminderEmailCfg();
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      const hours = Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === c.hour ? 'selected' : ''}>${remHourLabel(h)}</option>`).join('');
+      const leads = [1, 0, 2, 3].sort().map(n => `<option value="${n}" ${n === c.leadDays ? 'selected' : ''}>${remWhenWord(n)[0].toUpperCase() + remWhenWord(n).slice(1)}</option>`).join('');
+      openSheetModal({
+        eyebrow: 'Email', title: 'Session reminder email', subtitle: 'What families get before a session, and when. Only families with Email on and an email address get it.',
+        formOnsubmit: 'saveReminderEmail(event)',
+        bodyHtml: `
+          <label class="ntf-sw-row"><span><b>Send reminder emails</b><small>Turn off to stop them for everyone</small></span><input type="checkbox" class="nsw" name="enabled" ${c.enabled ? 'checked' : ''}></label>
+          <div class="eml-row"><label for="rem-hour">Send at (Eastern time)</label><select id="rem-hour" name="hour" onchange="remPreview()">${hours}</select></div>
+          <div class="eml-row"><label for="rem-lead">How far ahead</label><select id="rem-lead" name="leadDays" onchange="remPreview()">${leads}</select></div>
+          <div class="eml-row"><label for="rem-subj">Subject</label><input id="rem-subj" name="subject" value="${esc(c.subject)}" oninput="remPreview()" /></div>
+          <div class="eml-row"><label for="rem-body">Message</label><textarea id="rem-body" name="body" rows="6" oninput="remPreview()" style="width:100%;padding:10px 12px">${esc(c.body)}</textarea></div>
+          <p class="ntf-note">Fill-ins: <b>{athlete}</b> first name(s), <b>{verb}</b> "has a session" or "have sessions", <b>{when}</b> today / tomorrow, <b>{date}</b>, <b>{sessions}</b> one line per session (name, lesson, time, place), <b>{count}</b>. A button to the Athlete Hub is always added.</p>
+          <div class="eml-sect">Preview</div>
+          <div id="rem-preview" class="ntf-note" style="white-space:pre-wrap"></div>
+          <div class="flex flex-wrap items-center gap-2"><button type="button" class="ntf-btn ghost" onclick="remTest(this)">Email me a test</button><button type="button" class="ntf-btn ghost" onclick="remReset()">Reset wording</button></div>
+          <p class="ntf-note">The test goes only to the email you are signed in with, never to families, using what is typed above.</p>`,
+        footerHtml: `<button type="submit" class="ap-save">Save</button>`
+      });
+      remPreview();
+    }
+    function remForm() { const f = document.querySelector('form [name="subject"]'); return f ? f.form.elements : null; }
+    function remPreview() {
+      const f = remForm(), el = document.getElementById('rem-preview'); if (!f || !el) return;
+      const lead = Number(f.leadDays.value);
+      el.textContent = 'Subject: ' + fillReminderPreview(f.subject.value.trim() || REM_DEFAULTS.subject, lead) + '\n\n' + fillReminderPreview(f.body.value.trim() || REM_DEFAULTS.body, lead);
+    }
+    function remReset() { const f = remForm(); if (!f) return; f.subject.value = REM_DEFAULTS.subject; f.body.value = REM_DEFAULTS.body; remPreview(); }
+    function saveReminderEmail(e) {
+      e.preventDefault();
+      const f = e.target.elements;
+      const cur = Object.assign({}, state.cal.emailSettings || {});
+      const subj = String(f.subject.value || '').trim(), body = String(f.body.value || '').trim();
+      cur.reminder = { enabled: !!f.enabled.checked, hour: Number(f.hour.value), leadDays: Number(f.leadDays.value), subject: subj === REM_DEFAULTS.subject ? '' : subj.slice(0, 150), body: body === REM_DEFAULTS.body ? '' : body.slice(0, 1500) };
+      cur._modifiedAt = Date.now();
+      state.cal.emailSettings = cur;
+      saveLocalState(); pushStateToSupabase(true);
+      closeModal(); render(false);
+      showToast('Reminder email saved');
+    }
+    async function remTest(btn) {
+      const f = remForm(); if (!f) return;
+      btn.disabled = true; const old = btn.textContent; btn.textContent = 'Sending…';
+      try {
+        const r = await gfeFetch(STATE_WORKER_URL + '/notify/reminder-test', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ subject: f.subject.value, body: f.body.value, leadDays: Number(f.leadDays.value) }) });
+        const j = await r.json().catch(() => ({}));
+        showToast(j && j.ok ? 'Test sent to ' + j.to : 'Test not sent: ' + ((j && j.error) || r.status));
+      } catch (err) { showToast('Test not sent: no connection'); }
+      btn.disabled = false; btn.textContent = old;
     }
     function setCoachEmailAlerts(on) { state.cal.coachEmailAlerts = !!on; saveLocalState(); pushStateToSupabase(); render(false); }
     // The 6 PM reminder emails are sent by the worker's cron; Gina's device copies them into the sent log.
@@ -22017,10 +22088,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.163.9';
+    const APP_VERSION = 'v3.164.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-08T18:45:00-05:00';
+    const APP_UPDATED_AT = '2026-12-08T22:50:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.164.0", "date": "2026-12-08", "title": "Session reminder email controls", "items": ["New Session reminder email sheet (Settings > Notifications): edit the subject and message, pick the send hour and how far ahead, or switch it off", "Live preview and an Email me a test button that goes only to Gina", "Defaults match the old 6 PM, day-before email"] },
       { "version": "v3.163.9", "date": "2026-12-08", "title": "Recorded videos save to the note again", "items": ["The Add clip to… sheet opens again after you record or pick a video in Session mode"] },
       { "version": "v3.163.8", "date": "2026-12-08", "title": "Videos save to the note again", "items": ["A clip added after removing or clearing an earlier one no longer vanishes after syncing"] },
       { "version": "v3.163.7", "date": "2026-12-08", "title": "No more badges for athletes", "items": ["Removed the \"badge unlocked\" pop-up and confetti on the athlete home, plus the unused Goals & badges card code."] },
@@ -22643,7 +22715,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Recording a video in Session mode opens the Add clip sheet again.';
+    const APP_RELEASE_NOTES = 'Control the session reminder email: wording, send time, how far ahead, on/off, and a test send.';
 
     function reloadLatestAppVersion() {
       try {
