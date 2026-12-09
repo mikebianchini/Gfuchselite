@@ -15,7 +15,7 @@
 //   GET    /snap/:id/:name -> one snapshot (admin key)
 //
 // Keys are only ever `rows/<id>.json` and `snaps/<id>/<name>.json`; ids are [A-Za-z0-9_-].
-import { emailForNotification, sendTomorrowReminders, sendTestEmail, reminderLog, sendEmail, layout, para, coachEmail, athleteEmails, famLink } from './email.js';
+import { emailForNotification, sendTomorrowReminders, sendTestEmail, sendTestReminder, reminderLog, sendEmail, layout, para, coachEmail, athleteEmails, famLink } from './email.js';
 import { FAM_TOKEN_RE, buildFamilySlice, applyFamilyPut } from './family.js';
 import { authRoute, staffFromReq, lockOn } from './auth.js';
 import { familyAthletes, athleteApproved } from './family.js';
@@ -364,7 +364,7 @@ async function applyWebhook(env, msg) {
 }
 
 export default {
-  // Cron (wrangler.toml): 22:00 and 23:00 UTC = the 6 PM New York email reminders (only the one that is 18:00 ET sends).
+  // Cron (wrangler.toml): every hour on the hour; the email reminders send only when it is the hour set in the app (default 6 PM New York).
   // Every 15 minutes = text reminders 24 h before each session (returns at once while text isn't set up).
   async scheduled(event, env, ctx) {
     if (event.cron === '*/15 * * * *') {
@@ -521,6 +521,12 @@ export default {
         return json(await emailForNotification(env, n || {}), 200, h);
       }
       if (parts[1] === 'test' && req.method === 'POST') return json(await sendTestEmail(env), 200, h);
+      if (parts[1] === 'reminder-test' && req.method === 'POST') {
+        const me = await staffFromReq(env, req);
+        if (!me) return json({ ok: false, error: 'sign in as staff to send a test', signin: 1 }, 401, h);
+        const b = await req.json().catch(() => ({}));
+        return json(await sendTestReminder(env, b || {}, me.email), 200, h);
+      }
       if (parts[1] === 'log' && req.method === 'GET') return json(await reminderLog(env, Number(url.searchParams.get('since') || 0)), 200, h);
       if (parts[1] === 'sms-test' && req.method === 'POST') return json(await sendTestText(env), 200, h);
       // Text data and sends are staff-only whatever the staff-lock switch says (a family phone must never reach them).

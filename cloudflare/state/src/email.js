@@ -130,14 +130,43 @@ export async function emailForNotification(env, n) {
   return r.ok ? { ok: true, sent: to.length } : r;
 }
 
-// 6 PM Eastern: email each family about tomorrow's sessions (one email per address, every session listed).
+// ---- Reminder email controls (Settings › Email addresses › Session reminder email; state.cal.emailSettings.reminder) ----
+export const REMINDER_DEFAULTS = {
+  enabled: true, hour: 18, leadDays: 1,
+  subject: 'Reminder: {athlete} {verb} {when}',
+  body: 'See you {date}!\n{sessions}\nNeed to cancel or move it? Use the Athlete Hub or reply to this email.'
+};
+export function reminderCfg(data) {
+  const r = emailSettings(data).reminder || {};
+  const hour = Number.isInteger(Number(r.hour)) && r.hour !== '' && r.hour !== null ? Number(r.hour) : REMINDER_DEFAULTS.hour;
+  const lead = Number.isInteger(Number(r.leadDays)) && r.leadDays !== '' && r.leadDays !== null ? Number(r.leadDays) : REMINDER_DEFAULTS.leadDays;
+  return {
+    enabled: r.enabled !== false,
+    hour: hour >= 0 && hour <= 23 ? hour : REMINDER_DEFAULTS.hour,
+    leadDays: lead >= 0 && lead <= 3 ? lead : REMINDER_DEFAULTS.leadDays,
+    subject: clip(String(r.subject || '').trim() || REMINDER_DEFAULTS.subject, 150),
+    body: clip(String(r.body || '').trim() || REMINDER_DEFAULTS.body, 1500)
+  };
+}
+const whenWord = (n) => n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`;
+// {athlete} {verb} {when} {date} {sessions} {count}; anything else is left as typed.
+export function fillReminder(tpl, vals) {
+  return String(tpl || '').replace(/\{(athlete|verb|when|date|sessions|count)\}/g, (_, k) => String(vals[k] ?? ''));
+}
+export function reminderVals({ firsts, lines, day, leadDays }) {
+  return { athlete: firsts.length ? firsts.join(' & ') : 'your athlete', verb: firsts.length > 1 ? 'have sessions' : 'has a session', when: whenWord(leadDays), date: niceDate(day), sessions: lines.join('\n'), count: lines.length };
+}
+
+// At the chosen hour (default 6 PM Eastern): email each family about their upcoming sessions (one email per address, every session listed).
 export async function sendTomorrowReminders(env, { force = false } = {}) {
   const now = etParts();
-  if (!force && now.hour !== 18) return { ok: true, skipped: 'not 6 PM ET' };
   if (!env.RESEND_API_KEY) return { ok: true, skipped: 'email not configured' };
   const data = await getJSON(env, ROW);
   if (!data) return { ok: false, error: 'no data' };
-  const day = addDaysIso(now.iso, 1);
+  const cfg = reminderCfg(data);
+  if (!force && !cfg.enabled) return { ok: true, skipped: 'reminder emails switched off' };
+  if (!force && now.hour !== cfg.hour) return { ok: true, skipped: 'not the send hour' };
+  const day = addDaysIso(now.iso, cfg.leadDays);
   const athletes = new Map((data.athletes || []).filter(a => a && a.id).map(a => [a.id, a]));
   const byAddr = new Map(); // email -> { aths:Set, items:[] }
   for (const s of data.sessions || []) {
@@ -159,18 +188,16 @@ export async function sendTomorrowReminders(env, { force = false } = {}) {
   const log = [];
   for (const [addr, g] of byAddr) {
     const firsts = [...g.aths.values()].map(a => String(a.name || '').split(' ')[0]).filter(Boolean);
-    const who = firsts.length ? firsts.join(' & ') : 'your athlete';
     const lines = g.items.sort((a, b) => minutesOf(a.s.time) - minutesOf(b.s.time)).map(({ ath, s }) =>
       `${String(ath.name || '').split(' ')[0]}: ${s.lessonTitle || s.focus || 'Session'} at ${s.time || 'the scheduled time'}${s.location ? ` (${s.location})` : ''}`);
-    const title = `Reminder: ${who} ${firsts.length > 1 ? 'have sessions' : 'has a session'} tomorrow`;
-    const intro = `See you ${niceDate(day)}!`;
-    const outro = 'Need to cancel or move it? Use the Athlete Hub or reply to this email.';
+    const vals = reminderVals({ firsts, lines, day, leadDays: cfg.leadDays });
+    const title = fillReminder(cfg.subject, vals), bodyText = fillReminder(cfg.body, vals);
     const firstAth = [...g.aths.values()][0];
     const cta = { label: 'Open the Athlete Hub', url: famLink(env, firstAth) };
-    const r = await sendEmail(env, data, { to: addr, subject: title, html: layout(title, para([intro, ...lines, outro].join('\n')), cta), text: [title, '', intro, ...lines, '', outro, cta.url].join('\n'), key: `rem-${day}-${addr}`, type: 'reminder' });
+    const r = await sendEmail(env, data, { to: addr, subject: title, html: layout(title, para(bodyText), cta), text: [title, '', bodyText, cta.url].join('\n'), key: `rem-${day}-${addr}`, type: 'reminder' });
     if (r.ok) {
       for (const m of g.marks) await env.STATE.put(m, '1');
-      for (const [aid, ath] of g.aths) log.push({ athleteId: aid, athleteName: ath.name || '', title: `Reminder: ${String(ath.name || '').split(' ')[0]} has a session tomorrow`, body: g.items.filter(x => x.ath.id === aid).map(({ s }) => `${s.lessonTitle || s.focus || 'Session'} · ${s.time || ''}`).join('\n') });
+      for (const [aid, ath] of g.aths) log.push({ athleteId: aid, athleteName: ath.name || '', title: `Reminder: ${String(ath.name || '').split(' ')[0]} has a session ${whenWord(cfg.leadDays)}`, body: g.items.filter(x => x.ath.id === aid).map(({ s }) => `${s.lessonTitle || s.focus || 'Session'} · ${s.time || ''}`).join('\n') });
     }
   }
   // Merge per athlete so a family with two addresses shows once in Gina's log.
@@ -181,6 +208,24 @@ export async function sendTomorrowReminders(env, { force = false } = {}) {
     await putJSON(env, `email/log/${String(at).padStart(13, '0')}_${e.athleteId}.json`, { id: `ntf-rem-${day}-${e.athleteId}`, at, type: 'reminder', audience: 'family', ...e, tab: 'home', channels: { inapp: false, email: true, push: false } });
   }
   return { ok: true, day, emails: byAddr.size, athletes: seen.size };
+}
+
+// Sends ONE sample reminder (made-up athlete and session) to the signed-in staff member who asked, never to a family.
+// Uses the wording typed in the app (unsaved draft) when given, else what is saved.
+export async function sendTestReminder(env, draft = {}, to = '') {
+  if (!env.RESEND_API_KEY) return { ok: false, error: 'email not configured' };
+  const data = (await getJSON(env, ROW)) || {};
+  to = String(to || '').trim();
+  if (!EMAIL_RE.test(to)) return { ok: false, error: 'no signed-in email to send the test to' };
+  const cfg = reminderCfg(data);
+  const subject = clip(String(draft.subject || '').trim() || cfg.subject, 150), body = clip(String(draft.body || '').trim() || cfg.body, 1500);
+  const lead = Number.isInteger(Number(draft.leadDays)) && Number(draft.leadDays) >= 0 && Number(draft.leadDays) <= 3 ? Number(draft.leadDays) : cfg.leadDays;
+  const day = addDaysIso(etParts().iso, lead);
+  const vals = reminderVals({ firsts: ['Ava'], lines: ['Ava: Private Hitting Lesson at 4:30 PM (GFE Training Center)'], day, leadDays: lead });
+  const title = 'TEST: ' + fillReminder(subject, vals), text = fillReminder(body, vals);
+  const cta = { label: 'Open the Athlete Hub', url: String(env.APP_URL || 'https://app.gfuchselite.com/') };
+  const r = await sendEmail(env, data, { to, subject: title, html: layout(title, para(text), cta), text: [title, '', text, cta.url].join('\n'), type: 'reminder' });
+  return r.ok ? { ok: true, to } : r;
 }
 
 export async function sendTestEmail(env) {
