@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.174.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.174.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3877,6 +3877,24 @@
     .sch-hours span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .sch-hours.is-off { color: #ef4444; background: rgba(239,68,68,.14); }
     .sch-list { display: flex; flex-direction: column; gap: 8px; }
+    .sch-avail { margin: 2px 0 10px; padding: 10px 12px; border-radius: 16px; border: 1px solid var(--ad-line); background: var(--card-white-bg); }
+    .sch-avail.is-on { border-color: rgba(158,209,30,0.7); }
+    .sch-avail-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
+    .sch-avail-row b { display: block; font-size: 14px; font-weight: 800; }
+    .sch-avail-row small { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-top: 1px; }
+    .sch-sw { appearance: none; -webkit-appearance: none; width: 48px; height: 28px; border-radius: 999px; background: rgba(120,130,145,0.45); position: relative; flex: none; cursor: pointer; transition: background .15s; }
+    .sch-sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .15s; }
+    .sch-sw:checked { background: #8CCB1E; }
+    .sch-sw:checked::after { transform: translateX(20px); }
+    .sch-avail-hrs { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-weight: 700; color: var(--text-muted); }
+    .sch-avail-hrs input { flex: 1; min-width: 0; }
+    .sch-slots { margin: 0 0 10px; }
+    .sch-slots-h { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); margin: 4px 2px 6px; }
+    .sch-slot { display: grid; grid-template-columns: 62px 1fr auto; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--ad-line); margin-bottom: 5px; font-size: 13px; }
+    .sch-slot b { font-weight: 800; }
+    .sch-slot span { font-weight: 600; color: var(--text-muted); min-width: 0; }
+    .sch-slot em { font-style: normal; font-weight: 800; font-size: 11.5px; padding: 3px 9px; border-radius: 999px; background: rgba(213,255,95,0.55); color: #010101; }
+    .sch-slot.is-taken em { background: rgba(120,130,145,0.25); color: var(--text-main); }
     .sch-empty { padding: 18px 10px; text-align: center; font-size: 13px; font-weight: 600; color: var(--text-muted); border-radius: 16px; border: 1px dashed var(--border-subtle); }
     .sch-add { display: flex; align-items: center; justify-content: center; gap: 6px; height: 44px; border-radius: 14px; font-size: 14px; font-weight: 800; color: var(--text-main); border: 1.5px dashed var(--border-subtle); cursor: pointer; }
         .sch-wk { display: none; } .sch-sec { display: none; }
@@ -4083,7 +4101,7 @@
     .dp-sum { margin: 0; font-size: 13px; color: var(--text-muted); }
     .dp-go { width: 100%; height: 48px; border-radius: 16px; border: 0; background: #D5FF5F; color: #010101; font-weight: 800; font-size: 15px; cursor: pointer; }
     .dp-go:disabled { opacity: .45; cursor: default; }
-    .sch-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .sch-acts { display: grid; grid-template-columns: 1fr; gap: 8px; }
     .sch-acts .sch-open { height: auto; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; line-height: 1.2; padding: 12px 8px; }
     .sch-acts .sch-open svg { margin-bottom: 2px; }
     .sch-acts .sch-open small { font-size: 11.5px; font-weight: 700; opacity: .7; }
@@ -7267,6 +7285,13 @@
       return `${h}:${m}`;
     }
 
+    // length of an exact-start window = the longest lesson it offers
+    function schedBlockLen(b) {
+      const types = (state.cal && state.cal.eventTypes) || [];
+      const ids = (Array.isArray(b.lessons) ? b.lessons : []).filter(id => types.some(e => e.id === id));
+      const list = ids.length ? types.filter(e => ids.includes(e.id)) : types.filter(e => blockAllowsLesson(b, e.id));
+      return Math.max(30, ...list.map(e => Number(e.duration) || 0));
+    }
     function calGetSlotsForDate(iso, evtArg) {
       const evt = evtArg || state.cal.eventTypes.find(e => e.id === state.cal.eventTypeId) || state.cal.eventTypes[0];
       if (!evt) return [];
@@ -7296,6 +7321,14 @@
       const dur = Number(evt.duration) || 45;
       const buf = Number(state.cal.availability.bufferMin) || 0;
       const step = Math.max(15, dur + buf);
+      // One lesson type per time: a window added for a different lesson takes that time away from this one.
+      const taken = [];
+      if (evt.availabilityMode !== 'custom') {
+        (getEffectiveDayAvailability(iso).events || []).filter(b => !blockAllowsLesson(b, evt.id)).forEach(b => {
+          const st = timeToMins(b.at || b.start);
+          taken.push({ st, en: b.at ? st + schedBlockLen(b) : timeToMins(b.end) });
+        });
+      }
 
       const slots = [];
       // Availability comes from the real schedule: every active session blocks its full length
@@ -7307,6 +7340,7 @@
       });
       const tryAdd = (cur) => {
         const tStr = minsToTime(cur);
+        if (taken.some(x => cur < x.en && cur + dur > x.st)) return;
         const clash = busy.some(x => cur < x.en + buf && cur + dur + buf > x.st);
         // a group/camp session of this lesson starting here stays listed (join or waitlist) unless something else overlaps
         const _joinable = clash && lessonCapacity(evt) > 1 && busy.some(x => x.st === cur && x.lessonId === evt.id) && !busy.some(x => x.st !== cur && cur < x.en + buf && cur + dur + buf > x.st);
@@ -22154,10 +22188,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.174.0';
+    const APP_VERSION = 'v3.174.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T17:20:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T17:45:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.174.1", "date": "2026-12-11", "title": "Simpler Schedule day card", "items": ["Removed the Add availability button from a day. Availability now comes from Add lesson availability, weekly hours and the Tell me your schedule box.", "New Make me available switch on a closed day. It opens 6 to 9 PM by default, and the hours you change apply to that day only.", "The day now lists its time slots, showing what can be booked at each time and what is already booked.", "Only one lesson type can be offered at a time: a lesson window takes that time from the other lessons, and overlapping lesson times can't be saved.", "Fielding is never offered unless you pick it on a lesson time. A lesson time with no lesson picked is plain individual lessons."] },
       { "version": "v3.174.0", "date": "2026-12-11", "title": "Tell me your schedule: lessons show on the day", "items": ["A lesson you add by typing (\"7pm slapper group on Tuesday\") now appears on that day like Add lesson availability does, so you can tap it to edit or delete.", "Lesson names are matched loosely (\"slapping group\" finds Slapper Group)."] },
       { "version": "v3.173.0", "date": "2026-12-11", "title": "Tell me your schedule: shorthand times", "items": ["Times like \"6-7p\" and \"9a\" are understood.", "\"Individual lessons\" is read as the default for open hours instead of picking each 1-on-1 lesson."] },
       { "version": "v3.172.0", "date": "2026-12-11", "title": "Update schedule in search", "items": ["Search now has an Update schedule quick action that opens the Schedule page with the Tell me your schedule box ready to type in."] },
@@ -22791,7 +22826,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Typed lessons now show on the day and can be edited; loose lesson-name matching.';
+    const APP_RELEASE_NOTES = 'Make me available switch, time slots on each day, one lesson type per time.';
 
     function reloadLatestAppVersion() {
       try {
@@ -24122,7 +24157,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const day = iso || getTodayIsoEst();
       const dt = parseIsoLocal(ex ? (ex.from || day) : day);
       const dflt = av.defaultOpen || { start: '18:00', end: '19:00' };
-      _evDraft = ex ? JSON.parse(JSON.stringify(ex)) : { id: 'rl-' + Date.now().toString(36), lessons: [types[0].id], repeat: 'none', dows: [dt.getDay()], monthMode: 'dom', dom: dt.getDate(), nth: Math.min(4, Math.ceil(dt.getDate() / 7)), nthDow: dt.getDay(), mode: 'range', start: dflt.start || '18:00', end: '19:00', at: dflt.start || '18:00', from: day, until: '', skip: [] };
+      _evDraft = ex ? JSON.parse(JSON.stringify(ex)) : { id: 'rl-' + Date.now().toString(36), lessons: [], repeat: 'none', dows: [dt.getDay()], monthMode: 'dom', dom: dt.getDate(), nth: Math.min(4, Math.ceil(dt.getDate() / 7)), nthDow: dt.getDay(), mode: 'range', start: dflt.start || '18:00', end: '19:00', at: dflt.start || '18:00', from: day, until: '', skip: [] };
       if (_evDraft.mode === 'exact') { _evDraft.start = _evDraft.at; _evDraft.end = _evDraft.end || '19:00'; }
       _evDraft._isNew = !ex; _evDraft._iso = day;
       eventRender();
@@ -24181,6 +24216,27 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       eventRender();
     }
     function evDow(d) { const a = _evDraft.dows; _evDraft.dows = a.includes(d) ? a.filter(x => x !== d) : a.concat(d); eventRender(); }
+    // Two different lesson types can't be offered at the same time (checked on the first date and the next 60 days it repeats)
+    function schedRuleClash(r) {
+      const rules = (state.cal.availability.rules || []).filter(x => x.id !== r.id);
+      if (!rules.length) return '';
+      const key = (ids) => (Array.isArray(ids) ? ids.slice().sort().join(',') : '');
+      const span = (x) => { const st = timeToMins(x.mode === 'exact' ? x.start || x.at : x.start); return [st, x.mode === 'exact' ? st + schedBlockLen(x) : timeToMins(x.end)]; };
+      const mine = span(r);
+      for (let i = 0; i < 61; i++) {
+        const d = ahAddDays(r.from, i);
+        if (i > 0 && r.repeat === 'none') break;
+        const probe = Object.assign({}, r, { skip: [] });
+        if (!ruleMatchesDate(probe, d)) continue;
+        for (const o of rules) {
+          if (!ruleMatchesDate(o, d)) continue;
+          if (key(o.lessons) === key(r.lessons)) continue;
+          const t = span(o);
+          if (mine[0] < t[1] && mine[1] > t[0]) return `That overlaps another lesson time on ${parseIsoLocal(d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}. Only one lesson type can be offered at a time.`;
+        }
+      }
+      return '';
+    }
     function evSave() {
       const r = _evDraft; if (!r) return;
       if (!r.from) { showToast('Pick a date.'); return; }
@@ -24188,6 +24244,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       if (r.mode !== 'exact' && r.end <= r.start) { showToast('End time must be after the start time.'); return; }
       if (r.until && r.until < r.from) { showToast('The end date is before the start date.'); return; }
       const av = state.cal.availability; if (!Array.isArray(av.rules)) av.rules = [];
+      const clash = schedRuleClash(r);
+      if (clash) { showToast(clash); return; }
       const clean = { ...r, at: r.start }; delete clean._isNew; delete clean._iso;
       const i = av.rules.findIndex(x => x.id === r.id);
       if (i >= 0) av.rules[i] = clean; else av.rules.push(clean);
@@ -24392,7 +24450,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const ids = (b && Array.isArray(b.lessons) ? b.lessons : []).filter(id => types.some(e => e.id === id));
       if (ids.length) return ids.includes(lessonId);
       const evt = types.find(e => e.id === lessonId);
-      return !!evt && !isGroupLessonType(evt);
+      // no lesson picked = plain individual lessons. Fielding only when Gina picks it on the block.
+      return !!evt && !isGroupLessonType(evt) && !isFieldingLesson(evt);
+    }
+    function isFieldingLesson(evt) {
+      return !!evt && /field|defen/i.test((evt.title || '') + ' ' + (evt.slug || ''));
     }
     function toggleBlockLesson(list, lessonId) {
       const types = (state.cal.eventTypes || []).map(e => e.id);
@@ -25596,6 +25658,64 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       </div>`;
     }
     // Day panel used by the phone Week view and the Month view: hours, lessons and the main actions in one card
+    // "Make me available" switch + this day's hours (changes only this day)
+    function schedAvailSwitchHtml(iso, eff) {
+      const on = !eff.off;
+      const past = iso < getTodayIsoEst();
+      const blocks = on ? eff.blocks.filter(b => !b.at) : [];
+      return `<div class="sch-avail ${on ? 'is-on' : ''}">
+        <label class="sch-avail-row"><span><b>${on ? 'Available for individual lessons' : 'Make me available'}</b><small>${on ? 'Hours for this day only' : 'Opens this day, ' + fmtAvailSummary({ blocks: [defaultOpenBlock()] }) + ' to start'}</small></span>
+          <input type="checkbox" role="switch" class="sch-sw" ${on ? 'checked' : ''} ${past ? 'disabled' : ''} onchange="schedDayToggle('${iso}', this.checked)" aria-label="Make me available on this day" /></label>
+        ${on && blocks.length ? blocks.map((b, i) => `<div class="sch-avail-hrs"><input type="time" value="${b.start}" onchange="schedDayHours('${iso}', '${b.id}', 'start', this.value)" aria-label="Start time" /><span>to</span><input type="time" value="${b.end}" onchange="schedDayHours('${iso}', '${b.id}', 'end', this.value)" aria-label="End time" /></div>`).join('') : ''}
+      </div>`;
+    }
+    function schedDayToggle(iso, on) {
+      const av = state.cal.availability; if (!av.dateOverrides) av.dateOverrides = {};
+      const eff = getEffectiveDayAvailability(iso);
+      if (on) av.dateOverrides[iso] = { off: false, blocks: eff.blocks.length ? eff.blocks.map(b => ({ ...b, lessons: (b.lessons || []).slice() })) : [defaultOpenBlock('ov-')] };
+      else av.dateOverrides[iso] = { off: true, blocks: [] };
+      render();
+      showToast(on ? 'You are available this day.' : 'Closed this day.');
+    }
+    function schedDayHours(iso, blockId, field, val) {
+      if (!val) return;
+      const av = state.cal.availability; if (!av.dateOverrides) av.dateOverrides = {};
+      const eff = getEffectiveDayAvailability(iso);
+      const blocks = (av.dateOverrides[iso] && !av.dateOverrides[iso].off ? av.dateOverrides[iso].blocks : eff.blocks).map(b => ({ ...b, lessons: (b.lessons || []).slice() }));
+      const b = blocks.find(x => x.id === blockId); if (!b) return;
+      const next = { ...b, [field]: val };
+      if (timeToMins(next.end) <= timeToMins(next.start)) { showToast('End time must be after the start time.'); render(false); return; }
+      Object.assign(b, next);
+      av.dateOverrides[iso] = { off: false, blocks };
+      render();
+    }
+    // Time slots for the day: what can be booked at each time, and what is already taken
+    function schedSlotsHtml(iso) {
+      const types = state.cal.eventTypes || [];
+      const live = getSessionsForIso(iso).filter(x => x.status !== 'Canceled');
+      const rows = {};
+      types.forEach(evt => {
+        calGetSlotsForDate(iso, evt).forEach(t => { (rows[t] = rows[t] || { t, open: [], booked: [] }).open.push(evt); });
+      });
+      live.forEach(x => {
+        const t = parseTime12To24(x.time); if (!t) return;
+        (rows[t] = rows[t] || { t, open: [], booked: [] }).booked.push(x);
+      });
+      const list = Object.values(rows).sort((a, b) => a.t.localeCompare(b.t));
+      if (!list.length) return '';
+      const esc2 = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const label = (evts) => {
+        const ind = evts.filter(e => !isGroupLessonType(e) && !isFieldingLesson(e));
+        const out = [];
+        if (ind.length) out.push('Individual ' + [...new Set(ind.map(e => Number(e.duration) || 0))].sort((a, b) => a - b).join(' or ') + ' min');
+        evts.filter(e => isGroupLessonType(e) || isFieldingLesson(e)).forEach(e => out.push(esc2(e.title)));
+        return out.join(' · ');
+      };
+      return `<div class="sch-slots"><div class="sch-slots-h">Time slots</div>${list.map(r => {
+        const taken = r.booked.length;
+        return `<div class="sch-slot ${taken ? 'is-taken' : ''}"><b>${fmt24To12Short(r.t)}</b><span>${taken ? 'Booked · ' + r.booked.map(x => esc2(sessionAthletesList(x)[0]?.name || x.lessonTitle || 'Session')).join(', ') : label(r.open)}</span><em>${taken ? 'Booked' : 'Open'}</em></div>`;
+      }).join('')}</div>`;
+    }
     function schedDayCardHtml(iso, extraSub = '') {
       const todayIso = getTodayIsoEst();
       const eff = getEffectiveDayAvailability(iso);
@@ -25611,10 +25731,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           </div>
           <button type="button" onclick="openDayAvailabilityModal('${iso}')" class="sch-hours ${eff.off ? 'is-off' : ''}">${uiIcon('clock', 'w-3.5 h-3.5')}<span>${eff.off ? 'Individual lessons: closed' : 'Individual lessons: ' + fmtAvailSummary(eff)}</span></button>
         </div>
+        ${schedAvailSwitchHtml(iso, eff)}
         ${dayEventsHtml(iso)}
+        ${schedSlotsHtml(iso)}
         <div class="sch-acts">
-          <button type="button" onclick="openDayAvailabilityModal('${iso}')" class="sch-open">${uiIcon('clock', 'w-4 h-4')} Add availability<small>Individual lessons, set hours</small></button>
-          <button type="button" onclick="openEventSheet(null, '${iso}')" class="sch-open is-alt">${uiIcon('plus', 'w-4 h-4')} Add lesson availability<small>One lesson at a set time</small></button>
+          <button type="button" onclick="openEventSheet(null, '${iso}')" class="sch-open">${uiIcon('plus', 'w-4 h-4')} Add lesson availability<small>One lesson at a set time</small></button>
         </div>
         <div class="sch-list">
           ${sessions.length || homeOpenGaps(iso, sessions).length ? homeDayRowsHtml({ iso, sessions }, (x) => renderScheduleTile(x, iso, true)) : `<div class="sch-empty">${eff.off && !(eff.events || []).length ? 'Closed. Families cannot book this day.' : 'No lessons booked yet.'}</div>`}
