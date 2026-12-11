@@ -51,7 +51,7 @@ function business(data) { return (data.cal && data.cal.business) || {}; }
 // Settings › Email in the app (state.cal.emailSettings): which @gfuchselite.com address sends each kind of email,
 // where Gina's alerts go, and where family replies go. Senders must be on the verified domain (EMAIL_DOMAIN).
 const SENDER_DEFAULTS = { reminder: 'notifications', recap: 'notifications', schedule: 'notifications', alert: 'notifications', confirmation: 'confirmation', receipt: 'receipt' };
-const TYPE_KIND = { reminder: 'reminder', recap: 'recap', moved: 'schedule', canceled: 'schedule', booking: 'alert', athlete_cancel: 'alert', athlete_reschedule: 'alert', confirmation: 'confirmation', receipt: 'receipt', test: 'alert' };
+const TYPE_KIND = { reminder: 'reminder', recap: 'recap', moved: 'schedule', canceled: 'schedule', booking: 'alert', athlete_cancel: 'alert', athlete_reschedule: 'alert', homework_video: 'alert', confirmation: 'confirmation', receipt: 'receipt', test: 'alert' };
 function emailSettings(data) { return (data && data.cal && data.cal.emailSettings) || {}; }
 export function senderFor(env, data, type) {
   const domain = String(env.EMAIL_DOMAIN || 'gfuchselite.com').toLowerCase();

@@ -521,7 +521,7 @@ export default {
         if (fam) {
           // a family phone may only send its own booking confirmation and the matching alerts to Gina
           const okFam = n && n.audience !== 'coach' && n.type === 'confirmation' && fam.has(String(n.athleteId || ''));
-          const okCoach = n && n.audience === 'coach' && ['booking', 'athlete_cancel', 'athlete_reschedule'].includes(n.type) && (!n.athleteId || fam.has(String(n.athleteId)));
+          const okCoach = n && n.audience === 'coach' && ['booking', 'athlete_cancel', 'athlete_reschedule', 'homework_video'].includes(n.type) && (!n.athleteId || fam.has(String(n.athleteId)));
           if (!okFam && !okCoach) return json({ error: 'forbidden' }, 403, h);
           n.manual = false;
         }

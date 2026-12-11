@@ -31,7 +31,7 @@ const SES_FIELDS = ['id', 'lessonId', 'lessonTitle', 'dateIso', 'dayKey', 'day',
   'athletes', 'athleteId', 'athleteIds', 'spotsMax', 'status', 'payment', 'price', 'img'];
 const PAY_FIELDS = ['id', 'createdAt', 'sessionId', 'athleteId', 'dateIso', 'date', 'family', 'item', 'amount', 'method', 'status'];
 const WL_FIELDS = ['id', 'lessonId', 'lessonTitle', 'iso', 'time24', 'timeDisplay', 'dayNice', 'athleteId', 'athleteName', 'status', 'createdAt'];
-const NTF_COACH_TYPES = new Set(['booking', 'athlete_cancel', 'athlete_reschedule']);
+const NTF_COACH_TYPES = new Set(['booking', 'athlete_cancel', 'athlete_reschedule', 'homework_video']);
 const NTF_FAMILY_TYPES = new Set(['confirmation']);
 
 const pick = (o, keys) => { const out = {}; for (const k of keys) if (o[k] !== undefined) out[k] = o[k]; return out; };

@@ -5775,7 +5775,7 @@
       { key: 'push', label: 'Push', sub: 'Alerts on this phone', live: true },
       { key: 'text', label: 'Text', sub: 'Reminders, schedule changes and day-of details', live: true }
     ];
-    const NTF_TYPE_LABEL = { confirmation: 'Booking confirmed', receipt: 'Receipt', message: 'New message', recap: 'New recap', moved: 'Session moved', canceled: 'Session canceled', athlete_cancel: 'Athlete canceled', athlete_reschedule: 'Athlete rescheduled', booking: 'New booking', reminder: 'Reminder', email_change: 'Email changed', text_reply: 'Text reply', text_notice: 'Text sent' };
+    const NTF_TYPE_LABEL = { confirmation: 'Booking confirmed', receipt: 'Receipt', message: 'New message', recap: 'New recap', moved: 'Session moved', canceled: 'Session canceled', athlete_cancel: 'Athlete canceled', athlete_reschedule: 'Athlete rescheduled', homework_video: 'Homework video', booking: 'New booking', reminder: 'Reminder', email_change: 'Email changed', text_reply: 'Text reply', text_notice: 'Text sent' };
     // Text is never on by default: each family opts in themselves (consent), so it's left out of the defaults.
     function getNtfDefaults() { const d = Object.assign({ inapp: true, email: true, push: true }, state.cal.notifDefaults || {}); delete d.text; return d; }
     function getNtfPrefs(ath) { const p = Object.assign({}, getNtfDefaults(), (ath && ath.notifPrefs) || {}); p.text = !!(ath && ath.notifPrefs && ath.notifPrefs.text === true); return p; }
@@ -5957,7 +5957,7 @@
       const seen = Number(state.cal.coachNotifSeenAt) || 0;
       const list = ntfForCoach().slice(0, 100);
       const rows = list.length ? list.map(n => swWrap(`
-        <button type="button" class="ntf-row${!n.read && n.at > seen ? ' is-new' : ''}" onclick="ntfRead('${n.id}'); closeModal(); setTab('${n.type === 'booking' || n.type === 'athlete_cancel' || n.type === 'athlete_reschedule' ? 'schedule' : 'today'}')">
+        <button type="button" class="ntf-row${!n.read && n.at > seen ? ' is-new' : ''}" onclick="ntfRead('${n.id}'); closeModal(); setTab('${n.type === 'booking' || n.type === 'athlete_cancel' || n.type === 'athlete_reschedule' ? 'schedule' : n.type === 'homework_video' ? 'notes' : 'today'}')">
           <span class="ntf-dot"></span>
           <span class="min-w-0"><b>${ahEsc(n.title)}</b><small>${ahEsc(n.body)}</small><em>${ntfAgo(n.at)}</em></span>
         </button>`, (!n.read && n.at > seen) ? `<button type="button" class="sw-act sw-read" onclick="ntfSwipeRead('${n.id}')">${uiIcon('check', 'w-4 h-4')}Read</button>` : '')).join('') : `<div class="ntf-empty">Nothing yet. Bookings, cancellations and reschedules from families show up here.</div>`;
@@ -17929,6 +17929,13 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const now = Date.now();
       state.hwVideos.push({ id: e.id, athleteId: e.athleteId, recapId: e.recapId, url: e.url, fileName: e.fileName || '', size: e.size || 0, type: 'video', at: now, reviewedAt: 0, _modifiedAt: now });
       if (e.replaceId) hwDrop(e.replaceId, true);
+      if (state.role !== 'coach') { // alert Gina (in-app bell, push, and email if her alerts are on), same path as booking alerts
+        try {
+          const ath = (state.athletes || []).find(a => a.id === e.athleteId), rec = (state.sessionRecaps || []).find(r => r.id === e.recapId);
+          const nm = ath ? ath.name : 'An athlete';
+          addNotification({ type: 'homework_video', audience: 'coach', athleteId: e.athleteId, athleteName: nm, title: `${nm} sent a homework video`, body: `${(rec && (rec.sessionTitle || 'Lesson')) || 'Lesson'}${rec && (sessionNoteDmy(rec) || rec.date) ? ' · ' + (sessionNoteDmy(rec) || rec.date) : ''}. Open Notes to watch it.` });
+        } catch (err) {}
+      }
       saveLocalState();
       try { render(true); } catch (err) {}
     }
@@ -22333,7 +22340,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-11T16:45:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.173.0", "date": "2026-12-11", "title": "Homework videos", "items": ["Athletes and parents can record or pick a video on their homework and send it to Gina (up to 95 MB, 3 per homework), with a progress bar, Replace and Remove.", "Gina watches it right on the homework card and taps Mark reviewed. The athlete page shows how many are waiting.", "Family links can only add or remove videos on their own athlete's homework."] },
+      { "version": "v3.173.0", "date": "2026-12-11", "title": "Homework videos", "items": ["Athletes and parents can record or pick a video on their homework and send it to Gina (up to 95 MB, 3 per homework), with a progress bar, Replace and Remove.", "Gina watches it right on the homework card and taps Mark reviewed. The athlete page shows how many are waiting.", "Gina gets an alert (bell, push, and email if her alerts are on) when a video is sent.", "Family links can only add or remove videos on their own athlete's homework."] },
       { "version": "v3.172.0", "date": "2026-12-11", "title": "Update schedule in search", "items": ["Search now has an Update schedule quick action that opens the Schedule page with the Tell me your schedule box ready to type in."] },
       { "version": "v3.171.0", "date": "2026-12-11", "title": "Open hours are for individual lessons", "items": ["Your general open hours now book individual lessons only. Group lessons, camps and clinics can be booked only on the days and times where you added them (Add lesson availability, or the Lessons chips on a block).", "Tell me your schedule follows the same rule: \"open Mon 6 to 9\" is individual lessons, \"Group lessons at 6pm Wednesday\" adds the group lesson.", "A one-time heads-up lists any group lessons that were bookable through general hours and no longer are."] },
       { "version": "v3.170.0", "date": "2026-12-11", "title": "Scheduled sessions stay available", "items": ["When you close or replace a day with Tell me your schedule, any session already scheduled that day keeps its start time open. The preview says so."] },
@@ -22965,7 +22972,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Athletes can send a video of their homework; Gina watches it and marks it reviewed.';
+    const APP_RELEASE_NOTES = 'Athletes can send a video of their homework; Gina gets an alert and marks it reviewed.';
 
     function reloadLatestAppVersion() {
       try {
