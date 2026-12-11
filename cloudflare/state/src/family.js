@@ -9,7 +9,7 @@
 //   HEAD /family/:token  -> x-updated-at of main_v2 (cheap change check)
 //   PUT  /family/:token  -> the app's slice after a change. The Worker never stores it as-is: it compares it with
 //                           the stored data and applies only what a family is allowed to do (book, cancel,
-//                           reschedule, join/leave a waitlist, message Gina, edit most of the profile, notification
+//                           reschedule, join/leave a waitlist, add/remove homework videos, message Gina, edit most of the profile, notification
 //                           settings, read marks). Everything else in the request is ignored.
 //
 // A family-made email change alerts Gina and the admin and tells the OLD address (approved Dec 2026).
@@ -96,6 +96,7 @@ export function buildFamilySlice(data, token) {
     payments: (data.payments || []).filter(mine),
     threads: (data.threads || []).filter(t => t && threadIsOwn(t, aths)),
     waitlist: (data.waitlist || []).filter(mine),
+    hwVideos: (data.hwVideos || []).filter(mine),
     notifications: (data.notifications || []).filter(n => n && n.audience !== 'coach' && own.has(n.athleteId)),
     deletedIds: Object.fromEntries(Object.entries(del).map(([k, v]) => [k, Array.isArray(v) ? v.slice(-500) : []])),
     cal: {
@@ -253,6 +254,29 @@ export function applyFamilyPut(data, token, inc) {
     data.waitlist = waitlist.filter(w => !leaving.includes(w.id));
     const d = data.deletedIds || (data.deletedIds = {});
     d.waitlist = [...new Set([...(d.waitlist || []), ...leaving])].slice(-500);
+    changed = true;
+  }
+
+  // homework videos: a family may add a video for its own athlete's recap (file already on the media Worker under
+  // homework/<athleteId>/) and remove its own. Reviewed marks are Gina's alone and are never taken from a family.
+  const hwv = data.hwVideos || (data.hwVideos = []);
+  const hwIds = new Set(hwv.map(v => v.id));
+  for (const v of Array.isArray(inc.hwVideos) ? inc.hwVideos : []) {
+    if (!v || !v.id || hwIds.has(v.id) || !own.has(v.athleteId)) continue;
+    if (!/^https:\/\/[a-z0-9.-]+\/homework\/([A-Za-z0-9._-]+)\/[A-Za-z0-9._%-]+$/.test(String(v.url || ''))) continue;
+    if (String(v.url).split('/homework/')[1].split('/')[0] !== v.athleteId) continue;
+    const rec = (data.sessionRecaps || []).find(r => r.id === v.recapId && r.athleteId === v.athleteId && !r.isDraft);
+    if (!rec || hwv.filter(x => x.recapId === v.recapId).length >= 3 || hwv.filter(x => x.athleteId === v.athleteId).length >= 60) continue;
+    hwv.push({ id: clip(v.id, 60), athleteId: v.athleteId, recapId: v.recapId, url: clip(v.url, 400), fileName: clip(v.fileName, 120),
+      size: Math.max(0, Number(v.size) || 0), type: 'video', at: Number(v.at) || now, reviewedAt: 0, _modifiedAt: now });
+    hwIds.add(v.id); changed = true;
+  }
+  const hwDel = (inc.deletedIds && Array.isArray(inc.deletedIds.hwVideos)) ? new Set(inc.deletedIds.hwVideos) : new Set();
+  const hwGone = hwv.filter(v => hwDel.has(v.id) && own.has(v.athleteId)).map(v => v.id);
+  if (hwGone.length) {
+    data.hwVideos = hwv.filter(v => !hwGone.includes(v.id));
+    const d = data.deletedIds || (data.deletedIds = {});
+    d.hwVideos = [...new Set([...(d.hwVideos || []), ...hwGone])].slice(-500);
     changed = true;
   }
 

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.172.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.173.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4234,6 +4234,40 @@
     .nls-foot { display: flex; flex-direction: column; gap: 8px; }
     .nls-pri { height: 48px; border-radius: 14px; background: #D5FF5F; color: #010101; font-weight: 800; font-size: 14px; }
     .nls-sec2 { height: 44px; border-radius: 14px; background: var(--card-white-bg); border: 1px solid var(--ad-line); color: var(--ad-label); font-weight: 800; font-size: 14px; }
+
+    /* Homework videos */
+    .hwv { margin: 12px 0 0 42px; padding-top: 12px; border-top: 1px dashed rgba(1,1,1,0.18); display: flex; flex-direction: column; gap: 10px; }
+    html.dark .hwv { border-top-color: rgba(213,255,95,0.28); }
+    .hwv-title { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+    .hwv-hint { margin: 0; font-size: 13px; line-height: 1.4; color: var(--text-muted); font-weight: 600; }
+    .hwv-add { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .hwv-btn { min-height: 40px; padding: 0 14px; border-radius: 9999px; border: 1.5px solid rgba(1,1,1,0.25); background: var(--card-white-bg, #fff); color: var(--text-main, #010101); font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .hwv-btn.is-main { background: #010101; border-color: #010101; color: #D5FF5F; }
+    .hwv-btn.is-big { min-height: 48px; font-size: 15px; }
+    html.dark .hwv-btn { border-color: rgba(255,255,255,0.28); background: rgba(255,255,255,0.06); color: #fff; }
+    html.dark .hwv-btn.is-main { background: #D5FF5F; border-color: #D5FF5F; color: #010101; }
+    .hwv-item { background: var(--card-white-bg, #fff); border: 1px solid rgba(1,1,1,0.12); border-radius: 16px; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+    html.dark .hwv-item { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.16); }
+    .hwv-video { width: 100%; max-height: 300px; border-radius: 10px; background: #010101; display: block; }
+    .hwv-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 0 2px; }
+    .hwv-when { font-size: 12px; font-weight: 700; color: var(--text-muted); }
+    .hwv-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 9999px; font-size: 12px; font-weight: 800; background: #FFE9A8; color: #5a4300; }
+    .hwv-chip.is-done { background: #D5FF5F; color: #010101; }
+    html.dark .hwv-chip { background: rgba(255,200,60,0.2); color: #FFD76A; }
+    html.dark .hwv-chip.is-done { background: rgba(213,255,95,0.22); color: #D5FF5F; }
+    .hwv-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+    .hwv-acts .hwv-btn { flex: 1 1 0; }
+    .hwv-prog { display: flex; flex-direction: column; gap: 6px; padding: 6px 4px; font-size: 14px; font-weight: 800; }
+    .hwv-prog small { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+    .hwv-bar { height: 10px; border-radius: 9999px; background: rgba(1,1,1,0.12); overflow: hidden; }
+    html.dark .hwv-bar { background: rgba(255,255,255,0.16); }
+    .hwv-bar i { display: block; height: 100%; background: #010101; border-radius: 9999px; transition: width .2s; }
+    html.dark .hwv-bar i { background: #D5FF5F; }
+    .hwv-item.is-failed { border-color: #d9534f; }
+    .hwv-fail { display: flex; flex-direction: column; gap: 2px; padding: 4px; font-size: 13px; }
+    .hwv-fail b { color: #b3261e; font-size: 14px; }
+    html.dark .hwv-fail b { color: #ff8a80; }
+    .hwv-fail span { color: var(--text-muted); font-weight: 600; }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -4817,6 +4851,7 @@
       ],
 
       waitlist: [],
+      hwVideos: [],
       notifications: [],
 
       sessionRecaps: [],
@@ -4835,6 +4870,7 @@
         payments: [],
         threads: [],
         waitlist: [],
+        hwVideos: [],
         notifications: [],
         locations: [],
         expenses: [],
@@ -6083,7 +6119,7 @@
         if (!window._gateMode) window._gateMode = 'staff';
         // this device isn't signed in: don't keep or show Gina's data here
         try { localStorage.removeItem(LOCAL_STATE_KEY_FULL); } catch (e) {}
-        ['athletes', 'sessions', 'sessionRecaps', 'videos', 'payments', 'threads', 'waitlist', 'notifications'].forEach(k => { state[k] = []; });
+        ['athletes', 'sessions', 'sessionRecaps', 'videos', 'payments', 'threads', 'waitlist', 'hwVideos', 'notifications'].forEach(k => { state[k] = []; });
       }
       staffGateRender();
     }
@@ -7098,6 +7134,7 @@
           <div class="ah-last-when">${ahEsc(when)}</div>
           ${snippet ? `<p class="ah-last-note">${ahEsc(snippet.length > 160 ? snippet.slice(0, 157) + '…' : snippet)}</p>` : ''}
           ${recap ? `<div class="ah-actions"><button type="button" onclick="openParentRecap('${recap.id}')" class="ah-btn">${uiIcon('eye', 'w-4 h-4')} Read notes${recap.videoUrl || (recap.clips || []).length ? ' &amp; watch clips' : ''}</button><button type="button" onclick="setTab('video')" class="ah-btn is-ghost">All recaps</button></div>` : ''}
+          ${recap && String(recap.homework || '').trim() ? `<div class="ah-actions"><button type="button" onclick="openParentRecap('${recap.id}'); setTimeout(() => { const e = document.querySelector('[data-hwv]'); if (e) e.scrollIntoView({ block: 'center' }); }, 150)" class="ah-btn is-ghost">${uiIcon('video', 'w-4 h-4')} Send a homework video</button></div>` : ''}
         </section>`;
     }
 
@@ -14886,7 +14923,7 @@
 
     const MEDIA_MAX_MB = 95; // the media worker refuses bigger files
     // PUT a file; gives up if no bytes move for stallMs (a hung upload used to freeze the import forever)
-    async function putFileWithStall(url, file, type, stallMs = 60000) {
+    async function putFileWithStall(url, file, type, stallMs = 60000, onProgress = null) {
       // the media worker refuses uploads without the access key (x-gfe-key); this XHR path used to skip it, so clips failed to upload
       let useKey = false; try { useKey = await gfeHdrReady(); } catch (e) {}
       return new Promise((resolve, reject) => {
@@ -14895,7 +14932,7 @@
         x.open('PUT', url);
         x.setRequestHeader('Content-Type', type);
         if (useKey) x.setRequestHeader('x-gfe-key', GFE_KEY);
-        x.upload.onprogress = arm;
+        x.upload.onprogress = (e) => { arm(); if (onProgress && e.lengthComputable) onProgress(e.loaded / e.total); };
         x.onload = () => { clearTimeout(timer); resolve({ ok: x.status >= 200 && x.status < 300, status: x.status }); };
         x.onerror = () => { clearTimeout(timer); reject(new Error('network error')); };
         x.onabort = () => { clearTimeout(timer); reject(new Error('aborted')); };
@@ -14935,6 +14972,7 @@
     // After an upload finally succeeds, put the cloud link on the clip that was waiting
     function puPatchClip(it, url) {
       const m = it.meta || {}; let hit = false;
+      if (m.hw) { hwAddEntry({ id: it.id, athleteId: m.hw.athleteId, recapId: m.hw.recapId, url, fileName: it.name, size: m.hw.size, replaceId: m.hw.replaceId }); delete _hwUp[it.id]; return true; }
       (state.sessionRecaps || []).forEach(r => (r.clips || []).forEach(c => {
         if (c && c.pendingId === it.id) { c.url = url; c.cloud = true; if (!c.isVideo) c.img = url; delete c.pendingId; delete c.uploading; if (String(r.videoUrl || '').startsWith('blob:')) r.videoUrl = url; r._modifiedAt = Date.now(); hit = true; }
       }));
@@ -14971,6 +15009,7 @@
         const items = await puAll();
         for (const it of items) {
           if (it.tooBig) { left++; continue; }
+          if (_hwUp[it.id] && !_hwUp[it.id].failed) { left++; continue; } // a homework video still uploading on this screen
           if (!manual && (it.tries || 0) >= 3) { left++; continue; }
           if (await puRetryOne(it.id)) done++; else left++;
         }
@@ -16362,7 +16401,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const clips = r && Array.isArray(r.clips) ? r.clips.length : 0;
       const drills = r ? npLines(r.tee).length + npLines(r.ft).length + npLines(r.machine).length : 0;
       const hasHw = r ? npLines(r.homework).length > 0 : false;
-      const bits = [title, drills ? `${drills} drill${drills === 1 ? '' : 's'}` : '', clips ? `${clips} clip${clips === 1 ? '' : 's'}` : '', hasHw ? 'Homework' : ''].filter(Boolean);
+      const hwTodo = r ? (state.hwVideos || []).filter(v => v && v.recapId === r.id && !v.reviewedAt).length : 0;
+      const bits = [title, drills ? `${drills} drill${drills === 1 ? '' : 's'}` : '', clips ? `${clips} clip${clips === 1 ? '' : 's'}` : '', hasHw ? 'Homework' : '', hwTodo ? `${hwTodo} homework video${hwTodo === 1 ? '' : 's'} to review` : ''].filter(Boolean);
       const shared = k === 'published' ? npSharedText(r) : '';
       const status = k === 'published'
         ? `<span class="npr-st pub">${uiIcon('check', 'w-3.5 h-3.5')} Published${shared ? ` · ${esc(shared)}` : ' · Not shared yet'}</span>`
@@ -17810,6 +17850,140 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         </section>`;
     }
 
+    // ---- Homework videos: an athlete (or parent) sends a video of their homework, Gina watches it and marks it reviewed ----
+    // Stored in state.hwVideos ({ id, athleteId, recapId, url, fileName, size, at, reviewedAt }); files live on R2 under homework/<athleteId>/.
+    // Files are picked through two input elements kept on document.body, so a re-render can never drop the chosen file (the old "NOT UPLOADED" bug).
+    const HW_MAX_PER_RECAP = 3;
+    const _hwUp = {}; // uploads started on this screen: id -> { recapId, athleteId, name, pct, failed, msg, replaceId }
+    let _hwTarget = null;
+    const hwEsc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    function hwList(recapId) { return (state.hwVideos || []).filter(v => v && v.recapId === recapId).sort((a, b) => (a.at || 0) - (b.at || 0)); }
+    function hwUnreviewedCount(athId) { return (state.hwVideos || []).filter(v => v && v.athleteId === athId && !v.reviewedAt).length; }
+    function hwEnsureInputs() {
+      if (document.getElementById('hw-in-rec')) return;
+      [['hw-in-rec', true], ['hw-in-lib', false]].forEach(([id, cap]) => {
+        const i = document.createElement('input');
+        i.type = 'file'; i.id = id; i.accept = 'video/*';
+        if (cap) i.setAttribute('capture', 'environment');
+        i.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';
+        i.addEventListener('change', () => { const f = i.files && i.files[0]; i.value = ''; if (f) hwOnFile(f); });
+        document.body.appendChild(i);
+      });
+    }
+    function hwPick(recapId, mode, replaceId) {
+      hwEnsureInputs();
+      _hwTarget = { recapId, replaceId: replaceId || '' };
+      document.getElementById(mode === 'rec' ? 'hw-in-rec' : 'hw-in-lib').click();
+    }
+    function hwFlash() { try { render(false); } catch (e) {} }
+    function hwSetPct(id, pct) {
+      const u = _hwUp[id]; if (!u) return; u.pct = pct;
+      const bar = document.getElementById('hwp-' + id), lab = document.getElementById('hwl-' + id);
+      if (bar) bar.style.width = Math.round(pct * 100) + '%';
+      if (lab) lab.textContent = pct >= 1 ? 'Finishing…' : `Uploading ${Math.round(pct * 100)}%`;
+    }
+    async function hwOnFile(file) {
+      const t = _hwTarget; if (!t) return;
+      const recap = (state.sessionRecaps || []).find(r => r.id === t.recapId); if (!recap) return;
+      if (file.type && !/^video\//.test(file.type)) { showToast('Please choose a video.'); return; }
+      if (file.size > MEDIA_MAX_MB * 1024 * 1024) { showToast(`That video is ${(file.size / 1048576).toFixed(0)} MB. The limit is ${MEDIA_MAX_MB} MB (about a minute). Try a shorter one.`); return; }
+      if (!t.replaceId && hwList(t.recapId).length + Object.values(_hwUp).filter(u => u.recapId === t.recapId && !u.failed).length >= HW_MAX_PER_RECAP) { showToast(`Up to ${HW_MAX_PER_RECAP} videos per homework. Remove one first.`); return; }
+      const id = 'hw-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      _hwUp[id] = { recapId: t.recapId, athleteId: recap.athleteId, name: file.name || 'homework.mp4', pct: 0, replaceId: t.replaceId, file };
+      hwFlash();
+      hwUploadNow(id);
+    }
+    async function hwUploadNow(id) {
+      const u = _hwUp[id]; if (!u || !u.file) return;
+      u.failed = false; u.msg = ''; u.pct = 0; hwFlash();
+      const file = u.file;
+      const ext = (String(file.name || '').match(/\.([a-z0-9]{2,5})$/i) || [])[1] || (/quicktime/.test(file.type) ? 'mov' : 'mp4');
+      if (!u.rPath) u.rPath = `homework/${u.athleteId}/${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${ext.toLowerCase()}`;
+      const rType = file.type || (/mov$/i.test(ext) ? 'video/quicktime' : 'video/mp4');
+      const url = `${MEDIA_WORKER_URL}/${u.rPath.split('/').map(encodeURIComponent).join('/')}`;
+      // keep a copy on this phone until the server confirms it (same safety net as session clips)
+      await puSave({ id, file, name: u.name, rPath: u.rPath, rType, meta: { hw: { recapId: u.recapId, athleteId: u.athleteId, replaceId: u.replaceId || '', size: file.size }, title: 'Homework video', fileName: u.name }, tries: 0, createdAt: Date.now() });
+      let ok = false, status = 0;
+      for (let a = 0; a < 2 && !ok; a++) {
+        try {
+          const r = await putFileWithStall(url, file, rType, 60000, (p) => hwSetPct(id, p));
+          ok = r.ok; status = r.status;
+          if (!ok && status === 403 && a === 0) { _gfeHdrProbe = null; continue; }
+          if (!ok && status >= 400 && status < 500) break;
+        } catch (e) { status = 0; }
+      }
+      if (!ok) {
+        u.failed = true; u.msg = status === 413 ? 'Too big for the server.' : status ? `The server said ${status}.` : 'No connection.';
+        const kept = await puGet(id); if (kept) { kept.tries = 1; kept.lastStatus = status; await puSave(kept); }
+        puRefreshBanner(); hwFlash(); return;
+      }
+      await puDelete(id);
+      hwAddEntry({ id, athleteId: u.athleteId, recapId: u.recapId, url, fileName: u.name, size: file.size, replaceId: u.replaceId });
+      delete _hwUp[id];
+      hwFlash();
+      showToast(state.role === 'coach' ? 'Video added' : 'Sent to Coach Gina');
+    }
+    function hwAddEntry(e) {
+      if (!Array.isArray(state.hwVideos)) state.hwVideos = [];
+      if (state.hwVideos.some(v => v.id === e.id || v.url === e.url)) return;
+      const now = Date.now();
+      state.hwVideos.push({ id: e.id, athleteId: e.athleteId, recapId: e.recapId, url: e.url, fileName: e.fileName || '', size: e.size || 0, type: 'video', at: now, reviewedAt: 0, _modifiedAt: now });
+      if (e.replaceId) hwDrop(e.replaceId, true);
+      saveLocalState();
+      try { render(true); } catch (err) {}
+    }
+    function hwDrop(id, quiet) {
+      const v = (state.hwVideos || []).find(x => x.id === id); if (!v) return;
+      state.hwVideos = state.hwVideos.filter(x => x.id !== id);
+      recordDeletedId('hwVideos', id);
+      // free the storage too (best effort; the app only deletes files under this athlete's homework folder)
+      if (String(v.url || '').startsWith(MEDIA_WORKER_URL + '/homework/')) gfeFetch(v.url, { method: 'DELETE' }).catch(() => {});
+      saveLocalState();
+      if (!quiet) { render(true); showToast('Video removed'); }
+    }
+    function hwRemove(id) { if (window.confirm('Remove this video?')) hwDrop(id); }
+    function hwRetry(id) { hwUploadNow(id); }
+    async function hwCancelUp(id) { delete _hwUp[id]; await puDelete(id); puRefreshBanner(); hwFlash(); }
+    function hwToggleReviewed(id) {
+      const v = (state.hwVideos || []).find(x => x.id === id); if (!v) return;
+      v.reviewedAt = v.reviewedAt ? 0 : Date.now(); v._modifiedAt = Date.now();
+      saveLocalState(); render(true);
+      showToast(v.reviewedAt ? 'Marked reviewed' : 'Marked as not reviewed');
+    }
+    function hwWhen(ms) { try { return new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' }); } catch (e) { return ''; } }
+    function hwBlock(rawRecap) {
+      const coach = state.role === 'coach';
+      const list = hwList(rawRecap.id);
+      const ups = Object.entries(_hwUp).filter(([, u]) => u.recapId === rawRecap.id);
+      const rid = rawRecap.id;
+      const rows = list.map(v => {
+        const done = !!v.reviewedAt;
+        const status = done ? `<span class="hwv-chip is-done">${uiIcon('check', 'w-3 h-3')} Reviewed${coach ? '' : ' by Coach Gina'}</span>` : `<span class="hwv-chip">${coach ? 'To review' : 'Waiting for Coach Gina'}</span>`;
+        const actions = coach
+          ? `<button type="button" class="hwv-btn${done ? '' : ' is-main'}" onclick="hwToggleReviewed('${v.id}')">${done ? 'Undo reviewed' : 'Mark reviewed'}</button><button type="button" class="hwv-btn" onclick="hwRemove('${v.id}')">Delete</button>`
+          : `<button type="button" class="hwv-btn" onclick="hwPick('${rid}','lib','${v.id}')">Replace</button><button type="button" class="hwv-btn" onclick="hwRemove('${v.id}')">Remove</button>`;
+        return `<div class="hwv-item">
+          <video class="hwv-video" controls playsinline preload="metadata" src="${hwEsc(v.url)}#t=0.1"></video>
+          <div class="hwv-meta">${status}<span class="hwv-when">Sent ${hwEsc(hwWhen(v.at))}</span></div>
+          <div class="hwv-acts">${actions}</div>
+        </div>`;
+      }).join('');
+      const upRows = ups.map(([id, u]) => u.failed
+        ? `<div class="hwv-item is-failed"><div class="hwv-fail"><b>Not uploaded yet</b><span>${hwEsc(u.msg || '')} Your video is saved on this phone.</span></div><div class="hwv-acts"><button type="button" class="hwv-btn is-main" onclick="hwRetry('${id}')">Try again</button><button type="button" class="hwv-btn" onclick="hwCancelUp('${id}')">Remove</button></div></div>`
+        : `<div class="hwv-item"><div class="hwv-prog"><span id="hwl-${id}">Uploading ${Math.round((u.pct || 0) * 100)}%</span><div class="hwv-bar"><i id="hwp-${id}" style="width:${Math.round((u.pct || 0) * 100)}%"></i></div><small>Keep this screen open until it finishes.</small></div></div>`).join('');
+      const canAdd = list.length + ups.filter(([, u]) => !u.failed).length < HW_MAX_PER_RECAP;
+      const add = canAdd ? `<div class="hwv-add">
+          <button type="button" class="hwv-btn is-main is-big" onclick="hwPick('${rid}','rec')">${uiIcon('video', 'w-4 h-4')} Record</button>
+          <button type="button" class="hwv-btn is-big" onclick="hwPick('${rid}','lib')">Choose video</button>
+        </div>` : '';
+      if (coach && !list.length && !ups.length) return '';
+      return `<div class="hwv" data-hwv="${rid}">
+        <div class="hwv-title">${uiIcon('video', 'w-4 h-4')} ${coach ? 'Homework videos' : 'Send Gina your homework'}</div>
+        ${!coach && !list.length && !ups.length ? `<p class="hwv-hint">Record yourself doing it, or pick a video from your camera roll. Up to ${MEDIA_MAX_MB} MB, about a minute.</p>` : ''}
+        ${rows}${upRows}${coach ? '' : add}
+      </div>`;
+    }
+
     function renderRecapTemplateBody(rawRecap, compact = false, opts = {}) {
       const r = normalizeRecapForDisplay(rawRecap);
       const allClips = opts.stationClips ? sessionNoteClips(rawRecap).map((c, i) => ({ ...c, _idx: i })) : [];
@@ -17861,6 +18035,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               ${rnHead('clipboard', 'Homework', upd('homework'))}
               <div class="text-sm leading-snug font-semibold pl-[42px]">${hwHead}</div>
               ${hwBullets.length ? `<ul class="pl-[42px] space-y-0.5 text-sm leading-snug">${formatBulletLines(hwBullets.join('\n'))}</ul>` : ''}
+              ${opts.stationClips && rawRecap.athleteId && !rawRecap.isDraft ? hwBlock(rawRecap) : ''}
             </div>
           ` : ''}
           ${r.sessionNotes ? `
@@ -22154,10 +22329,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.172.0';
+    const APP_VERSION = 'v3.173.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T17:20:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T16:45:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.173.0", "date": "2026-12-11", "title": "Homework videos", "items": ["Athletes and parents can record or pick a video on their homework and send it to Gina (up to 95 MB, 3 per homework), with a progress bar, Replace and Remove.", "Gina watches it right on the homework card and taps Mark reviewed. The athlete page shows how many are waiting.", "Family links can only add or remove videos on their own athlete's homework."] },
       { "version": "v3.172.0", "date": "2026-12-11", "title": "Update schedule in search", "items": ["Search now has an Update schedule quick action that opens the Schedule page with the Tell me your schedule box ready to type in."] },
       { "version": "v3.171.0", "date": "2026-12-11", "title": "Open hours are for individual lessons", "items": ["Your general open hours now book individual lessons only. Group lessons, camps and clinics can be booked only on the days and times where you added them (Add lesson availability, or the Lessons chips on a block).", "Tell me your schedule follows the same rule: \"open Mon 6 to 9\" is individual lessons, \"Group lessons at 6pm Wednesday\" adds the group lesson.", "A one-time heads-up lists any group lessons that were bookable through general hours and no longer are."] },
       { "version": "v3.170.0", "date": "2026-12-11", "title": "Scheduled sessions stay available", "items": ["When you close or replace a day with Tell me your schedule, any session already scheduled that day keeps its start time open. The preview says so."] },
@@ -22789,7 +22965,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Search has an Update schedule quick action.';
+    const APP_RELEASE_NOTES = 'Athletes can send a video of their homework; Gina watches it and marks it reviewed.';
 
     function reloadLatestAppVersion() {
       try {
@@ -23236,7 +23412,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     function famLinkToken() { try { return localStorage.getItem('gfe.family') || ''; } catch (e) { return ''; } }
     function localStateKey() { return famLinkToken() ? 'gfuchs_elite_state_v2_family' : LOCAL_STATE_KEY_FULL; }
     const CLIENT_SESSION_ID = 'dev-' + Math.random().toString(36).slice(2, 10);
-    const SYNC_COLLECTIONS = ['athletes', 'sessions', 'sessionRecaps', 'videos', 'payments', 'threads', 'waitlist', 'notifications', 'locations', 'expenses', 'eventTypes'];
+    const SYNC_COLLECTIONS = ['athletes', 'sessions', 'sessionRecaps', 'videos', 'payments', 'threads', 'waitlist', 'hwVideos', 'notifications', 'locations', 'expenses', 'eventTypes'];
 
     let _sbClient = null;
     let _sbPushTimer = null;
@@ -23455,6 +23631,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         payments: state.payments,
         threads: state.threads,
         waitlist: state.waitlist,
+        hwVideos: state.hwVideos || [],
         notifications: state.notifications,
         deletedIds: state.deletedIds,
         cal: {
@@ -23536,6 +23713,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       if (Array.isArray(data.payments)) state.payments = data.payments;
       if (Array.isArray(data.threads)) state.threads = data.threads;
       if (Array.isArray(data.waitlist)) state.waitlist = data.waitlist;
+      if (Array.isArray(data.hwVideos)) state.hwVideos = data.hwVideos;
       if (Array.isArray(data.notifications)) state.notifications = data.notifications;
       if (data.cal) {
         if (Array.isArray(data.cal.bookedSlots)) state.cal.bookedSlots = data.cal.bookedSlots;
@@ -23663,7 +23841,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       // Family slice with nothing waiting to save: the slice is the whole truth, so drop anything that left it
       // (e.g. another athlete's session that's no longer upcoming) instead of keeping a union.
       if (cloudData._family && beforeSig === _lastSyncedDataSig) {
-        ['athletes', 'sessions', 'sessionRecaps', 'videos', 'payments', 'threads', 'waitlist', 'notifications'].forEach(k => {
+        ['athletes', 'sessions', 'sessionRecaps', 'videos', 'payments', 'threads', 'waitlist', 'hwVideos', 'notifications'].forEach(k => {
           const keep = new Set((Array.isArray(cloudData[k]) ? cloudData[k] : []).map(x => x && x.id));
           state[k] = (state[k] || []).filter(x => x && keep.has(x.id));
         });
@@ -23686,6 +23864,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       normalizeThreadStamps();
       state.threads = mergeThreads(state.threads, cloudData.threads, state.deletedIds.threads, preferCloud);
       state.waitlist = mergeArraysById(state.waitlist, cloudData.waitlist, state.deletedIds.waitlist, preferCloud);
+      state.hwVideos = mergeArraysById(state.hwVideos || [], cloudData.hwVideos, state.deletedIds.hwVideos, preferCloud);
       state.notifications = mergeArraysById(state.notifications || [], cloudData.notifications, state.deletedIds.notifications, preferCloud);
 
       if (cloudData.cal) {
