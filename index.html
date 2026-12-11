@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.169.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.170.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4227,6 +4227,7 @@
     html.dark .nls-act { background: rgba(213,255,95,.18); color: #D5FF5F; }
     .nls-act.is-close { background: rgba(239,68,68,.14); color: #B91C1C; }
     html.dark .nls-act.is-close { background: rgba(239,68,68,.22); color: #FCA5A5; }
+    .nls-keep { font-size: 12px; font-weight: 700; color: var(--ad-muted); }
     .nls-notes { margin-top: 6px; font-size: 12px; color: var(--ad-muted); display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--ad-line); padding-top: 10px; }
     .nls-conflict { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(245,158,11,.14); font-size: 13px; color: var(--ad-label); }
     .nls-rd { margin-top: 10px; font-size: 12px; color: var(--ad-muted); }
@@ -22152,10 +22153,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.169.0';
+    const APP_VERSION = 'v3.170.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T16:20:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T16:40:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.170.0", "date": "2026-12-11", "title": "Scheduled sessions stay available", "items": ["When you close or replace a day with Tell me your schedule, any session already scheduled that day keeps its start time open. The preview says so."] },
       { "version": "v3.169.0", "date": "2026-12-11", "title": "Tell me your schedule: no hours needed", "items": ["Saying you're open without giving hours (\"I'm open all next week Monday-Friday\") now uses your default open hours and tells you so in the preview.", "\"All next week\" or \"the whole week\" means every day of that week."] },
       { "version": "v3.168.0", "date": "2026-12-11", "title": "Tell me your schedule", "items": ["New box on the Schedule page: type or dictate what you want (\"Group lessons at 6pm Wednesdays\", \"Closed next Friday\") and review a preview before anything changes.", "Works for open hours, a lesson's start time, closing a day, removing a lesson, and repeating weekly times. Asks whether to add alongside or replace when a day already has hours, and has Undo."] },
       { "version": "v3.167.0", "date": "2026-12-11", "title": "Reorder lessons", "items": ["Arrows on each lesson card move it earlier or later", "The same order is used on the booking page and in the Book a session list, and syncs across devices"] },
@@ -22784,7 +22786,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Tell me your schedule: open without hours uses your default open hours.';
+    const APP_RELEASE_NOTES = 'Closing or replacing a day keeps already-scheduled session times open.';
 
     function reloadLatestAppVersion() {
       try {
@@ -24771,7 +24773,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const dayRows = Object.keys(byDay).sort().map(iso => {
         const ex = nlsExisting(iso);
         return `<div class="nls-day"><div class="nls-dl"><b>${nlsEsc(nlsDayLabel(iso))}</b>${ex.length ? `<small class="${conf.has(iso) ? 'warn' : ''}">Already: ${nlsEsc(ex.join(', '))}</small>` : '<small>Nothing set yet</small>'}</div>
-          <div class="nls-acts">${byDay[iso].map(a => { const x = nlsActionText(a); return `<div class="nls-act ${x.cls}">${nlsEsc(x.t)}</div>`; }).join('')}</div></div>`;
+          <div class="nls-acts">${byDay[iso].map(a => { const x = nlsActionText(a); return `<div class="nls-act ${x.cls}">${nlsEsc(x.t)}</div>`; }).join('')}${(byDay[iso].some(a => a.kind === 'close' || a.kind === 'remove') && nlsSessionTimes(iso).length) ? `<div class="nls-keep">Stays open for your scheduled session${nlsSessionTimes(iso).length === 1 ? '' : 's'}: ${nlsEsc(nlsSessionTimes(iso).map(nlsFmt).join(', '))}</div>` : ''}</div></div>`;
       }).join('');
       const ruleRows = rules.map(a => { const x = nlsActionText(a); return `<div class="nls-day"><div class="nls-dl"><b>Repeating</b><small>from ${nlsEsc(nlsDayLabel(a.from))}${a.until ? ' to ' + nlsEsc(nlsDayLabel(a.until)) : ', no end date'}</small></div><div class="nls-acts"><div class="nls-act">${nlsEsc(x.t)}</div></div></div>`; }).join('');
       const n = P.actions.length;
@@ -24780,7 +24782,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         <div class="nls-said">“${nlsEsc(_nlsDraft)}”</div>
         ${dayRows}${ruleRows}
         ${notes.length ? `<div class="nls-notes">${notes.map(x => `<div>${nlsEsc(x)}</div>`).join('')}</div>` : ''}
-        ${conf.size ? `<div class="nls-conflict"><b>${conf.size === 1 ? 'One day already has hours.' : `${conf.size} days already have hours.`}</b> Add these alongside what's there, or replace what's there?</div>` : ''}
+        ${conf.size ? `<div class="nls-conflict"><b>${conf.size === 1 ? 'One day already has hours.' : `${conf.size} days already have hours.`}</b> Add these alongside what's there, or replace what's there? Scheduled sessions stay open either way.</div>` : ''}
         <div class="nls-rd">Read with ${P.reader === 'ai' ? 'AI' : 'the built-in word reader'}. Nothing changes until you tap below.</div>`;
       const footerHtml = conf.size
         ? `<div class="nls-foot">
@@ -24796,6 +24798,22 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     function nlsCancel() { _nlsPlan = null; closeModal(); }
     function nlsEdit() { _nlsPlan = null; closeModal(); setTimeout(() => { const el = document.getElementById('nls-in'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 50); }
 
+    // Scheduled sessions on a day: their start times (24h). Gina is always assumed available then.
+    function nlsSessionTimes(iso) {
+      const out = [];
+      (state.sessions || []).forEach(x => {
+        if (!x || x.dateIso !== iso || /cancel/i.test(String(x.status || ''))) return;
+        const m = String(x.time || '').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+        if (!m) return;
+        let h = Number(m[1]) % 12; if (/pm/i.test(m[3] || '') ) h += 12; else if (!m[3]) h = Number(m[1]);
+        const hm = `${String(h).padStart(2, '0')}:${m[2]}`;
+        if (!out.includes(hm)) out.push(hm);
+      });
+      return out.sort();
+    }
+    function nlsCovered(hm, blocks) {
+      return blocks.some(b => b.at ? b.at === hm : (b.start <= hm && hm < b.end));
+    }
     function nlsSkipRules(av, iso, lessonIds) {
       (av.rules || []).forEach(r => {
         if (!ruleMatchesDate(r, iso)) return;
@@ -24835,7 +24853,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         if (!dup) w.blocks.push(nb);
         w.off = false;
       });
-      Object.keys(work).forEach(iso => { const w = work[iso]; av.dateOverrides[iso] = { off: w.off || !w.blocks.length, blocks: w.off ? [] : w.blocks }; });
+      Object.keys(work).forEach(iso => {
+        const w = work[iso];
+        const evs = ruleBlocksForDate(iso);
+        nlsSessionTimes(iso).forEach(hm => { if (!nlsCovered(hm, w.blocks.concat(evs))) { w.blocks.push({ id: 'nk-' + stamp + (k++), at: hm, lessons: [] }); w.off = false; } });
+        av.dateOverrides[iso] = { off: w.off || !w.blocks.length, blocks: w.off ? [] : w.blocks };
+      });
       const n = P.actions.length;
       undo.label = `Applied ${n} change${n === 1 ? '' : 's'}.`;
       _nlsUndo = undo; _nlsPlan = null; _nlsDraft = '';
