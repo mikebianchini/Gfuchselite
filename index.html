@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.168.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.169.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -22152,10 +22152,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.168.0';
+    const APP_VERSION = 'v3.169.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T15:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T16:20:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.169.0", "date": "2026-12-11", "title": "Tell me your schedule: no hours needed", "items": ["Saying you're open without giving hours (\"I'm open all next week Monday-Friday\") now uses your default open hours and tells you so in the preview.", "\"All next week\" or \"the whole week\" means every day of that week."] },
       { "version": "v3.168.0", "date": "2026-12-11", "title": "Tell me your schedule", "items": ["New box on the Schedule page: type or dictate what you want (\"Group lessons at 6pm Wednesdays\", \"Closed next Friday\") and review a preview before anything changes.", "Works for open hours, a lesson's start time, closing a day, removing a lesson, and repeating weekly times. Asks whether to add alongside or replace when a day already has hours, and has Undo."] },
       { "version": "v3.167.0", "date": "2026-12-11", "title": "Reorder lessons", "items": ["Arrows on each lesson card move it earlier or later", "The same order is used on the booking page and in the Book a session list, and syncs across devices"] },
       { "version": "v3.166.0", "date": "2026-12-11", "title": "Duplicate a lesson", "items": ["New Duplicate button on each lesson: opens the Add form filled in from that lesson (name gets “(copy)”). Change what you need and save.", "Price, length, format, location, description and pay link are copied. Schedule availability and booked sessions are not."] },
@@ -22783,7 +22784,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Schedule page: type or dictate your schedule, preview it, then apply (with Undo).';
+    const APP_RELEASE_NOTES = 'Tell me your schedule: open without hours uses your default open hours.';
 
     function reloadLatestAppVersion() {
       try {
@@ -24480,7 +24481,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     }
 
     // Everything one clause asks for: dates, times, lessons, and what to do
-    function nlsParseClause(clause, todayIso, types) {
+    function nlsParseClause(clause, todayIso, types, defaults) {
       const note = [];
       let t = ' ' + clause + ' ';
       const take = (re, fn) => { t = t.replace(re, (...a) => (fn(...a) === false ? a[0] : ' ')); };
@@ -24519,6 +24520,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       take(/\b(?:the\s+)?(?:this|rest of (?:the|this))\s+week\b/g, () => { scopeWeeks = [0]; });
       take(/\b(?:all\s+)?(?:every|each)\s+week\b/g, () => { repeating = true; });
       take(new RegExp(`\\b(?:every|each|all)\\s+(?=${NLS_DOW_RE})`, 'g'), () => { repeating = true; });
+      const wholeWeek = /\b(?:all|whole|entire|full)(?:\s+of)?\s+(?:next|this|the)\s+week\b|\bwhole week\b/.test(clause);
       // day ranges ("mon-fri", "monday through friday") and groups
       take(new RegExp(`\\b${NLS_DOW_RE}s?\\s*(?:-|–|to|through|thru)\\s*${NLS_DOW_RE}s?\\b`, 'g'), (m, a, b) => { const x = NLS_DOW_IDX[a.slice(0, 3)], y = NLS_DOW_IDX[b.slice(0, 3)]; for (let i = x, n = 0; n < 7; n++, i = (i + 1) % 7) { dows.add(i); if (i === y) break; } });
       take(/\b(?:on\s+)?weekdays?\b/g, () => { [1, 2, 3, 4, 5].forEach(d => dows.add(d)); });
@@ -24529,6 +24531,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         if (q) qualified.push({ q, idx });
         else { dows.add(idx); if (pl) repeating = true; }
       });
+      if (wholeWeek && !dows.size && !qualified.length) for (let d = 0; d < 7; d++) dows.add(d);
       // times: ranges first, then single start times
       const windows = [], starts = [];
       take(new RegExp(`\\b(?:from\\s+|between\\s+)?${NLS_TIME_RE}\\s*(?:-|–|to|until|till|through|thru|and)\\s*${NLS_TIME_RE}\\b`, 'g'), (m, h1, m1, a1, h2, m2, a2) => {
@@ -24546,6 +24549,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         starts.push(nlsT24(nlsHour(h, mer, null), Number(mi || 0)));
       });
       const close = NLS_CLOSE_RE.test(t) && !windows.length && !starts.length;
+      let assumed = false;
+      if (!close && !windows.length && !starts.length && defaults && /\b(open|available|availability|avail|free|working|teaching|lessons?|sessions?)\b/.test(clause)) { windows.push({ start: defaults.start, end: defaults.end }); assumed = true; }
       const closeWithTimes = NLS_CLOSE_RE.test(t) && (windows.length || starts.length);
       const hasIntent = NLS_INTENT_RE.test(clause);
 
@@ -24583,15 +24588,15 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         });
       }
       if (scopeWeeks && !dows.size && !qualified.length && !any) note.push('Which days next week? Try "Monday, Wednesday, Friday".');
-      return { rule, dates: Array.from(new Set(out)).sort(), windows, starts, lessons, close, closeWithTimes, hasIntent, scopeWeeks, scopeDays, notes: note, hadDateWords: any || !!scopeWeeks || !!scopeDays };
+      return { assumed, rule, dates: Array.from(new Set(out)).sort(), windows, starts, lessons, close, closeWithTimes, hasIntent, scopeWeeks, scopeDays, notes: note, hadDateWords: any || !!scopeWeeks || !!scopeDays };
     }
 
     // Parse everything Gina said into a plan of per-day actions
-    function nlsParse(raw, todayIso, types) {
+    function nlsParse(raw, todayIso, types, defaults) {
       const result = { actions: [], notes: [], unclear: [] };
       const text = nlsNormalize(raw);
       const clauses = nlsClauses(text);
-      const parsed = clauses.map(c => ({ c, p: nlsParseClause(c, todayIso, types) }));
+      const parsed = clauses.map(c => ({ c, p: nlsParseClause(c, todayIso, types, defaults) }));
       // a clause with no days borrows them from a neighbor ("Wed at 6pm and 7pm"); same for the week scope
       parsed.forEach((x, i) => {
         const p = x.p;
@@ -24607,6 +24612,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const seen = new Set();
       parsed.forEach(({ c, p }) => {
         p.notes.forEach(n => { if (!result.notes.includes(n)) result.notes.push(n); });
+        if (p.assumed && (p.dates.length || p.rule)) { const n = `You didn't give hours, so I used your default open hours (${nlsFmt(defaults.start)}–${nlsFmt(defaults.end)}). Say the hours if you want different ones.`; if (!result.notes.includes(n)) result.notes.push(n); }
         if (p.closeWithTimes) { result.unclear.push(`"${c.trim()}": I can only close a whole day. Say "closed Friday", or tell me the hours you ARE open.`); return; }
         if (p.rule && p.close) { result.unclear.push(`"${c.trim()}": I can't close a repeating day yet. Name the dates, or change it in Weekly hours.`); return; }
         if (!p.dates.length && !p.rule) { if (p.windows.length || p.starts.length || p.close) result.unclear.push(`"${c.trim()}": I couldn't tell which days. Try "Monday, Wednesday next week" or "Dec 14".`); else if (c.trim().length > 2) result.unclear.push(`"${c.trim()}"`); return; }
@@ -24636,7 +24642,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     }
 
     // ---- Turn the AI worker's answer into the same plan the word reader makes (every field is checked here) ----
-    function nlsFromAi(plan, todayIso, types) {
+    function nlsFromAi(plan, todayIso, types, defaults) {
       const out = { actions: [], notes: [], unclear: [] };
       const ids = new Set((types || []).map(e => e.id));
       const timeOk = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
@@ -24648,6 +24654,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         const lessonIds = (Array.isArray(c.lessonIds) ? c.lessonIds : []).filter(id => ids.has(id));
         const lessonNames = lessonIds.map(id => types.find(e => e.id === id).title);
         const base = { lessonIds, lessonNames };
+        if (op === 'open' && defaults && !(timeOk(c.start) && timeOk(c.end))) { c.start = defaults.start; c.end = defaults.end; const n = `You didn't give hours, so I used your default open hours (${nlsFmt(defaults.start)}–${nlsFmt(defaults.end)}). Say the hours if you want different ones.`; if (!out.notes.includes(n)) out.notes.push(n); }
         if (op === 'open' && !(timeOk(c.start) && timeOk(c.end) && c.end > c.start)) { out.unclear.push('A set of open hours had no clear start and end.'); return; }
         if (op === 'slot' && !timeOk(c.at)) { out.unclear.push('A lesson time was not clear.'); return; }
         if (op === 'remove' && !lessonIds.length) { out.unclear.push('Which lesson should I remove?'); return; }
@@ -24706,17 +24713,18 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       if (!text) { nlsMsg('Type or dictate what you want first.'); return; }
       const types = state.cal.eventTypes || [];
       const today = getTodayIsoEst();
+      const dflt = Object.assign({ start: '18:00', end: '21:00' }, (state.cal.availability || {}).defaultOpen || {});
       _nlsBusy = true; const go = document.getElementById('nls-go'); if (go) { go.textContent = 'Reading…'; go.disabled = true; }
       nlsMsg('');
       let r = null, reader = 'words';
       try {
         const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 12000);
-        const resp = await gfeFetch(STATE_WORKER_URL + '/ai/schedule', { method: 'POST', cache: 'no-store', signal: ctl.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, lessons: types.map(e => ({ id: e.id, title: e.title, type: e.type, minutes: Number(e.duration) || 0 })) }) });
+        const resp = await gfeFetch(STATE_WORKER_URL + '/ai/schedule', { method: 'POST', cache: 'no-store', signal: ctl.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, defaults: dflt, lessons: types.map(e => ({ id: e.id, title: e.title, type: e.type, minutes: Number(e.duration) || 0 })) }) });
         clearTimeout(to);
         const j = resp.ok ? await resp.json() : null;
-        if (j && j.ok && j.plan) { const a = nlsFromAi(j.plan, today, types); if (a.actions.length || a.unclear.length) { r = a; reader = 'ai'; } }
+        if (j && j.ok && j.plan) { const a = nlsFromAi(j.plan, today, types, dflt); if (a.actions.length || a.unclear.length) { r = a; reader = 'ai'; } }
       } catch (e) {}
-      if (!r) r = nlsParse(text, today, types);
+      if (!r) r = nlsParse(text, today, types, dflt);
       _nlsBusy = false; const go2 = document.getElementById('nls-go'); if (go2) { go2.textContent = 'Preview'; go2.disabled = false; }
       if (!r.actions.length) {
         nlsMsg(`<b>I didn't understand that.</b> Say which days and what hours, like “Open Monday and Wednesday next week 6 to 9pm”, “Group lessons at 6pm Wednesdays”, or “Closed next Friday”.${r.unclear.length ? `<ul>${r.unclear.map(u => `<li>${nlsEsc(u)}</li>`).join('')}</ul>` : ''}`);
