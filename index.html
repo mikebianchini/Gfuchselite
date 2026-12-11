@@ -3888,12 +3888,22 @@
     .sch-sw:checked::after { transform: translateX(20px); }
     .sch-avail-hrs { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-weight: 700; color: var(--text-muted); }
     .sch-avail-hrs input { flex: 1; min-width: 0; }
+    .sch-avail-x { width: 40px; height: 40px; flex: none; border-radius: 12px; background: rgba(239,68,68,0.14); color: #dc2626; font-weight: 800; cursor: pointer; }
+    .sch-avail-sum { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+    .sch-avail-sum span { display: flex; flex-wrap: wrap; gap: 6px; }
+    .sch-avail-sum i { font-style: normal; font-weight: 800; font-size: 13px; padding: 5px 10px; border-radius: 999px; background: rgba(213,255,95,0.5); color: #010101; }
+    .sch-avail-sum button, .sch-avail-act button { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 800; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--ad-line); cursor: pointer; background: var(--card-white-bg); }
+    .sch-avail-act { display: flex; gap: 8px; margin-top: 10px; }
+    .sch-avail-act button { flex: 1; justify-content: center; }
+    .sch-avail-act .is-done { background: #D5FF5F; color: #010101; border-color: transparent; }
+    .sch-avail-hint { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-top: 8px; }
     .sch-slots { margin: 0 0 10px; }
     .sch-slots-h { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); margin: 4px 2px 6px; }
     .sch-slot { display: grid; grid-template-columns: 62px 1fr auto; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--ad-line); margin-bottom: 5px; font-size: 13px; }
     .sch-slot b { font-weight: 800; }
     .sch-slot span { font-weight: 600; color: var(--text-muted); min-width: 0; }
     .sch-slot em { font-style: normal; font-weight: 800; font-size: 11.5px; padding: 3px 9px; border-radius: 999px; background: rgba(213,255,95,0.55); color: #010101; }
+    .sch-slot:not(.is-taken) { border-style: dashed; }
     .sch-slot.is-taken em { background: rgba(120,130,145,0.25); color: var(--text-main); }
     .sch-empty { padding: 18px 10px; text-align: center; font-size: 13px; font-weight: 600; color: var(--text-muted); border-radius: 16px; border: 1px dashed var(--border-subtle); }
     .sch-add { display: flex; align-items: center; justify-content: center; gap: 6px; height: 44px; border-radius: 14px; font-size: 14px; font-weight: 800; color: var(--text-main); border: 1.5px dashed var(--border-subtle); cursor: pointer; }
@@ -22192,7 +22202,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-11T17:45:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.174.1", "date": "2026-12-11", "title": "Simpler Schedule day card", "items": ["Removed the Add availability button from a day. Availability now comes from Add lesson availability, weekly hours and the Tell me your schedule box.", "New Make me available switch on a closed day. It opens 6 to 9 PM by default, and the hours you change apply to that day only.", "The day now lists its time slots, showing what can be booked at each time and what is already booked.", "Only one lesson type can be offered at a time: a lesson window takes that time from the other lessons, and overlapping lesson times can't be saved.", "Fielding is never offered unless you pick it on a lesson time. A lesson time with no lesson picked is plain individual lessons."] },
+      { "version": "v3.174.1", "date": "2026-12-11", "title": "Simpler Schedule day card", "items": ["Edit times on a day, with as many ranges as you like (6 to 8 PM and 9 to 11 PM). Each range is for that day only.", "Removed the Add availability button from a day. Availability now comes from Add lesson availability, weekly hours and the Tell me your schedule box.", "New Make me available switch on a closed day. It opens 6 to 9 PM by default, and the hours you change apply to that day only.", "The day now lists its time slots, showing what can be booked at each time and what is already booked.", "Only one lesson type can be offered at a time: a lesson window takes that time from the other lessons, and overlapping lesson times can't be saved.", "Fielding is never offered unless you pick it on a lesson time. A lesson time with no lesson picked is plain individual lessons."] },
       { "version": "v3.174.0", "date": "2026-12-11", "title": "Tell me your schedule: lessons show on the day", "items": ["A lesson you add by typing (\"7pm slapper group on Tuesday\") now appears on that day like Add lesson availability does, so you can tap it to edit or delete.", "Lesson names are matched loosely (\"slapping group\" finds Slapper Group)."] },
       { "version": "v3.173.0", "date": "2026-12-11", "title": "Tell me your schedule: shorthand times", "items": ["Times like \"6-7p\" and \"9a\" are understood.", "\"Individual lessons\" is read as the default for open hours instead of picking each 1-on-1 lesson."] },
       { "version": "v3.172.0", "date": "2026-12-11", "title": "Update schedule in search", "items": ["Search now has an Update schedule quick action that opens the Schedule page with the Tell me your schedule box ready to type in."] },
@@ -25663,31 +25673,63 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const on = !eff.off;
       const past = iso < getTodayIsoEst();
       const blocks = on ? eff.blocks.filter(b => !b.at) : [];
+      const editing = on && state.schedule && state.schedule.editHrs === iso;
+      const rng = (b) => `${fmt24To12Short(b.start)}–${fmt24To12Short(b.end)}`;
       return `<div class="sch-avail ${on ? 'is-on' : ''}">
         <label class="sch-avail-row"><span><b>${on ? 'Available for individual lessons' : 'Make me available'}</b><small>${on ? 'Hours for this day only' : 'Opens this day, ' + fmtAvailSummary({ blocks: [defaultOpenBlock()] }) + ' to start'}</small></span>
           <input type="checkbox" role="switch" class="sch-sw" ${on ? 'checked' : ''} ${past ? 'disabled' : ''} onchange="schedDayToggle('${iso}', this.checked)" aria-label="Make me available on this day" /></label>
-        ${on && blocks.length ? blocks.map((b, i) => `<div class="sch-avail-hrs"><input type="time" value="${b.start}" onchange="schedDayHours('${iso}', '${b.id}', 'start', this.value)" aria-label="Start time" /><span>to</span><input type="time" value="${b.end}" onchange="schedDayHours('${iso}', '${b.id}', 'end', this.value)" aria-label="End time" /></div>`).join('') : ''}
+        ${on && !editing ? `<div class="sch-avail-sum"><span>${blocks.map(b => `<i>${rng(b)}</i>`).join('') || '<i>Set times</i>'}</span>${past ? '' : `<button type="button" onclick="schedDayEdit('${iso}', true)">${uiIcon('clock', 'w-3.5 h-3.5')} Edit times</button>`}</div>` : ''}
+        ${editing ? `${blocks.map(b => `<div class="sch-avail-hrs"><input type="time" value="${b.start}" onchange="schedDayHours('${iso}', '${b.id}', 'start', this.value)" aria-label="Start time" /><span>to</span><input type="time" value="${b.end}" onchange="schedDayHours('${iso}', '${b.id}', 'end', this.value)" aria-label="End time" /><button type="button" class="sch-avail-x" onclick="schedDayRemoveRange('${iso}', '${b.id}')" aria-label="Remove these hours">✕</button></div>`).join('')}
+          <div class="sch-avail-act"><button type="button" onclick="schedDayAddRange('${iso}')">+ Add time range</button><button type="button" class="is-done" onclick="schedDayEdit('${iso}', false)">Done</button></div>
+          <div class="sch-avail-hint">Add as many ranges as you like, like 6–8 PM and 9–11 PM. Changes apply to this day only.</div>` : ''}
       </div>`;
+    }
+    function schedDayEdit(iso, on) { if (!state.schedule) state.schedule = {}; state.schedule.editHrs = on ? iso : null; render(false); }
+    function schedDayBlocks(iso) {
+      const av = state.cal.availability; if (!av.dateOverrides) av.dateOverrides = {};
+      const ov = av.dateOverrides[iso];
+      const src = ov && !ov.off ? ov.blocks : getEffectiveDayAvailability(iso).blocks;
+      return src.map(b => ({ ...b, lessons: (b.lessons || []).slice() }));
     }
     function schedDayToggle(iso, on) {
       const av = state.cal.availability; if (!av.dateOverrides) av.dateOverrides = {};
       const eff = getEffectiveDayAvailability(iso);
-      if (on) av.dateOverrides[iso] = { off: false, blocks: eff.blocks.length ? eff.blocks.map(b => ({ ...b, lessons: (b.lessons || []).slice() })) : [defaultOpenBlock('ov-')] };
+      if (on) av.dateOverrides[iso] = { off: false, blocks: eff.blocks.length ? schedDayBlocks(iso) : [defaultOpenBlock('ov-')] };
       else av.dateOverrides[iso] = { off: true, blocks: [] };
+      if (state.schedule) state.schedule.editHrs = on ? iso : null;
       render();
       showToast(on ? 'You are available this day.' : 'Closed this day.');
     }
     function schedDayHours(iso, blockId, field, val) {
       if (!val) return;
-      const av = state.cal.availability; if (!av.dateOverrides) av.dateOverrides = {};
-      const eff = getEffectiveDayAvailability(iso);
-      const blocks = (av.dateOverrides[iso] && !av.dateOverrides[iso].off ? av.dateOverrides[iso].blocks : eff.blocks).map(b => ({ ...b, lessons: (b.lessons || []).slice() }));
+      const av = state.cal.availability;
+      const blocks = schedDayBlocks(iso);
       const b = blocks.find(x => x.id === blockId); if (!b) return;
       const next = { ...b, [field]: val };
       if (timeToMins(next.end) <= timeToMins(next.start)) { showToast('End time must be after the start time.'); render(false); return; }
+      if (blocks.some(o => o !== b && !o.at && timeToMins(next.start) < timeToMins(o.end) && timeToMins(next.end) > timeToMins(o.start))) { showToast('Those hours overlap another range.'); render(false); return; }
       Object.assign(b, next);
+      blocks.sort((x, y) => (x.start || '').localeCompare(y.start || ''));
       av.dateOverrides[iso] = { off: false, blocks };
-      render();
+      render(false);
+    }
+    function schedDayAddRange(iso) {
+      const av = state.cal.availability;
+      const blocks = schedDayBlocks(iso);
+      const lastEnd = Math.max(0, ...blocks.filter(b => !b.at).map(b => timeToMins(b.end)));
+      const st = lastEnd ? lastEnd + 60 : 18 * 60;
+      if (st > 22 * 60 + 30) { showToast('No room left later in the day. Change an existing range instead.'); return; }
+      const en = Math.min(st + 120, 23 * 60 + 59);
+      blocks.push({ id: 'ov-' + Date.now() + Math.random().toString(36).slice(2, 5), start: minsToTime(st), end: minsToTime(en), lessons: [] });
+      av.dateOverrides[iso] = { off: false, blocks };
+      render(false);
+    }
+    function schedDayRemoveRange(iso, blockId) {
+      const av = state.cal.availability;
+      const blocks = schedDayBlocks(iso).filter(b => b.id !== blockId);
+      av.dateOverrides[iso] = blocks.length ? { off: false, blocks } : { off: true, blocks: [] };
+      if (!blocks.length && state.schedule) state.schedule.editHrs = null;
+      render(false);
     }
     // Time slots for the day: what can be booked at each time, and what is already taken
     function schedSlotsHtml(iso) {
