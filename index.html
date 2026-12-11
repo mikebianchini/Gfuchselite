@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.166.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.167.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2284,6 +2284,9 @@
     .ls-foot-btn:hover { background: rgba(1,1,1,0.05); }
     .ls-foot-btn.is-strong { background: #010101; color: #fff; }
     html.dark .ls-foot-btn.is-strong { background: #fff; color: #010101; }
+    .ls-order { z-index: 3; position: absolute; top: 10px; right: 10px; display: inline-flex; gap: 4px; }
+    .ls-order button { width: 36px; height: 36px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; background: rgba(1,1,1,0.62); color: #fff; backdrop-filter: blur(6px); cursor: pointer; }
+    .ls-order button:disabled { opacity: .35; cursor: default; }
     .ls-foot-btn.is-danger { color: #DC2626; width: 38px; padding: 0; justify-content: center; }
     .ls-foot-btn.is-danger:hover { background: rgba(239,68,68,0.1); }
 
@@ -4392,6 +4395,7 @@
       ruler: '<path stroke-linecap="round" stroke-linejoin="round" d="M4 16L16 4l4 4L8 20z"/><path stroke-linecap="round" d="M8 12l2 2M11 9l2 2M14 6l2 2"/>',
       gear: '<circle cx="12" cy="12" r="3"/><path stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
       shieldCheck: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/>',
+      chevronLeft: '<path stroke-linecap="round" stroke-linejoin="round" d="M15 6l-6 6 6 6"/>',
       chevronDown: '<path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/>',
       chevronRight: '<path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/>',
       plus: '<path stroke-linecap="round" d="M12 5v14M5 12h14"/>',
@@ -7727,7 +7731,7 @@
       // STEP 1: CAL.COM 3-COLUMN SCHEDULER + LIVE SHOPPING CART BAR
       const eventStrip = `
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          ${state.cal.eventTypes.map(t => {
+          ${lessonsOrdered().map(t => {
             const active = t.id === evt.id;
             return `
               <button onclick="calSelectEvent('${t.id}')" class="bk-lesson text-left rounded-[24px] overflow-hidden transition cursor-pointer group ${active ? 'bg-[#010101] text-white shadow-xl ring-2 ring-[#D5FF5F]' : 'card-white hover:-translate-y-0.5'}">
@@ -8770,13 +8774,32 @@
         .sort((a, b) => String(a.dateIso || '').localeCompare(String(b.dateIso || '')) || String(a.time || '').localeCompare(String(b.time || '')));
     }
 
+    // Lessons in the order Gina set (lesson.order); lessons without one keep their current position
+    function lessonsOrdered() {
+      return (state.cal.eventTypes || []).map((t, i) => ({ t, i })).sort((a, b) => ((a.t.order ?? a.i) - (b.t.order ?? b.i)) || (a.i - b.i)).map(x => x.t);
+    }
+    function moveLesson(id, dir) {
+      const full = lessonsOrdered();
+      const cat = state.sessionsPageFilter || 'all';
+      const view = cat === 'all' ? full : full.filter(t => t.type === cat);
+      const vi = view.findIndex(t => t.id === id);
+      const other = view[vi + dir];
+      if (vi < 0 || !other) return;
+      const a = full.indexOf(view[vi]), b = full.indexOf(other);
+      [full[a], full[b]] = [full[b], full[a]];
+      const now = Date.now();
+      full.forEach((t, i) => { if (t.order !== i) { t.order = i; t._modifiedAt = now; } });
+      render();
+      showToast('Lesson order saved.');
+    }
+
     function renderCoachClassTypes(filterCat = 'all') {
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      const all = state.cal.eventTypes || [];
+      const all = lessonsOrdered();
       const list = filterCat === 'all' ? all : all.filter(t => t.type === filterCat);
       const today = getTodayIsoEst();
       if (!list.length) return `<div class="pay-empty"><div class="pay-empty-ic">${uiIcon('softball', 'w-5 h-5')}</div><div class="text-[15px] font-extrabold">No lessons here yet</div><p>Lessons are what families book — price, length and where.</p><button type="button" onclick="openClassTypeModal(null)" class="pay-btn">${uiIcon('plus', 'w-4 h-4')} New lesson</button></div>`;
-      return `<div class="ls-grid">${list.map(t => {
+      return `<div class="ls-grid">${list.map((t, li) => {
         const sessions = getSessionsForLesson(t).filter(x => x.status !== 'Canceled');
         const upcoming = sessions.filter(x => (x.dateIso || '') >= today).sort((a, b) => `${a.dateIso} ${parseTime12To24(a.time)}`.localeCompare(`${b.dateIso} ${parseTime12To24(b.time)}`));
         const past = sessions.length - upcoming.length;
@@ -8784,7 +8807,7 @@
         const availRaw = formatSessionAvailabilitySummary(t);
         const avail = /^matches/i.test(availRaw) ? 'Your hours' : availRaw;
         return `<article class="ls-card">
-          <div class="ls-img"><img src="${esc(t.img || 'assets/images/fastpitch-hitter.jpg')}" alt="" loading="lazy" decoding="async" /><span class="ls-type">${esc(t.type || 'Lesson')}</span></div>
+          <div class="ls-img"><img src="${esc(t.img || 'assets/images/fastpitch-hitter.jpg')}" alt="" loading="lazy" decoding="async" /><span class="ls-type">${esc(t.type || 'Lesson')}</span>${list.length > 1 ? `<span class="ls-order"><button type="button" onclick="moveLesson('${t.id}', -1)" ${li === 0 ? 'disabled' : ''} aria-label="Move lesson earlier" title="Move earlier">${uiIcon('chevronLeft', 'w-4 h-4')}</button><button type="button" onclick="moveLesson('${t.id}', 1)" ${li === list.length - 1 ? 'disabled' : ''} aria-label="Move lesson later" title="Move later">${uiIcon('chevronRight', 'w-4 h-4')}</button></span>` : ''}</div>
           <div class="ls-body">
             <div class="ls-head">
               <div class="min-w-0">
@@ -13605,7 +13628,7 @@
         <div>
           <label class="block text-[13px] font-bold mb-1.5">Lesson *</label>
           <select name="eventTypeId" onchange="syncSessionDurationFromLesson(this)" class="w-full px-3.5">
-            ${state.cal.eventTypes.map(t => `<option value="${t.id}" ${defaultLesson?.id === t.id ? 'selected' : ''}>${t.title} (${t.durationLabel} • ${formatDualPrice(t)})</option>`).join('')}
+            ${lessonsOrdered().map(t => `<option value="${t.id}" ${defaultLesson?.id === t.id ? 'selected' : ''}>${t.title} (${t.durationLabel} • ${formatDualPrice(t)})</option>`).join('')}
           </select>
         </div>
 
@@ -22093,10 +22116,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.166.0';
+    const APP_VERSION = 'v3.167.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T15:10:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T15:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.167.0", "date": "2026-12-11", "title": "Reorder lessons", "items": ["Arrows on each lesson card move it earlier or later", "The same order is used on the booking page and in the Book a session list, and syncs across devices"] },
       { "version": "v3.166.0", "date": "2026-12-11", "title": "Duplicate a lesson", "items": ["New Duplicate button on each lesson: opens the Add form filled in from that lesson (name gets “(copy)”). Change what you need and save.", "Price, length, format, location, description and pay link are copied. Schedule availability and booked sessions are not."] },
       { "version": "v3.165.0", "date": "2026-12-09", "title": "Delete a past session from its note", "items": ["Past sessions that have a note can now be deleted: open the note, tap More, then Delete session and records", "Same two-step confirm; removes the session, its payments and recaps from all devices"] },
       { "version": "v3.164.0", "date": "2026-12-08", "title": "Session reminder email controls", "items": ["New Session reminder email sheet (Settings > Notifications): edit the subject and message, pick the send hour and how far ahead, or switch it off", "Live preview and an Email me a test button that goes only to Gina", "Defaults match the old 6 PM, day-before email"] },
@@ -22722,7 +22746,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Duplicate a lesson: Lessons page, Duplicate, then edit and save.';
+    const APP_RELEASE_NOTES = 'Reorder lessons with the arrows on each lesson card; the order shows on the booking page too.';
 
     function reloadLatestAppVersion() {
       try {
