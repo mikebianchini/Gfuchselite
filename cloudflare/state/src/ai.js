@@ -25,7 +25,7 @@ Default open hours: ${JSON.stringify(defaults)}
 Output: {"changes":[{"op":"open"|"slot"|"close"|"remove","dates":["YYYY-MM-DD"],"repeat":null|{"dows":[0-6 Sunday=0],"from":"YYYY-MM-DD","until":null|"YYYY-MM-DD"},"start":"HH:MM","end":"HH:MM","at":"HH:MM","lessonIds":["id"]}],"unclear":["short reason"]}
 Rules:
 - open = a window of hours families can book (start+end, 24h). slot = one exact start time (at). close = no lessons at all that day. remove = take away one lesson type's slots that day (lessonIds required).
-- lessonIds empty means all lessons. Match lesson names loosely ("group" = the group lesson, "private" or "one on one" = the 1-on-1 lessons). If two lessons fit equally, include both.
+- lessonIds empty means INDIVIDUAL (1-on-1) lessons only. Group, camp and clinic lessons are bookable only when the coach names them, so put their ids in lessonIds only when she mentions that lesson (or says all lessons). Match lesson names loosely ("group" = the group lesson, "private" or "one on one" = the 1-on-1 lessons). If two lessons fit equally, include both.
 - A one-off request lists every date in "dates" (resolve weekdays and "next week" to real dates, never past dates). "Every Monday" style requests use repeat with dates empty; from = the first matching day on or after today.
 - If they say they are open or available but give no hours, use "defaults" for start and end (the app tells the coach). "All next week" or "the whole week" means all seven days of that week unless days are named. "Monday-Friday" means Monday through Friday.
 - "6-9" with no am/pm means the evening (6pm to 9pm). Do not invent times or days. If days or times are missing, add a short note in "unclear" and leave that change out.

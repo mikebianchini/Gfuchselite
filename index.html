@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.170.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.171.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -8556,7 +8556,7 @@
               ${existing && existing.availabilityMode === 'custom' ? `
                 <b>This lesson still has an older custom schedule:</b> ${formatSessionAvailabilitySummary(existing)}.
                 <button type="button" onclick="convertLessonToSchedule('${existing.id}')" class="mt-2 w-full py-2.5 rounded-xl bg-[#010101] text-[#D5FF5F] font-extrabold cursor-pointer">Move it into the Schedule page</button>`
-              : `Set on the <b>Schedule</b> page. Open a day to make all lessons available, or tap <b>Add lesson availability</b> to offer just this lesson at a set time (it can repeat). ${existing && !isDup ? `<div class="mt-1.5 text-[var(--text-muted)]">Now: ${formatSessionAvailabilitySummary(existing)}</div>` : ''}`}
+              : `Set on the <b>Schedule</b> page. Open a day to make individual lessons available. Group lessons and clinics are only bookable where you tap <b>Add lesson availability</b> to offer that lesson at a set time (it can repeat). ${existing && !isDup ? `<div class="mt-1.5 text-[var(--text-muted)]">Now: ${formatSessionAvailabilitySummary(existing)}</div>` : ''}`}
             </div>
           </div>
 
@@ -22153,10 +22153,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.170.0';
+    const APP_VERSION = 'v3.171.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T16:40:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T17:10:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.171.0", "date": "2026-12-11", "title": "Open hours are for individual lessons", "items": ["Your general open hours now book individual lessons only. Group lessons, camps and clinics can be booked only on the days and times where you added them (Add lesson availability, or the Lessons chips on a block).", "Tell me your schedule follows the same rule: \"open Mon 6 to 9\" is individual lessons, \"Group lessons at 6pm Wednesday\" adds the group lesson.", "A one-time heads-up lists any group lessons that were bookable through general hours and no longer are."] },
       { "version": "v3.170.0", "date": "2026-12-11", "title": "Scheduled sessions stay available", "items": ["When you close or replace a day with Tell me your schedule, any session already scheduled that day keeps its start time open. The preview says so."] },
       { "version": "v3.169.0", "date": "2026-12-11", "title": "Tell me your schedule: no hours needed", "items": ["Saying you're open without giving hours (\"I'm open all next week Monday-Friday\") now uses your default open hours and tells you so in the preview.", "\"All next week\" or \"the whole week\" means every day of that week."] },
       { "version": "v3.168.0", "date": "2026-12-11", "title": "Tell me your schedule", "items": ["New box on the Schedule page: type or dictate what you want (\"Group lessons at 6pm Wednesdays\", \"Closed next Friday\") and review a preview before anything changes.", "Works for open hours, a lesson's start time, closing a day, removing a lesson, and repeating weekly times. Asks whether to add alongside or replace when a day already has hours, and has Undo."] },
@@ -22786,7 +22787,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Closing or replacing a day keeps already-scheduled session times open.';
+    const APP_RELEASE_NOTES = 'Open hours book individual lessons only; group lessons need to be added to a day and time.';
 
     function reloadLatestAppVersion() {
       try {
@@ -24018,7 +24019,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     function ruleLessonsText(r) {
       const types = state.cal.eventTypes || [];
       const ids = (Array.isArray(r.lessons) ? r.lessons : []).filter(id => types.some(e => e.id === id));
-      return ids.length ? ids.map(id => types.find(e => e.id === id).title).join(', ') : 'All lessons';
+      return ids.length ? ids.map(id => types.find(e => e.id === id).title).join(', ') : 'Individual lessons';
     }
 
     // ---- Duplicate a day: copy its hours and lesson availability to other dates Gina picks ----
@@ -24044,9 +24045,9 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       }
       const srcDt = parseIsoLocal(src);
       const wd = srcDt.toLocaleDateString('en-US', { weekday: 'long' });
-      const hoursTxt = eff.off ? 'Closed (no open hours)' : fmtAvailSummary(eff) + ' · all lessons';
+      const hoursTxt = eff.off ? 'Closed (no open hours)' : fmtAvailSummary(eff) + ' · individual lessons';
       const types = state.cal.eventTypes || [];
-      const evTxt = evs.map(e => `${(e.lessons || []).map(id => (types.find(t => t.id === id) || {}).title).filter(Boolean).join(', ') || 'All lessons'} ${e.at ? fmt24To12Short(e.at) : `${fmt24To12Short(e.start)}–${fmt24To12Short(e.end)}`}`);
+      const evTxt = evs.map(e => `${(e.lessons || []).map(id => (types.find(t => t.id === id) || {}).title).filter(Boolean).join(', ') || 'Individual lessons'} ${e.at ? fmt24To12Short(e.at) : `${fmt24To12Short(e.start)}–${fmt24To12Short(e.end)}`}`);
       const n = D.picked.length;
       const can = n && (D.hours || (D.lessons && evs.length));
       const picked = D.picked.slice().sort().map(i => parseIsoLocal(i).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
@@ -24134,7 +24135,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const bodyHtml = `
         <div class="rl-sec"><b>Lesson</b>
           <select ${sel} onchange="evSet('lessons', this.value ? [this.value] : [], true)">
-            ${lessonVal ? '' : '<option value="">All lessons</option>'}
+            ${lessonVal ? '' : '<option value="">Individual lessons</option>'}
             ${types.map(t => `<option value="${t.id}" ${t.id === lessonVal ? 'selected' : ''}>${esc2(t.title)}</option>`).join('')}
           </select></div>
         <div class="rl-sec"><b>Date</b>
@@ -24207,7 +24208,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       if (!evs.length) return '';
       return `<div class="sch-evs">${evs.map(r => {
         const ids = (r.lessons || []).filter(id => types.some(e => e.id === id));
-        const name = ids.length ? ids.map(id => types.find(e => e.id === id).title).join(', ') : 'All lessons';
+        const name = ids.length ? ids.map(id => types.find(e => e.id === id).title).join(', ') : 'Individual lessons';
         const when = r.mode === 'exact' ? fmt24To12Short(r.at) : fmt24To12Short(r.start) + '–' + fmt24To12Short(r.end);
         return `<button type="button" onclick="openEventSheet('${r.id}','${iso}')" class="sch-ev"><span><b>${esc2(name)}</b>${compact ? '' : `<small>${r.repeat === 'none' ? 'Lesson' : ruleRepeatText(r)}</small>`}</span><em>${when}</em></button>`;
       }).join('')}</div>`;
@@ -24348,18 +24349,52 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       render(false);
     }
 
-    // ---- Which lessons a block of open hours applies to (empty = all lessons) ----
+    // One-time heads-up (per device) when the individual-only default takes group lessons off days they were bookable on
+    function indivDefaultImpact() {
+      const types = (state.cal.eventTypes || []).filter(e => isGroupLessonType(e) && e.availabilityMode !== 'custom');
+      const out = {};
+      if (!types.length) return out;
+      const oldAllows = (b, id) => { const known = (state.cal.eventTypes || []).map(e => e.id); const ids = (Array.isArray(b.lessons) ? b.lessons : []).filter(x => known.includes(x)); return !ids.length || ids.includes(id); };
+      const today = getTodayIsoEst();
+      for (let i = 0; i < 60; i++) {
+        const iso = nlsIsoAdd(today, i), eff = getEffectiveDayAvailability(iso);
+        const blocks = (eff.off ? [] : eff.blocks).concat(eff.events || []);
+        if (!blocks.length) continue;
+        types.forEach(t => { if (blocks.some(b => oldAllows(b, t.id)) && !blocks.some(b => blockAllowsLesson(b, t.id))) (out[t.id] = out[t.id] || []).push(iso); });
+      }
+      return out;
+    }
+    function indivMaybeNotice() {
+      try { if (localStorage.getItem('gfe.indivNotice1')) return; } catch (e) { return; }
+      if (state.role !== 'coach' || document.querySelector('#modal-root:not(.hidden)')) return;
+      const imp = indivDefaultImpact(), ids = Object.keys(imp);
+      try { localStorage.setItem('gfe.indivNotice1', '1'); } catch (e) {}
+      if (!ids.length) return;
+      const types = state.cal.eventTypes || [];
+      const rows = ids.map(id => { const t = types.find(e => e.id === id); const d = imp[id]; return `<div class="nls-day"><div class="nls-dl"><b>${nlsEsc(t.title)}</b><small>${d.length} upcoming day${d.length === 1 ? '' : 's'}</small></div><div class="nls-acts"><div class="nls-act is-close">${nlsEsc(d.slice(0, 3).map(nlsDayLabel).join(', '))}${d.length > 3 ? ' …' : ''}</div></div></div>`; }).join('');
+      openSheetModal({
+        eyebrow: 'Heads up',
+        title: 'Group lessons now need to be added',
+        subtitle: 'Open hours are for individual lessons only',
+        bodyHtml: `<div class="nls-said" style="font-style:normal">Families can only book a group lesson or clinic on a day and time where you added it. These were bookable through your general open hours, so they're <b>no longer bookable</b> on:</div>${rows}<div class="nls-rd">To bring one back, open the day on the Schedule page, tap <b>Add lesson availability</b> and pick the lesson. Or just tell the Schedule box, like “Group lessons at 6pm Wednesdays”.</div>`,
+        footerHtml: `<div class="nls-foot"><button type="button" class="nls-pri" onclick="closeModal()">Got it</button></div>`
+      });
+    }
+    // ---- Which lessons a block of open hours applies to ----
+    // Open hours with no lessons picked are for INDIVIDUAL lessons only. Group, camp and clinic lessons are
+    // bookable only where Coach Gina added that lesson to the day and time (Add lesson availability, or Lessons chips).
     function blockAllowsLesson(b, lessonId) {
       const types = (state.cal && state.cal.eventTypes) || [];
       const ids = (b && Array.isArray(b.lessons) ? b.lessons : []).filter(id => types.some(e => e.id === id));
-      return !ids.length || ids.includes(lessonId);
+      if (ids.length) return ids.includes(lessonId);
+      const evt = types.find(e => e.id === lessonId);
+      return !!evt && !isGroupLessonType(evt);
     }
     function toggleBlockLesson(list, lessonId) {
       const types = (state.cal.eventTypes || []).map(e => e.id);
       if (lessonId === 'all') return [];
       const cur = (Array.isArray(list) ? list : []).filter(id => types.includes(id));
-      const next = cur.includes(lessonId) ? cur.filter(x => x !== lessonId) : cur.concat(lessonId);
-      return next.length >= types.length ? [] : next;
+      return cur.includes(lessonId) ? cur.filter(x => x !== lessonId) : cur.concat(lessonId);
     }
     function blockLessonChips(b, fnCall) {
       const types = state.cal.eventTypes || [];
@@ -24367,7 +24402,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const sel = (Array.isArray(b.lessons) ? b.lessons : []).filter(id => types.some(e => e.id === id));
       const esc2 = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       return `<div class="les-chips"><span class="les-lab">Lessons</span>
-        <button type="button" onclick="${fnCall('all')}" class="les-chip ${sel.length ? '' : 'is-on'}">All</button>
+        <button type="button" onclick="${fnCall('all')}" class="les-chip ${sel.length ? '' : 'is-on'}">Individual lessons</button>
         ${types.map(t => `<button type="button" onclick="${fnCall(t.id)}" class="les-chip ${sel.includes(t.id) ? 'is-on' : ''}">${esc2(t.title)}</button>`).join('')}</div>`;
     }
     function whLesson(dow, id, lessonId) {
@@ -24487,7 +24522,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const note = [];
       let t = ' ' + clause + ' ';
       const take = (re, fn) => { t = t.replace(re, (...a) => (fn(...a) === false ? a[0] : ' ')); };
-      const lessons = nlsMatchLessons(t, types);
+      let lessons = nlsMatchLessons(t, types);
+      if (!lessons.length && /\b(?:all|every|any)\s+(?:of\s+)?(?:my\s+|the\s+)?(?:lessons|lesson types|types)\b|\beverything\b/.test(t)) lessons = (types || []).slice();
       const dates = [];          // explicit dates
       let rel = [];              // today / tomorrow
       let scopeWeeks = null;     // [{offset}] or null
@@ -24692,6 +24728,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     function nlsAddMin(hm, min) { const [h, m] = hm.split(':').map(Number); const t = h * 60 + m + min; return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; }
 
     function nlsBarHtml() {
+      setTimeout(indivMaybeNotice, 700);
       const undo = _nlsUndo ? `<div class="nls-undo"><span>${nlsEsc(_nlsUndo.label)}</span><button type="button" onclick="nlsUndo()">Undo</button><button type="button" class="nls-x" aria-label="Dismiss" onclick="nlsDismissUndo()">✕</button></div>` : '';
       return `${undo}<div class="nls" id="nls">
         <div class="nls-top">${uiIcon('sparkle', 'w-4 h-4')}<b>Tell me your schedule</b><span>Type it, or tap the mic on your keyboard</span></div>
@@ -24743,7 +24780,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       (eff.off ? [] : eff.blocks).concat(eff.events || []).forEach(b => items.push(b.at ? `${nlsFmt(b.at)} start` : `${nlsFmt(b.start)}–${nlsFmt(b.end)}`));
       return items;
     }
-    function nlsLessonTxt(a) { return a.lessonNames && a.lessonNames.length ? a.lessonNames.join(', ') : 'All lessons'; }
+    function nlsLessonTxt(a) { return a.lessonNames && a.lessonNames.length ? a.lessonNames.join(', ') : 'Individual lessons'; }
     function nlsDuration(a) {
       const types = state.cal.eventTypes || [];
       const l = (a.lessonIds || []).length === 1 ? types.find(e => e.id === a.lessonIds[0]) : null;
@@ -24915,7 +24952,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           </div>
           <div class="wh-list">${rows}</div>
           ${first !== undefined ? `<button type="button" onclick="whCopyToAll(${first})" class="wh-copy">Copy ${names[first]}'s hours to every open day</button>` : ''}
-          <div class="wh-note">These are the days and hours when <b>all lessons</b> can be booked. For one lesson at a set time, open a day on the Schedule page and tap <b>Add lesson availability</b>.</div>`,
+          <div class="wh-note">These are the days and hours when <b>individual lessons</b> can be booked. Group lessons and clinics are only bookable where you add them: open a day on the Schedule page and tap <b>Add lesson availability</b>.</div>`,
         footerHtml: `<button type="button" onclick="closeModal(); render();" class="w-full h-12 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer shadow-md">Done</button>`
       });
     }
@@ -24978,8 +25015,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const bodyHtml = `
         <label class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 cursor-pointer">
           <div>
-            <div class="font-extrabold text-[13px] text-slate-900 dark:text-white">Open to all lessons</div>
-            <div class="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">${off ? 'Closed to all lessons (events below can still be booked)' : `${blocks.length} open time block${blocks.length === 1 ? '' : 's'} set`}</div>
+            <div class="font-extrabold text-[13px] text-slate-900 dark:text-white">Open to individual lessons</div>
+            <div class="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">${off ? 'Closed to individual lessons (lessons added below can still be booked)' : `${blocks.length} open time block${blocks.length === 1 ? '' : 's'} set`}</div>
           </div>
           <input type="checkbox" ${!off ? 'checked' : ''} onchange="toggleDayAvailOpen(this.checked)" class="w-5 h-5 accent-[#010101]" />
         </label>
@@ -25019,7 +25056,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       openSheetModal({
         eyebrow: 'Daily Availability',
         title: niceDate,
-        subtitle: off ? 'Closed. Turn on to open all lessons.' : ((_dayAvailDraft.isos && _dayAvailDraft.isos.length > 1) ? 'Hours when all lessons can be booked on every selected day' : 'Hours when all lessons can be booked on this day'),
+        subtitle: off ? 'Closed. Turn on to open individual lessons.' : ((_dayAvailDraft.isos && _dayAvailDraft.isos.length > 1) ? 'Hours when individual lessons can be booked on every selected day' : 'Hours when individual lessons can be booked on this day'),
         bodyHtml,
         footerHtml
       });
@@ -25551,11 +25588,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
             <div class="sch-day-title">${dt.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}${isToday ? ' <span class="sch-today-tag">Today</span>' : ''}</div>
             <div class="sch-day-sub">${live.length ? `${live.length} lesson${live.length === 1 ? '' : 's'}` : 'Nothing booked'}${extraSub ? ' · ' + extraSub : ''}</div>
           </div>
-          <button type="button" onclick="openDayAvailabilityModal('${iso}')" class="sch-hours ${eff.off ? 'is-off' : ''}">${uiIcon('clock', 'w-3.5 h-3.5')}<span>${eff.off ? 'All lessons: closed' : 'All lessons: ' + fmtAvailSummary(eff)}</span></button>
+          <button type="button" onclick="openDayAvailabilityModal('${iso}')" class="sch-hours ${eff.off ? 'is-off' : ''}">${uiIcon('clock', 'w-3.5 h-3.5')}<span>${eff.off ? 'Individual lessons: closed' : 'Individual lessons: ' + fmtAvailSummary(eff)}</span></button>
         </div>
         ${dayEventsHtml(iso)}
         <div class="sch-acts">
-          <button type="button" onclick="openDayAvailabilityModal('${iso}')" class="sch-open">${uiIcon('clock', 'w-4 h-4')} Add availability<small>All lessons, set hours</small></button>
+          <button type="button" onclick="openDayAvailabilityModal('${iso}')" class="sch-open">${uiIcon('clock', 'w-4 h-4')} Add availability<small>Individual lessons, set hours</small></button>
           <button type="button" onclick="openEventSheet(null, '${iso}')" class="sch-open is-alt">${uiIcon('plus', 'w-4 h-4')} Add lesson availability<small>One lesson at a set time</small></button>
         </div>
         <div class="sch-list">
