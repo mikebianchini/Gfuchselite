@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.172.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.173.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -22154,10 +22154,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.172.0';
+    const APP_VERSION = 'v3.173.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T17:20:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T17:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.173.0", "date": "2026-12-11", "title": "Tell me your schedule: shorthand times", "items": ["Times like \"6-7p\" and \"9a\" are understood.", "\"Individual lessons\" is read as the default for open hours instead of picking each 1-on-1 lesson."] },
       { "version": "v3.172.0", "date": "2026-12-11", "title": "Update schedule in search", "items": ["Search now has an Update schedule quick action that opens the Schedule page with the Tell me your schedule box ready to type in."] },
       { "version": "v3.171.0", "date": "2026-12-11", "title": "Open hours are for individual lessons", "items": ["Your general open hours now book individual lessons only. Group lessons, camps and clinics can be booked only on the days and times where you added them (Add lesson availability, or the Lessons chips on a block).", "Tell me your schedule follows the same rule: \"open Mon 6 to 9\" is individual lessons, \"Group lessons at 6pm Wednesday\" adds the group lesson.", "A one-time heads-up lists any group lessons that were bookable through general hours and no longer are."] },
       { "version": "v3.170.0", "date": "2026-12-11", "title": "Scheduled sessions stay available", "items": ["When you close or replace a day with Tell me your schedule, any session already scheduled that day keeps its start time open. The preview says so."] },
@@ -22789,7 +22790,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Search has an Update schedule quick action.';
+    const APP_RELEASE_NOTES = 'Tell me your schedule understands 6-7p style times and plain "individual lessons".';
 
     function reloadLatestAppVersion() {
       try {
@@ -24469,6 +24470,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     function nlsNormalize(raw) {
       let t = ' ' + String(raw || '').toLowerCase().replace(/[“”"]/g, ' ').replace(/[’‘]/g, "'") + ' ';
       t = t.replace(/\b([ap])\.\s?m\.?/g, '$1m').replace(/\b([ap])\s+m\b/g, '$1m');
+      t = t.replace(/(\d)\s?([ap])(?![a-z0-9])/g, '$1$2m');   // "6-7p" and "9a"
       t = t.replace(/\b(1[\s-]?on[\s-]?1|one[\s-]?on[\s-]?one)\b/g, ' 1on1 ');
       t = t.replace(/\bnoon\b/g, '12pm').replace(/\bmidnight\b/g, '12am');
       t = t.replace(/\bhalf past (\d{1,2})\b/g, '$1:30').replace(/\bquarter past (\d{1,2})\b/g, '$1:15');
@@ -24497,6 +24499,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       return out;
     }
 
+    // Picking every individual lesson is the same as the default (open hours = individual lessons), so say so plainly
+    function nlsCollapseIndividual(ids, types) {
+      const indiv = (types || []).filter(e => !isGroupLessonType(e)).map(e => e.id);
+      if (ids.length && ids.every(id => indiv.includes(id)) && indiv.every(id => ids.includes(id))) return [];
+      return ids;
+    }
     function nlsStem(w) { return w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w; }
     function nlsWords(s) {
       return String(s || '').toLowerCase().replace(/\b(1[\s-]?on[\s-]?1|one[\s-]?on[\s-]?one)\b/g, ' 1on1 ').split(/[^a-z0-9]+/).filter(Boolean).map(nlsStem);
@@ -24516,7 +24524,9 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         if (title && t.includes(title)) score += 3;
         if (score > best) { best = score; hits = [e]; } else if (score === best && score > 0) hits.push(e);
       });
-      return best > 0 ? hits : [];
+      if (best <= 0) return [];
+      const keep = nlsCollapseIndividual(hits.map(e => e.id), types);
+      return keep.length ? hits : [];
     }
 
     // Everything one clause asks for: dates, times, lessons, and what to do
@@ -24525,6 +24535,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       let t = ' ' + clause + ' ';
       const take = (re, fn) => { t = t.replace(re, (...a) => (fn(...a) === false ? a[0] : ' ')); };
       let lessons = nlsMatchLessons(t, types);
+      const saidIndividual = /\b(individual|private|1on1|solo)\b/.test(t);
       if (!lessons.length && /\b(?:all|every|any)\s+(?:of\s+)?(?:my\s+|the\s+)?(?:lessons|lesson types|types)\b|\beverything\b/.test(t)) lessons = (types || []).slice();
       const dates = [];          // explicit dates
       let rel = [];              // today / tomorrow
@@ -24628,7 +24639,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         });
       }
       if (scopeWeeks && !dows.size && !qualified.length && !any) note.push('Which days next week? Try "Monday, Wednesday, Friday".');
-      return { assumed, rule, dates: Array.from(new Set(out)).sort(), windows, starts, lessons, close, closeWithTimes, hasIntent, scopeWeeks, scopeDays, notes: note, hadDateWords: any || !!scopeWeeks || !!scopeDays };
+      return { saidIndividual, assumed, rule, dates: Array.from(new Set(out)).sort(), windows, starts, lessons, close, closeWithTimes, hasIntent, scopeWeeks, scopeDays, notes: note, hadDateWords: any || !!scopeWeeks || !!scopeDays };
     }
 
     // Parse everything Gina said into a plan of per-day actions
@@ -24644,7 +24655,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           const src = parsed.slice(0, i).reverse().concat(parsed.slice(i + 1)).find(y => y.p.dates.length);
           if (src) p.dates = src.p.dates.slice();
         }
-        if (!p.lessons.length && !p.hasIntent && (p.windows.length || p.starts.length)) {
+        if (!p.lessons.length && !p.hasIntent && !p.saidIndividual && (p.windows.length || p.starts.length)) {
           const prev = parsed.slice(0, i).reverse().find(y => y.p.lessons.length);
           if (prev) p.lessons = prev.p.lessons.slice();
         }
@@ -24691,7 +24702,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       (Array.isArray(plan && plan.changes) ? plan.changes : []).slice(0, 40).forEach(c => {
         const op = c && c.op;
         if (!['open', 'slot', 'close', 'remove'].includes(op)) return;
-        const lessonIds = (Array.isArray(c.lessonIds) ? c.lessonIds : []).filter(id => ids.has(id));
+        const lessonIds = nlsCollapseIndividual((Array.isArray(c.lessonIds) ? c.lessonIds : []).filter(id => ids.has(id)), types);
         const lessonNames = lessonIds.map(id => types.find(e => e.id === id).title);
         const base = { lessonIds, lessonNames };
         if (op === 'open' && defaults && !(timeOk(c.start) && timeOk(c.end))) { c.start = defaults.start; c.end = defaults.end; const n = `You didn't give hours, so I used your default open hours (${nlsFmt(defaults.start)}–${nlsFmt(defaults.end)}). Say the hours if you want different ones.`; if (!out.notes.includes(n)) out.notes.push(n); }
