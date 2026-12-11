@@ -152,3 +152,9 @@ Then Settings › Text reminders › Send a test text (goes to the Business phon
 Today tab (and Settings › Text reminders) › "Text families": pick day + sessions, quick message or her own, see who will get it, tap Send.
 `POST /notify/sms-audience` and `/notify/sms-notice` (staff session required even if the staff lock is off). Only opted-in, non-STOP numbers;
 8 AM – 9 PM Eastern only; one text per number per message id (double tap safe); logged in the sent log as "Text sent to …".
+
+## Say it scheduling (AI reader, v3.166.0)
+
+The Schedule page has a "Tell me your schedule" box. The state worker route `POST /ai/schedule` (`src/ai.js`) sends the sentence, today's date and the lesson names (no family or athlete data) to Claude (`claude-haiku-5-5`, override with the `AI_MODEL` variable) and returns proposed changes. The app checks every field and shows a preview; nothing changes until Gina taps Apply.
+
+Setup: create an Anthropic API key at console.anthropic.com, then in this folder run `npx wrangler secret put ANTHROPIC_API_KEY` and paste it. The key never goes in the app or the repo. Unset (or if the call fails) = the app falls back to its built-in word reader, and the preview says which reader was used. `/health` shows `ai: 1` when the key is set.

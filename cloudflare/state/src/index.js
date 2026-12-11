@@ -18,6 +18,7 @@
 import { emailForNotification, sendTomorrowReminders, sendTestEmail, sendTestReminder, reminderLog, sendEmail, layout, para, coachEmail, athleteEmails, famLink } from './email.js';
 import { FAM_TOKEN_RE, buildFamilySlice, applyFamilyPut } from './family.js';
 import { authRoute, staffFromReq, lockOn } from './auth.js';
+import { aiSchedule } from './ai.js';
 import { familyAthletes, athleteApproved } from './family.js';
 import { smsProvider, smsSettings, sendDueTextReminders, sendTestText, smsLog, smsOptouts, smsInbound, previewTextNotice, sendTextNotice } from './sms.js';
 
@@ -383,7 +384,7 @@ export default {
     const canUse = (originOk && keyOk) || isAdmin;
     const parts = url.pathname.split('/').filter(Boolean);
 
-    if (parts[0] === 'health') return json({ ok: true, v: 1, hdr: 1, pay: 1, fam: 1, auth: 1, lock: (await lockOn(env)) ? 1 : 0, email: env.RESEND_API_KEY ? 1 : 0, sms: smsProvider(env) ? 1 : 0 }, 200, h);
+    if (parts[0] === 'health') return json({ ok: true, v: 1, hdr: 1, pay: 1, fam: 1, auth: 1, lock: (await lockOn(env)) ? 1 : 0, email: env.RESEND_API_KEY ? 1 : 0, sms: smsProvider(env) ? 1 : 0, ai: env.ANTHROPIC_API_KEY ? 1 : 0 }, 200, h);
 
     // Public payment pages + Clover webhook (pay.gfuchselite.com/<token>, or /pay/<token> on any host).
     const onPayHost = url.hostname.startsWith('pay.');
@@ -431,6 +432,12 @@ export default {
         if (aths.length) fam = new Set(aths.map(a => a.id));
       }
       if (!fam) return json({ error: 'sign in required', signin: 1 }, 401, h);
+    }
+
+    // "Say it" scheduling: sentence in, proposed changes out (the app previews them). Staff only when the lock is on (checked above).
+    if (parts[0] === 'ai' && parts[1] === 'schedule' && req.method === 'POST') {
+      let b = {}; try { b = JSON.parse(await req.text()) || {}; } catch (_) {}
+      try { const r = await aiSchedule(env, b); return json(r.out, r.status, h); } catch (e) { return json({ ok: false, error: 'ai_failed' }, 200, h); }
     }
 
     // App-only payment endpoints
