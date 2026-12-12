@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.185.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.186.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4421,6 +4421,16 @@
     .le-btn-save { background: #D5FF5F; color: #010101; box-shadow: 0 4px 14px rgba(94,143,0,.25); }
     .le-foot { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
     .le-card .le-btn + .le-sub { text-align: left; }
+    /* Edit lesson time sheet (v3.186.0) */
+    .ev-sum { background: rgba(213,255,95,.18); border-color: rgba(94,143,0,.35); gap: 4px; }
+    html.dark .ev-sum { background: rgba(213,255,95,.08); }
+    .ev-sum-t { font-size: 16px; font-weight: 800; line-height: 1.25; }
+    .ev-sum-w { font-size: 14px; font-weight: 700; line-height: 1.35; }
+    .ev-btns button { min-height: 38px; padding: 0 4px; border-radius: 10px; font-size: 13px; font-weight: 700; color: var(--text-muted); background: transparent; border: 0; cursor: pointer; white-space: nowrap; }
+    .ev-btns button.is-on { background: #D5FF5F; color: #010101; font-weight: 800; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+    .le-card .rl-days button { color: var(--text-muted); }
+    .le-card .rl-days button.is-on { color: #010101; }
+    .modal-scroll-body > .le-card + .le-card { margin-top: 0; }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -22739,10 +22749,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.185.1';
+    const APP_VERSION = 'v3.186.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T21:55:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T22:20:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.186.0", "date": "2026-12-11", "title": "Clearer Edit lesson time sheet", "items": ["Edit lesson time now shows a plain-language summary of what families will see, groups Lesson, When and Repeat into cards, and uses tap buttons for Repeat.", "Removing is its own section that explains 'this day only' versus 'every repeat', warns when athletes are signed up, and asks before deleting everything."] },
       { "version": "v3.185.1", "date": "2026-12-12", "title": "Collapsible Tell me your schedule", "items": ["Tap the Tell me your schedule header to fold the box away or open it. It starts folded and remembers your choice on each device."] },
       { "version": "v3.185.0", "date": "2026-12-12", "title": "Cleaner lesson editor", "items": ["The lesson editor is now grouped into Basics, Pricing, Where & details, Availability, Access and a Danger zone. Format is a tap button row, session length a dropdown with a Custom option, cash and card prices sit side by side, and Cancel and Save stay at the bottom. Availability is one line showing how many of the next 60 days the lesson is offered. Delete lesson moved into the Danger zone. The per-lesson online payment link field is gone (existing links keep working)."] },
       { "version": "v3.184.1", "date": "2026-12-12", "title": "Hour lessons at :00 or :30", "items": ["Hour-long lessons can now be booked starting on the hour or half hour (7:00 or 7:30), as long as the whole lesson fits inside Gina's hours. Lessons can be back to back."] },
@@ -23402,7 +23413,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Tell me your schedule box can be collapsed';
+    const APP_RELEASE_NOTES = 'Clearer Edit lesson time sheet';
 
     function reloadLatestAppVersion() {
       try {
@@ -24736,45 +24747,80 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const dn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], full = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
       const esc2 = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       const seg = (cur, opts, field) => `<div class="rl-seg">${opts.map(o => `<button type="button" onclick="evSet('${field}','${o[0]}')" class="${String(cur) === String(o[0]) ? 'is-on' : ''}">${o[1]}</button>`).join('')}</div>`;
-      const sel = 'class="w-full px-3 py-2.5 rounded-xl card-white font-bold"';
       const cur = (Array.isArray(r.lessons) ? r.lessons : []).filter(id => types.some(e => e.id === id));
       const lessonVal = cur.length === 1 ? cur[0] : '';
+      const btns = (curV, opts, fn) => `<div class="le-seg ev-btns" style="grid-template-columns:repeat(${opts.length},1fr)">${opts.map(o => `<button type="button" onclick="${fn}('${o[0]}')" class="${String(curV) === String(o[0]) ? 'is-on' : ''}">${o[1]}</button>`).join('')}</div>`;
+      const booked = r._isNew ? [] : evBookedSessions(r, r._iso);
+      const bookedNames = [...new Set(booked.flatMap(x => sessionAthletesList(x).map(a => a.name)))].filter(Boolean);
+      const rep = !r._isNew && r.repeat !== 'none';
+      const dayShort = r._iso ? parseIsoLocal(r._iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : 'this day';
       const bodyHtml = `
-        <div class="rl-sec"><b>Lesson</b>
-          <select ${sel} onchange="evSet('lessons', this.value ? [this.value] : [], true)">
+        <div class="le-card ev-sum" aria-live="polite"><span class="le-h">What families will see</span><div id="ev-sum-body">${evSummaryHtml(r)}</div></div>
+        <div class="le-card"><span class="le-h">Lesson</span>
+          <select class="le-in" onchange="evSet('lessons', this.value ? [this.value] : [], true)">
             ${lessonVal ? '' : '<option value="">Individual lessons</option>'}
             ${types.map(t => `<option value="${t.id}" ${t.id === lessonVal ? 'selected' : ''}>${esc2(t.title)}</option>`).join('')}
           </select></div>
-        <div class="rl-sec"><b>Date</b>
-          <input type="date" value="${r.from || ''}" onchange="evDate(this.value)" class="w-full px-3 py-2.5 rounded-xl card-white font-bold" /></div>
-        <div class="rl-sec"><b>Time</b>
-          ${seg(r.mode, [['range', 'Time window'], ['exact', 'One start time']], 'mode')}
-          <div class="wh-blk mt-2">${r.mode === 'exact'
-            ? `<span class="wh-at">Starts at</span><input type="time" value="${r.start}" onchange="evSet('start', this.value, true)" />`
-            : `<input type="time" value="${r.start}" onchange="evSet('start', this.value, true)" /><span>to</span><input type="time" value="${r.end}" onchange="evSet('end', this.value, true)" />`}</div>
-          <div class="text-xs text-[var(--text-muted)] mt-1">${r.mode === 'exact' ? 'Families can book this one start time.' : 'Families can book any lesson slot that fits inside this window.'}</div>
+        <div class="le-card"><span class="le-h">When</span>
+          <label class="block"><span class="le-l">Date</span><input type="date" value="${r.from || ''}" onchange="evDate(this.value)" class="le-in" /></label>
+          ${btns(r.mode, [['range', 'Time window'], ['exact', 'One start time']], 'evMode')}
+          <div class="wh-blk">${r.mode === 'exact'
+            ? `<span class="wh-at">Starts at</span><input type="time" value="${r.start}" onchange="evSet('start', this.value, true)" class="le-in" />`
+            : `<input type="time" value="${r.start}" onchange="evSet('start', this.value, true)" class="le-in" /><span>to</span><input type="time" value="${r.end}" onchange="evSet('end', this.value, true)" class="le-in" />`}</div>
+          <span class="le-sub" style="margin-top:-4px">${r.mode === 'exact' ? 'Families can book this one start time.' : 'Families can book any lesson slot that fits inside this window.'}</span>
         </div>
-        <div class="rl-sec"><b>Repeat</b>
-          <select ${sel} onchange="evSet('repeat', this.value)">${[['none', 'Does not repeat'], ['daily', 'Every day'], ['weekly', 'Every week'], ['monthly', 'Every month']].map(o => `<option value="${o[0]}" ${r.repeat === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>
-          ${r.repeat === 'weekly' ? `<div class="rl-days">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button type="button" onclick="evDow(${d})" class="${r.dows.includes(d) ? 'is-on' : ''}">${dn[d]}</button>`).join('')}</div>` : ''}
-          ${r.repeat === 'monthly' ? `<div class="mt-2">${seg(r.monthMode, [['dom', 'On day ' + r.dom], ['nth', 'On the ' + (r.nth === 'last' ? 'last' : ['', '1st', '2nd', '3rd', '4th'][r.nth]) + ' ' + full[r.nthDow]]], 'monthMode')}</div>` : ''}
-          ${r.repeat !== 'none' ? `<label class="block text-xs font-bold text-[var(--text-muted)] mt-2">Ends (optional)<input type="date" value="${r.until || ''}" onchange="evSet('until', this.value, true)" class="w-full mt-1 px-3 py-2.5 rounded-xl card-white font-bold" /></label>` : ''}
-        </div>`;
-      const rep = !r._isNew && r.repeat !== 'none';
+        <div class="le-card"><span class="le-h">Repeat</span>
+          ${btns(r.repeat, [['none', 'Never'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']], 'evRepeat')}
+          ${r.repeat === 'weekly' ? `<div class="rl-days" style="margin-top:0">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button type="button" onclick="evDow(${d})" class="${r.dows.includes(d) ? 'is-on' : ''}">${dn[d]}</button>`).join('')}</div>` : ''}
+          ${r.repeat === 'monthly' ? btns(r.monthMode, [['dom', 'Day ' + r.dom], ['nth', (r.nth === 'last' ? 'Last' : ['', '1st', '2nd', '3rd', '4th'][r.nth]) + ' ' + dn[r.nthDow]]], 'evMonthMode') : ''}
+          ${r.repeat !== 'none' ? `<label class="block"><span class="le-l">Ends <span class="le-sub">(optional, leave empty to repeat until you delete it)</span></span><input type="date" value="${r.until || ''}" onchange="evSet('until', this.value, true)" class="le-in" /></label>` : ''}
+        </div>
+        ${r._isNew ? '' : `<div class="le-card le-danger"><span class="le-h">Remove</span>
+          ${bookedNames.length ? `<div class="le-note"><b>${esc2(bookedNames.length === 1 ? bookedNames[0] : bookedNames.length + ' athletes')}</b> ${bookedNames.length === 1 ? 'is' : 'are'} signed up for this time on ${esc2(dayShort)}. You'll choose what happens to ${bookedNames.length === 1 ? 'their session' : 'their sessions'} before anything is removed.</div>` : ''}
+          ${rep ? `<div><button type="button" onclick="evDelete(true)" class="le-btn le-btn-ghost">Remove ${esc2(dayShort)} only</button><span class="le-sub">Skips this one day. It keeps repeating on every other day.</span></div>` : ''}
+          <div><button type="button" onclick="evDelete(false)" class="le-btn le-btn-red">${rep ? 'Delete every repeat' : 'Delete this lesson time'}</button><span class="le-sub">${rep ? 'Removes this lesson time from every day it repeats. Sessions already booked stay booked.' : 'Removes this lesson time. Sessions already booked stay booked.'}</span></div>
+        </div>`}`;
       openSheetModal({
         eyebrow: 'Lesson availability',
         title: r._isNew ? 'New lesson time' : 'Edit lesson time',
-        subtitle: 'A lesson families can book at this time.',
+        subtitle: 'Set when families can book this lesson.',
         bodyHtml,
-        footerHtml: `<div class="space-y-2"><button type="button" onclick="evSave()" class="w-full h-12 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer shadow-md">Save lesson</button>
-          ${r._isNew ? '' : `<div class="grid ${rep ? 'grid-cols-2' : 'grid-cols-1'} gap-2">${rep ? `<button type="button" onclick="evDelete(true)" class="h-10 rounded-xl text-[13px] font-extrabold cursor-pointer surface-soft">Delete this day only</button>` : ''}<button type="button" onclick="evDelete(false)" class="h-10 rounded-xl text-[13px] font-extrabold cursor-pointer text-red-600 surface-soft">${rep ? 'Delete all' : 'Delete lesson'}</button></div>`}</div>`
+        footerHtml: `<button type="button" onclick="evSave()" class="le-btn le-btn-save" style="min-height:48px">${r._isNew ? 'Add lesson time' : 'Save changes'}</button>`
       });
+    }
+    function evMode(v) { evSet('mode', v); }
+    function evRepeat(v) { evSet('repeat', v); }
+    function evMonthMode(v) { evSet('monthMode', v); }
+    // Plain-language summary of what the draft will offer families
+    function evSummaryHtml(r) {
+      const types = state.cal.eventTypes || [];
+      const esc2 = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cur = (Array.isArray(r.lessons) ? r.lessons : []).filter(id => types.some(e => e.id === id));
+      const title = cur.length === 1 ? types.find(e => e.id === cur[0]).title : 'Individual lessons';
+      const t12 = (t) => { const [h, m] = String(t || '00:00').split(':').map(Number); return `${h % 12 || 12}:${String(m || 0).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+      const dshort = (iso) => parseIsoLocal(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const dn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], full = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      const time = r.mode === 'exact' ? `at ${t12(r.start)}` : `${t12(r.start)} to ${t12(r.end)}`;
+      let when = '';
+      if (!r.from) when = 'Pick a date';
+      else if (r.repeat === 'none') when = `${parseIsoLocal(r.from).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })} ${time}`;
+      else {
+        let rec = '';
+        if (r.repeat === 'daily') rec = 'Every day';
+        else if (r.repeat === 'weekly') { const ds = [1, 2, 3, 4, 5, 6, 0].filter(d => (r.dows || []).includes(d)); rec = !ds.length ? 'Pick a weekday' : ds.length === 1 ? full[ds[0]] + 's' : ds.map(d => dn[d]).join(', '); }
+        else rec = r.monthMode === 'nth' ? `${r.nth === 'last' ? 'Last' : ['', '1st', '2nd', '3rd', '4th'][r.nth]} ${full[r.nthDow]} each month` : `Day ${r.dom} of each month`;
+        when = `${rec} ${time}`;
+      }
+      let span = '';
+      if (r.from && r.repeat !== 'none') span = r.until ? `${dshort(r.from)} through ${dshort(r.until)}` : `Starting ${dshort(r.from)}, no end date`;
+      return `<div class="ev-sum-t">${esc2(title)}</div><div class="ev-sum-w">${esc2(when)}</div>${span ? `<div class="le-sub" style="margin-top:2px">${esc2(span)}</div>` : ''}`;
     }
     function evSet(field, v, quiet) {
       if (!_evDraft) return;
       _evDraft[field] = v;
       if (field === 'repeat' && v === 'weekly' && !_evDraft.dows.length) _evDraft.dows = [parseIsoLocal(_evDraft.from).getDay()];
       if (!quiet) eventRender();
+      else { const el = document.getElementById('ev-sum-body'); if (el) el.innerHTML = evSummaryHtml(_evDraft); }
     }
     function evDate(v) {
       if (!_evDraft || !v) return;
@@ -24821,6 +24867,29 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       showToast('Lesson saved.');
     }
     function evDelete(thisDayOnly) {
+      const r = _evDraft; if (!r) return;
+      if (thisDayOnly) {
+        const booked = evBookedSessions(r, r._iso);
+        if (booked.length) { const id = r.id, iso = r._iso; _evDraft = null; evRemoveWarn(id, iso, booked.map(x => x.id)); return; }
+        evDeleteNow(true); return;
+      }
+      // Delete all: always confirm, and say who is signed up on upcoming repeats
+      const esc2 = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const ids = new Set(); const today = getTodayIsoEst();
+      for (let i = 0; i < 90; i++) { const d = ahAddDays(today, i); if (ruleMatchesDate(r, d)) evBookedSessions(r, d).forEach(x => ids.add(x.id)); }
+      const sess = [...ids].map(i => state.sessions.find(x => x.id === i)).filter(Boolean);
+      const names = [...new Set(sess.flatMap(x => sessionAthletesList(x).map(a => a.name)))].filter(Boolean);
+      const rep = r.repeat !== 'none';
+      openSheetModal({
+        eyebrow: 'Delete',
+        title: rep ? 'Delete every repeat?' : 'Delete this lesson time?',
+        subtitle: rep ? 'This removes the lesson time from every day it repeats.' : 'This removes the lesson time from your schedule.',
+        bodyHtml: `<div class="le-card ev-sum"><span class="le-h">You are deleting</span><div>${evSummaryHtml(r)}</div></div>
+          ${sess.length ? `<div class="le-note"><b>${esc2(names.length === 1 ? names[0] : (names.length || sess.length) + ' athletes')}</b> ${names.length === 1 ? 'has' : 'have'} ${sess.length} upcoming session${sess.length === 1 ? '' : 's'} at these times. ${sess.length === 1 ? 'It stays' : 'They stay'} booked. Families just can't book new spots here.</div>` : '<div class="le-note">No one is signed up for upcoming times.</div>'}`,
+        footerHtml: `<div class="space-y-2"><button type="button" onclick="evDeleteNow(false)" class="le-btn le-btn-red">${rep ? 'Yes, delete every repeat' : 'Yes, delete'}</button><button type="button" onclick="eventRender()" class="le-btn le-btn-ghost">Never mind</button></div>`
+      });
+    }
+    function evDeleteNow(thisDayOnly) {
       const r = _evDraft; if (!r) return;
       const av = state.cal.availability;
       if (thisDayOnly) {
