@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.195.4' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.195.5' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4691,29 +4691,17 @@
     .bk-lesson { transition: transform .35s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease, border-color .3s ease, background .3s ease; }
     .bk-lesson:active { transform: scale(.965); }
     .bk-lesson.bk-on { transform: translateY(-3px); }
-    /* ---- iOS touch polish (v3.195.4) ---- */
-    /* 1. Small controls get an invisible 44pt hit area without changing how they look. */
-    @media (pointer: coarse) {
-      :where(.sch-arrow, .sch-seg button, .sch-today, .sch-selbtn, .sch-hours, .sch-weekly, .pay-tab, .pay-period button, .np-sortbtn, .sb-badge, .sc-icon, .sc-edit, .sc-notes, .ad-caption-link, .nls-chips button) { position: relative; }
-      .sch-arrow::after, .sch-seg button::after, .sch-today::after, .sch-selbtn::after, .sch-hours::after, .sch-weekly::after, .pay-tab::after, .pay-period button::after, .np-sortbtn::after, .sb-badge::after, .sc-icon::after, .sc-edit::after, .sc-notes::after, .ad-caption-link::after, .nls-chips button::after { content: ''; position: absolute; inset: -6px -2px; }
-      .sch-arrow::after, .sc-icon::after { inset: -5px; }
-      .pay-tab::after { inset: -3px 0; }
-      .sch-seg button::after { inset: -6px 0; }
-    }
-    /* 2. No text selection or iOS long-press callout on buttons, nav and tappable rows. Inputs, notes and recaps stay selectable. */
-    @media (pointer: coarse) {
-      button, [role="button"], summary, a, nav, #mobile-bottom-nav, .swipe-row, .sc-card, .card-white[onclick], .card-mist[onclick], .surface-soft[onclick], label.ms-toggle { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-      input, textarea, select, [contenteditable="true"], .selectable, .selectable * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
-    }
-    /* 3. Header collisions: coach date stays on one line; "Tap me!" sits under the avatar, not over the greeting. */
-    .hm-greet-date { white-space: nowrap; }
-    .sb-badge { white-space: nowrap; flex-shrink: 0; }
-    .ah-hero .ah-tapme { left: 6px; top: 60px; }
-    @media (max-width: 1023px) { .ah-hero .ah-tapme { left: -3px; top: 46px; } }
-    /* 4. Small type floor: nothing below 12px */
-    .sch-chip .sch-dow, .ho-open-tag, .ho-open.is-compact .ho-open-tag, .sch-today-tag, .sch-slots-h, .sch-slot em, .pt-name em, .bk-period, .dp-dow span, .sm-snap .sm-cap, .sch-acts .sch-open small,
-    .sc-coach .sc-when-day, .sc-coach .sc-when-ampm, .sc-coach .sc-when-dur, .ah-sc .sc-when:not(.is-date) .sc-when-day, .ah-sc .sc-when:not(.is-date) .sc-when-ampm, .ah-sc .sc-when:not(.is-date) .sc-when-dur, .ah-sc .sc-when.is-past-tile .sc-when-day, .ah-sc .sc-when.is-past-tile .sc-when-ampm,
-    html .text-\[10\.5px\], html .text-\[11px\], html .text-\[11\.5px\] { font-size: 12px; }
+    /* first-load skeleton (v3.195.5): shown instead of "You're all caught up" until the first cloud read returns on a new device */
+    .fs-wrap { padding: 8px 0 120px; }
+    .fs-say { display: flex; align-items: center; gap: 8px; margin: 4px 2px 14px; font-size: 13px; font-weight: 800; color: var(--text-muted); }
+    .fs-say i { width: 8px; height: 8px; border-radius: 50%; background: #9ED11E; animation: fsPulse 1.2s ease-in-out infinite; }
+    .fs-b { position: relative; overflow: hidden; border-radius: 20px; background: rgba(120,150,180,.18); }
+    html.dark .fs-b { background: rgba(255,255,255,.07); }
+    .fs-b::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent); animation: fsShimmer 1.4s ease-in-out infinite; }
+    html.dark .fs-b::after { background: linear-gradient(90deg, transparent, rgba(255,255,255,.09), transparent); }
+    @keyframes fsShimmer { to { transform: translateX(100%); } }
+    @keyframes fsPulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .fs-b::after { animation: none; display: none; } .fs-say i { animation: none; } }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -23222,10 +23210,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.195.4';
+    const APP_VERSION = 'v3.195.5';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-12T09:50:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.195.5", "date": "2026-12-12", "title": "Syncing screen on first open", "items": ["On a new phone or computer, the app now shows a Syncing screen until your data arrives, instead of saying you're all caught up."] },
       { "version": "v3.195.4", "date": "2026-12-12", "title": "Touch polish", "items": ["Small buttons (date arrows, Day/Week/Month/Year, payment chips and more) now have a full-size tap area.", "Holding a button or card no longer selects text or pops the iPhone callout.", "Fixed the overlapping Tap me! pill on the athlete home and the wrapped date on the coach home.", "Raised the smallest text to 12 px."] },
       { "version": "v3.195.3", "date": "2026-12-12", "title": "Offline banner and instant launch", "items": ["The app is saved on your phone, so it opens instantly and still shows your schedule with no signal.", "A small banner says when you're offline and when you're back online."] },
       { "version": "v3.195.2", "date": "2026-12-12", "title": "Pull to refresh updates in place", "items": ["Pulling down now refreshes your data in place instead of reloading the whole app: your scroll and screen stay put.", "Shows Refreshing, then Updated just now (or You're offline / Couldn't refresh)."] },
@@ -23904,7 +23893,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Easier taps, no accidental text selection, header overlaps fixed';
+    const APP_RELEASE_NOTES = 'A new phone now shows Syncing instead of looking empty';
 
     function reloadLatestAppVersion() {
       try {
@@ -24692,8 +24681,28 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       } catch (_) {}
     }
 
+    // First open on a new device/domain: no saved copy yet, so show a skeleton + "Syncing" until the first cloud read answers.
+    function firstSyncSkeletonHtml() {
+      const row = '<div class="fs-b" style="height:76px"></div>';
+      return `<div class="fs-wrap" role="status" aria-live="polite" aria-label="Syncing your data">
+        <div class="fs-say"><i aria-hidden="true"></i>Syncing your data…</div>
+        <div class="fs-b" style="height:30px;width:58%;border-radius:12px"></div>
+        <div class="fs-b" style="height:16px;width:38%;border-radius:8px;margin-top:10px"></div>
+        <div class="fs-b" style="height:128px;margin-top:18px;border-radius:28px"></div>
+        <div class="fs-b" style="height:22px;width:44%;border-radius:8px;margin-top:26px"></div>
+        <div style="display:grid;gap:10px;margin-top:12px">${row}${row}${row}</div>
+      </div>`;
+    }
+    function endFirstSync() {
+      if (!window._firstSyncPending) return;
+      window._firstSyncPending = false;
+      clearTimeout(window._firstSyncTimer);
+      try { render(false); } catch (_) {}
+    }
+
     function updateSyncIndicators(connected, labelText = null) {
       window._sbConnected = connected;
+      if (window._firstSyncPending && labelText !== 'Syncing…') setTimeout(endFirstSync, 0);
       const dot = document.getElementById('roster-sync-dot');
       const lbl = document.getElementById('roster-sync-label');
       if (dot) dot.className = `w-2 h-2 rounded-full ${connected ? 'bg-[#9ED11E]' : 'bg-amber-400'}`;
@@ -28240,6 +28249,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       try { clipThumbsSoon(); } catch (e) {}
       renderChrome();
       const root = document.getElementById('app-root');
+      if (window._firstSyncPending && root) { root.innerHTML = firstSyncSkeletonHtml(); return; }
       const _inBook = state.role !== 'coach' && state.parentTab === 'book';
       const _bkPrev = window._slidePrev;
       const _bkPush = !!(_inBook && root && _bkPrev && _bkPrev.role !== 'coach' && _bkPrev.tab === 'book' && _bkPrev.depth !== bookingDepth() && !bkReduced());
@@ -28325,6 +28335,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     captureFamilyLink();
     loadLocalState();
     calRestoreLastBooking();
+    window._firstSyncPending = !_hasLocalCache && location.protocol !== 'file:';
+    if (window._firstSyncPending) window._firstSyncTimer = setTimeout(endFirstSync, 8000);
     render(false);
     staffGateCheck().then(gated => { if (!gated) initSupabaseSync(); });
     // Bring existing private note links up to the latest snapshot format (adds session details)
