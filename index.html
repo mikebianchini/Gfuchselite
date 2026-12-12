@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.196.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.196.3' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -6469,7 +6469,7 @@
       try { addNotification({ type: 'recap', audience: 'family', athleteId: ath.id, title: 'New session recap', body: `Coach Gina posted ${String(ath.name || '').split(' ')[0]}'s recap.`, tab: 'video' }); } catch (e) {}
     }
     function ntfForAthlete(ath) {
-      return (state.notifications || []).filter(n => n.audience === 'family' && n.athleteId === ath.id && n.channels && n.channels.inapp);
+      return (state.notifications || []).filter(n => n.audience === 'family' && n.athleteId === ath.id && n.channels && n.channels.inapp).sort((a, b) => (b.at || 0) - (a.at || 0));
     }
     function ntfUnread(ath) { const seen = Number(ath.notifSeenAt) || 0; return ntfForAthlete(ath).filter(n => !n.read && n.at > seen).length; }
     // ---- swipe-to-reveal actions (touch) ----
@@ -6560,7 +6560,7 @@
       saveLocalState(); pushStateToSupabase();
       closeModal(); who === 'coach' ? openCoachNotifSheet() : openNotifSheet(who);
     }
-    function ntfForCoach() { return (state.notifications || []).filter(n => n.audience === 'coach'); }
+    function ntfForCoach() { return (state.notifications || []).filter(n => n.audience === 'coach').sort((a, b) => (b.at || 0) - (a.at || 0)); }
     function ntfCoachUnread() { const seen = Number(state.cal.coachNotifSeenAt) || 0; return ntfForCoach().filter(n => !n.read && n.at > seen).length; }
     function openCoachNotifSheet() {
       const seen = Number(state.cal.coachNotifSeenAt) || 0;
@@ -23308,10 +23308,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.196.2';
+    const APP_VERSION = 'v3.196.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T09:50:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T13:45:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.196.3", "date": "2026-12-12", "title": "Alerts newest first", "items": ["Alerts are sorted by latest message, newest at the top"] },
       { "version": "v3.196.2", "date": "2026-12-12", "title": "Notes back in the bottom bar", "items": ["The coach bottom bar is now Home, Schedule, Athletes and Notes. Payments is in the Menu again."] },
       { "version": "v3.196.1", "date": "2026-12-12", "title": "Update check fixed", "items": ["Fixed the check that shows the Update banner when a new version is out (a merge had broken it)."] },
       { "version": "v3.196.0", "date": "2026-12-12", "title": "Bottom tab bar: Schedule and Payments one tap away", "items": ["Coach bottom bar: Home, Schedule, Athletes, Payments. Notes and Lessons moved to the Menu.", "Athlete bottom bar now includes Billing."] },
@@ -23998,7 +23999,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Notes is back in the coach bottom bar; Payments moved to the Menu';
+    const APP_RELEASE_NOTES = 'Alerts list shows the newest message first';
 
     function reloadLatestAppVersion() {
       try {
