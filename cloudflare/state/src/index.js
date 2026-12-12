@@ -22,6 +22,7 @@ import { authRoute, staffFromReq, lockOn } from './auth.js';
 import { aiSchedule } from './ai.js';
 import { familyAthletes, athleteApproved } from './family.js';
 import { smsProvider, smsSettings, sendDueTextReminders, sendTestText, smsLog, smsOptouts, smsInbound, previewTextNotice, sendTextNotice } from './sms.js';
+import { previewWaitlistText, sendWaitlistText } from './waitlist.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const SNAP_RE = /^[0-9TZ-]{8,40}$/;
@@ -552,6 +553,10 @@ export default {
       if ((parts[1] === 'sms-audience' || parts[1] === 'sms-notice') && req.method === 'POST') {
         let b; try { b = JSON.parse(await req.text()) || {}; } catch (_) { return json({ error: 'invalid json' }, 400, h); }
         return json(parts[1] === 'sms-audience' ? await previewTextNotice(env, b.sessionIds) : await sendTextNotice(env, b), 200, h);
+      }
+      if ((parts[1] === 'sms-waitlist-audience' || parts[1] === 'sms-waitlist-send') && req.method === 'POST') {
+        let b; try { b = JSON.parse(await req.text()) || {}; } catch (_) { return json({ error: 'invalid json' }, 400, h); }
+        return json(parts[1] === 'sms-waitlist-audience' ? await previewWaitlistText(env, b) : await sendWaitlistText(env, b), 200, h);
       }
       // Admin only: what the text cron would send right now (sends nothing), or run it now.
       if (parts[1] === 'text-dry-run' && isAdmin && req.method === 'GET') return json(await sendDueTextReminders(env, { dryRun: true, now: Number(url.searchParams.get('at')) || Date.now() }), 200, h);
