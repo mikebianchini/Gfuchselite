@@ -4507,6 +4507,10 @@
     .pr-badge { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 9999px; font-size: 12px; font-weight: 800; background: rgba(100,116,139,.18); color: var(--text-muted); vertical-align: 1px; }
     .pr-badge.is-on { background: rgba(94,143,0,.16); color: #5E8F00; }
     html.dark .pr-badge.is-on { background: rgba(213,255,95,.16); color: #D5FF5F; }
+    .pr-activity { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 12px; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+    .pr-activity i { width: 3px; height: 3px; border-radius: 50%; background: currentColor; margin: 0 4px; }
+    .pr-activity .is-warn { color: #B45309; }
+    html.dark .pr-activity .is-warn { color: #FDE68A; }
     .pr-access-sec .pr-info-row { cursor: default; }
     .pr-access-sec .pr-info-v.is-empty { color: var(--text-muted) !important; }
     .pr-access-sec .nsw { width: 46px; height: 28px; }
@@ -4689,6 +4693,7 @@
       card: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
       pin: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-6-5.3-6-10a6 6 0 1112 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2"/>',
       globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>',
+      key: '<circle cx="8" cy="15" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M11 12l9-9m-3 3l3 3m-6-0l2 2"/>',
       link: '<path stroke-linecap="round" stroke-linejoin="round" d="M10 13a5 5 0 007.07 0l2.12-2.12a5 5 0 00-7.07-7.07L10.5 5.4M14 11a5 5 0 00-7.07 0l-2.12 2.12a5 5 0 007.07 7.07l1.62-1.62"/>',
       list: '<path stroke-linecap="round" d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
       softball: '<circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M8.5 5.5c2 2.5 2 10.5 0 13M15.5 5.5c-2 2.5-2 10.5 0 13"/>',
@@ -16606,19 +16611,18 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             const accessOn = athAccessOn(sel);
             const swRow = (icon, title, desc, on, handler, label, badge) => `<label class="ad-row ad-row-tall cursor-pointer"><span class="ad-row-icon">${uiIcon(icon, 'w-4 h-4')}</span><span class="ad-row-value"><span class="block font-bold text-[15px]">${title}${badge ? `<span class="pr-badge ${on ? 'is-on' : ''}">${badge}</span>` : ''}</span><span class="block text-[13px] font-normal text-[var(--text-muted)]">${desc}</span></span><input type="checkbox" class="nsw" ${on ? 'checked' : ''} onchange="${handler}" aria-label="${label}"></label>`;
             const btnRow = (icon, title, desc, onclick) => `<button type="button" onclick="${onclick}" class="ad-row ad-row-tall ad-row-btn"><span class="ad-row-icon">${uiIcon(icon, 'w-4 h-4')}</span><span class="ad-row-value"><span class="block font-bold text-[15px]">${title}</span><span class="block text-[13px] font-normal text-[var(--text-muted)]">${desc}</span></span><span class="ad-chev">${uiIcon('chevronRight', 'w-4 h-4')}</span></button>`;
-            return `<section class="pr-access-sec" style="margin-top:20px">
+            return `<div class="pr-activity">${uiIcon('clock', 'w-3.5 h-3.5')}<span class="${seenInfo.isAtRisk ? 'is-warn' : ''}">Last seen ${esc(seenInfo.label)}</span><i></i>${uiIcon('calendar', 'w-3.5 h-3.5')}<span>${nx ? 'Next ' + esc(nx.day + ' ' + nx.time) : 'Not booked'}</span></div>
+            <section class="pr-access-sec" style="margin-top:14px">
               ${adHead('lock', 'Access & links', '', '')}
               <div class="ad-group">
-                <div class="ad-row pr-info-row"><span class="pr-info-l">Last seen</span><span class="pr-info-v ${seenInfo.isAtRisk ? 'text-amber-700 dark:text-amber-300' : ''}">${esc(seenInfo.label)}</span></div>
-                <div class="ad-row pr-info-row"><span class="pr-info-l">Next session</span><span class="pr-info-v ${nx ? '' : 'is-empty'}">${nx ? esc(nx.day + ' ' + nx.time) : 'Not booked'}</span></div>
                 ${btnRow('link', 'Family link', 'Private link to share with the family', `openFamilyLinkSheet('${sel.id}')`)}
-                ${window._familyMode ? '' : swRow('user', 'App access', accessOn ? 'Can sign in to the app with their email' : 'Can’t sign in with email. Family link still works.', accessOn, `setAthAccess('${sel.id}', this.checked)`, 'Allowed to use the app', accessOn ? 'Allowed' : 'Not allowed')}
+                ${window._familyMode ? '' : swRow('key', 'App access', accessOn ? 'On. Can sign in with their email.' : 'Off. Can’t sign in with email; family link still works.', accessOn, `setAthAccess('${sel.id}', this.checked)`, 'Allowed to use the app')}
               </div>
               ${window._familyMode ? '' : (() => {
                 const need = (state.cal.eventTypes || []).filter(lessonNeedsApproval);
                 if (!need.length) return '';
                 return `<div class="pr-appr-head">Lesson approvals<span>Only approved athletes can see and book these lessons.</span></div>
-                <div class="ad-group">${need.map(l => { const on = athApprovedFor(sel, l); return swRow('check', esc(l.title), on ? 'Can see and book it' : 'Hidden until you approve', on, `setAthLessonApproval('${sel.id}', '${l.id}', this.checked)`, `Approved for ${esc(l.title)}`, on ? 'Approved' : 'Not approved'); }).join('')}</div>`;
+                <div class="ad-group">${need.map(l => { const on = athApprovedFor(sel, l); return swRow('shieldCheck', esc(l.title), on ? 'Approved. Can see and book it.' : 'Not approved. Hidden until you approve.', on, `setAthLessonApproval('${sel.id}', '${l.id}', this.checked)`, `Approved for ${esc(l.title)}`); }).join('')}</div>`;
               })()}
             </section>`;
           })()}
