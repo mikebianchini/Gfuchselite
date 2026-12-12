@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.195.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.195.4' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4691,6 +4691,29 @@
     .bk-lesson { transition: transform .35s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease, border-color .3s ease, background .3s ease; }
     .bk-lesson:active { transform: scale(.965); }
     .bk-lesson.bk-on { transform: translateY(-3px); }
+    /* ---- iOS touch polish (v3.195.4) ---- */
+    /* 1. Small controls get an invisible 44pt hit area without changing how they look. */
+    @media (pointer: coarse) {
+      :where(.sch-arrow, .sch-seg button, .sch-today, .sch-selbtn, .sch-hours, .sch-weekly, .pay-tab, .pay-period button, .np-sortbtn, .sb-badge, .sc-icon, .sc-edit, .sc-notes, .ad-caption-link, .nls-chips button) { position: relative; }
+      .sch-arrow::after, .sch-seg button::after, .sch-today::after, .sch-selbtn::after, .sch-hours::after, .sch-weekly::after, .pay-tab::after, .pay-period button::after, .np-sortbtn::after, .sb-badge::after, .sc-icon::after, .sc-edit::after, .sc-notes::after, .ad-caption-link::after, .nls-chips button::after { content: ''; position: absolute; inset: -6px -2px; }
+      .sch-arrow::after, .sc-icon::after { inset: -5px; }
+      .pay-tab::after { inset: -3px 0; }
+      .sch-seg button::after { inset: -6px 0; }
+    }
+    /* 2. No text selection or iOS long-press callout on buttons, nav and tappable rows. Inputs, notes and recaps stay selectable. */
+    @media (pointer: coarse) {
+      button, [role="button"], summary, a, nav, #mobile-bottom-nav, .swipe-row, .sc-card, .card-white[onclick], .card-mist[onclick], .surface-soft[onclick], label.ms-toggle { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+      input, textarea, select, [contenteditable="true"], .selectable, .selectable * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+    }
+    /* 3. Header collisions: coach date stays on one line; "Tap me!" sits under the avatar, not over the greeting. */
+    .hm-greet-date { white-space: nowrap; }
+    .sb-badge { white-space: nowrap; flex-shrink: 0; }
+    .ah-hero .ah-tapme { left: 6px; top: 60px; }
+    @media (max-width: 1023px) { .ah-hero .ah-tapme { left: -3px; top: 46px; } }
+    /* 4. Small type floor: nothing below 12px */
+    .sch-chip .sch-dow, .ho-open-tag, .ho-open.is-compact .ho-open-tag, .sch-today-tag, .sch-slots-h, .sch-slot em, .pt-name em, .bk-period, .dp-dow span, .sm-snap .sm-cap, .sch-acts .sch-open small,
+    .sc-coach .sc-when-day, .sc-coach .sc-when-ampm, .sc-coach .sc-when-dur, .ah-sc .sc-when:not(.is-date) .sc-when-day, .ah-sc .sc-when:not(.is-date) .sc-when-ampm, .ah-sc .sc-when:not(.is-date) .sc-when-dur, .ah-sc .sc-when.is-past-tile .sc-when-day, .ah-sc .sc-when.is-past-tile .sc-when-ampm,
+    html .text-\[10\.5px\], html .text-\[11px\], html .text-\[11\.5px\] { font-size: 12px; }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -23199,10 +23222,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.195.3';
+    const APP_VERSION = 'v3.195.4';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-12T09:50:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.195.4", "date": "2026-12-12", "title": "Touch polish", "items": ["Small buttons (date arrows, Day/Week/Month/Year, payment chips and more) now have a full-size tap area.", "Holding a button or card no longer selects text or pops the iPhone callout.", "Fixed the overlapping Tap me! pill on the athlete home and the wrapped date on the coach home.", "Raised the smallest text to 12 px."] },
       { "version": "v3.195.3", "date": "2026-12-12", "title": "Offline banner and instant launch", "items": ["The app is saved on your phone, so it opens instantly and still shows your schedule with no signal.", "A small banner says when you're offline and when you're back online."] },
       { "version": "v3.195.2", "date": "2026-12-12", "title": "Pull to refresh updates in place", "items": ["Pulling down now refreshes your data in place instead of reloading the whole app: your scroll and screen stay put.", "Shows Refreshing, then Updated just now (or You're offline / Couldn't refresh)."] },
       { "version": "v3.195.1", "date": "2026-12-12", "title": "Real haptics on iPhone", "items": ["Haptic feedback now works on iPhone (it was silent before).", "Ticks on dock tabs, switches and toggles; a double tick when a booking is confirmed or a payment is marked paid."] },
@@ -23880,7 +23904,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'The app now opens instantly and works offline with saved data';
+    const APP_RELEASE_NOTES = 'Easier taps, no accidental text selection, header overlaps fixed';
 
     function reloadLatestAppVersion() {
       try {
