@@ -239,7 +239,7 @@ const pick = (o, ...names) => { for (const n of names) { if (o && o[n] !== undef
 
 // Which intent items are still owed. pay/open.json is published by Gina's app (every ledger key it knows,
 // and the open ones with today's card price in cents). pay/paidkeys/<key> is written when Clover confirms.
-async function openItems(env, intent) {
+async function openItems(env, intent, keepAmount = false) {
   const open = await getJSON(env, 'pay/open.json');
   const out = [];
   for (const i of intent.items || []) {
@@ -249,7 +249,7 @@ async function openItems(env, intent) {
     if (open && Array.isArray(open.known) && open.known.includes(i.key)) {
       const cur = open.open && open.open[i.key];
       if (cur === undefined) continue;                           // paid, waived or canceled since the link was made
-      out.push({ ...i, amountCents: Math.round(Number(cur)) || i.amountCents });
+      out.push(keepAmount ? { ...i, amountCents: open.openCash && open.openCash[i.key] !== undefined ? Math.round(Number(open.openCash[i.key])) : i.amountCents } : { ...i, amountCents: Math.round(Number(cur)) || i.amountCents });
     } else out.push(i);                                           // booked after Gina's app last published: trust the link
   }
   return out;
@@ -372,6 +372,58 @@ async function applyWebhook(env, msg) {
   return true;
 }
 
+
+// ---- In-app card payments (Clover iframe token -> server-side charge) ----
+// Off until the secret CLOVER_PRIVATE_KEY is set AND the var CLOVER_INAPP = "1". The app saves an intent with mode "inapp"
+// whose item amounts are the CASH price in cents. The server alone decides the charge: cash total + the processing fee
+// (half up to the cent, on the total), so a browser can never pick its own amount.
+// Clover endpoints: sandbox https://scl-sandbox.dev.clover.com/v1/charges (documented); production is assumed to be
+// https://scl.clover.com/v1/charges [UNVERIFIED], override with the var CLOVER_CHARGE_HOST.
+// Fee % comes from Gina's setting in the app's data (cal.clover.feePct, default 3.7, 0 to 10), read at charge time.
+export const feeCentsFor = (cashCents, pct = 3) => Math.floor((Number(cashCents) * Math.round(pct * 100) + 5000) / 10000);
+async function feePctFromData(env) { const d = await getJSON(env, ROW_MAIN); const v = Number(d && d.cal && d.cal.clover && d.cal.clover.feePct); return Number.isFinite(v) && v >= 0 && v <= 10 ? v : 3.7; }
+async function chargeInApp(env, req, token, h) {
+  const bad = (error, status = 400, extra = {}) => json({ ok: false, error, ...extra }, status, h);
+  if (env.CLOVER_INAPP !== '1' || !env.CLOVER_PRIVATE_KEY) return bad('not_enabled', 503);
+  let body = {}; try { body = JSON.parse(await req.text()) || {}; } catch (_) {}
+  const source = String(body.source || '');
+  if (!/^[A-Za-z0-9_\-]{6,300}$/.test(source)) return bad('invalid_source');
+  const intent = await getJSON(env, `pay/intents/${token}.json`);
+  if (!intent || intent.mode !== 'inapp') return bad('not_found', 404);
+  const items = await openItems(env, intent, true);
+  if (!items.length) return bad('already_paid', 200);
+  const cash = items.reduce((n, i) => n + i.amountCents, 0);
+  const fee = feeCentsFor(cash, await feePctFromData(env)), total = cash + fee;
+  if (total < 50) return bad('too_small');
+  const lockKey = `pay/charging/${token}.json`;
+  const lock = await getJSON(env, lockKey);
+  if (lock && Date.now() - lock.at < 60000) return bad('in_progress', 409);   // best effort against double taps
+  await putJSON(env, lockKey, { at: Date.now() });
+  const host = (env.CLOVER_CHARGE_HOST || 'https://scl.clover.com').replace(/\/$/, '');
+  let r, out = {};
+  try {
+    r = await fetch(`${host}/v1/charges`, {
+      method: 'POST',
+      headers: { accept: 'application/json', 'content-type': 'application/json', authorization: `Bearer ${env.CLOVER_PRIVATE_KEY}`, 'x-forwarded-for': req.headers.get('CF-Connecting-IP') || '' },
+      body: JSON.stringify({ amount: total, currency: 'usd', source, ecomind: 'ecom', description: `Gina Fuchs Elite: ${items.length} lesson${items.length === 1 ? '' : 's'}`.slice(0, 120), ...(intent.payerEmail ? { receipt_email: intent.payerEmail } : {}), metadata: { token, keys: items.map(i => i.key).join(',').slice(0, 400) } })
+    });
+    out = await r.json().catch(() => ({}));
+  } catch (e) { await env.STATE.delete(lockKey); return bad('network', 502); }
+  await env.STATE.delete(lockKey);
+  const paid = r.ok && (out.paid === true || /^succeeded$/i.test(String(out.status || '')));   // success shape [UNVERIFIED]; check against a real sandbox charge
+  if (!paid) {
+    await putJSON(env, `pay/errors/${Date.now()}.json`, { token, stage: 'inapp-charge', status: r.status, type: out.type, code: out.code, decline: out.decline_code, message: String(out.message || '').slice(0, 200) });
+    return bad('declined', 200, { message: String(out.message || '').slice(0, 160), decline: out.decline_code || '' });
+  }
+  const at = Date.now(), paymentId = String(out.id || ('inapp-' + at)), keys = items.map(i => i.key);
+  for (const k of keys) await putJSON(env, `pay/paidkeys/${encodeURIComponent(k)}`, { paymentId, at, inApp: true });
+  intent.paidKeys = [...new Set([...(intent.paidKeys || []), ...keys])];
+  if ((intent.items || []).every(i => intent.paidKeys.includes(i.key))) intent.paid = { paymentId, at };
+  await putJSON(env, `pay/intents/${token}.json`, intent);
+  await putJSON(env, `pay/events/${String(at).padStart(13, '0')}-${paymentId}.json`, { id: paymentId, paymentId, inApp: true, token, at, athleteId: intent.athleteId, athleteName: intent.athleteName || '', keys, cashCents: cash, feeCents: fee, amountCents: total });
+  return json({ ok: true, paymentId, cashCents: cash, feeCents: fee, amountCents: total, keys }, 200, h);
+}
+
 export default {
   // Cron (wrangler.toml): every hour on the hour; the email reminders send only when it is the hour set in the app (default 6 PM New York).
   // Every 15 minutes = text reminders 24 h before each session (returns at once while text isn't set up).
@@ -400,6 +452,7 @@ export default {
     const pp = onPayHost ? parts : (parts[0] === 'pay' ? parts.slice(1) : null);
     if (pp) {
       if (pp[0] === 'webhook' && req.method === 'POST') return payWebhook(env, req);
+      if (pp.length === 2 && pp[1] === 'charge' && TOK_RE.test(pp[0]) && req.method === 'POST') { if (!originOk && !isAdmin) return json({ ok: false, error: 'forbidden' }, 403, h); return chargeInApp(env, req, pp[0], h); }
       if (pp.length === 1 && TOK_RE.test(pp[0]) && (req.method === 'GET' || req.method === 'POST')) return payPage(env, req, pp[0]);
       if (onPayHost && !pp.length) return page('Gina Fuchs Elite', `${brand}<h1>Payments</h1><p>Open the payment link Coach Gina sent you.</p>`);
     }
@@ -463,13 +516,13 @@ export default {
         const items = (Array.isArray(doc.items) ? doc.items : []).slice(0, 40).map(i => ({ key: String(i.key || '').slice(0, 120), title: String(i.title || 'Session').slice(0, 80), date: String(i.date || '').slice(0, 40), amountCents: Math.max(0, Math.round(Number(i.amountCents || 0))) }));
         const totalCents = items.reduce((n, i) => n + i.amountCents, 0);
         if (!items.length || totalCents < 50) return json({ error: 'nothing to pay' }, 400, h);
-        await putJSON(env, key, { token: parts[2], athleteId: String(doc.athleteId || ''), athleteName: String(doc.athleteName || '').slice(0, 80), payerName: String(doc.payerName || '').slice(0, 120), payerEmail: String(doc.payerEmail || '').slice(0, 120), items, totalCents, paidKeys: (prev && prev.paidKeys) || [], created: (prev && prev.created) || Date.now(), updated: Date.now() });
+        await putJSON(env, key, { mode: doc.mode === 'inapp' ? 'inapp' : undefined, token: parts[2], athleteId: String(doc.athleteId || ''), athleteName: String(doc.athleteName || '').slice(0, 80), payerName: String(doc.payerName || '').slice(0, 120), payerEmail: String(doc.payerEmail || '').slice(0, 120), items, totalCents, paidKeys: (prev && prev.paidKeys) || [], created: (prev && prev.created) || Date.now(), updated: Date.now() });
         return json({ ok: true }, 200, h);
       }
       if (parts[1] === 'open' && req.method === 'PUT') {
         let doc; try { doc = JSON.parse(await req.text()); } catch (_) { return json({ error: 'invalid json' }, 400, h); }
         if (!doc || !Array.isArray(doc.known) || typeof doc.open !== 'object') return json({ error: 'invalid' }, 400, h);
-        await putJSON(env, 'pay/open.json', { known: doc.known.slice(0, 5000).map(String), open: doc.open, at: Date.now() });
+        await putJSON(env, 'pay/open.json', { known: doc.known.slice(0, 5000).map(String), open: doc.open, openCash: (doc.openCash && typeof doc.openCash === 'object') ? doc.openCash : undefined, at: Date.now() });
         return json({ ok: true }, 200, h);
       }
       if (parts[1] === 'unconfirmed' && req.method === 'GET') {
