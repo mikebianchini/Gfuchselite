@@ -4498,8 +4498,17 @@
       .bk-act { min-height: 50px; border-radius: 16px; font-size: 15px; }
       .bk-hint { padding: 22px 18px; }
     }
+    .pr-viewas { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; margin-top: 12px; padding: 0 14px; border-radius: 9999px; background: var(--ad-card); box-shadow: 0 0 0 1px var(--ad-line); color: var(--ad-label); font-size: 15px; font-weight: 800; cursor: pointer; }
+    .pr-viewas > span:first-of-type { flex: 0 1 auto; }
+    .pr-viewas-sub { flex: 1; text-align: right; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+    .pr-viewas:active { opacity: .7; }
+    .pr-appr-head { margin: 16px 4px 8px; font-size: 14px; font-weight: 800; color: var(--ad-label); }
+    .pr-appr-head span { display: block; font-size: 13px; font-weight: 500; color: var(--text-muted); }
+    .pr-badge { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 9999px; font-size: 12px; font-weight: 800; background: rgba(100,116,139,.18); color: var(--text-muted); vertical-align: 1px; }
+    .pr-badge.is-on { background: rgba(94,143,0,.16); color: #5E8F00; }
+    html.dark .pr-badge.is-on { background: rgba(213,255,95,.16); color: #D5FF5F; }
     .pr-access-sec .pr-info-row { cursor: default; }
-    .pr-access-sec .pr-info-v.is-empty { color: var(--text-muted); }
+    .pr-access-sec .pr-info-v.is-empty { color: var(--text-muted) !important; }
     .pr-access-sec .nsw { width: 46px; height: 28px; }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
@@ -16541,6 +16550,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             <button onclick="openEditAthleteModal('${sel.id}')" class="ad-edit">Edit</button>
           </div>
 
+          <button type="button" onclick="viewAsAthlete('${sel.id}')" class="pr-viewas">${uiIcon('eye', 'w-4 h-4')}<span>View as ${esc(firstName)}</span><span class="pr-viewas-sub">See their app</span>${uiIcon('chevronRight', 'w-4 h-4')}</button>
           <div class="mt-3">
               <!-- Hero -->
               <section class="pr-hero">
@@ -16594,18 +16604,22 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           ${(() => {
             const nx = getAthleteNextSession(sel.id);
             const accessOn = athAccessOn(sel);
-            const swRow = (icon, title, desc, on, handler, label) => `<label class="ad-row ad-row-tall cursor-pointer"><span class="ad-row-icon">${uiIcon(icon, 'w-4 h-4')}</span><span class="ad-row-value"><span class="block font-bold text-[15px]">${title}</span><span class="block text-[13px] font-normal text-[var(--text-muted)]">${desc}</span></span><input type="checkbox" class="nsw" ${on ? 'checked' : ''} onchange="${handler}" aria-label="${label}"></label>`;
+            const swRow = (icon, title, desc, on, handler, label, badge) => `<label class="ad-row ad-row-tall cursor-pointer"><span class="ad-row-icon">${uiIcon(icon, 'w-4 h-4')}</span><span class="ad-row-value"><span class="block font-bold text-[15px]">${title}${badge ? `<span class="pr-badge ${on ? 'is-on' : ''}">${badge}</span>` : ''}</span><span class="block text-[13px] font-normal text-[var(--text-muted)]">${desc}</span></span><input type="checkbox" class="nsw" ${on ? 'checked' : ''} onchange="${handler}" aria-label="${label}"></label>`;
             const btnRow = (icon, title, desc, onclick) => `<button type="button" onclick="${onclick}" class="ad-row ad-row-tall ad-row-btn"><span class="ad-row-icon">${uiIcon(icon, 'w-4 h-4')}</span><span class="ad-row-value"><span class="block font-bold text-[15px]">${title}</span><span class="block text-[13px] font-normal text-[var(--text-muted)]">${desc}</span></span><span class="ad-chev">${uiIcon('chevronRight', 'w-4 h-4')}</span></button>`;
             return `<section class="pr-access-sec" style="margin-top:20px">
               ${adHead('lock', 'Access & links', '', '')}
               <div class="ad-group">
                 <div class="ad-row pr-info-row"><span class="pr-info-l">Last seen</span><span class="pr-info-v ${seenInfo.isAtRisk ? 'text-amber-700 dark:text-amber-300' : ''}">${esc(seenInfo.label)}</span></div>
                 <div class="ad-row pr-info-row"><span class="pr-info-l">Next session</span><span class="pr-info-v ${nx ? '' : 'is-empty'}">${nx ? esc(nx.day + ' ' + nx.time) : 'Not booked'}</span></div>
-                ${btnRow('eye', 'View as ' + esc(firstName), 'See the app the way they see it', `viewAsAthlete('${sel.id}')`)}
                 ${btnRow('link', 'Family link', 'Private link to share with the family', `openFamilyLinkSheet('${sel.id}')`)}
-                ${window._familyMode ? '' : swRow('user', 'App access', accessOn ? 'Can sign in to the app with their email' : 'Off: cannot sign in with email (family link still works)', accessOn, `setAthAccess('${sel.id}', this.checked)`, 'Allowed to use the app')}
-                ${window._familyMode ? '' : (state.cal.eventTypes || []).filter(lessonNeedsApproval).map(l => { const on = athApprovedFor(sel, l); return swRow('check', `Approved: ${esc(l.title)}`, on ? 'Can see and book this lesson' : 'Hidden from them until approved', on, `setAthLessonApproval('${sel.id}', '${l.id}', this.checked)`, `Approved for ${esc(l.title)}`); }).join('')}
+                ${window._familyMode ? '' : swRow('user', 'App access', accessOn ? 'Can sign in to the app with their email' : 'Can’t sign in with email. Family link still works.', accessOn, `setAthAccess('${sel.id}', this.checked)`, 'Allowed to use the app', accessOn ? 'Allowed' : 'Not allowed')}
               </div>
+              ${window._familyMode ? '' : (() => {
+                const need = (state.cal.eventTypes || []).filter(lessonNeedsApproval);
+                if (!need.length) return '';
+                return `<div class="pr-appr-head">Lesson approvals<span>Only approved athletes can see and book these lessons.</span></div>
+                <div class="ad-group">${need.map(l => { const on = athApprovedFor(sel, l); return swRow('check', esc(l.title), on ? 'Can see and book it' : 'Hidden until you approve', on, `setAthLessonApproval('${sel.id}', '${l.id}', this.checked)`, `Approved for ${esc(l.title)}`, on ? 'Approved' : 'Not approved'); }).join('')}</div>`;
+              })()}
             </section>`;
           })()}
 
