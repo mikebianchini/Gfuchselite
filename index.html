@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.179.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.180.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -7385,6 +7385,7 @@
 
     // length of an exact-start window = the longest lesson it offers
     function schedBlockLen(b) {
+      if (Number(b && b.len) > 0) return Number(b.len);
       const types = (state.cal && state.cal.eventTypes) || [];
       const ids = (Array.isArray(b.lessons) ? b.lessons : []).filter(id => types.some(e => e.id === id));
       const list = ids.length ? types.filter(e => ids.includes(e.id)) : types.filter(e => blockAllowsLesson(b, e.id));
@@ -7437,17 +7438,18 @@
         const len = Number(x.durationMin) || sessionDurationMinutes(x.duration) || Number((state.cal.eventTypes.find(e => e.id === x.lessonId) || {}).duration) || 30;
         return { st, en: st + len, lessonId: x.lessonId };
       });
-      const tryAdd = (cur) => {
+      const tryAdd = (cur, dlen) => {
+        const dd = Number(dlen) > 0 ? Number(dlen) : dur;   // a time added with its own length ("7-8" = a 60 min session)
         const tStr = minsToTime(cur);
-        if (taken.some(x => cur < x.en && cur + dur > x.st)) return;
-        const clash = busy.some(x => cur < x.en + buf && cur + dur + buf > x.st);
+        if (taken.some(x => cur < x.en && cur + dd > x.st)) return;
+        const clash = busy.some(x => cur < x.en + buf && cur + dd + buf > x.st);
         // a group/camp session of this lesson starting here stays listed (join or waitlist) unless something else overlaps
-        const _joinable = clash && lessonCapacity(evt) > 1 && busy.some(x => x.st === cur && x.lessonId === evt.id) && !busy.some(x => x.st !== cur && cur < x.en + buf && cur + dur + buf > x.st);
+        const _joinable = clash && lessonCapacity(evt) > 1 && busy.some(x => x.st === cur && x.lessonId === evt.id) && !busy.some(x => x.st !== cur && cur < x.en + buf && cur + dd + buf > x.st);
         if ((!clash || _joinable) && !slots.includes(tStr)) slots.push(tStr);
       };
       blocks.forEach(b => {
         // an exact start time (set per lesson) is offered as-is, not stepped from a range
-        if (b.at) { tryAdd(timeToMins(b.at)); return; }
+        if (b.at) { tryAdd(timeToMins(b.at), b.len); return; }
         let cur = timeToMins(b.start);
         const end = timeToMins(b.end);
         while (cur + dur <= end) { tryAdd(cur); cur += step; }
@@ -7597,6 +7599,11 @@
       return { cashTotal, cardTotal, activeTotal };
     }
 
+    // A lesson time Coach Gina added with its own length (typed "7-8"): the session is that long, not the lesson's default
+    function calSlotLenFor(iso, lessonId, time24) {
+      const evs = (getEffectiveDayAvailability(iso).events || []).filter(b => b.at === time24 && Number(b.len) > 0 && blockAllowsLesson(b, lessonId));
+      return evs.length ? Number(evs[0].len) : 0;
+    }
     function calAddToCart(time24, goToCheckout = false, evtId) {
       const evt = state.cal.eventTypes.find(x => x.id === (evtId || state.cal.eventTypeId)) || state.cal.eventTypes[0];
       const ath = getActiveAthlete();
@@ -7613,6 +7620,8 @@
         return;
       }
 
+      const _sl = calSlotLenFor(iso, evt.id, time24);
+      const _evtCopy = _sl ? { ...evt, duration: _sl, durationLabel: (_sl >= 60 && _sl % 60 === 0) ? `${_sl / 60}h` : `${_sl}m` } : { ...evt };
       state.cal.cart.push({
         id: 'ci-' + Date.now() + Math.random().toString(36).slice(2, 5),
         slotKey,
@@ -7620,7 +7629,7 @@
         dayNice: calDateLabel(iso),
         time24,
         timeDisplay: calFormatTime(time24),
-        evt: { ...evt },
+        evt: _evtCopy,
         athleteId: ath.id,
         athleteName: ath.name,
         athleteAge: ath.ageGroup,
@@ -22525,10 +22534,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.179.0';
+    const APP_VERSION = 'v3.180.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T20:10:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T20:45:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.180.0", "date": "2026-12-11", "title": "A typed time range is the session length", "items": ["A group lesson you type with a range (\"slapper group 6-7\") is a session starting at 6 that lasts the length of the range (1 hour), even if the lesson's usual length is different. It shows under Time slots and books at that length."] },
       { "version": "v3.179.0", "date": "2026-12-11", "title": "1-hour lessons for approved athletes only", "items": ["A lesson can now be set to Approved athletes only (Settings > Lessons > edit). The 1-hour 1-on-1 lesson starts with this on.", "Athletes you have not approved never see that lesson or its times when booking. Approve an athlete with the switch on their profile.", "Already booked sessions are not affected."] },
       { "version": "v3.178.1", "date": "2026-12-11", "title": "Typed group lessons always get a time slot", "items": ["A group lesson you type with a range (\"slapper group 7-8\") is now set to start at 7 and run as long as the lesson says, so it always shows under Time slots even if the lesson is longer than the range. The preview says when they differ.", "Several lessons in one sentence (\"hitting 6-7 and slapping 7-8\") are read separately even without am/pm."] },
       { "version": "v3.178.0", "date": "2026-12-11", "title": "Tell me your schedule: leftover time is individual", "items": ["When you add group lessons to a day by typing, the rest of that day's open hours (or your default open hours) stay open for individual lessons. The preview shows it.", "Times with no am/pm are always read as PM (8-9 means 8-9 PM). Say \"morning\" or add am for early hours."] },
@@ -23174,7 +23184,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = '1-hour lessons are now for approved athletes only; switch an athlete on from their profile.';
+    const APP_RELEASE_NOTES = 'A typed time range sets the session length (6-7 = a 1 hour session starting at 6).';
 
     function reloadLatestAppVersion() {
       try {
@@ -24395,7 +24405,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     function ruleBlocksForDate(iso) {
       const rules = (state.cal && state.cal.availability && state.cal.availability.rules) || [];
       return rules.filter(r => ruleMatchesDate(r, iso)).map(r => r.mode === 'exact'
-        ? { id: 'rule-' + r.id, at: r.at, lessons: Array.isArray(r.lessons) ? r.lessons.slice() : [], rule: r.id }
+        ? { id: 'rule-' + r.id, at: r.at, len: Number(r.len) || 0, lessons: Array.isArray(r.lessons) ? r.lessons.slice() : [], rule: r.id }
         : { id: 'rule-' + r.id, start: r.start, end: r.end, lessons: Array.isArray(r.lessons) ? r.lessons.slice() : [], rule: r.id });
     }
     function ruleRepeatText(r) {
@@ -25319,6 +25329,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     }
     function nlsLessonTxt(a) { return a.lessonNames && a.lessonNames.length ? a.lessonNames.join(', ') : 'Individual lessons'; }
     function nlsDuration(a) {
+      if (Number(a.len) > 0) return Number(a.len);
       const types = state.cal.eventTypes || [];
       const ds = (a.lessonIds || []).map(id => Number((types.find(e => e.id === id) || {}).duration) || 0);
       return ds.length ? Math.max(...ds) : 0;
@@ -25330,8 +25341,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       r.actions.forEach(a => {
         if (!isGroupIds(a.lessonIds || [])) return;
         if (a.kind !== 'window' && !(a.kind === 'rule' && !a.at)) return;
-        const dur = nlsDuration(a), len = nlsMin(a.end) - nlsMin(a.start);
-        if (dur && Math.abs(len - dur) > 5) { const n = `${a.lessonNames.join(' / ')} runs ${dur} min, so it starts at ${nlsFmt(a.start)} and ends ${nlsFmt(nlsAddMin(a.start, dur))}.`; if (!r.notes.includes(n)) r.notes.push(n); }
+        const len = nlsMin(a.end) - nlsMin(a.start);
+        a.len = len;   // "6-7" is an hour-long session starting at 6
         a.at = a.start; delete a.end; delete a.start;
         if (a.kind === 'window') a.kind = 'slot';
       });
@@ -25445,7 +25456,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       let k = 0;
       P.actions.forEach(a => {
         if (a.kind === 'rule') {
-          av.rules.push({ id: 'rl-' + stamp + (k++), lessons: (a.lessonIds || []).slice(), repeat: 'weekly', dows: a.dows.slice(), monthMode: 'dom', dom: 1, nth: 1, nthDow: a.dows[0], mode: a.at ? 'exact' : 'range', start: a.start || a.at, end: a.end || nlsAddMin(a.at, 60), at: a.at || a.start, from: a.from, until: a.until || '', skip: [] });
+          av.rules.push({ id: 'rl-' + stamp + (k++), len: a.len || 0, lessons: (a.lessonIds || []).slice(), repeat: 'weekly', dows: a.dows.slice(), monthMode: 'dom', dom: 1, nth: 1, nthDow: a.dows[0], mode: a.at ? 'exact' : 'range', start: a.start || a.at, end: a.end || nlsAddMin(a.at, 60), at: a.at || a.start, from: a.from, until: a.until || '', skip: [] });
           return;
         }
         if (!work[a.iso]) { const eff = getEffectiveDayAvailability(a.iso); work[a.iso] = { off: eff.off, blocks: (eff.off ? [] : eff.blocks).map(b => ({ ...b, lessons: Array.isArray(b.lessons) ? b.lessons.slice() : [] })) }; }
@@ -25459,7 +25470,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         touched[a.iso] = true;
         if ((a.lessonIds || []).length) {
           const dur = nlsDuration(a) || 60, dd = parseIsoLocal(a.iso);
-          av.rules.push({ id: 'rl-' + stamp + (k++), lessons: a.lessonIds.slice(), repeat: 'none', dows: [dd.getDay()], monthMode: 'dom', dom: dd.getDate(), nth: Math.min(4, Math.ceil(dd.getDate() / 7)), nthDow: dd.getDay(), mode: a.kind === 'slot' ? 'exact' : 'range', start: a.kind === 'slot' ? a.at : a.start, end: a.kind === 'slot' ? nlsAddMin(a.at, dur) : a.end, at: a.kind === 'slot' ? a.at : a.start, from: a.iso, until: '', skip: [] });
+          av.rules.push({ id: 'rl-' + stamp + (k++), lessons: a.lessonIds.slice(), repeat: 'none', dows: [dd.getDay()], monthMode: 'dom', dom: dd.getDate(), nth: Math.min(4, Math.ceil(dd.getDate() / 7)), nthDow: dd.getDay(), mode: a.kind === 'slot' ? 'exact' : 'range', start: a.kind === 'slot' ? a.at : a.start, end: a.kind === 'slot' ? nlsAddMin(a.at, dur) : a.end, len: a.len || 0, at: a.kind === 'slot' ? a.at : a.start, from: a.iso, until: '', skip: [] });
           w.off = w.off && !w.blocks.length;
           return;
         }
