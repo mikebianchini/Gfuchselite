@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.185.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.185.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4311,6 +4311,13 @@
     .nls { background: var(--ad-card); border: 1px solid var(--ad-line); border-radius: 18px; padding: 12px; margin: 4px 0 10px; display: flex; flex-direction: column; gap: 8px; }
     .nls-top { display: flex; align-items: center; gap: 6px; color: var(--ad-label); font-size: 14px; flex-wrap: wrap; }
     .nls-top span { color: var(--text-muted, var(--ad-muted)); font-size: 12px; font-weight: 600; flex-basis: 100%; }
+    .nls-top { width: 100%; text-align: left; background: transparent; padding: 0; cursor: pointer; }
+    .nls-top .nls-chev { margin-left: auto; display: inline-flex; color: var(--ad-muted); transition: transform .15s; }
+    .nls.is-collapsed .nls-chev { transform: rotate(-90deg); }
+    .nls.is-collapsed { padding: 10px 12px; }
+    .nls.is-collapsed .nls-top span { display: none; }
+    .nls-body { display: flex; flex-direction: column; gap: 8px; }
+    .nls-body[hidden] { display: none; }
     .nls-in { min-height: 64px; }
     .nls-in { width: 100%; resize: none; border-radius: 12px; border: 1px solid var(--ad-line); background: var(--card-white-bg); color: var(--ad-label); padding: 10px 12px; font-size: 16px; line-height: 1.35; font-family: inherit; }
     .nls-in:focus { outline: 2px solid #D5FF5F; outline-offset: 0; }
@@ -12799,7 +12806,7 @@
           .flatMap(x => sessionAthletesList(x)).filter(a => !a.archived && !seen.has(a.id) && seen.add(a.id)).slice(0, 5);
         const actions = [
           ['plus', 'Book a session', `openAddSessionModal()`],
-          ['calendar', 'Update schedule', `setTab('schedule'); setTimeout(() => { const t = document.getElementById('nls-in'); if (t) { t.scrollIntoView({ block: 'center' }); t.focus(); } }, 200)`],
+          ['calendar', 'Update schedule', `setTab('schedule'); setTimeout(() => { nlsSetOpen(true); const t = document.getElementById('nls-in'); if (t) { t.scrollIntoView({ block: 'center' }); t.focus(); } }, 200)`],
           ['dollar', 'Log a payment', `openLogPaymentModal()`],
           ['cash', 'Payments', `state.payView='due'; setTab('payments')`],
           ['dollar', 'Business', `setTab('business')`],
@@ -22732,10 +22739,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.185.0';
+    const APP_VERSION = 'v3.185.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T22:55:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T21:55:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.185.1", "date": "2026-12-12", "title": "Collapsible Tell me your schedule", "items": ["Tap the Tell me your schedule header to fold the box away or open it. It starts folded and remembers your choice on each device."] },
       { "version": "v3.185.0", "date": "2026-12-12", "title": "Cleaner lesson editor", "items": ["The lesson editor is now grouped into Basics, Pricing, Where & details, Availability, Access and a Danger zone. Format is a tap button row, session length a dropdown with a Custom option, cash and card prices sit side by side, and Cancel and Save stay at the bottom. Availability is one line showing how many of the next 60 days the lesson is offered. Delete lesson moved into the Danger zone. The per-lesson online payment link field is gone (existing links keep working)."] },
       { "version": "v3.184.1", "date": "2026-12-12", "title": "Hour lessons at :00 or :30", "items": ["Hour-long lessons can now be booked starting on the hour or half hour (7:00 or 7:30), as long as the whole lesson fits inside Gina's hours. Lessons can be back to back."] },
       { "version": "v3.184.0", "date": "2026-12-11", "title": "Guided booking: nothing preselected", "items": ["Book Sessions no longer starts with a lesson or a day picked. A Lessons, Day, Time timeline with a plain next-step line guides the athlete.","Choose a lesson, then tap a day, then tap a time; nothing is chosen for them. Starts fresh each visit and when switching athletes. Rebook still opens the lesson it names.","Each lesson card now shows its description.","Page title is now Book your Sessions.","Lighter look: selected items get a volt outline with no background fill."] },
@@ -23394,7 +23402,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Lesson editor redesigned: sections, segmented format and length, side-by-side prices, sticky Save';
+    const APP_RELEASE_NOTES = 'Tell me your schedule box can be collapsed';
 
     function reloadLatestAppVersion() {
       try {
@@ -25475,16 +25483,29 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       setTimeout(indivMaybeNotice, 700);
       setTimeout(() => { try { const n = nlsRepairCarved(); if (n) { render(false); showToast(`Restored the full working hours on ${n} day${n === 1 ? '' : 's'}.`); } } catch (e) {} }, 900);
       const undo = _nlsUndo ? `<div class="nls-undo"><span>${nlsEsc(_nlsUndo.label)}</span><button type="button" onclick="nlsUndo()">Undo</button><button type="button" class="nls-x" aria-label="Dismiss" onclick="nlsDismissUndo()">✕</button></div>` : '';
-      return `${undo}<div class="nls" id="nls">
-        <div class="nls-top">${uiIcon('sparkle', 'w-4 h-4')}<b>Tell me your schedule</b><span>Type it, or tap the mic on your keyboard</span></div>
+      const open = nlsIsOpen();
+      return `${undo}<div class="nls${open ? '' : ' is-collapsed'}" id="nls">
+        <button type="button" class="nls-top" aria-expanded="${open}" aria-controls="nls-body" onclick="nlsToggle()">${uiIcon('sparkle', 'w-4 h-4')}<b>Tell me your schedule</b><i class="nls-chev">${uiIcon('chevronDown', 'w-4 h-4')}</i><span>Type it, or tap the mic on your keyboard</span></button>
+        <div class="nls-body" id="nls-body"${open ? '' : ' hidden'}>
         <textarea id="nls-in" class="nls-in" rows="2" enterkeyhint="go" autocapitalize="sentences" spellcheck="true" autocomplete="off" placeholder="e.g. Open Mon, Wed, Fri next week 6 to 9pm" oninput="_nlsDraft=this.value;this.style.height='auto';this.style.height=Math.min(this.scrollHeight,160)+'px'" onkeydown="nlsKey(event)">${nlsEsc(_nlsDraft)}</textarea>
         <div class="nls-row">
           <div class="nls-chips">${NLS_EXAMPLES.map((x, i) => `<button type="button" onclick="nlsExample(${i})">${nlsEsc(x)}</button>`).join('')}</div>
           <button type="button" id="nls-go" class="nls-go" onclick="nlsPreview()">Preview</button>
         </div>
         <div id="nls-msg" class="nls-msg" hidden></div>
+        </div>
       </div>`;
     }
+    // Open/closed state is remembered per device. Closed by default; open while there is typed text.
+    function nlsIsOpen() { try { if (_nlsDraft) return true; return localStorage.getItem('gfe.nlsOpen') === '1'; } catch (e) { return !!_nlsDraft; } }
+    function nlsSetOpen(on) {
+      try { localStorage.setItem('gfe.nlsOpen', on ? '1' : '0'); } catch (e) {}
+      const box = document.getElementById('nls'); if (!box) return;
+      box.classList.toggle('is-collapsed', !on);
+      const b = box.querySelector('.nls-top'); if (b) b.setAttribute('aria-expanded', on ? 'true' : 'false');
+      const body = document.getElementById('nls-body'); if (body) body.hidden = !on;
+    }
+    function nlsToggle() { const box = document.getElementById('nls'); nlsSetOpen(!!(box && box.classList.contains('is-collapsed'))); }
     function nlsExample(i) { const el = document.getElementById('nls-in'); _nlsDraft = NLS_EXAMPLES[i]; if (el) { el.value = _nlsDraft; el.focus(); } }
     function nlsKey(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); nlsPreview(); } }
     function nlsMsg(html) { const m = document.getElementById('nls-msg'); if (!m) return; m.innerHTML = html || ''; m.hidden = !html; }
@@ -25621,7 +25642,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       openSheetModal({ eyebrow: 'Check before it goes live', title: `Here's what I'll set up`, subtitle: `${n} change${n === 1 ? '' : 's'} · times are Eastern`, bodyHtml, footerHtml });
     }
     function nlsCancel() { _nlsPlan = null; closeModal(); }
-    function nlsEdit() { _nlsPlan = null; closeModal(); setTimeout(() => { const el = document.getElementById('nls-in'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 50); }
+    function nlsEdit() { _nlsPlan = null; closeModal(); nlsSetOpen(true); setTimeout(() => { const el = document.getElementById('nls-in'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 50); }
 
     // Scheduled sessions on a day: their start times (24h). Gina is always assumed available then.
     function nlsSessionTimes(iso) {
