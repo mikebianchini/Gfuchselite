@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.188.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.189.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4498,6 +4498,9 @@
       .bk-act { min-height: 50px; border-radius: 16px; font-size: 15px; }
       .bk-hint { padding: 22px 18px; }
     }
+    .pr-access-sec .pr-info-row { cursor: default; }
+    .pr-access-sec .pr-info-v.is-empty { color: var(--text-muted); }
+    .pr-access-sec .nsw { width: 46px; height: 28px; }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -16518,9 +16521,6 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         <section>
           ${adHead('gear', 'Manage')}
           <div class="ad-group">
-            <button type="button" onclick="state.activeSiblingId='${sel.id}'; state.role='parent'; state.parentTab='home'; render(false); showToast('Viewing ${esc(firstName)}’s Athlete Page');" class="ad-row ad-row-btn">
-              <span class="ad-row-icon">${uiIcon('eye', 'w-4 h-4')}</span><span class="ad-row-value font-semibold">View as athlete</span><span class="ad-chev">${uiIcon('chevronRight', 'w-4 h-4')}</span>
-            </button>
             ${sel.archived
               ? `<button type="button" onclick="unarchiveAthlete('${sel.id}')" class="ad-row ad-row-btn"><span class="ad-row-icon">${uiIcon('refresh', 'w-4 h-4')}</span><span class="ad-row-value font-semibold">Restore to active roster</span></button>`
               : `<button type="button" onclick="archiveAthlete('${sel.id}')" class="ad-row ad-row-btn"><span class="ad-row-icon">${uiIcon('download', 'w-4 h-4')}</span><span class="ad-row-value font-semibold">Archive athlete</span></button>`}
@@ -16573,15 +16573,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                     ? `<div class="pr-chips">${chips.map(([ic, t]) => `<span class="pr-chip">${uiIcon(ic, 'w-3.5 h-3.5')}${esc(t)}</span>`).join('')}</div>`
                     : `<button type="button" onclick="openEditAthleteModal('${sel.id}')" class="pr-chip pr-chip-add">${uiIcon('plus', 'w-3.5 h-3.5')} Add position, school & team</button>`;
                 })()}
-                <div class="pr-status">
-                  <span class="pr-pill ${seenInfo.isAtRisk ? 'is-warn' : ''}">${uiIcon('clock', 'w-3 h-3')} Seen ${esc(seenInfo.label)}</span>
-                  ${(() => { const nx = getAthleteNextSession(sel.id); return nx ? `<span class="pr-pill is-ok">${uiIcon('calendar', 'w-3 h-3')} Next ${esc(nx.day)} ${esc(nx.time)}</span>` : `<span class="pr-pill">${uiIcon('calendar', 'w-3 h-3')} Not booked</span>`; })()}
-                  <button type="button" onclick="viewAsAthlete('${sel.id}')" class="pr-pill">${uiIcon('eye', 'w-3 h-3')} View as ${esc(firstName)}</button>
-                  <button type="button" onclick="openFamilyLinkSheet('${sel.id}')" class="pr-pill">${uiIcon('link', 'w-3 h-3')} Family link</button>
-                  ${window._familyMode ? '' : `<label class="pr-pill pr-access ${athAccessOn(sel) ? 'is-ok' : ''}" title="Allowed to sign in to the app"><input type="checkbox" class="nsw pr-access-sw" ${athAccessOn(sel) ? 'checked' : ''} onchange="setAthAccess('${sel.id}', this.checked)" aria-label="Allowed to use the app"> ${athAccessOn(sel) ? 'App access on' : 'App access off'}</label>`}
-                  ${window._familyMode ? '' : (state.cal.eventTypes || []).filter(lessonNeedsApproval).map(l => { const on = athApprovedFor(sel, l); return `<label class="pr-pill pr-access ${on ? 'is-ok' : ''}" title="Only approved athletes can see and book ${esc(l.title)}"><input type="checkbox" class="nsw pr-access-sw" ${on ? 'checked' : ''} onchange="setAthLessonApproval('${sel.id}', '${l.id}', this.checked)" aria-label="Approved for ${esc(l.title)}"> ${on ? 'Approved' : 'Not approved'}: ${esc(l.title)}</label>`; }).join('')}
-                  ${unpaidInfo.total > 0 ? `<button type="button" onclick="openAthletePaySheet('${sel.id}')" class="pr-pill is-due">${uiIcon('dollar', 'w-3 h-3')}$${unpaidInfo.total} due</button>` : ''}
-                </div>
+                ${unpaidInfo.total > 0 ? `<div class="pr-status"><button type="button" onclick="openAthletePaySheet('${sel.id}')" class="pr-pill is-due">${uiIcon('dollar', 'w-3 h-3')}$${unpaidInfo.total} due</button></div>` : ''}
                 </div>
                 <div class="pr-r">
                 ${(() => {
@@ -16598,6 +16590,24 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                 })()}
                 </div>
               </section>
+
+          ${(() => {
+            const nx = getAthleteNextSession(sel.id);
+            const accessOn = athAccessOn(sel);
+            const swRow = (icon, title, desc, on, handler, label) => `<label class="ad-row ad-row-tall cursor-pointer"><span class="ad-row-icon">${uiIcon(icon, 'w-4 h-4')}</span><span class="ad-row-value"><span class="block font-bold text-[15px]">${title}</span><span class="block text-[13px] font-normal text-[var(--text-muted)]">${desc}</span></span><input type="checkbox" class="nsw" ${on ? 'checked' : ''} onchange="${handler}" aria-label="${label}"></label>`;
+            const btnRow = (icon, title, desc, onclick) => `<button type="button" onclick="${onclick}" class="ad-row ad-row-tall ad-row-btn"><span class="ad-row-icon">${uiIcon(icon, 'w-4 h-4')}</span><span class="ad-row-value"><span class="block font-bold text-[15px]">${title}</span><span class="block text-[13px] font-normal text-[var(--text-muted)]">${desc}</span></span><span class="ad-chev">${uiIcon('chevronRight', 'w-4 h-4')}</span></button>`;
+            return `<section class="pr-access-sec" style="margin-top:20px">
+              ${adHead('lock', 'Access & links', '', '')}
+              <div class="ad-group">
+                <div class="ad-row pr-info-row"><span class="pr-info-l">Last seen</span><span class="pr-info-v ${seenInfo.isAtRisk ? 'text-amber-700 dark:text-amber-300' : ''}">${esc(seenInfo.label)}</span></div>
+                <div class="ad-row pr-info-row"><span class="pr-info-l">Next session</span><span class="pr-info-v ${nx ? '' : 'is-empty'}">${nx ? esc(nx.day + ' ' + nx.time) : 'Not booked'}</span></div>
+                ${btnRow('eye', 'View as ' + esc(firstName), 'See the app the way they see it', `viewAsAthlete('${sel.id}')`)}
+                ${btnRow('link', 'Family link', 'Private link to share with the family', `openFamilyLinkSheet('${sel.id}')`)}
+                ${window._familyMode ? '' : swRow('user', 'App access', accessOn ? 'Can sign in to the app with their email' : 'Off: cannot sign in with email (family link still works)', accessOn, `setAthAccess('${sel.id}', this.checked)`, 'Allowed to use the app')}
+                ${window._familyMode ? '' : (state.cal.eventTypes || []).filter(lessonNeedsApproval).map(l => { const on = athApprovedFor(sel, l); return swRow('check', `Approved: ${esc(l.title)}`, on ? 'Can see and book this lesson' : 'Hidden from them until approved', on, `setAthLessonApproval('${sel.id}', '${l.id}', this.checked)`, `Approved for ${esc(l.title)}`); }).join('')}
+              </div>
+            </section>`;
+          })()}
 
           </div>
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6" style="margin-top:20px">
@@ -22838,10 +22848,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.188.0';
+    const APP_VERSION = 'v3.189.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T22:50:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T23:05:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.189.0", "date": "2026-12-11", "title": "Tidier athlete profile header", "items": ["The athlete header now shows just the essentials: name, grad year, position, bats/throws, school, team and the session counts.", "New Access & links card right below it: last seen, next session, View as, Family link, App access and lesson approvals, each with a short description."] },
       { "version": "v3.188.0", "date": "2026-12-11", "title": "Sign out in the menu", "items": ["Check for updates moved from the menu to Settings", "Viewing as an athlete: the black banner now has a ✕ to hide it for the full athlete look (switch back with the menu toggle)", "Coach and admin: a Sign out button is now in the menu (phone) and the sidebar (desktop) while you are signed in", "Signing out clears Gina's data from this device and returns to the sign-in screen. Nothing is deleted from the cloud"] },
       { "version": "v3.187.0", "date": "2026-12-11", "title": "Roomier booking on phones", "items": ["Book your Sessions has more breathing room on phones: a larger step timeline, a bolder prompt, and roomier lesson cards with a clear description and price row.","Bigger touch targets: lesson chips, calendar days, month arrows and time rows are all 44 px or taller.","Pick a lesson and a Next button appears; tap it to choose a day. The timeline says Choose only on the step you are on.","The Next and Show times buttons sit just above the bottom bar."] },
       { "version": "v3.186.0", "date": "2026-12-11", "title": "Clearer Edit lesson time sheet", "items": ["Edit lesson time now shows a plain-language summary of what families will see, groups Lesson, When and Repeat into cards, uses tap buttons for Repeat, and offers one start time only (older time windows still work), and lets you set the lesson length.", "Removing is its own section that explains 'this day only' versus 'every repeat', warns when athletes are signed up, and asks before deleting everything."] },
@@ -23506,7 +23517,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Sign out in the menu';
+    const APP_RELEASE_NOTES = 'Tidier athlete profile header';
 
     function reloadLatestAppVersion() {
       try {
