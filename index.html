@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.193.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.194.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4655,6 +4655,23 @@
     #app-root.bk-slide-back { animation: bkSlideBack .3s cubic-bezier(.2,.8,.2,1) both; }
     body.bk-sliding { overflow-x: hidden; }
     @media (prefers-reduced-motion: reduce) { #app-root.bk-slide-fwd, #app-root.bk-slide-back { animation: none; } }
+
+    /* Sheets slide down when closed, pages slide between screens (v3.194.0) */
+    @keyframes sheetLeave { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(34px); } }
+    @keyframes backdropLeave { from { opacity: 1; } to { opacity: 0; } }
+    .modal-ghost { pointer-events: none; animation: backdropLeave 200ms ease-in both; z-index: 49; }
+    .modal-ghost > .modal-surface { animation: sheetLeave 200ms cubic-bezier(.4,0,1,1) both; }
+    @media (prefers-reduced-motion: reduce) { .modal-ghost { display: none !important; } }
+
+    /* iOS-style feel (v3.194.0): springy sheet rise and press feedback on taps */
+    @keyframes sheetSpring { 0% { opacity: 0; transform: translateY(46px); } 55% { opacity: 1; } 78% { transform: translateY(-5px); } 100% { opacity: 1; transform: translateY(0); } }
+    @media (max-width: 639px) { .modal-sheet-enter { animation: sheetSpring 420ms cubic-bezier(.22,.9,.3,1) both; } }
+    @media (hover: none) and (pointer: coarse) {
+      button:not(:disabled):not(.no-press), [role="button"]:not(.no-press), .sc-card, .swipe-row { transition: transform .14s cubic-bezier(.2,.8,.2,1), opacity .14s ease; }
+      button:not(:disabled):not(.no-press):active, [role="button"]:not(.no-press):active { transform: scale(.97); opacity: .92; }
+      html { -webkit-tap-highlight-color: transparent; }
+    }
+    @media (prefers-reduced-motion: reduce) { .modal-sheet-enter { animation: none !important; } button:active, [role="button"]:active { transform: none !important; } }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -5494,9 +5511,28 @@
       if (typeof cropperAbort === 'function') cropperAbort();
       if (typeof disposeAvatarEditor === 'function') disposeAvatarEditor();
       const m = document.getElementById('modal-root');
+      sheetSlideOut(m);
       m.classList.add('hidden');
       m.classList.remove('flex');
       m.innerHTML = '';
+    }
+
+    // Sheets slide back down when dismissed (v3.194.0): a non-interactive copy plays the exit while the real modal closes at once
+    function sheetSlideOut(m) {
+      try {
+        if (m.classList.contains('hidden') || !m.firstElementChild) return;
+        if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const surf = m.firstElementChild;
+        if (!surf.classList.contains('modal-surface')) return;
+        document.querySelectorAll('.modal-ghost').forEach(g => g.remove());
+        const ghost = m.cloneNode(true);
+        ghost.removeAttribute('id'); ghost.removeAttribute('role'); ghost.removeAttribute('aria-modal');
+        ghost.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+        ghost.querySelectorAll('video,audio').forEach(n => n.remove());
+        ghost.classList.add('modal-ghost'); ghost.setAttribute('aria-hidden', 'true'); ghost.inert = true;
+        document.body.appendChild(ghost);
+        setTimeout(() => ghost.remove(), 240);
+      } catch (_) {}
     }
 
     function openModal(html, noPad = false, centered = false) {
@@ -23084,10 +23120,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.193.0';
+    const APP_VERSION = 'v3.194.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T08:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T08:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.194.0", "date": "2026-12-12", "title": "Sliding screens and sheets", "items": ["Opening an athlete, a note or a conversation slides in from the right, and going back slides out the other way.","Switching between tabs slides in the direction of the menu order.","Pop-up sheets rise with a soft spring and slide back down when closed.","Buttons press in slightly when tapped.","Turns off automatically if your phone has Reduce Motion on."] },
       { "version": "v3.193.0", "date": "2026-12-12", "title": "Booking steps slide over", "items": ["Moving between booking steps (lesson, day and times, checkout, confirmation) now slides in from the right, and going back slides the other way.","Swipe right to go back a step: drag from the left edge, or swipe anywhere that isn't a scrolling row or a form field.","Respects the reduced-motion setting; booking rules are unchanged."] },
       { "version": "v3.192.0", "date": "2026-12-12", "title": "Black main buttons in light mode", "items": ["In light mode, the big buttons that submit or move to the next step (Confirm, Pay, Save, Continue) are now black with volt text. Dark mode is unchanged."] },
       { "version": "v3.191.1", "date": "2026-12-12", "title": "Card payment confirmation stays on screen", "items": ["After paying by card, the confirmation now stays until you tap Done, with your lesson details and total.", "Coming back from Clover keeps your booking details instead of dropping you on a blank page."] },
@@ -23760,7 +23797,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Booking steps slide over; swipe right to go back';
+    const APP_RELEASE_NOTES = 'Screens and sheets slide in and out';
 
     function reloadLatestAppVersion() {
       try {
@@ -27876,6 +27913,23 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       if (state.cal.step === 'details' && state.cal.cart.length > 0) return 3;
       return state.cal.bkStep === 'when' ? 1 : 0;
     }
+    // ---- Screen depth + tab order for slide direction (v3.194.0) ----
+    function navDepth() {
+      if (state.role === 'coach') {
+        if (state.coachTab === 'athletes') return state.rosterView === 'note' ? 2 : state.rosterView === 'detail' ? 1 : 0;
+        if (state.coachTab === 'recap') return 1;
+        if (state.coachTab === 'messaging') return state.mobileMsgOpen ? 1 : 0;
+        return 0;
+      }
+      if (state.parentTab === 'book') return bookingDepth();
+      return state.parentRecapId ? 1 : 0;
+    }
+    function navTabIndex(n) {
+      const order = n.role === 'coach'
+        ? ['today', 'schedule', 'sessions', 'athletes', 'recap', 'notes', 'payments', 'business', 'messaging', 'profile', 'settings']
+        : ['home', 'book', 'video', 'packages', 'messages', 'safety', 'profile'];
+      return order.indexOf(n.tab);
+    }
     function bookingSlide(root, dir) {
       if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       root.classList.remove('bk-slide-fwd', 'bk-slide-back', 'view-enter');
@@ -27979,15 +28033,26 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         : state.coachTab === 'recap' ? `draft:${(typeof _recapEditRecapId !== 'undefined' && _recapEditRecapId) || ''}:${state.selectedAthleteId || ''}` : '';
       if (noteKey && noteKey !== window._lastNoteKey) scrollAppToTop();
       window._lastNoteKey = noteKey;
-      const bkDepth = (state.role !== 'coach' && state.parentTab === 'book') ? bookingDepth() : null;
-      const bkPrev = window._bkDepthPrev;
-      window._bkDepthPrev = bkDepth;
-      if (root && bkDepth !== null && bkPrev != null && bkPrev !== bkDepth && viewKey === _lastRenderedViewKey) bookingSlide(root, bkDepth > bkPrev ? 'fwd' : 'back');
+      // Screens slide like native ones (v3.194.0): deeper = in from the right, back = in from the left, tab to tab follows nav order
+      const navTab = state.role === 'coach' ? state.coachTab : state.parentTab;
+      const navNow = { role: state.role, tab: navTab, depth: navDepth() };
+      const navPrev = window._slidePrev;
+      window._slidePrev = navNow;
+      let slid = false;
+      if (root && navPrev && navPrev.role === navNow.role) {
+        let dir = null;
+        if (navPrev.tab === navNow.tab) { if (navPrev.depth !== navNow.depth) dir = navNow.depth > navPrev.depth ? 'fwd' : 'back'; }
+        else if (_isPoppingNav) dir = 'back';
+        else { const a = navTabIndex(navPrev), b = navTabIndex(navNow); if (a >= 0 && b >= 0 && a !== b) dir = b > a ? 'fwd' : 'back'; }
+        if (dir && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { bookingSlide(root, dir); slid = true; }
+      }
       if (viewKey !== _lastRenderedViewKey && root) {
         _lastRenderedViewKey = viewKey;
-        root.classList.remove('view-enter');
-        void root.offsetWidth;
-        root.classList.add('view-enter');
+        if (!slid) {
+          root.classList.remove('view-enter');
+          void root.offsetWidth;
+          root.classList.add('view-enter');
+        }
       }
       try { smSyncPill(); } catch (e) {}
       if (shouldSync && !_sbHydrating) {
