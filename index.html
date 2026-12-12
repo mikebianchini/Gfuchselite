@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.177.4' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.177.5' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2025,6 +2025,9 @@
     .sm-nextnow b { font-weight: 800; }
     .sm-nextnow button { flex-shrink: 0; padding: 9px 16px; border-radius: 12px; background: #010101; color: #D5FF5F; font-weight: 800; cursor: pointer; }
     .sch-evs { display: grid; gap: 6px; margin: 2px 0 8px; }
+    .sch-ev-row { display: flex; gap: 6px; align-items: stretch; }
+    .sch-ev-row .sch-ev { flex: 1; min-width: 0; width: auto; }
+    .sch-ev-x { flex: 0 0 44px; border-radius: 14px; border: 1px solid var(--ad-line); background: var(--card-white-bg); color: var(--text-muted); font-size: 16px; font-weight: 800; cursor: pointer; }
     .sch-ev { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 14px; background: rgba(213,255,95,0.22); border: 1px solid rgba(158,209,30,0.55); cursor: pointer; font-size: 13px; }
     .sch-ev b { display: block; font-weight: 800; }
     .sch-ev small { display: block; font-weight: 600; color: var(--text-muted); }
@@ -22490,10 +22493,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.177.4';
+    const APP_VERSION = 'v3.177.5';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T19:45:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T20:15:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.177.5", "date": "2026-12-11", "title": "Remove a lesson from a day", "items": ["Each group lesson or clinic on a day now has a ✕ button. A one-time lesson is deleted. A repeating one is removed from that day only, and Delete all is still in the edit sheet.", "If athletes are signed up, you get a warning first. You can cancel their sessions and then text, email or copy a message to each family. Nothing is sent until you tap."] },
       { "version": "v3.177.4", "date": "2026-12-11", "title": "Choose multiple lessons wording", "items": ["The booking button now says + Choose multiple lessons."] },
       { "version": "v3.177.3", "date": "2026-12-11", "title": "Hour lessons can start any time", "items": ["Undid the top-of-the-hour rule. 60-minute lessons can start at any time in an open window again."] },
       { "version": "v3.177.2", "date": "2026-12-11", "title": "Hour lessons start on the hour", "items": ["60-minute (and 120-minute) lessons are only offered at :00, like 6:00 or 7:00, never 6:30. Shorter lessons keep their current times."] },
@@ -23135,7 +23139,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Booking button now says Choose multiple lessons.';
+    const APP_RELEASE_NOTES = 'Schedule day card: ✕ to remove a group lesson or clinic from a day.';
 
     function reloadLatestAppVersion() {
       try {
@@ -24574,6 +24578,103 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       _evDraft = null; closeModal(); render();
       showToast(thisDayOnly ? 'Removed from this day.' : 'Lesson deleted.');
     }
+    // One-tap remove from a day's card: a one-time lesson is deleted, a repeating one is skipped for this day only (Delete all is in the edit sheet).
+    // If families are signed up for it, warn first and offer to cancel their sessions and message them.
+    function evBookedSessions(r, iso) {
+      const ids = Array.isArray(r.lessons) ? r.lessons : [];
+      if (!ids.length) return [];
+      const st = timeToMins(r.mode === 'exact' ? (r.start || r.at) : r.start);
+      const en = r.mode === 'exact' ? st + (typeof schedBlockLen === 'function' ? schedBlockLen(r) : 60) : timeToMins(r.end);
+      return getSessionsForIso(iso).filter(x => {
+        if (x.status === 'Canceled' || !ids.includes(x.lessonId)) return false;
+        const t = parseTime12To24(x.time); if (!t) return false;
+        const m = timeToMins(t);
+        return m >= st && m < Math.max(en, st + 1);
+      });
+    }
+    function evApplyRemove(id, iso) {
+      const av = state.cal.availability;
+      const r = (av.rules || []).find(x => x.id === id); if (!r) return;
+      if (r.repeat === 'none') av.rules = av.rules.filter(x => x.id !== id);
+      else { r.skip = Array.isArray(r.skip) ? r.skip : []; if (!r.skip.includes(iso)) r.skip.push(iso); }
+    }
+    function evQuickRemove(id, iso) {
+      const r = (state.cal.availability.rules || []).find(x => x.id === id); if (!r) return;
+      const booked = evBookedSessions(r, iso);
+      if (booked.length) { evRemoveWarn(id, iso, booked.map(x => x.id)); return; }
+      evApplyRemove(id, iso);
+      render();
+      showToast(r.repeat === 'none' ? 'Lesson removed.' : 'Removed from this day only. It still repeats other days.');
+    }
+    function evRemoveWarn(id, iso, sessionIds) {
+      const esc2 = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const sess = sessionIds.map(i => state.sessions.find(x => x.id === i)).filter(Boolean);
+      const names = [...new Set(sess.flatMap(x => sessionAthletesList(x).map(a => a.name)))].filter(Boolean);
+      const r = (state.cal.availability.rules || []).find(x => x.id === id);
+      const rep = r && r.repeat !== 'none';
+      openSheetModal({
+        eyebrow: 'Heads up',
+        title: names.length === 1 ? `${esc2(names[0])} is signed up` : `${names.length || sess.length} athletes are signed up`,
+        subtitle: 'Removing this lesson time does not cancel their sessions.',
+        bodyHtml: `<div class="rl-sec"><b>Booked</b>${sess.map(x => `<div class="sch-slot is-taken" style="grid-template-columns:1fr auto"><span style="color:inherit"><b>${esc2(sessionAthletesList(x).map(a => a.name).join(', ') || 'Athlete')}</b> · ${esc2(x.lessonTitle || 'Lesson')}</span><em>${esc2(x.time || '')}</em></div>`).join('')}</div>
+          <p class="text-[13px] font-semibold text-[var(--text-muted)]">${rep ? 'Only this day is removed. The lesson still repeats other days.' : 'The lesson time is deleted.'}</p>`,
+        footerHtml: `<div class="space-y-2">
+          <button type="button" onclick="evRemoveCancel('${id}','${iso}')" class="w-full h-12 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer shadow-md">Cancel their session${sess.length === 1 ? '' : 's'} and message ${sess.length === 1 ? 'them' : 'families'}</button>
+          <button type="button" onclick="evRemoveKeep('${id}','${iso}')" class="w-full h-10 rounded-xl text-[13px] font-extrabold cursor-pointer surface-soft">Remove the time, keep their sessions</button>
+          <button type="button" onclick="closeModal()" class="w-full h-10 rounded-xl text-[13px] font-extrabold cursor-pointer surface-soft">Never mind</button></div>`
+      });
+      state._evRemove = { sessionIds };
+    }
+    function evRemoveKeep(id, iso) { evApplyRemove(id, iso); closeModal(); render(); showToast('Time removed. Their sessions are still booked.'); }
+    function evRemoveCancel(id, iso) {
+      const ids = (state._evRemove && state._evRemove.sessionIds) || [];
+      const sess = ids.map(i => state.sessions.find(x => x.id === i)).filter(Boolean);
+      const info = sess.map(x => ({ athletes: sessionAthletesList(x), line: `${x.lessonTitle || 'lesson'} on ${x.dateIso ? parseIsoLocal(x.dateIso).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) : (x.day || '')} at ${x.time}` }));
+      evApplyRemove(id, iso);
+      sess.forEach(x => {
+        const k = x.dateIso ? `${x.dateIso}@${parseTime12To24(x.time)}` : null;
+        if (k) state.cal.bookedSlots = (state.cal.bookedSlots || []).filter(y => y !== k);
+        x.status = 'Canceled'; x._modifiedAt = Date.now();
+        ntfSessionChanged(x, 'canceled');
+      });
+      render();
+      showToast(`Canceled ${sess.length} session${sess.length === 1 ? '' : 's'}.`);
+      evCancelMessageSheet(info);
+    }
+    // Offer to message each family (Text, Email or Copy). Nothing is sent until Gina taps.
+    function evCancelMessageSheet(info) {
+      const esc2 = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const fams = [];
+      info.forEach(i => i.athletes.forEach(a => {
+        const full = state.athletes.find(x => x.id === a.id) || a;
+        let f = fams.find(x => x.id === full.id);
+        if (!f) { f = { id: full.id, name: full.name || a.name || 'Family', phone: full.parentPhone || full.playerPhone || '', email: full.parentEmail || full.playerEmail || '', lines: [] }; fams.push(f); }
+        f.lines.push(i.line);
+      }));
+      state._evMsg = fams;
+      const msg = (f) => `Hi, this is Coach Gina. I had to cancel ${f.name.split(' ')[0]}'s ${f.lines.join(' and ')}. I'm sorry for the change. Please book another time on the app, or reply here and we'll find one.`;
+      openSheetModal({
+        eyebrow: 'Message families',
+        title: 'Let them know?',
+        subtitle: 'Their app already shows the cancellation. Nothing is sent until you tap.',
+        bodyHtml: fams.map((f, i) => `<div class="rl-sec"><b>${esc2(f.name)}</b>
+            <textarea id="evm-${i}" rows="4" class="sr-text">${esc2(msg(f))}</textarea>
+            <div class="grid grid-cols-3 gap-2 mt-2">
+              <button type="button" ${f.phone ? '' : 'disabled'} onclick="evMsgSend(${i},'sms')" class="pay-btn is-ghost" style="height:44px;${f.phone ? '' : 'opacity:.4'}">Text</button>
+              <button type="button" ${f.email ? '' : 'disabled'} onclick="evMsgSend(${i},'email')" class="pay-btn is-ghost" style="height:44px;${f.email ? '' : 'opacity:.4'}">Email</button>
+              <button type="button" onclick="evMsgSend(${i},'copy')" class="pay-btn is-ghost" style="height:44px">Copy</button>
+            </div></div>`).join(''),
+        footerHtml: `<button type="button" onclick="closeModal()" class="w-full h-12 rounded-2xl surface-soft text-sm font-extrabold cursor-pointer">Done</button>`
+      });
+    }
+    function evMsgSend(i, how) {
+      const f = (state._evMsg || [])[i], ta = document.getElementById('evm-' + i); if (!f || !ta) return;
+      const msg = ta.value.trim(); if (!msg) { showToast('Message is empty'); return; }
+      if (how === 'sms') { window.location.href = `sms:${String(f.phone).replace(/[^\d+]/g, '')}?&body=${encodeURIComponent(msg)}`; return; }
+      if (how === 'email') { window.location.href = `mailto:${encodeURIComponent(f.email)}?subject=${encodeURIComponent('Session canceled')}&body=${encodeURIComponent(msg)}`; return; }
+      const done = () => showToast('Message copied');
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(msg).then(done, () => window.prompt('Copy the message:', msg)); else window.prompt('Copy the message:', msg);
+    }
     // events on a day, as tappable lines
     function dayEventsHtml(iso, compact) {
       const types = state.cal.eventTypes || [];
@@ -24584,7 +24685,9 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         const ids = (r.lessons || []).filter(id => types.some(e => e.id === id));
         const name = ids.length ? ids.map(id => types.find(e => e.id === id).title).join(', ') : 'Individual lessons';
         const when = r.mode === 'exact' ? fmt24To12Short(r.at) : fmt24To12Short(r.start) + '–' + fmt24To12Short(r.end);
-        return `<button type="button" onclick="openEventSheet('${r.id}','${iso}')" class="sch-ev"><span><b>${esc2(name)}</b>${compact ? '' : `<small>${r.repeat === 'none' ? 'Lesson' : ruleRepeatText(r)}</small>`}</span><em>${when}</em></button>`;
+        const btn = `<button type="button" onclick="openEventSheet('${r.id}','${iso}')" class="sch-ev"><span><b>${esc2(name)}</b>${compact ? '' : `<small>${r.repeat === 'none' ? 'Lesson' : ruleRepeatText(r)}</small>`}</span><em>${when}</em></button>`;
+        if (compact || iso < getTodayIsoEst()) return btn;
+        return `<div class="sch-ev-row">${btn}<button type="button" class="sch-ev-x" onclick="evQuickRemove('${r.id}','${iso}')" aria-label="Remove this lesson from this day" title="Remove from this day">✕</button></div>`;
       }).join('')}</div>`;
     }
 
