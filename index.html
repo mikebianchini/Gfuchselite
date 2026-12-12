@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.183.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.184.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3112,6 +3112,22 @@
     @keyframes bookPulseLight { 0% { box-shadow: 0 0 0 0 rgba(1,1,1,.55), 0 0 0 0 rgba(213,255,95,.9); } 70%, 100% { box-shadow: 0 0 0 12px rgba(1,1,1,0), 0 0 0 5px rgba(213,255,95,0); } }
     @media (prefers-reduced-motion: reduce) { #mobile-bottom-nav .dock-book-ic.is-pulse { animation: none; } }
     .bk-change, .bk-m, .bk-m-h { display: none; }
+    .bk-flow[data-step="type"] .bk-card { display: none; }
+    .bk-hint { display: flex; flex-direction: column; gap: 2px; margin-top: 14px; padding: 18px; border-radius: 22px; border: 1.5px dashed var(--ad-line, rgba(15,23,42,.25)); color: var(--text-muted); font-size: 13px; font-weight: 600; text-align: center; }
+    @media (max-width: 1023px) { .bk-hint { display: none !important; } }
+    .bk-strip .bk-m-h { display: none !important; }
+    .bk-steps { display: flex; align-items: center; gap: 6px; list-style: none; margin: 10px 0 0; padding: 0; }
+    .bk-steps li { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 6px; border-radius: 999px; font-size: 13px; font-weight: 800; color: var(--text-muted); background: var(--ad-card, rgba(1,1,1,.05)); border: 1px solid var(--ad-line, rgba(15,23,42,.12)); }
+    .bk-steps li b { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; font-size: 12px; background: rgba(15,23,42,.12); color: inherit; }
+    .bk-steps li.on { background: #010101; color: #D5FF5F; border-color: #010101; }
+    .bk-steps li.on b { background: #D5FF5F; color: #010101; }
+    .bk-steps li.done { color: var(--text-main); }
+    .bk-steps li.done b { background: #22c55e; color: #fff; }
+    html.dark .bk-steps li.on { background: #D5FF5F; color: #010101; border-color: #D5FF5F; }
+    html.dark .bk-steps li.on b { background: #010101; color: #D5FF5F; }
+    .bk-prompt { margin: 10px 0 0; font-size: 17px; font-weight: 800; letter-spacing: -.01em; color: var(--text-main); }
+    .bk-hint b { color: var(--text-main); font-size: 15px; font-weight: 800; }
+    .bk-flow[data-step="when"] ~ .bk-hint, .bk-flow[data-step="when"] .bk-hint { display: none; }
     .bk-multi-toggle { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 800; cursor: pointer; background: var(--ad-card, rgba(1,1,1,.05)); color: var(--text-main); border: 1px dashed var(--ad-line, rgba(15,23,42,.25)); }
     .bk-multi-toggle.on { background: #010101; color: #D5FF5F; border-style: solid; }
     html.dark .bk-multi-toggle.on { background: #D5FF5F; color: #010101; }
@@ -5718,7 +5734,7 @@
     }
     function ahPickTime(evtId) {
       if (evtId) state.cal.eventTypeId = evtId;
-      state.cal.step = 'calendar'; state.cal.bkStep = 'when'; state.cal._keepStep = true;
+      state.cal.step = 'calendar'; state.cal.bkStep = 'when'; state.cal._keepStep = true; state.cal._jump = true; state.cal.selectedDate = null;
       setTab('book');
     }
     function ahDownloadIcs(sessionId) {
@@ -7283,7 +7299,7 @@
     }
     function viewAsAthlete(athId) {
       if (!state.athletes.some(a => a.id === athId)) return;
-      state.activeSiblingId = athId;
+      state.activeSiblingId = athId; calResetLessonPick();
       state.role = 'parent'; state.parentTab = 'home';
       closeModal(); render(false);
       window.scrollTo(0, 0);
@@ -7508,16 +7524,18 @@
       calSelectedLessons().forEach(evt => calGetSlotsForDate(iso, evt).forEach(t => out.push({ t, evt })));
       return out.sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : 0);
     }
+    // Start the lesson picker with nothing chosen (new visit, switching athlete, viewing as someone else).
+    function calResetLessonPick() { state.cal.bkStep = 'type'; state.cal.bkMulti = false; state.cal.eventTypeIds = []; state.cal.selectedTime = null; }
     function calToggleMulti() {
       state.cal.bkMulti = !state.cal.bkMulti;
-      state.cal.eventTypeIds = state.cal.bkMulti ? [state.cal.eventTypeId] : [];
+      state.cal.eventTypeIds = (state.cal.bkMulti && state.cal.bkStep === 'when') ? [state.cal.eventTypeId] : [];
       render(false);
     }
     function calShowMultiTimes() {
       const ids = state.cal.eventTypeIds || [];
       if (!ids.length) { showToast('Pick at least one lesson.'); return; }
       state.cal.eventTypeId = ids[0];
-      state.cal.step = 'calendar'; state.cal.bkStep = 'when'; state.cal.selectedTime = null; state.cal.selectedDate = null;
+      state.cal.step = 'calendar'; state.cal.bkStep = 'when'; state.cal.selectedTime = null; state.cal.selectedDate = null; state.cal._jump = true;
       render(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -7586,11 +7604,14 @@
       if (state.cal.year < ty || (state.cal.year === ty && state.cal.month < tm - 1)) { state.cal.year = ty; state.cal.month = tm - 1; }
       const sel = state.cal.selectedDate;
       if (!sel || sel < today || !calSlotEntries(sel).length) {
-        let found = null;
-        for (let i = 0; i < 120 && !found; i++) { const iso = ahAddDays(today, i); if (calSlotEntries(iso).length) found = iso; }
-        state.cal.selectedDate = found || today;
-        const [fy, fm] = state.cal.selectedDate.split('-').map(Number); state.cal.year = fy; state.cal.month = fm - 1;
-        state.cal.selectedTime = null;
+        // no day is preselected: the athlete taps one. Just open the calendar on the first month that has openings.
+        state.cal.selectedDate = null; state.cal.selectedTime = null;
+        if (state.cal._jump) {
+          state.cal._jump = false;
+          let found = null;
+          for (let i = 0; i < 120 && !found; i++) { const iso = ahAddDays(today, i); if (calSlotEntries(iso).length) found = iso; }
+          if (found) { const [fy, fm] = found.split('-').map(Number); state.cal.year = fy; state.cal.month = fm - 1; }
+        }
       }
     }
     function calChangeMonth(delta) {
@@ -7617,7 +7638,7 @@
       const evt = state.cal.eventTypes.find(e => e.id === id);
       const ath = state.athletes.find(a => a.id === state.activeSiblingId);
       state.cal.payMode = (evt?.allowCredit && ath?.credits > 0) ? 'credit' : 'card';
-      state.cal.selectedDate = null; // re-pick the first open day for this lesson
+      state.cal.selectedDate = null; state.cal._jump = true; // the athlete picks the day
       render(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -7926,6 +7947,7 @@
       const isCashSelected = state.cal.checkoutMethod === 'cash';
       const selLessons = calSelectedLessons();
       const multi = !!state.cal.bkMulti && selLessons.length > 1;
+      const chosen = state.cal.bkStep === 'when'; // nothing is preselected: times appear only after the athlete picks a lesson
 
       // STEP 3: MULTI-SESSION CONFIRMED SCREEN
       if (state.cal.step === 'confirmed' && state.cal.lastBooking) {
@@ -8044,7 +8066,7 @@
       const eventStrip = `
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           ${lessonsBookable().map(t => {
-            const active = state.cal.bkMulti ? (state.cal.eventTypeIds || []).includes(t.id) : t.id === evt.id;
+            const active = state.cal.bkMulti ? (state.cal.eventTypeIds || []).includes(t.id) : (chosen && t.id === evt.id);
             return `
               <button onclick="calSelectEvent('${t.id}')" aria-pressed="${active}" class="bk-lesson text-left rounded-[24px] overflow-hidden transition cursor-pointer group ${active ? 'bg-[#010101] text-white shadow-xl ring-2 ring-[#D5FF5F]' : 'card-white hover:-translate-y-0.5'}">
                 <div class="bk-img relative h-24 w-full overflow-hidden">
@@ -8090,7 +8112,7 @@
       const monthName = new Date(year, month, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
       const firstDow = new Date(year, month, 1).getDay();
       const daysInMonth = new Date(year, month + 1, 0).getDate();
-      const availableSlots = calSlotEntries(state.cal.selectedDate).map(x => x.t).filter((t, i, a) => a.indexOf(t) === i);
+      const availableSlots = (state.cal.selectedDate ? calSlotEntries(state.cal.selectedDate) : []).map(x => x.t).filter((t, i, a) => a.indexOf(t) === i);
 
       let calendarCells = '';
       for (let i = 0; i < firstDow; i++) calendarCells += `<div></div>`;
@@ -8123,7 +8145,12 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h1 class="pg-h1 text-2xl font-extrabold tracking-tight">${pageIconTile('calendar')}<span>Book Sessions</span></h1>
-            <p class="text-sm text-[var(--text-muted)]">Choose a lesson below, then pick your session dates &amp; times in one step</p>
+            ${(() => {
+              const n = !chosen ? 1 : !state.cal.selectedDate ? 2 : 3;
+              const prompt = n === 1 ? (state.cal.bkMulti ? 'Tick the lessons you want, then tap Show times' : 'First, choose a lesson') : n === 2 ? 'Now tap a day with a dot' : state.cal.selectedTime ? 'Tap Confirm to continue' : 'Tap a time to book it';
+              const st = (i, label) => `<li class="${i < n ? 'done' : i === n ? 'on' : ''}"><b>${i < n ? '✓' : i}</b>${label}</li>`;
+              return `<ol class="bk-steps" aria-label="Booking steps">${st(1, 'Lesson')}${st(2, 'Day')}${st(3, 'Time')}</ol><p class="bk-prompt" aria-live="polite">${prompt}</p>`;
+            })()}
           </div>
           ${state.cal.cart.length > 0 ? `<button onclick="state.cal.step='details'; render();" class="px-3.5 py-2 rounded-full bg-[#D5FF5F] text-[#010101] text-[13px] font-extrabold cursor-pointer">${uiIcon('cart')} Cart (${state.cal.cart.length})</button>` : ''}
         </div>
@@ -8131,7 +8158,7 @@
         ${cartBanner}
         <div class="bk-flow" data-step="${state.cal.bkStep === 'when' ? 'when' : 'type'}">
         <div class="bk-strip space-y-2">
-          <div class="bk-m-h">${state.cal.bkMulti ? 'Choose one or more lessons' : 'Choose a lesson'}</div>
+          <div class="bk-m-h">${state.cal.bkMulti ? 'Choose one or more lessons' : 'Choose a lesson to see times'}</div>
           <button type="button" onclick="calToggleMulti()" class="bk-multi-toggle${state.cal.bkMulti ? ' on' : ''}">${state.cal.bkMulti ? 'Done choosing lessons' : '+ Choose multiple lessons'}</button>
           ${eventStrip}
           ${state.cal.bkMulti ? `<div class="bk-multi-bar"><button type="button" onclick="calShowMultiTimes()" class="bk-multi-go" ${(state.cal.eventTypeIds || []).length ? '' : 'disabled'}>${(state.cal.eventTypeIds || []).length ? `Show times for ${(state.cal.eventTypeIds || []).length} lesson${(state.cal.eventTypeIds || []).length === 1 ? '' : 's'} →` : 'Tap lessons to select'}</button></div>` : ''}
@@ -8139,6 +8166,7 @@
         <button type="button" onclick="calBackToLessons()" class="bk-change"><span>‹ Change lesson</span><b>${multi ? selLessons.map(l => escTag(l.title)).join(' + ') : `${evt.title} · ${evt.durationLabel}`}</b></button>
         ${(state.cal.bkMulti || state.cal.bkStep === 'when') ? `<div class="bk-chips-wrap"><div class="bk-chips-h">Tap more lessons to see them on the same calendar</div><div class="bk-chips" role="group" aria-label="Lessons shown">${lessonsBookable().map(l => { const on = selLessons.some(x => x.id === l.id); return `<button type="button" onclick="calToggleLessonChip('${l.id}')" aria-pressed="${on}" class="bk-chip${on ? ' on' : ''}"><i class="bk-dot" style="background:${bkColor(l.id)}"></i>${on ? '✓ ' : ''}${escTag(l.title)}</button>`; }).join('')}</div></div>` : ''}
 
+        ${chosen ? '' : `<div class="bk-hint" role="note"><b>Pick a lesson above</b><span>Open days and times appear once you choose.</span></div>`}
         <!-- Cal.com 3-Column Liquid Glass Booking Card -->
         <div class="bk-card card-white rounded-[32px] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
           <!-- Col 1: Event Details -->
@@ -8180,11 +8208,11 @@
 
           <!-- Col 3: Time Slots + Add to Cart / Confirm -->
           <div id="bk-times" class="lg:col-span-3 p-5 sm:p-6 space-y-3">
-            <div class="bk-times-head">
+            ${state.cal.selectedDate ? `<div class="bk-times-head">
               <div class="font-extrabold text-sm">${calDateLabel(state.cal.selectedDate)}</div>
               <div class="bk-times-count">${availableSlots.length} time${availableSlots.length === 1 ? '' : 's'} open</div>
             </div>
-            <div class="bk-slots">${calSlotRows(state.cal.selectedDate)}</div>
+            <div class="bk-slots">${calSlotRows(state.cal.selectedDate)}</div>` : `<div class="bk-hint bk-hint-day" style="display:flex!important"><b>Pick a day</b><span>Tap a day with a dot on the calendar to see its times.</span></div>`}
           </div>
         </div>
       `;
@@ -13360,6 +13388,7 @@
         state.rosterView = 'detail';
       } else {
         state.activeSiblingId = id;
+        calResetLessonPick();
       }
       closeModal();
       render();
@@ -22623,10 +22652,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.183.0';
+    const APP_VERSION = 'v3.184.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T22:10:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T22:40:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.184.0", "date": "2026-12-11", "title": "Guided booking: nothing preselected", "items": ["Book Sessions no longer starts with a lesson or a day picked. A Lesson, Day, Time tracker with a plain next-step line guides the athlete.","Choose a lesson, then tap a day, then tap a time; nothing is chosen for them. Starts fresh each visit and when switching athletes. Rebook still opens the lesson it names."] },
       { "version": "v3.183.0", "date": "2026-12-11", "title": "Working hours stay whole", "items": ["Working hours on a day always show the full hours you set (like 6p to 9p), no matter which lessons are added. Typed lessons no longer cut the hours; the booking list still skips individual times a lesson takes.", "Days an earlier version had cut down are restored automatically the next time you open the Schedule page."] },
       { "version": "v3.182.1", "date": "2026-12-11", "title": "Slimmer Working hours box", "items": ["The Working hours box on a day is now one slim row: label, hours, a pencil to edit times, and the on/off switch."] },
       { "version": "v3.182.0", "date": "2026-12-11", "title": "Easier booking times", "items": ["Booking times are now larger tappable cards, grouped Morning / Afternoon / Evening, with the lesson shown on each.","Group lessons show how many spots are left (or Full) on the time itself.","Book Now is now Confirm, since it leads to the confirmation page.","Removed the 12h / 24h switch (here and in Settings); times are always 12-hour."] },
@@ -23282,7 +23312,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Working hours always show the full range; typed lessons no longer cut them.';
+    const APP_RELEASE_NOTES = 'Booking is guided step by step with nothing preselected.';
 
     function reloadLatestAppVersion() {
       try {
