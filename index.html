@@ -8786,9 +8786,11 @@
             </div>
             <div>
               <div class="le-l">Default session length</div>
-              <div class="le-seg le-chips" role="radiogroup" aria-label="Session length">
-                ${durList.map(m => `<label><input type="radio" name="duration" value="${m}" ${curDur === m ? 'checked' : ''} /><span>${m} min</span></label>`).join('')}
-              </div>
+              <select name="duration" onchange="classTypeSyncDuration(this.form)" class="le-in" aria-label="Default session length">
+                ${durList.map(m => `<option value="${m}" ${curDur === m ? 'selected' : ''}>${m} min</option>`).join('')}
+                <option value="custom">Custom…</option>
+              </select>
+              <div id="le-dur-custom" class="le-money hidden" style="margin-top:8px"><input name="durationCustom" type="number" inputmode="numeric" min="5" max="480" step="1" placeholder="Minutes, e.g. 50" aria-label="Custom session length in minutes" /><span style="padding-right:12px">min</span></div>
             </div>
             <div id="class-capacity-wrap" class="le-note">
               <div id="class-capacity-one"><b>1 athlete per session.</b> <span class="le-sub">Individual lessons are always one-on-one.</span></div>
@@ -8797,6 +8799,10 @@
                 <input id="le-cap" name="capacity" type="number" inputmode="numeric" min="2" max="60" step="1" value="${lessonCapacity(existing || { type: '1-on-1 Private' }) > 1 ? lessonCapacity(existing) : 6}" class="le-in" />
                 <div class="le-sub">Families see spots left. When it is full they can join a waitlist and get notified if a spot opens.</div>
               </div>
+            </div>
+            <div>
+              <label class="le-l" for="le-desc">Description</label>
+              <textarea id="le-desc" name="desc" rows="2" class="le-in" placeholder="What players work on in this lesson...">${esc(existing ? existing.desc : '')}</textarea>
             </div>
           </section>
 
@@ -8816,14 +8822,10 @@
           </section>
 
           <section class="le-card">
-            <div class="le-h">Where &amp; details</div>
+            <div class="le-h">Where</div>
             <div>
               <label class="le-l">Location / cage</label>
               ${locationSelectHtml('location', existing ? existing.location : (state.cal.locations?.[0]?.name || ''), 'le-in')}
-            </div>
-            <div>
-              <label class="le-l" for="le-desc">Description</label>
-              <textarea id="le-desc" name="desc" rows="2" class="le-in" placeholder="What players work on in this lesson...">${esc(existing ? existing.desc : '')}</textarea>
             </div>
           </section>
 
@@ -8855,6 +8857,11 @@
       try { classTypeSyncCapacity(document.querySelector('form[onsubmit^="saveClassType"]')); } catch (err) {}
     }
 
+    function classTypeSyncDuration(f) {
+      const custom = f && f.duration.value === 'custom';
+      document.getElementById('le-dur-custom')?.classList.toggle('hidden', !custom);
+      if (custom && f.durationCustom) f.durationCustom.focus();
+    }
     function classTypeSyncCapacity(f) {
       if (!f) return;
       const multi = f.type.value !== '1-on-1 Private';
@@ -8869,7 +8876,11 @@
     function saveClassType(e, editId) {
       e.preventDefault();
       const f = e.target;
-      const dur = Number(f.duration.value);
+      let dur = Number(f.duration.value);
+      if (f.duration.value === 'custom') {
+        dur = Math.round(Number(f.durationCustom && f.durationCustom.value));
+        if (!(dur >= 5 && dur <= 480)) { showToast('Enter a custom length between 5 and 480 minutes.'); return; }
+      }
       const durationLabel = `${dur} min`;
       const cashPrice = Number(f.cashPrice.value);
       const cardPrice = Number(f.cardPrice.value);
@@ -22676,7 +22687,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-11T22:30:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.184.0", "date": "2026-12-11", "title": "Cleaner lesson editor", "items": ["The lesson editor is now grouped into Basics, Pricing, Where & details, Availability, Access and a Danger zone. Format and session length are tap buttons, cash and card prices sit side by side, and Cancel and Save stay at the bottom. Availability is one line showing how many of the next 60 days the lesson is offered. Delete lesson moved into the Danger zone. The per-lesson online payment link field is gone (existing links keep working)."] },
+      { "version": "v3.184.0", "date": "2026-12-11", "title": "Cleaner lesson editor", "items": ["The lesson editor is now grouped into Basics, Pricing, Where & details, Availability, Access and a Danger zone. Format is a tap button row, session length a dropdown with a Custom option, cash and card prices sit side by side, and Cancel and Save stay at the bottom. Availability is one line showing how many of the next 60 days the lesson is offered. Delete lesson moved into the Danger zone. The per-lesson online payment link field is gone (existing links keep working)."] },
       { "version": "v3.183.0", "date": "2026-12-11", "title": "Working hours stay whole", "items": ["Working hours on a day always show the full hours you set (like 6p to 9p), no matter which lessons are added. Typed lessons no longer cut the hours; the booking list still skips individual times a lesson takes.", "Days an earlier version had cut down are restored automatically the next time you open the Schedule page."] },
       { "version": "v3.182.1", "date": "2026-12-11", "title": "Slimmer Working hours box", "items": ["The Working hours box on a day is now one slim row: label, hours, a pencil to edit times, and the on/off switch."] },
       { "version": "v3.182.0", "date": "2026-12-11", "title": "Easier booking times", "items": ["Booking times are now larger tappable cards, grouped Morning / Afternoon / Evening, with the lesson shown on each.","Group lessons show how many spots are left (or Full) on the time itself.","Book Now is now Confirm, since it leads to the confirmation page.","Removed the 12h / 24h switch (here and in Settings); times are always 12-hour."] },
