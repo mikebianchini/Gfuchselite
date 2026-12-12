@@ -7658,7 +7658,7 @@
       return out.sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : 0);
     }
     // Start the lesson picker with nothing chosen (new visit, switching athlete, viewing as someone else).
-    function calResetLessonPick() { state.cal.bkStep = 'type'; state.cal.bkMulti = false; state.cal.eventTypeIds = []; state.cal.selectedTime = null; }
+    function calResetLessonPick() { state.cal.bkPick = null; state.cal.bkStep = 'type'; state.cal.bkMulti = false; state.cal.eventTypeIds = []; state.cal.selectedTime = null; }
     function calToggleMulti() {
       state.cal.bkMulti = !state.cal.bkMulti;
       state.cal.eventTypeIds = (state.cal.bkMulti && state.cal.bkStep === 'when') ? [state.cal.eventTypeId] : [];
@@ -7763,6 +7763,12 @@
         state.cal.eventTypeIds = ids; if (ids.length) state.cal.eventTypeId = ids[0];
         render(false); return;
       }
+      if (state.cal.bkStep !== 'when') { state.cal.bkPick = (state.cal.bkPick === id ? null : id); render(false); return; } // pick a lesson, then tap Next
+      calGoNext(id);
+    }
+    function calNextLesson() { if (state.cal.bkPick) calGoNext(state.cal.bkPick); }
+    function calGoNext(id) {
+      state.cal.bkPick = null;
       state.cal.eventTypeIds = [id];
       state.cal.eventTypeId = id;
       state.cal.step = 'calendar';
@@ -7775,7 +7781,7 @@
       render(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-    function calBackToLessons() { state.cal.bkStep = 'type'; state.cal.selectedTime = null; render(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    function calBackToLessons() { state.cal.bkPick = (state.cal.eventTypeIds || [])[0] || null; state.cal.bkStep = 'type'; state.cal.selectedTime = null; render(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 
     function calSelectDate(iso) {
       state.cal.selectedDate = iso;
@@ -8199,7 +8205,7 @@
       const eventStrip = `
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           ${lessonsBookable().map(t => {
-            const active = state.cal.bkMulti ? (state.cal.eventTypeIds || []).includes(t.id) : (chosen && t.id === evt.id);
+            const active = state.cal.bkMulti ? (state.cal.eventTypeIds || []).includes(t.id) : (chosen ? t.id === evt.id : state.cal.bkPick === t.id);
             return `
               <button onclick="calSelectEvent('${t.id}')" aria-pressed="${active}" class="bk-lesson text-left rounded-[24px] overflow-hidden transition cursor-pointer group card-white ${active ? 'bk-on' : 'hover:-translate-y-0.5'}">
                 <div class="bk-img relative h-24 w-full overflow-hidden">
@@ -8281,10 +8287,10 @@
             <h1 class="pg-h1 text-2xl font-extrabold tracking-tight">${pageIconTile('calendar')}<span>Book your Sessions</span></h1>
             ${(() => {
               const n = !chosen ? 1 : !state.cal.selectedDate ? 2 : 3;
-              const prompt = n === 1 ? (state.cal.bkMulti ? 'Tick every lesson you want, then tap Show times' : 'First, choose one or more lessons') : n === 2 ? 'Now tap a day with a dot' : state.cal.selectedTime ? 'Tap Confirm to continue' : 'Tap a time to book it';
+              const prompt = n === 1 ? (state.cal.bkMulti ? 'Tick every lesson you want, then tap Show times' : state.cal.bkPick ? 'Tap Next to pick a day' : 'First, choose one or more lessons') : n === 2 ? 'Now tap a day with a dot' : state.cal.selectedTime ? 'Tap Confirm to continue' : 'Tap a time to book it';
               const vals = [chosen ? selLessons.map(l => escTag(l.title)).join(' + ') : '', state.cal.selectedDate ? calDateLabel(state.cal.selectedDate) : '', state.cal.selectedTime ? calFormatTime(state.cal.selectedTime) : ''];
-              const st = (i, label) => `<li class="${i < n ? 'done' : i === n ? 'on' : ''}"><span class="bk-tl-dot">${i < n ? '✓' : ''}</span><span class="bk-tl-lbl">${label}</span><span class="bk-tl-val">${vals[i - 1] || ''}</span></li>`;
-              return `<ol class="bk-steps" aria-label="Booking progress">${st(1, 'Choose Lessons')}${st(2, 'Choose Day')}${st(3, 'Choose Time')}</ol><p class="bk-prompt" aria-live="polite">${prompt}</p>${n === 1 && !state.cal.bkMulti ? `<p class="bk-sub">Tap a lesson to see its times, or tap <b>+ Choose multiple lessons</b> to book more than one.</p>` : n === 2 && multi ? `<p class="bk-sub">Showing times for all ${selLessons.length} lessons you picked.</p>` : ''}`;
+              const st = (i, label) => `<li class="${i < n ? 'done' : i === n ? 'on' : ''}"><span class="bk-tl-dot">${i < n ? '✓' : ''}</span><span class="bk-tl-lbl">${i === n ? 'Choose ' + label : label}</span><span class="bk-tl-val">${vals[i - 1] || ''}</span></li>`;
+              return `<ol class="bk-steps" aria-label="Booking progress">${st(1, 'Lessons')}${st(2, 'Day')}${st(3, 'Time')}</ol><p class="bk-prompt" aria-live="polite">${prompt}</p>${n === 1 && !state.cal.bkMulti && !state.cal.bkPick ? `<p class="bk-sub">Tap a lesson, then Next, or tap <b>+ Choose multiple lessons</b> to book more than one.</p>` : n === 2 && multi ? `<p class="bk-sub">Showing times for all ${selLessons.length} lessons you picked.</p>` : ''}`;
             })()}
           </div>
           ${state.cal.cart.length > 0 ? `<button onclick="state.cal.step='details'; render();" class="px-3.5 py-2 rounded-full bg-[#D5FF5F] text-[#010101] text-[13px] font-extrabold cursor-pointer">${uiIcon('cart')} Cart (${state.cal.cart.length})</button>` : ''}
@@ -8297,6 +8303,7 @@
           <button type="button" onclick="calToggleMulti()" class="bk-multi-toggle${state.cal.bkMulti ? ' on' : ''}">${state.cal.bkMulti ? 'Done choosing lessons' : '+ Choose multiple lessons'}</button>
           ${eventStrip}
           ${state.cal.bkMulti ? `<div class="bk-multi-bar"><button type="button" onclick="calShowMultiTimes()" class="bk-multi-go" ${(state.cal.eventTypeIds || []).length ? '' : 'disabled'}>${(state.cal.eventTypeIds || []).length ? `Show times for ${(state.cal.eventTypeIds || []).length} lesson${(state.cal.eventTypeIds || []).length === 1 ? '' : 's'} →` : 'Tap lessons to select'}</button></div>` : ''}
+          ${!state.cal.bkMulti && state.cal.bkPick && !chosen ? `<div class="bk-multi-bar"><button type="button" onclick="calNextLesson()" class="bk-multi-go">Next →</button></div>` : ''}
         </div>
         <button type="button" onclick="calBackToLessons()" class="bk-change"><span>‹ Change lesson</span><b>${multi ? selLessons.map(l => escTag(l.title)).join(' + ') : `${evt.title} · ${evt.durationLabel}`}</b></button>
         ${(state.cal.bkMulti || state.cal.bkStep === 'when') ? `<div class="bk-chips-wrap"><div class="bk-chips-h">Tap more lessons to see them on the same calendar</div><div class="bk-chips" role="group" aria-label="Lessons shown">${lessonsBookable().map(l => { const on = selLessons.some(x => x.id === l.id); return `<button type="button" onclick="calToggleLessonChip('${l.id}')" aria-pressed="${on}" class="bk-chip${on ? ' on' : ''}"><i class="bk-dot" style="background:${bkColor(l.id)}"></i>${on ? '✓ ' : ''}${escTag(l.title)}</button>`; }).join('')}</div></div>` : ''}
@@ -22816,7 +22823,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-11T22:45:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.187.0", "date": "2026-12-11", "title": "Roomier booking on phones", "items": ["Book your Sessions has more breathing room on phones: a larger step timeline, a bolder prompt, and roomier lesson cards with a clear description and price row.","Bigger touch targets: lesson chips, calendar days, month arrows and time rows are all 44 px or taller.","The Show times button now sits just above the bottom bar."] },
+      { "version": "v3.187.0", "date": "2026-12-11", "title": "Roomier booking on phones", "items": ["Book your Sessions has more breathing room on phones: a larger step timeline, a bolder prompt, and roomier lesson cards with a clear description and price row.","Bigger touch targets: lesson chips, calendar days, month arrows and time rows are all 44 px or taller.","Pick a lesson and a Next button appears; tap it to choose a day. The timeline says Choose only on the step you are on.","The Next and Show times buttons sit just above the bottom bar."] },
       { "version": "v3.186.0", "date": "2026-12-11", "title": "Clearer Edit lesson time sheet", "items": ["Edit lesson time now shows a plain-language summary of what families will see, groups Lesson, When and Repeat into cards, uses tap buttons for Repeat, and offers one start time only (older time windows still work), and lets you set the lesson length.", "Removing is its own section that explains 'this day only' versus 'every repeat', warns when athletes are signed up, and asks before deleting everything."] },
       { "version": "v3.185.3", "date": "2026-12-11", "title": "Roomier working hours editor", "items": ["Each time range is now its own card with From and To fields that show the full time, a clear Remove button, a full-width Add another range button, and a one-line summary of the day next to Done."] },
       { "version": "v3.185.2", "date": "2026-12-12", "title": "Tell me your schedule starts open", "items": ["The Tell me your schedule box now starts open. You can still fold it, and it remembers your choice on each device."] },
