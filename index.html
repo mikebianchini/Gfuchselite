@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.187.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.188.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2922,7 +2922,7 @@
     .ah-viewas-t { display: inline-flex; align-items: center; gap: 6px; min-width: 0; } .ah-viewas-t b { color: #D5FF5F; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .ah-viewas-a { display: inline-flex; gap: 6px; flex-shrink: 0; }
     .ah-viewas-a button { min-height: 34px; padding: 0 12px; border-radius: 12px; border: 0; font-weight: 800; font-size: 13px; cursor: pointer; background: rgba(255,255,255,.14); color: #fff; }
-    .ah-viewas-a button:last-child { background: #D5FF5F; color: #010101; }
+    .ah-viewas-a button:nth-last-child(2) { background: #D5FF5F; color: #010101; } .ah-viewas-a button:last-child[aria-label] { min-width: 34px; padding: 0 9px; }
     .ah-va-list { display: grid; gap: 6px; max-height: 52vh; overflow-y: auto; }
     .ah-va-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border-radius: 16px; background: rgba(127,150,170,.12); border: 0; color: inherit; text-align: left; cursor: pointer; }
     .ah-va-row.is-on { box-shadow: inset 0 0 0 2px #D5FF5F; }
@@ -4576,6 +4576,7 @@
           <button id="desk-role-parent" onclick="switchRole('parent')" class="py-2 rounded-xl transition cursor-pointer">Athlete</button>
           <button id="desk-role-coach" onclick="switchRole('coach')" class="py-2 rounded-xl transition cursor-pointer">Coach Gina</button>
         </div>
+        <button type="button" id="desk-signout" onclick="staffSignOutPrompt()" class="drawer-check drawer-signout" style="display:none;margin-top:0">Sign out</button>
 
         <nav id="desktop-nav" class="space-y-1.5"></nav>
       </div>
@@ -4624,7 +4625,7 @@
           <button type="button" role="radio" data-pref="light" onclick="setThemePref('light')" aria-label="Light" title="Light"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg></button>
           <button type="button" role="radio" data-pref="dark" onclick="setThemePref('dark')" aria-label="Dark" title="Dark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z"/></svg></button>
         </div>
-        <button type="button" id="drawer-check" onclick="checkForAppUpdate(true)" class="drawer-check">Check for updates</button>
+        <button type="button" id="drawer-signout" onclick="closeMobileDrawer(); staffSignOutPrompt()" class="drawer-check drawer-signout" style="display:none">Sign out</button>
         <button type="button" id="drawer-version" onclick="closeMobileDrawer(); openChangelogSheet();" class="drawer-version" aria-label="App version and what's new">
           <span class="dv-badge" id="drawer-version-num">v—</span>
           <span class="min-w-0 text-left"><span class="dv-title">What’s new</span><span class="dv-sub" id="drawer-version-sub">Updated —</span></span>
@@ -5669,7 +5670,8 @@
     // =========================================================================
     function renderChrome() {
       const isCoach = state.role === 'coach';
-      ['drawer-check', 'drawer-version'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = isCoach ? '' : 'none'; }); // athletes/families don't see version, What's new or Check for updates
+      ['drawer-signout', 'desk-signout'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = (isCoach && staffSession() && !window._familyMode) ? '' : 'none'; });
+      ['drawer-version'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = isCoach ? '' : 'none'; }); // athletes/families don't see version, What's new or Check for updates
       const activeRoleCls = 'bg-[#010101] text-[#D5FF5F] font-extrabold';
       const idleRoleCls = 'text-[var(--text-muted)] hover:text-[var(--text-main)]';
 
@@ -6263,7 +6265,7 @@
     // The device keeps a session (localStorage gfe.staff) and stays signed in while it's used at least every 90 days.
     window._acct = window._acct || { step: 'out', email: '', msg: '', busy: false, devices: null, staff: null, log: null };
     function staffSession() { try { return JSON.parse(localStorage.getItem('gfe.staff') || 'null'); } catch (e) { return null; } }
-    function setStaffSession(v) { try { if (v) localStorage.setItem('gfe.staff', JSON.stringify(v)); else localStorage.removeItem('gfe.staff'); } catch (e) {} }
+    function setStaffSession(v) { try { if (v) { localStorage.setItem('gfe.staff', JSON.stringify(v)); localStorage.removeItem('gfe.signedOut'); } else localStorage.removeItem('gfe.staff'); } catch (e) {} }
     async function authCall(path, opts = {}) {
       const r = await gfeFetch(STATE_WORKER_URL + '/auth/' + path, { cache: 'no-store', ...opts, headers: { 'content-type': 'application/json', ...(opts.headers || {}) } });
       let j = null; try { j = await r.json(); } catch (e) {}
@@ -6329,9 +6331,19 @@
       a.busy = false;
       if (r.ok && r.j.session) await acctFinishSignIn(r.j); else { a.msg = (r.j && r.j.error) || 'That code did not work.'; render(false); }
     }
+    function staffSignOutPrompt() {
+      openModal(`<div class="p-5 space-y-3"><h2 class="text-lg font-extrabold">Sign out?</h2>
+        <p class="text-sm text-[var(--text-muted)]">This signs you out on this device and clears Gina's data from it. Nothing is deleted. Sign back in with your email to see it again.</p>
+        <div class="flex gap-2 pt-1"><button type="button" class="flex-1 py-3 rounded-2xl surface-soft font-extrabold" onclick="closeModal()">Cancel</button>
+        <button type="button" class="flex-1 py-3 rounded-2xl bg-[#010101] text-[#D5FF5F] font-extrabold" onclick="closeModal(); acctSignOut()">Sign out</button></div></div>`);
+    }
     async function acctSignOut() {
+      try { await Promise.race([pushStateToSupabase(true), new Promise(r => setTimeout(r, 4000))]); } catch (e) {} // save any last edits first
       try { await authCall('signout', { method: 'POST' }); } catch (e) {}
-      setStaffSession(null); window._acct.step = 'out'; render(false); showToast('Signed out on this device.');
+      setStaffSession(null);
+      try { localStorage.setItem('gfe.signedOut', '1'); } catch (e) {}
+      window._acct.step = 'out'; window._acct.msg = ''; window._acct.devices = window._acct.staff = window._acct.log = null;
+      location.reload(); // reload so the sign-in screen starts from a clean state (gfe.signedOut keeps it there)
     }
     async function acctAdminLoad() {
       const a = window._acct;
@@ -6355,6 +6367,7 @@
     async function staffGateCheck() {
       try {
         if (famLinkToken() || staffSession()) return false;
+        if (localStorage.getItem('gfe.signedOut') === '1') { staffGateShow(); return true; } // signed out on this device: stay on the sign-in screen
         if (window._gateMode === 'athlete') { staffGateShow(); return true; }
         const j = await fetch(STATE_WORKER_URL + '/health', { cache: 'no-store' }).then(r => r.json());
         window._lockOn = !!(j && j.lock);
@@ -7412,8 +7425,10 @@
         </section>`;
     }
 
+    function ahHideViewAs() { window._viewAsHidden = true; render(false); showToast('Banner hidden. Use the Athlete / Coach Gina switch in the menu to go back.'); }
     function ahViewAsBanner(ath) {
-      return `<div class="ah-viewas"><span class="ah-viewas-t">${uiIcon('eye', 'w-4 h-4')} Viewing as <b>${ahEsc(ath.name)}</b></span><span class="ah-viewas-a"><button type="button" onclick="openViewAsSheet()">Switch</button><button type="button" onclick="switchRole('coach')">Exit</button></span></div>`;
+      if (window._viewAsHidden) return '';
+      return `<div class="ah-viewas"><span class="ah-viewas-t">${uiIcon('eye', 'w-4 h-4')} Viewing as <b>${ahEsc(ath.name)}</b></span><span class="ah-viewas-a"><button type="button" onclick="openViewAsSheet()">Switch</button><button type="button" onclick="switchRole('coach')">Exit</button><button type="button" onclick="ahHideViewAs()" aria-label="Hide this banner" title="Hide banner">✕</button></span></div>`;
     }
     function openViewAsSheet() {
       const list = (state.athletes || []).filter(a => !a.archived).slice().sort((x, y) => String(x.name || '').localeCompare(String(y.name || '')));
@@ -7431,7 +7446,7 @@
     }
     function viewAsAthlete(athId) {
       if (!state.athletes.some(a => a.id === athId)) return;
-      state.activeSiblingId = athId; calResetLessonPick();
+      state.activeSiblingId = athId; calResetLessonPick(); window._viewAsHidden = false;
       state.role = 'parent'; state.parentTab = 'home';
       closeModal(); render(false);
       window.scrollTo(0, 0);
@@ -22823,10 +22838,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.187.0';
+    const APP_VERSION = 'v3.188.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T22:45:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T22:50:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.188.0", "date": "2026-12-11", "title": "Sign out in the menu", "items": ["Check for updates moved from the menu to Settings", "Viewing as an athlete: the black banner now has a ✕ to hide it for the full athlete look (switch back with the menu toggle)", "Coach and admin: a Sign out button is now in the menu (phone) and the sidebar (desktop) while you are signed in", "Signing out clears Gina's data from this device and returns to the sign-in screen. Nothing is deleted from the cloud"] },
       { "version": "v3.187.0", "date": "2026-12-11", "title": "Roomier booking on phones", "items": ["Book your Sessions has more breathing room on phones: a larger step timeline, a bolder prompt, and roomier lesson cards with a clear description and price row.","Bigger touch targets: lesson chips, calendar days, month arrows and time rows are all 44 px or taller.","Pick a lesson and a Next button appears; tap it to choose a day. The timeline says Choose only on the step you are on.","The Next and Show times buttons sit just above the bottom bar."] },
       { "version": "v3.186.0", "date": "2026-12-11", "title": "Clearer Edit lesson time sheet", "items": ["Edit lesson time now shows a plain-language summary of what families will see, groups Lesson, When and Repeat into cards, uses tap buttons for Repeat, and offers one start time only (older time windows still work), and lets you set the lesson length.", "Removing is its own section that explains 'this day only' versus 'every repeat', warns when athletes are signed up, and asks before deleting everything."] },
       { "version": "v3.185.3", "date": "2026-12-11", "title": "Roomier working hours editor", "items": ["Each time range is now its own card with From and To fields that show the full time, a clear Remove button, a full-width Add another range button, and a one-line summary of the day next to Done."] },
@@ -23490,7 +23506,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Roomier athlete booking on phones';
+    const APP_RELEASE_NOTES = 'Sign out in the menu';
 
     function reloadLatestAppVersion() {
       try {
@@ -23548,6 +23564,10 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
               <span class="stg-chev">${uiIcon('chevronRight', 'w-5 h-5')}</span>
             </button>
             ${renderAccountCard()}
+            <div class="lg:col-span-2 card-white rounded-[28px] p-5 sm:p-6 flex items-center justify-between gap-4">
+              <span class="min-w-0"><span class="block text-base font-extrabold">App updates</span><span class="block text-sm text-[var(--text-muted)]">You're on ${APP_VERSION}. The app checks on its own every minute.</span></span>
+              <button type="button" onclick="checkForAppUpdate(true)" class="shrink-0 px-4 py-3 rounded-2xl bg-[#010101] text-[#D5FF5F] font-extrabold text-sm cursor-pointer">Check for updates</button>
+            </div>
             ` : ''}
             ${cur === 'sessions' ? `
             ${renderSessionModeSettingsCard()}
@@ -24498,7 +24518,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     }
 
     async function pushStateToSupabase(immediate = false) {
-      if (!_sbClient || _sbHydrating) return { ok: false, error: 'not-ready' };
+      if (!_sbClient || _sbHydrating || window._staffGate) return { ok: false, error: 'not-ready' };
       const curSig = getDataSignature();
       if (!immediate && curSig === _lastSyncedDataSig) return { ok: true, skipped: true };
       clearTimeout(_sbPushTimer);
