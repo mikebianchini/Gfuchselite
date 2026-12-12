@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.180.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.181.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4271,7 +4271,8 @@
     .nls-dl { display: flex; flex-direction: column; min-width: 96px; color: var(--ad-label); font-size: 14px; }
     .nls-dl small { font-size: 12px; color: var(--ad-muted); font-weight: 600; }
     .nls-dl small.warn { color: #B45309; }
-    html.dark .nls-dl small.warn { color: #FBBF24; }
+    .nls-keep.warn { color: #B45309; }
+    html.dark .nls-dl small.warn, html.dark .nls-keep.warn { color: #FBBF24; }
     .nls-acts { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; text-align: right; }
     .nls-act { font-size: 13px; font-weight: 800; background: rgba(213,255,95,.5); color: #1d2a00; padding: 4px 10px; border-radius: 10px; }
     html.dark .nls-act { background: rgba(213,255,95,.18); color: #D5FF5F; }
@@ -22534,10 +22535,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.180.1';
+    const APP_VERSION = 'v3.181.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T20:20:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T21:20:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.181.0", "date": "2026-12-11", "title": "Typed times take their slot", "items": ["Tell me your schedule no longer asks whether to add alongside or replace. What you type takes that time slot: lessons already at that time are replaced (the preview lists them), the rest of the day's hours stay for individual lessons, and a session that is already booked is never dropped."] },
       { "version": "v3.180.1", "date": "2026-12-11", "title": "Working hours wording", "items": ["On the Schedule page, the day's general hours are now called Working hours instead of Individual lessons. Wording only; open hours still book individual lessons."] },
       { "version": "v3.180.0", "date": "2026-12-11", "title": "A typed time range is the session length", "items": ["A group lesson you type with a range (\"slapper group 6-7\") is a session starting at 6 that lasts the length of the range (1 hour), even if the lesson's usual length is different. It shows under Time slots and books at that length."] },
       { "version": "v3.179.0", "date": "2026-12-11", "title": "1-hour lessons for approved athletes only", "items": ["A lesson can now be set to Approved athletes only (Settings > Lessons > edit). The 1-hour 1-on-1 lesson starts with this on.", "Athletes you have not approved never see that lesson or its times when booking. Approve an athlete with the switch on their profile.", "Already booked sessions are not affected."] },
@@ -23185,7 +23187,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Schedule: "Individual lessons" hours are now called Working hours.';
+    const APP_RELEASE_NOTES = 'Typed times take their slot; no add-or-replace question, booked sessions are kept.';
 
     function reloadLatestAppVersion() {
       try {
@@ -25359,21 +25361,54 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       }
       return { cls: '', t: `Open ${nlsFmt(a.start)}–${nlsFmt(a.end)} · ${nlsLessonTxt(a)}${reps}` };
     }
-    function nlsConflicts() {
-      const days = new Set();
-      (_nlsPlan.actions || []).forEach(a => { if (a.iso && (a.kind === 'window' || a.kind === 'slot') && nlsExisting(a.iso).length) days.add(a.iso); });
-      return days;
+    // What a typed time takes over on its day: lessons already placed at that time are replaced (one lesson type per time),
+    // except where a session is already booked, which is never dropped.
+    function nlsClaims(iso, actions) {
+      const mine = actions.filter(a => a.iso === iso && (a.kind === 'slot' || a.kind === 'window'));
+      const out = { replace: [], keep: [] };
+      if (!mine.length) return out;
+      const spans = mine.map(a => a.kind === 'slot' ? [nlsMin(a.at), nlsMin(a.at) + (nlsDuration(a) || 45)] : [nlsMin(a.start), nlsMin(a.end)]);
+      const hit = (lo, hi) => spans.some(([x, y]) => lo < y && hi > x);
+      const types = state.cal.eventTypes || [];
+      const names = (ids) => { const l = (ids || []).map(id => (types.find(e => e.id === id) || {}).title).filter(Boolean); return l.length ? l.join(', ') : 'Individual lessons'; };
+      const longest = (ids) => Math.max(0, ...(ids || []).map(id => Number((types.find(e => e.id === id) || {}).duration) || 0)) || 60;
+      const items = [];
+      ((state.cal.availability && state.cal.availability.rules) || []).filter(r => ruleMatchesDate(r, iso)).forEach(r => {
+        const ex = r.mode === 'exact', lo = nlsMin(ex ? r.at : r.start), hi = ex ? lo + (Number(r.len) || longest(r.lessons)) : nlsMin(r.end);
+        items.push({ src: 'rule', id: r.id, lo, hi, label: `${names(r.lessons)} ${nlsFmt(nlsHm(lo))}–${nlsFmt(nlsHm(hi))}` });
+      });
+      const eff = getEffectiveDayAvailability(iso);
+      (eff.off ? [] : eff.blocks).forEach(b => {
+        if (!(Array.isArray(b.lessons) && b.lessons.length)) return;
+        const lo = nlsMin(b.at || b.start), hi = b.at ? lo + (Number(b.len) || longest(b.lessons)) : nlsMin(b.end);
+        items.push({ src: 'block', id: b.id, lo, hi, label: `${names(b.lessons)} ${nlsFmt(nlsHm(lo))}–${nlsFmt(nlsHm(hi))}` });
+      });
+      const booked = (state.sessions || []).filter(x => x && x.dateIso === iso && !/cancel/i.test(String(x.status || ''))).map(x => {
+        const t = parseTime12To24(x.time); if (!t) return null; const st = nlsMin(t);
+        return [st, st + (Number(x.durationMin) || sessionDurationMinutes(x.duration) || 60)];
+      }).filter(Boolean);
+      items.forEach(it => {
+        if (!hit(it.lo, it.hi)) return;
+        if (booked.some(([x, y]) => it.lo < y && it.hi > x)) out.keep.push(it); else out.replace.push(it);
+      });
+      return out;
+    }
+    function nlsMergeWindows(blocks, stamp, nextId) {
+      const wins = blocks.filter(b => !b.at && b.start && !(Array.isArray(b.lessons) && b.lessons.length)).map(b => [nlsMin(b.start), nlsMin(b.end)]).sort((a, b) => a[0] - b[0]);
+      const rest = blocks.filter(b => !(!b.at && b.start && !(Array.isArray(b.lessons) && b.lessons.length)));
+      const merged = [];
+      wins.forEach(w => { const l = merged[merged.length - 1]; if (l && w[0] <= l[1]) l[1] = Math.max(l[1], w[1]); else merged.push(w.slice()); });
+      return rest.concat(merged.map(([x, y]) => ({ id: 'nm-' + stamp + nextId(), start: nlsHm(x), end: nlsHm(y), lessons: [] })));
     }
 
     function nlsRenderSheet() {
       const P = _nlsPlan; if (!P) return;
       const byDay = {}, rules = [];
       P.actions.forEach(a => { if (a.kind === 'rule') rules.push(a); else (byDay[a.iso] = byDay[a.iso] || []).push(a); });
-      const conf = nlsConflicts();
       const dayRows = Object.keys(byDay).sort().map(iso => {
         const ex = nlsExisting(iso);
-        return `<div class="nls-day"><div class="nls-dl"><b>${nlsEsc(nlsDayLabel(iso))}</b>${ex.length ? `<small class="${conf.has(iso) ? 'warn' : ''}">Already: ${nlsEsc(ex.join(', '))}</small>` : '<small>Nothing set yet</small>'}</div>
-          <div class="nls-acts">${byDay[iso].map(a => { const x = nlsActionText(a); return `<div class="nls-act ${x.cls}">${nlsEsc(x.t)}</div>`; }).join('')}${(() => { const ci = nlsCarveInfo(iso, P.actions); if (!ci) return ''; return `<div class="nls-keep">${ci.windows.length ? 'Individual lessons fill the rest: ' + nlsEsc(ci.windows.map(x => nlsFmt(x.start) + '–' + nlsFmt(x.end)).join(', ')) : 'No time left for individual lessons'}</div>`; })()}${(byDay[iso].some(a => a.kind === 'close' || a.kind === 'remove') && nlsSessionTimes(iso).length) ? `<div class="nls-keep">Stays open for your scheduled session${nlsSessionTimes(iso).length === 1 ? '' : 's'}: ${nlsEsc(nlsSessionTimes(iso).map(nlsFmt).join(', '))}</div>` : ''}</div></div>`;
+        return `<div class="nls-day"><div class="nls-dl"><b>${nlsEsc(nlsDayLabel(iso))}</b>${ex.length ? `<small>Already: ${nlsEsc(ex.join(', '))}</small>` : '<small>Nothing set yet</small>'}</div>
+          <div class="nls-acts">${byDay[iso].map(a => { const x = nlsActionText(a); return `<div class="nls-act ${x.cls}">${nlsEsc(x.t)}</div>`; }).join('')}${(() => { const cl = nlsClaims(iso, P.actions); return cl.replace.map(x => `<div class="nls-keep warn">Takes the place of: ${nlsEsc(x.label)}</div>`).join('') + cl.keep.map(x => `<div class="nls-keep warn">${nlsEsc(x.label)} stays (a session is booked), so the new time overlaps it</div>`).join(''); })()}${(() => { const ci = nlsCarveInfo(iso, P.actions); if (!ci) return ''; return `<div class="nls-keep">${ci.windows.length ? 'Individual lessons fill the rest: ' + nlsEsc(ci.windows.map(x => nlsFmt(x.start) + '–' + nlsFmt(x.end)).join(', ')) : 'No time left for individual lessons'}</div>`; })()}${(byDay[iso].some(a => a.kind === 'close' || a.kind === 'remove') && nlsSessionTimes(iso).length) ? `<div class="nls-keep">Stays open for your scheduled session${nlsSessionTimes(iso).length === 1 ? '' : 's'}: ${nlsEsc(nlsSessionTimes(iso).map(nlsFmt).join(', '))}</div>` : ''}</div></div>`;
       }).join('');
       const ruleRows = rules.map(a => { const x = nlsActionText(a); return `<div class="nls-day"><div class="nls-dl"><b>Repeating</b><small>from ${nlsEsc(nlsDayLabel(a.from))}${a.until ? ' to ' + nlsEsc(nlsDayLabel(a.until)) : ', no end date'}</small></div><div class="nls-acts"><div class="nls-act">${nlsEsc(x.t)}</div></div></div>`; }).join('');
       const n = P.actions.length;
@@ -25382,15 +25417,9 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         <div class="nls-said">“${nlsEsc(_nlsDraft)}”</div>
         ${dayRows}${ruleRows}
         ${notes.length ? `<div class="nls-notes">${notes.map(x => `<div>${nlsEsc(x)}</div>`).join('')}</div>` : ''}
-        ${conf.size ? `<div class="nls-conflict"><b>${conf.size === 1 ? 'One day already has hours.' : `${conf.size} days already have hours.`}</b> Add these alongside what's there, or replace what's there? Scheduled sessions stay open either way.</div>` : ''}
         <div class="nls-rd">Read with ${P.reader === 'ai' ? 'AI' : 'the built-in word reader'}. Nothing changes until you tap below.</div>`;
-      const footerHtml = conf.size
-        ? `<div class="nls-foot">
-            <button type="button" class="nls-pri" onclick="nlsApply('add')">Add alongside existing</button>
-            <button type="button" class="nls-sec2" onclick="nlsApply('replace')">Replace existing hours</button>
-            <button type="button" class="nls-sec2" onclick="nlsCancel()">Cancel</button></div>`
-        : `<div class="nls-foot">
-            <button type="button" class="nls-pri" onclick="nlsApply('add')">Apply ${n} change${n === 1 ? '' : 's'}</button>
+      const footerHtml = `<div class="nls-foot">
+            <button type="button" class="nls-pri" onclick="nlsApply()">Apply ${n} change${n === 1 ? '' : 's'}</button>
             <button type="button" class="nls-sec2" onclick="nlsEdit()">Edit my words</button>
             <button type="button" class="nls-sec2" onclick="nlsCancel()">Cancel</button></div>`;
       openSheetModal({ eyebrow: 'Check before it goes live', title: `Here's what I'll set up`, subtitle: `${n} change${n === 1 ? '' : 's'} · times are Eastern`, bodyHtml, footerHtml });
@@ -25443,7 +25472,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         r.skip = Array.isArray(r.skip) ? r.skip : []; if (!r.skip.includes(iso)) r.skip.push(iso);
       });
     }
-    function nlsApply(mode) {
+    function nlsApply() {
       const P = _nlsPlan; if (!P) return;
       const av = state.cal.availability;
       if (!av.dateOverrides) av.dateOverrides = {};
@@ -25452,9 +25481,20 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const isos = Array.from(new Set(P.actions.filter(a => a.iso).map(a => a.iso)));
       const undo = { ov: {}, rules: clone(av.rules), label: '' };
       isos.forEach(iso => { undo.ov[iso] = Object.prototype.hasOwnProperty.call(av.dateOverrides, iso) ? clone(av.dateOverrides[iso]) : null; });
-      const work = {}, touched = {};
+      const work = {};
       const stamp = Date.now().toString(36);
       let k = 0;
+      // what the new times take over (lessons already at that time); booked sessions are never dropped
+      isos.forEach(iso => {
+        const cl = nlsClaims(iso, P.actions);
+        if (!cl.replace.length) return;
+        if (!work[iso]) { const eff = getEffectiveDayAvailability(iso); work[iso] = { off: eff.off, blocks: (eff.off ? [] : eff.blocks).map(b => ({ ...b, lessons: Array.isArray(b.lessons) ? b.lessons.slice() : [] })) }; }
+        cl.replace.forEach(it => {
+          if (it.src === 'block') { work[iso].blocks = work[iso].blocks.filter(b => b.id !== it.id); return; }
+          const r = av.rules.find(x => x.id === it.id); if (!r) return;
+          if (r.repeat === 'none') av.rules = av.rules.filter(x => x.id !== it.id); else { r.skip = Array.isArray(r.skip) ? r.skip : []; if (!r.skip.includes(iso)) r.skip.push(iso); }
+        });
+      });
       P.actions.forEach(a => {
         if (a.kind === 'rule') {
           av.rules.push({ id: 'rl-' + stamp + (k++), len: a.len || 0, lessons: (a.lessonIds || []).slice(), repeat: 'weekly', dows: a.dows.slice(), monthMode: 'dom', dom: 1, nth: 1, nthDow: a.dows[0], mode: a.at ? 'exact' : 'range', start: a.start || a.at, end: a.end || nlsAddMin(a.at, 60), at: a.at || a.start, from: a.from, until: a.until || '', skip: [] });
@@ -25467,8 +25507,6 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           w.blocks = w.blocks.filter(b => !(Array.isArray(b.lessons) && b.lessons.length && b.lessons.every(l => a.lessonIds.includes(l))));
           nlsSkipRules(av, a.iso, a.lessonIds); return;
         }
-        if (mode === 'replace' && !touched[a.iso]) { w.blocks = []; nlsSkipRules(av, a.iso, null); }
-        touched[a.iso] = true;
         if ((a.lessonIds || []).length) {
           const dur = nlsDuration(a) || 60, dd = parseIsoLocal(a.iso);
           av.rules.push({ id: 'rl-' + stamp + (k++), lessons: a.lessonIds.slice(), repeat: 'none', dows: [dd.getDay()], monthMode: 'dom', dom: dd.getDate(), nth: Math.min(4, Math.ceil(dd.getDate() / 7)), nthDow: dd.getDay(), mode: a.kind === 'slot' ? 'exact' : 'range', start: a.kind === 'slot' ? a.at : a.start, end: a.kind === 'slot' ? nlsAddMin(a.at, dur) : a.end, len: a.len || 0, at: a.kind === 'slot' ? a.at : a.start, from: a.iso, until: '', skip: [] });
@@ -25480,6 +25518,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         if (!dup) w.blocks.push(nb);
         w.off = false;
       });
+      Object.keys(work).forEach(iso => { work[iso].blocks = nlsMergeWindows(work[iso].blocks, stamp, () => (k++)); });
       Object.keys(work).forEach(iso => {
         const ci = nlsCarveInfo(iso, P.actions);
         if (ci) {
