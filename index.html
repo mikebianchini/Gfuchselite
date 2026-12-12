@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.177.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.177.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -7394,7 +7394,9 @@
       if (!blocks.length) return [];
       const dur = Number(evt.duration) || 45;
       const buf = Number(state.cal.availability.bufferMin) || 0;
-      const step = Math.max(15, dur + buf);
+      // Hour-long lessons (60, 120 min...) only start on the hour. Other lengths keep stepping from the window start.
+      const onHour = dur % 60 === 0;
+      const step = onHour ? Math.ceil((dur + buf) / 60) * 60 : Math.max(15, dur + buf);
       // One lesson type per time: a window added for a different lesson takes that time away from this one.
       const taken = [];
       if (evt.availabilityMode !== 'custom') {
@@ -7424,6 +7426,7 @@
         // an exact start time (set per lesson) is offered as-is, not stepped from a range
         if (b.at) { tryAdd(timeToMins(b.at)); return; }
         let cur = timeToMins(b.start);
+        if (onHour && cur % 60) cur += 60 - (cur % 60);
         const end = timeToMins(b.end);
         while (cur + dur <= end) { tryAdd(cur); cur += step; }
       });
@@ -22490,10 +22493,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.177.1';
+    const APP_VERSION = 'v3.177.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T19:40:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T19:50:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.177.2", "date": "2026-12-11", "title": "Hour lessons start on the hour", "items": ["60-minute (and 120-minute) lessons are only offered at :00, like 6:00 or 7:00, never 6:30. Shorter lessons keep their current times."] },
       { "version": "v3.177.1", "date": "2026-12-11", "title": "Schedule day card: duplicate row removed", "items": ["Removed the dashed open-hours row (6:00–9:00 PM, Open, + Book) from the day card. The hours chip, Time slots list and Add lesson availability already show the same thing."] },
       { "version": "v3.177.0", "date": "2026-12-11", "title": "Test number for texts", "items": ["Settings › Text reminders has a Test number. The Send a test text button goes there instead of the Business phone (blank = Business phone)."] },
       { "version": "v3.176.0", "date": "2026-12-11", "title": "Homework videos", "items": ["Athletes and parents can record or pick a video on their homework and send it to Gina (up to 95 MB, 3 per homework), with a progress bar, Replace and Remove.", "Gina watches it right on the homework card and taps Mark reviewed. The athlete page shows how many are waiting.", "Gina gets an alert (bell, push, and email if her alerts are on) when a video is sent.", "Family links can only add or remove videos on their own athlete's homework."] },
@@ -23132,7 +23136,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Schedule day card: removed the duplicate open-hours row.';
+    const APP_RELEASE_NOTES = 'Hour-long lessons can only be booked at the top of the hour.';
 
     function reloadLatestAppVersion() {
       try {
