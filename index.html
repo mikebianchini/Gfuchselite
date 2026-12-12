@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.178.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.179.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4955,6 +4955,27 @@
       ]
     };
 
+    // Approved-athletes-only lessons (Dec 2026). A lesson with approvedOnly true is bookable only by athletes Gina approved
+    // (athlete.approvedLessons holds lesson ids). Unset: the 60-minute 1-on-1 lesson needs approval, every other lesson is open.
+    function lessonNeedsApproval(evt) {
+      if (!evt) return false;
+      if (evt.approvedOnly === true) return true;
+      if (evt.approvedOnly === false) return false;
+      return evt.type === '1-on-1 Private' && Number(evt.duration) === 60;
+    }
+    function athApprovedFor(ath, evt) { return !!ath && Array.isArray(ath.approvedLessons) && ath.approvedLessons.includes(evt && evt.id); }
+    function lessonAllowedFor(evt, ath) { return !lessonNeedsApproval(evt) || athApprovedFor(ath, evt); }
+    // lessons the booking athlete may see (coach screens keep using lessonsOrdered)
+    function lessonsBookable() { const a = getActiveAthlete(); return lessonsOrdered().filter(t => lessonAllowedFor(t, a)); }
+    function setAthLessonApproval(athId, lessonId, on) {
+      const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
+      const set = new Set(Array.isArray(ath.approvedLessons) ? ath.approvedLessons : []);
+      if (on) set.add(lessonId); else set.delete(lessonId);
+      ath.approvedLessons = [...set]; ath._modifiedAt = Date.now();
+      saveLocalState(); pushStateToSupabase(true); render(false);
+      const l = (state.cal.eventTypes || []).find(e => e.id === lessonId);
+      showToast(`${String(ath.name || '').split(' ')[0]} ${on ? 'can now book' : 'can no longer book'} ${l ? l.title : 'this lesson'}.`);
+    }
     function getActiveAthlete() {
       return state.athletes.find(a => a.id === state.activeSiblingId) || state.athletes[0] || GUEST_ATHLETE;
     }
@@ -5635,7 +5656,7 @@
       return { dow: Number(top(x => new Date(x.dateIso + 'T12:00:00').getDay())), time: top(x => parseTime12To24(x.time) || ''), lessonId: top(x => x.lessonId || '') };
     }
     function ahFindRebook(ath) {
-      const evts = (state.cal && state.cal.eventTypes) || [];
+      const evts = ((state.cal && state.cal.eventTypes) || []).filter(e => lessonAllowedFor(e, ath));
       if (!evts.length) return null;
       const usual = ahUsualSlot(ath);
       const evt = (usual && evts.find(e => e.id === usual.lessonId)) || evts.find(e => /1-on-1/i.test(e.type || '')) || evts[0];
@@ -7372,6 +7393,7 @@
     function calGetSlotsForDate(iso, evtArg) {
       const evt = evtArg || state.cal.eventTypes.find(e => e.id === state.cal.eventTypeId) || state.cal.eventTypes[0];
       if (!evt) return [];
+      if (state.role === 'parent' && !lessonAllowedFor(evt, getActiveAthlete())) return []; // approved-only lessons: no times for others
       const todayIso = getTodayIsoEst();
       if (iso < todayIso) return [];
       const [y, m, d] = iso.split('-').map(Number);
@@ -7436,9 +7458,9 @@
 
     // Multi-lesson booking: the athlete can pick several lessons and see one combined list of times.
     function calSelectedLessons() {
-      const all = state.cal.eventTypes || [];
+      const all = state.role === 'parent' ? lessonsBookable() : (state.cal.eventTypes || []);
       const ids = (state.cal.bkMulti && (state.cal.eventTypeIds || []).length) ? state.cal.eventTypeIds : [state.cal.eventTypeId];
-      const list = lessonsOrdered().filter(e => ids.includes(e.id));
+      const list = lessonsOrdered().filter(e => ids.includes(e.id) && all.includes(e));
       return list.length ? list : (all[0] ? [all[0]] : []);
     }
     const BK_COLORS = ['#22c55e', '#f59e0b', '#38bdf8', '#e879f9', '#f87171'];
@@ -7578,6 +7600,7 @@
     function calAddToCart(time24, goToCheckout = false, evtId) {
       const evt = state.cal.eventTypes.find(x => x.id === (evtId || state.cal.eventTypeId)) || state.cal.eventTypes[0];
       const ath = getActiveAthlete();
+      if (state.role === 'parent' && !lessonAllowedFor(evt, ath)) { showToast('That lesson is not available.'); return; }
       const iso = state.cal.selectedDate;
       const slotKey = `${iso}@${time24}`;
       if (lessonCapacity(evt) > 1) {
@@ -7835,7 +7858,9 @@
 
     function renderParentBook() {
       const ath = getActiveAthlete();
-      const evt = state.cal.eventTypes.find(e => e.id === state.cal.eventTypeId) || state.cal.eventTypes[0];
+      const _okLessons = lessonsBookable();
+      const evt = _okLessons.find(e => e.id === state.cal.eventTypeId) || _okLessons[0] || state.cal.eventTypes[0];
+      if (evt && evt.id !== state.cal.eventTypeId) { state.cal.eventTypeId = evt.id; state.cal.eventTypeIds = state.cal.bkMulti ? [evt.id] : []; }
       const { cashTotal, cardTotal, activeTotal } = calCartTotals();
       const isCashSelected = state.cal.checkoutMethod === 'cash';
       const selLessons = calSelectedLessons();
@@ -7957,7 +7982,7 @@
       // STEP 1: CAL.COM 3-COLUMN SCHEDULER + LIVE SHOPPING CART BAR
       const eventStrip = `
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          ${lessonsOrdered().map(t => {
+          ${lessonsBookable().map(t => {
             const active = state.cal.bkMulti ? (state.cal.eventTypeIds || []).includes(t.id) : t.id === evt.id;
             return `
               <button onclick="calSelectEvent('${t.id}')" aria-pressed="${active}" class="bk-lesson text-left rounded-[24px] overflow-hidden transition cursor-pointer group ${active ? 'bg-[#010101] text-white shadow-xl ring-2 ring-[#D5FF5F]' : 'card-white hover:-translate-y-0.5'}">
@@ -8051,7 +8076,7 @@
           ${state.cal.bkMulti ? `<div class="bk-multi-bar"><button type="button" onclick="calShowMultiTimes()" class="bk-multi-go" ${(state.cal.eventTypeIds || []).length ? '' : 'disabled'}>${(state.cal.eventTypeIds || []).length ? `Show times for ${(state.cal.eventTypeIds || []).length} lesson${(state.cal.eventTypeIds || []).length === 1 ? '' : 's'} →` : 'Tap lessons to select'}</button></div>` : ''}
         </div>
         <button type="button" onclick="calBackToLessons()" class="bk-change"><span>‹ Change lesson</span><b>${multi ? selLessons.map(l => escTag(l.title)).join(' + ') : `${evt.title} · ${evt.durationLabel}`}</b></button>
-        ${(state.cal.bkMulti || state.cal.bkStep === 'when') ? `<div class="bk-chips-wrap"><div class="bk-chips-h">Tap more lessons to see them on the same calendar</div><div class="bk-chips" role="group" aria-label="Lessons shown">${lessonsOrdered().map(l => { const on = selLessons.some(x => x.id === l.id); return `<button type="button" onclick="calToggleLessonChip('${l.id}')" aria-pressed="${on}" class="bk-chip${on ? ' on' : ''}"><i class="bk-dot" style="background:${bkColor(l.id)}"></i>${on ? '✓ ' : ''}${escTag(l.title)}</button>`; }).join('')}</div></div>` : ''}
+        ${(state.cal.bkMulti || state.cal.bkStep === 'when') ? `<div class="bk-chips-wrap"><div class="bk-chips-h">Tap more lessons to see them on the same calendar</div><div class="bk-chips" role="group" aria-label="Lessons shown">${lessonsBookable().map(l => { const on = selLessons.some(x => x.id === l.id); return `<button type="button" onclick="calToggleLessonChip('${l.id}')" aria-pressed="${on}" class="bk-chip${on ? ' on' : ''}"><i class="bk-dot" style="background:${bkColor(l.id)}"></i>${on ? '✓ ' : ''}${escTag(l.title)}</button>`; }).join('')}</div></div>` : ''}
 
         <!-- Cal.com 3-Column Liquid Glass Booking Card -->
         <div class="bk-card card-white rounded-[32px] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
@@ -8744,6 +8769,11 @@
             <div class="text-xs text-[var(--text-muted)] mt-1">Families see a Pay online button for this lesson. Leave blank to use your main Clover link.</div>
           </div>
 
+          <label class="flex items-start gap-3 p-3 rounded-2xl card-mist cursor-pointer">
+            <input type="checkbox" name="approvedOnly" class="nsw mt-0.5" ${existing && lessonNeedsApproval(existing) ? 'checked' : ''} />
+            <span class="text-[13px] leading-snug"><b>Approved athletes only</b><br><span class="text-[var(--text-muted)]">Only athletes you approve (switch on their profile) can see or book this lesson. Everyone else never sees it. 1-hour 1-on-1 lessons start with this on.</span></span>
+          </label>
+
           <div class="pt-2 border-t border-[var(--border-subtle)] space-y-2">
             <div class="text-xs font-extrabold uppercase tracking-wider text-[var(--text-muted)]">When is it offered?</div>
             <div class="p-3 rounded-2xl card-mist text-[13px] leading-snug">
@@ -8792,6 +8822,7 @@
         location: f.location.value.trim(),
         desc: f.desc.value.trim() || 'Fastpitch training lesson with Coach Gina.',
         payUrl: cleanPayUrl(f.payUrl?.value),
+        approvedOnly: !!(f.approvedOnly && f.approvedOnly.checked),
         allowCredit: false,
         img: (() => {
           const t = (f.title.value + ' ' + f.type.value).toLowerCase();
@@ -16235,6 +16266,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                   <button type="button" onclick="viewAsAthlete('${sel.id}')" class="pr-pill">${uiIcon('eye', 'w-3 h-3')} View as ${esc(firstName)}</button>
                   <button type="button" onclick="openFamilyLinkSheet('${sel.id}')" class="pr-pill">${uiIcon('link', 'w-3 h-3')} Family link</button>
                   ${window._familyMode ? '' : `<label class="pr-pill pr-access ${athAccessOn(sel) ? 'is-ok' : ''}" title="Allowed to sign in to the app"><input type="checkbox" class="nsw pr-access-sw" ${athAccessOn(sel) ? 'checked' : ''} onchange="setAthAccess('${sel.id}', this.checked)" aria-label="Allowed to use the app"> ${athAccessOn(sel) ? 'App access on' : 'App access off'}</label>`}
+                  ${window._familyMode ? '' : (state.cal.eventTypes || []).filter(lessonNeedsApproval).map(l => { const on = athApprovedFor(sel, l); return `<label class="pr-pill pr-access ${on ? 'is-ok' : ''}" title="Only approved athletes can see and book ${esc(l.title)}"><input type="checkbox" class="nsw pr-access-sw" ${on ? 'checked' : ''} onchange="setAthLessonApproval('${sel.id}', '${l.id}', this.checked)" aria-label="Approved for ${esc(l.title)}"> ${on ? 'Approved' : 'Not approved'}: ${esc(l.title)}</label>`; }).join('')}
                   ${unpaidInfo.total > 0 ? `<button type="button" onclick="openAthletePaySheet('${sel.id}')" class="pr-pill is-due">${uiIcon('dollar', 'w-3 h-3')}$${unpaidInfo.total} due</button>` : ''}
                 </div>
                 </div>
@@ -22493,10 +22525,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.178.1';
+    const APP_VERSION = 'v3.179.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T20:20:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T20:10:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.179.0", "date": "2026-12-11", "title": "1-hour lessons for approved athletes only", "items": ["A lesson can now be set to Approved athletes only (Settings > Lessons > edit). The 1-hour 1-on-1 lesson starts with this on.", "Athletes you have not approved never see that lesson or its times when booking. Approve an athlete with the switch on their profile.", "Already booked sessions are not affected."] },
       { "version": "v3.178.1", "date": "2026-12-11", "title": "Typed group lessons always get a time slot", "items": ["A group lesson you type with a range (\"slapper group 7-8\") is now set to start at 7 and run as long as the lesson says, so it always shows under Time slots even if the lesson is longer than the range. The preview says when they differ.", "Several lessons in one sentence (\"hitting 6-7 and slapping 7-8\") are read separately even without am/pm."] },
       { "version": "v3.178.0", "date": "2026-12-11", "title": "Tell me your schedule: leftover time is individual", "items": ["When you add group lessons to a day by typing, the rest of that day's open hours (or your default open hours) stay open for individual lessons. The preview shows it.", "Times with no am/pm are always read as PM (8-9 means 8-9 PM). Say \"morning\" or add am for early hours."] },
       { "version": "v3.177.5", "date": "2026-12-11", "title": "Remove a lesson from a day", "items": ["Each group lesson or clinic on a day now has a ✕ button. A one-time lesson is deleted. A repeating one is removed from that day only, and Delete all is still in the edit sheet.", "If athletes are signed up, you get a warning first. You can cancel their sessions and then text, email or copy a message to each family. Nothing is sent until you tap."] },
@@ -23141,7 +23174,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Typed group lessons start at the time given and run the lesson length, so they always show as slots.';
+    const APP_RELEASE_NOTES = '1-hour lessons are now for approved athletes only; switch an athlete on from their profile.';
 
     function reloadLatestAppVersion() {
       try {

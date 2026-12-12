@@ -25,6 +25,15 @@ const clip = (v, n) => String(v ?? '').slice(0, n);
 const ATH_FIELDS = ['firstName', 'lastName', 'name', 'initials', 'ageGroup', 'gradYear', 'height', 'position', 'batsThrows', 'team', 'school',
   'birthday', 'playerPhone', 'playerEmail', 'parentName', 'parentPhone', 'parentEmail', 'email', 'emergencyContact', 'medicalNotes',
   'avatar', 'photoUrl', 'picMode', 'notifPrefs', 'msgSeenAt', 'notifSeenAt', 'monthlyGoal', 'goals', 'hwChecks', 'waiverSigned', 'waiverDate'];
+// Approved-athletes-only lessons: same rule as lessonNeedsApproval() in index.html. Family phones can never write
+// athlete.approvedLessons (it is not in ATH_FIELDS), so only the coach can approve.
+function needsApproval(evt) {
+  if (!evt) return false;
+  if (evt.approvedOnly === true) return true;
+  if (evt.approvedOnly === false) return false;
+  return evt.type === '1-on-1 Private' && Number(evt.duration) === 60;
+}
+function approvedFor(ath, evt) { return !!ath && Array.isArray(ath.approvedLessons) && ath.approvedLessons.includes(evt.id); }
 const EMAIL_FIELDS = ['parentEmail', 'playerEmail', 'email'];
 // Fields a brand-new booking may carry.
 const SES_FIELDS = ['id', 'lessonId', 'lessonTitle', 'dateIso', 'dayKey', 'day', 'time', 'durationMin', 'duration', 'type', 'location', 'focus',
@@ -168,6 +177,7 @@ export function applyFamilyPut(data, token, inc) {
       if (!ids.length || !ids.every(id => own.has(id))) continue;
       if (s.status !== 'Confirmed' || !s.dateIso || s.dateIso < today || !events.has(s.lessonId)) continue;
       const evt = events.get(s.lessonId);
+      if (needsApproval(evt) && !ids.every(id => approvedFor(data.athletes.find(x => x.id === id), evt))) continue; // not approved for this lesson
       const t24 = to24(s.time);
       const at = sessions.filter(x => LIVE(x) && x.lessonId === s.lessonId && x.dateIso === s.dateIso && to24(x.time) === t24);
       if (capOf(evt) <= 1 ? slotBusy(s.dateIso, t24) : at.length > 0) continue; // taken meanwhile (group: the app joins the existing session)
@@ -184,6 +194,7 @@ export function applyFamilyPut(data, token, inc) {
     const joining = incOwn.filter(id => !ownIn.includes(id));
     if (joining.length && LIVE(cur) && LIVE(s) && cur.dateIso >= today) {
       const evt = events.get(cur.lessonId);
+      if (needsApproval(evt) && !incOwn.every(id => approvedFor(data.athletes.find(x => x.id === id), evt))) continue;
       if (capOf(evt) > 1) {
         const room = capOf(evt) - sessions.filter(x => LIVE(x) && x.lessonId === cur.lessonId && x.dateIso === cur.dateIso && to24(x.time) === to24(cur.time)).reduce((n, x) => n + headcount(x), 0);
         const add = joining.slice(0, Math.max(0, room));
@@ -245,6 +256,7 @@ export function applyFamilyPut(data, token, inc) {
   const wlIds = new Set(waitlist.map(w => w.id));
   for (const w of Array.isArray(inc.waitlist) ? inc.waitlist : []) {
     if (!w || !w.id || wlIds.has(w.id) || !own.has(w.athleteId) || w.status !== 'Waiting') continue;
+    { const we = events.get(w.lessonId); if (needsApproval(we) && !approvedFor(data.athletes.find(x => x.id === w.athleteId), we)) continue; }
     waitlist.push({ ...pick(w, WL_FIELDS), athleteName: ownName(w.athleteId), _modifiedAt: now });
     wlIds.add(w.id); changed = true;
   }
