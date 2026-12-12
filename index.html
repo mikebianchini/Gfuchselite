@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.178.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.178.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -22493,10 +22493,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.178.0';
+    const APP_VERSION = 'v3.178.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T19:55:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T20:20:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.178.1", "date": "2026-12-11", "title": "Typed group lessons always get a time slot", "items": ["A group lesson you type with a range (\"slapper group 7-8\") is now set to start at 7 and run as long as the lesson says, so it always shows under Time slots even if the lesson is longer than the range. The preview says when they differ.", "Several lessons in one sentence (\"hitting 6-7 and slapping 7-8\") are read separately even without am/pm."] },
       { "version": "v3.178.0", "date": "2026-12-11", "title": "Tell me your schedule: leftover time is individual", "items": ["When you add group lessons to a day by typing, the rest of that day's open hours (or your default open hours) stay open for individual lessons. The preview shows it.", "Times with no am/pm are always read as PM (8-9 means 8-9 PM). Say \"morning\" or add am for early hours."] },
       { "version": "v3.177.5", "date": "2026-12-11", "title": "Remove a lesson from a day", "items": ["Each group lesson or clinic on a day now has a ✕ button. A one-time lesson is deleted. A repeating one is removed from that day only, and Delete all is still in the edit sheet.", "If athletes are signed up, you get a warning first. You can cancel their sessions and then text, email or copy a message to each family. Nothing is sent until you tap."] },
       { "version": "v3.177.4", "date": "2026-12-11", "title": "Choose multiple lessons wording", "items": ["The booking button now says + Choose multiple lessons."] },
@@ -23140,7 +23141,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Typed group lessons leave the rest of the day for individual lessons; bare hours mean PM.';
+    const APP_RELEASE_NOTES = 'Typed group lessons start at the time given and run the lesson length, so they always show as slots.';
 
     function reloadLatestAppVersion() {
       try {
@@ -24963,7 +24964,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
 
     // Split into one instruction per clause: sentences, "then/also", and "and" only when both sides carry a time
     function nlsClauses(t) {
-      const hasTime = (s) => new RegExp(`\\d\\s*(am|pm)\\b|\\d:\\d\\d`).test(s);
+      const hasTime = (s) => /\d\s*(am|pm)\b|\d:\d\d|\b\d{1,2}\s*(?:-|–|to)\s*\d{1,2}\b/.test(s);
       const out = [];
       t.split(/[.;\n!?]+|\bthen\b|\balso\b|\bplus\b/).forEach(sent => {
         if (!sent.trim()) return;
@@ -25271,6 +25272,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         nlsMsg(`<b>I didn't understand that.</b> Say which days and what hours, like “Open Monday and Wednesday next week 6 to 9pm”, “Group lessons at 6pm Wednesdays”, or “Closed next Friday”.${r.unclear.length ? `<ul>${r.unclear.map(u => `<li>${nlsEsc(u)}</li>`).join('')}</ul>` : ''}`);
         return;
       }
+      r = nlsNormalizeLessons(r, types);
       _nlsPlan = { ...r, reader };
       nlsRenderSheet();
     }
@@ -25285,8 +25287,22 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     function nlsLessonTxt(a) { return a.lessonNames && a.lessonNames.length ? a.lessonNames.join(', ') : 'Individual lessons'; }
     function nlsDuration(a) {
       const types = state.cal.eventTypes || [];
-      const l = (a.lessonIds || []).length === 1 ? types.find(e => e.id === a.lessonIds[0]) : null;
-      return l && Number(l.duration) ? Number(l.duration) : 0;
+      const ds = (a.lessonIds || []).map(id => Number((types.find(e => e.id === id) || {}).duration) || 0);
+      return ds.length ? Math.max(...ds) : 0;
+    }
+    // A group lesson is a class at a set time: "Slapper group 7-8" means it starts at 7 and runs as long as the lesson says.
+    // (A window shorter than the lesson would otherwise leave it with no bookable time at all.)
+    function nlsNormalizeLessons(r, types) {
+      const isGroupIds = (ids) => ids.length && ids.every(id => { const e = (types || []).find(x => x.id === id); return e && isGroupLessonType(e); });
+      r.actions.forEach(a => {
+        if (!isGroupIds(a.lessonIds || [])) return;
+        if (a.kind !== 'window' && !(a.kind === 'rule' && !a.at)) return;
+        const dur = nlsDuration(a), len = nlsMin(a.end) - nlsMin(a.start);
+        if (dur && Math.abs(len - dur) > 5) { const n = `${a.lessonNames.join(' / ')} runs ${dur} min, so it starts at ${nlsFmt(a.start)} and ends ${nlsFmt(nlsAddMin(a.start, dur))}.`; if (!r.notes.includes(n)) r.notes.push(n); }
+        a.at = a.start; delete a.end; delete a.start;
+        if (a.kind === 'window') a.kind = 'slot';
+      });
+      return r;
     }
     function nlsActionText(a) {
       if (a.kind === 'close') return { cls: 'is-close', t: 'Closed all day' };
