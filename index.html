@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.180.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.180.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -22534,10 +22534,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.180.0';
+    const APP_VERSION = 'v3.180.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T20:45:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T20:20:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.180.1", "date": "2026-12-11", "title": "Working hours wording", "items": ["On the Schedule page, the day's general hours are now called Working hours instead of Individual lessons. Wording only; open hours still book individual lessons."] },
       { "version": "v3.180.0", "date": "2026-12-11", "title": "A typed time range is the session length", "items": ["A group lesson you type with a range (\"slapper group 6-7\") is a session starting at 6 that lasts the length of the range (1 hour), even if the lesson's usual length is different. It shows under Time slots and books at that length."] },
       { "version": "v3.179.0", "date": "2026-12-11", "title": "1-hour lessons for approved athletes only", "items": ["A lesson can now be set to Approved athletes only (Settings > Lessons > edit). The 1-hour 1-on-1 lesson starts with this on.", "Athletes you have not approved never see that lesson or its times when booking. Approve an athlete with the switch on their profile.", "Already booked sessions are not affected."] },
       { "version": "v3.178.1", "date": "2026-12-11", "title": "Typed group lessons always get a time slot", "items": ["A group lesson you type with a range (\"slapper group 7-8\") is now set to start at 7 and run as long as the lesson says, so it always shows under Time slots even if the lesson is longer than the range. The preview says when they differ.", "Several lessons in one sentence (\"hitting 6-7 and slapping 7-8\") are read separately even without am/pm."] },
@@ -23184,7 +23185,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'A typed time range sets the session length (6-7 = a 1 hour session starting at 6).';
+    const APP_RELEASE_NOTES = 'Schedule: "Individual lessons" hours are now called Working hours.';
 
     function reloadLatestAppVersion() {
       try {
@@ -24445,7 +24446,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       }
       const srcDt = parseIsoLocal(src);
       const wd = srcDt.toLocaleDateString('en-US', { weekday: 'long' });
-      const hoursTxt = eff.off ? 'Closed (no open hours)' : fmtAvailSummary(eff) + ' · individual lessons';
+      const hoursTxt = eff.off ? 'Closed (no working hours)' : 'Working hours ' + fmtAvailSummary(eff);
       const types = state.cal.eventTypes || [];
       const evTxt = evs.map(e => `${(e.lessons || []).map(id => (types.find(t => t.id === id) || {}).title).filter(Boolean).join(', ') || 'Individual lessons'} ${e.at ? fmt24To12Short(e.at) : `${fmt24To12Short(e.start)}–${fmt24To12Short(e.end)}`}`);
       const n = D.picked.length;
@@ -25612,8 +25613,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const bodyHtml = `
         <label class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 cursor-pointer">
           <div>
-            <div class="font-extrabold text-[13px] text-slate-900 dark:text-white">Open to individual lessons</div>
-            <div class="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">${off ? 'Closed to individual lessons (lessons added below can still be booked)' : `${blocks.length} open time block${blocks.length === 1 ? '' : 's'} set`}</div>
+            <div class="font-extrabold text-[13px] text-slate-900 dark:text-white">Working hours</div>
+            <div class="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">${off ? 'Closed (lessons added below can still be booked)' : `${blocks.length} open time block${blocks.length === 1 ? '' : 's'} set`}</div>
           </div>
           <input type="checkbox" ${!off ? 'checked' : ''} onchange="toggleDayAvailOpen(this.checked)" class="w-5 h-5 accent-[#010101]" />
         </label>
@@ -25653,7 +25654,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       openSheetModal({
         eyebrow: 'Daily Availability',
         title: niceDate,
-        subtitle: off ? 'Closed. Turn on to open individual lessons.' : ((_dayAvailDraft.isos && _dayAvailDraft.isos.length > 1) ? 'Hours when individual lessons can be booked on every selected day' : 'Hours when individual lessons can be booked on this day'),
+        subtitle: off ? 'Closed. Turn on to set working hours.' : ((_dayAvailDraft.isos && _dayAvailDraft.isos.length > 1) ? 'Hours when individual lessons can be booked on every selected day' : 'Hours when individual lessons can be booked on this day'),
         bodyHtml,
         footerHtml
       });
@@ -26180,7 +26181,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const editing = on && state.schedule && state.schedule.editHrs === iso;
       const rng = (b) => `${fmt24To12Short(b.start)}–${fmt24To12Short(b.end)}`;
       return `<div class="sch-avail ${on ? 'is-on' : ''}">
-        <label class="sch-avail-row"><span><b>${on ? 'Available for individual lessons' : 'Make me available'}</b><small>${on ? 'Hours for this day only' : 'Opens this day, ' + fmtAvailSummary({ blocks: [defaultOpenBlock()] }) + ' to start'}</small></span>
+        <label class="sch-avail-row"><span><b>${on ? 'Working hours' : 'Make me available'}</b><small>${on ? 'Hours for this day only' : 'Opens this day, ' + fmtAvailSummary({ blocks: [defaultOpenBlock()] }) + ' to start'}</small></span>
           <input type="checkbox" role="switch" class="sch-sw" ${on ? 'checked' : ''} ${past ? 'disabled' : ''} onchange="schedDayToggle('${iso}', this.checked)" aria-label="Make me available on this day" /></label>
         ${on && !editing ? `<div class="sch-avail-sum"><span>${blocks.map(b => `<i>${rng(b)}</i>`).join('') || '<i>Set times</i>'}</span>${past ? '' : `<button type="button" onclick="schedDayEdit('${iso}', true)">${uiIcon('clock', 'w-3.5 h-3.5')} Edit times</button>`}</div>` : ''}
         ${editing ? `${blocks.map(b => `<div class="sch-avail-hrs"><input type="time" value="${b.start}" onchange="schedDayHours('${iso}', '${b.id}', 'start', this.value)" aria-label="Start time" /><span>to</span><input type="time" value="${b.end}" onchange="schedDayHours('${iso}', '${b.id}', 'end', this.value)" aria-label="End time" /><button type="button" class="sch-avail-x" onclick="schedDayRemoveRange('${iso}', '${b.id}')" aria-label="Remove these hours">✕</button></div>`).join('')}
@@ -26275,7 +26276,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
             <div class="sch-day-title">${dt.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}${isToday ? ' <span class="sch-today-tag">Today</span>' : ''}</div>
             <div class="sch-day-sub">${live.length ? `${live.length} lesson${live.length === 1 ? '' : 's'}` : 'Nothing booked'}${extraSub ? ' · ' + extraSub : ''}</div>
           </div>
-          <button type="button" onclick="openDayAvailabilityModal('${iso}')" class="sch-hours ${eff.off ? 'is-off' : ''}">${uiIcon('clock', 'w-3.5 h-3.5')}<span>${eff.off ? 'Individual lessons: closed' : 'Individual lessons: ' + fmtAvailSummary(eff)}</span></button>
+          <button type="button" onclick="openDayAvailabilityModal('${iso}')" class="sch-hours ${eff.off ? 'is-off' : ''}">${uiIcon('clock', 'w-3.5 h-3.5')}<span>${eff.off ? 'Closed' : fmtAvailSummary(eff)}</span></button>
         </div>
         ${schedAvailSwitchHtml(iso, eff)}
         ${dayEventsHtml(iso)}
