@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.184.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.185.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4379,6 +4379,41 @@
     .hwv-fail b { color: #b3261e; font-size: 14px; }
     html.dark .hwv-fail b { color: #ff8a80; }
     .hwv-fail span { color: var(--text-muted); font-weight: 600; }
+    /* Lesson editor sheet (v3.184.0) */
+    .le-card { border-radius: 20px; padding: 14px; background: var(--card-white-bg); border: 1px solid var(--ad-line); display: flex; flex-direction: column; gap: 12px; }
+    .le-h { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }
+    .le-l { display: block; font-size: 12px; font-weight: 700; color: var(--text-muted); margin-bottom: 5px; }
+    .le-sub { display: block; font-size: 12px; font-weight: 500; line-height: 1.35; color: var(--text-muted); margin-top: 3px; font-weight: 500; }
+    .le-l .le-sub { display: inline; margin: 0; }
+    .le-in { width: 100%; padding: 10px 12px; border-radius: 14px; background: var(--glass-soft); border: 1px solid var(--border-subtle); font-size: 14px; font-weight: 600; }
+    .le-note { padding: 10px 12px; border-radius: 14px; font-size: 13px; line-height: 1.4; background: var(--glass-soft); border: 1px solid var(--border-subtle); }
+    .le-note .le-sub { display: inline; }
+    .le-avail { font-size: 14px; font-weight: 700; line-height: 1.4; }
+    .le-fee { font-size: 12px; line-height: 1.4; color: var(--text-muted); }
+    .le-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .le-money { display: flex; align-items: center; border-radius: 14px; background: var(--glass-soft); border: 1px solid var(--border-subtle); padding-left: 12px; }
+    .le-money span { font-weight: 800; color: var(--text-muted); font-size: 16px; }
+    .le-two > * { min-width: 0; }
+    .le-card .le-money input { width: auto; height: auto; box-shadow: none !important; border: 0 !important; background: transparent !important; backdrop-filter: none !important; border-radius: 0; flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; padding: 10px 12px 10px 4px; font-size: 18px; font-weight: 800; }
+    .le-seg { display: grid; gap: 4px; padding: 4px; border-radius: 14px; background: var(--glass-soft); border: 1px solid var(--border-subtle); }
+    .le-seg3 { grid-template-columns: repeat(3, 1fr); }
+    .le-chips { grid-template-columns: repeat(4, 1fr); }
+    .le-seg input { position: absolute; opacity: 0; pointer-events: none; }
+    .le-seg label { margin: 0; }
+    .le-seg span { display: flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 4px; border-radius: 10px; font-size: 13px; font-weight: 700; color: var(--text-muted); cursor: pointer; text-align: center; white-space: nowrap; }
+    .le-seg input:checked + span { background: #D5FF5F; color: #010101; font-weight: 800; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+    .le-seg input:focus-visible + span { outline: 2px solid #5E8F00; outline-offset: 1px; }
+    .le-tog { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; cursor: pointer; margin: 0; font-size: 13px; line-height: 1.35; }
+    .le-tog b { display: block; font-size: 14px; }
+    .le-danger { border-color: rgba(225,29,72,.35); }
+    .le-danger .le-h { color: #e11d48; }
+    .le-btn { width: 100%; min-height: 44px; border-radius: 14px; font-size: 14px; font-weight: 800; cursor: pointer; }
+    .le-btn-dark { background: #010101; color: #D5FF5F; }
+    .le-btn-red { background: transparent; color: #e11d48; border: 1px solid rgba(225,29,72,.45); }
+    .le-btn-ghost { background: var(--glass-soft); border: 1px solid var(--border-subtle); }
+    .le-btn-save { background: #D5FF5F; color: #010101; box-shadow: 0 4px 14px rgba(94,143,0,.25); }
+    .le-foot { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+    .le-card .le-btn + .le-sub { text-align: left; }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -8770,90 +8805,111 @@
       const availDays = Array.isArray(existing?.availableDays) ? existing.availableDays : [1, 2, 3, 4, 5, 6];
       const availStart = existing?.availableStart || '15:30';
       const availEnd = existing?.availableEnd || '19:30';
-      openModal(`
-        <div class="flex items-center justify-between">
-          <div>
-            <div class="text-xs font-extrabold uppercase tracking-wider text-[#4E6075] dark:text-[#9AC0D6]">Lesson Type / Class</div>
-            <h3 class="font-extrabold text-base mt-0.5">${isDup ? 'Duplicate Lesson' : existing ? 'Edit Lesson & Availability' : 'Add New Lesson'}</h3>
-          </div>
-          <button type="button" onclick="closeModal()" aria-label="Close" class="w-10 h-10 rounded-full flex items-center justify-center surface-soft text-xs font-bold cursor-pointer">✕</button>
-        </div>
-        <form onsubmit="saveClassType(event, '${existing ? existing.id : ''}')" class="space-y-3 text-[13px]">
-          <div>
-            <label class="block text-[var(--text-muted)] font-bold mb-1">Lesson Name *</label>
-            <input name="title" value="${existing ? existing.title.replace(/"/g, '&quot;') : ''}" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold text-sm" placeholder="e.g., Individual Slapping Lesson, Small Group Hitting" required />
-          </div>
-          <div class="grid grid-cols-2 gap-2.5">
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const fmtList = ['1-on-1 Private', 'Small Group', 'Camp / Clinic'];
+      const fmtShort = { '1-on-1 Private': '1-on-1', 'Small Group': 'Small group', 'Camp / Clinic': 'Camp / clinic' };
+      const curType = existing?.type || '1-on-1 Private';
+      const curDur = existing?.duration || 45;
+      const durList = durations.includes(curDur) ? durations : [...durations, curDur].sort((a, b) => a - b);
+      const isSaved = !!(existing && !isDup);
+      const cashV = existing ? getCashPrice(existing) : 75;
+      const cardV = existing ? getCardPrice(existing) : 78;
+      const showRemove = isSaved && isGroupLessonType(existing);
+      openSheetModal({
+        eyebrow: 'Lesson type / class',
+        title: isDup ? 'Duplicate Lesson' : existing ? 'Edit Lesson & Availability' : 'Add New Lesson',
+        formOnsubmit: `saveClassType(event, '${existing ? existing.id : ''}')`,
+        bodyHtml: `
+          <section class="le-card">
+            <div class="le-h">Basics</div>
             <div>
-              <label class="block text-[var(--text-muted)] font-bold mb-1">Lesson Format</label>
-              <select name="type" onchange="classTypeSyncCapacity(this.form)" class="w-full px-3 py-2.5 rounded-2xl surface-soft font-semibold">
-                ${['1-on-1 Private', 'Small Group', 'Camp / Clinic'].map(t => `<option ${existing?.type === t ? 'selected' : ''}>${t}</option>`).join('')}
+              <label class="le-l" for="le-title">Lesson name *</label>
+              <input id="le-title" name="title" value="${esc(existing ? existing.title : '')}" class="le-in" placeholder="e.g., Individual Slapping Lesson, Small Group Hitting" required />
+            </div>
+            <div>
+              <div class="le-l">Format</div>
+              <div class="le-seg le-seg3" role="radiogroup" aria-label="Lesson format">
+                ${fmtList.map(t => `<label><input type="radio" name="type" value="${t}" onchange="classTypeSyncCapacity(this.form)" ${curType === t ? 'checked' : ''} /><span>${fmtShort[t]}</span></label>`).join('')}
+              </div>
+            </div>
+            <div>
+              <div class="le-l">Default session length</div>
+              <select name="duration" onchange="classTypeSyncDuration(this.form)" class="le-in" aria-label="Default session length">
+                ${durList.map(m => `<option value="${m}" ${curDur === m ? 'selected' : ''}>${m} min</option>`).join('')}
+                <option value="custom">Custom…</option>
               </select>
+              <div id="le-dur-custom" class="le-money hidden" style="margin-top:8px"><input name="durationCustom" type="number" inputmode="numeric" min="5" max="480" step="1" placeholder="Minutes, e.g. 50" aria-label="Custom session length in minutes" /><span style="padding-right:12px">min</span></div>
+            </div>
+            <div id="class-capacity-wrap" class="le-note">
+              <div id="class-capacity-one"><b>1 athlete per session.</b> <span class="le-sub">Individual lessons are always one-on-one.</span></div>
+              <div id="class-capacity-pick" class="hidden">
+                <label class="le-l" for="le-cap">Group size <span class="le-sub">(max athletes per session)</span></label>
+                <input id="le-cap" name="capacity" type="number" inputmode="numeric" min="2" max="60" step="1" value="${lessonCapacity(existing || { type: '1-on-1 Private' }) > 1 ? lessonCapacity(existing) : 6}" class="le-in" />
+                <div class="le-sub">Families see spots left. When it is full they can join a waitlist and get notified if a spot opens.</div>
+              </div>
             </div>
             <div>
-              <label class="block text-[var(--text-muted)] font-bold mb-1">Default Session Length</label>
-              <select name="duration" class="w-full px-3 py-2.5 rounded-2xl surface-soft font-semibold">
-                ${durations.map(m => `<option value="${m}" ${(existing?.duration || 45) === m ? 'selected' : ''}>${m} min</option>`).join('')}
-              </select>
+              <label class="le-l" for="le-desc">Description</label>
+              <textarea id="le-desc" name="desc" rows="2" class="le-in" placeholder="What players work on in this lesson...">${esc(existing ? existing.desc : '')}</textarea>
             </div>
-          </div>
-          <div id="class-capacity-wrap" class="p-3 rounded-2xl card-mist">
-            <div id="class-capacity-one" class="text-[13px] font-bold">1 athlete per session <span class="font-normal text-[var(--text-muted)]">(individual lessons are always one-on-one)</span></div>
-            <div id="class-capacity-pick" class="hidden">
-              <label class="block text-[var(--text-muted)] font-bold mb-1">Group size <span class="font-normal">(max athletes per session)</span></label>
-              <input name="capacity" type="number" inputmode="numeric" min="2" max="60" step="1" value="${lessonCapacity(existing || { type: '1-on-1 Private' }) > 1 ? lessonCapacity(existing) : 6}" class="w-full px-3.5 py-2.5 rounded-2xl card-white font-semibold" />
-              <div class="text-xs text-[var(--text-muted)] mt-1">Families see how many spots are left. When it is full they can join a waitlist and get notified if a spot opens.</div>
+          </section>
+
+          <section class="le-card">
+            <div class="le-h">Pricing</div>
+            <div class="le-two">
+              <div>
+                <label class="le-l" for="le-cash">Cash</label>
+                <div class="le-money"><span>$</span><input id="le-cash" name="cashPrice" type="number" inputmode="decimal" min="0" step="1" oninput="cloverHintUpdate(this.form)" value="${cashV}" required /></div>
+              </div>
+              <div>
+                <label class="le-l" for="le-card">Card (Clover)</label>
+                <div class="le-money"><span>$</span><input id="le-card" name="cardPrice" type="number" inputmode="decimal" min="0" step="1" oninput="cloverHintUpdate(this.form)" value="${cardV}" required /></div>
+              </div>
             </div>
-          </div>
-          <div class="grid grid-cols-2 gap-2.5">
+            <div id="clover-hint" class="le-fee">${cloverHintHtml(cashV, cardV)}</div>
+          </section>
+
+          <section class="le-card">
+            <div class="le-h">Where</div>
             <div>
-              <label class="block text-[var(--text-muted)] font-bold mb-1">Cash Price ($)</label>
-              <input name="cashPrice" type="number" min="0" step="1" oninput="cloverHintUpdate(this.form)" value="${existing ? getCashPrice(existing) : 75}" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold" required />
+              <label class="le-l">Location / cage</label>
+              ${locationSelectHtml('location', existing ? existing.location : (state.cal.locations?.[0]?.name || ''), 'le-in')}
             </div>
-            <div>
-              <label class="block text-[var(--text-muted)] font-bold mb-1">Card / Clover Price ($)</label>
-              <input name="cardPrice" type="number" min="0" step="1" oninput="cloverHintUpdate(this.form)" value="${existing ? getCardPrice(existing) : 78}" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold" required />
-            </div>
-          </div>
-          <div id="clover-hint" class="text-xs text-[var(--text-muted)] -mt-1">${cloverHintHtml(existing ? getCashPrice(existing) : 75, existing ? getCardPrice(existing) : 78)}</div>
-          <div>
-            <label class="block text-[var(--text-muted)] font-bold mb-1">Location / Cage</label>
-            ${locationSelectHtml('location', existing ? existing.location : (state.cal.locations?.[0]?.name || ''), 'w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold text-sm')}
-          </div>
-          <div>
-            <label class="block text-[var(--text-muted)] font-bold mb-1">Description</label>
-            <textarea name="desc" rows="2" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft" placeholder="What players work on in this lesson...">${existing ? existing.desc : ''}</textarea>
-          </div>
-          <div>
-            <label class="block text-[var(--text-muted)] font-bold mb-1">Online payment link <span class="font-normal">(optional)</span></label>
-            <input name="payUrl" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="${existing && existing.payUrl ? existing.payUrl.replace(/"/g, '&quot;') : ''}" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold text-sm" placeholder="https://www.clover.com/pay/…" />
-            <div class="text-xs text-[var(--text-muted)] mt-1">Families see a Pay online button for this lesson. Leave blank to use your main Clover link.</div>
-          </div>
+          </section>
 
-          <label class="flex items-start gap-3 p-3 rounded-2xl card-mist cursor-pointer">
-            <input type="checkbox" name="approvedOnly" class="nsw mt-0.5" ${existing && lessonNeedsApproval(existing) ? 'checked' : ''} />
-            <span class="text-[13px] leading-snug"><b>Approved athletes only</b><br><span class="text-[var(--text-muted)]">Only athletes you approve (switch on their profile) can see or book this lesson. Everyone else never sees it. 1-hour 1-on-1 lessons start with this on.</span></span>
-          </label>
+          ${(existing && existing.availabilityMode === 'custom') || isSaved ? `<section class="le-card">
+            <div class="le-h">Availability</div>
+            ${existing && existing.availabilityMode === 'custom' ? `
+              <div class="le-note"><b>This lesson still has an older custom schedule:</b> ${formatSessionAvailabilitySummary(existing)}.</div>
+              <button type="button" onclick="convertLessonToSchedule('${existing.id}')" class="le-btn le-btn-dark">Move it into the Schedule page</button>`
+            : `<div class="le-avail">${formatSessionAvailabilitySummary(existing)}</div>`}
+          </section>` : ''}
 
-          <div class="pt-2 border-t border-[var(--border-subtle)] space-y-2">
-            <div class="text-xs font-extrabold uppercase tracking-wider text-[var(--text-muted)]">When is it offered?</div>
-            <div class="p-3 rounded-2xl card-mist text-[13px] leading-snug">
-              ${existing && existing.availabilityMode === 'custom' ? `
-                <b>This lesson still has an older custom schedule:</b> ${formatSessionAvailabilitySummary(existing)}.
-                <button type="button" onclick="convertLessonToSchedule('${existing.id}')" class="mt-2 w-full py-2.5 rounded-xl bg-[#010101] text-[#D5FF5F] font-extrabold cursor-pointer">Move it into the Schedule page</button>`
-              : `Set on the <b>Schedule</b> page. Open a day to make individual lessons available. Group lessons and clinics are only bookable where you tap <b>Add lesson availability</b> to offer that lesson at a set time (it can repeat). ${existing && !isDup ? `<div class="mt-1.5 text-[var(--text-muted)]">Now: ${formatSessionAvailabilitySummary(existing)}</div>` : ''}`}
-            </div>
-            ${existing && !isDup && isGroupLessonType(existing) ? `<button type="button" onclick="openRemoveLessonTimesSheet('${existing.id}')" class="w-full py-2.5 rounded-xl surface-soft text-[13px] font-extrabold cursor-pointer" style="color:#e11d48">Remove upcoming times from the Schedule</button>` : ''}
-          </div>
+          <section class="le-card">
+            <div class="le-h">Access</div>
+            <label class="le-tog">
+              <span><b>Approved athletes only</b><span class="le-sub">Only athletes you approve on their profile can see or book this lesson. Everyone else never sees it. 1-hour 1-on-1 lessons start with this on.</span></span>
+              <input type="checkbox" name="approvedOnly" class="nsw" ${existing && lessonNeedsApproval(existing) ? 'checked' : ''} />
+            </label>
+          </section>
 
-          <button type="submit" class="w-full py-3 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer shadow-lg hover:brightness-95 transition">
-            ${existing && !isDup ? 'Save Lesson Changes' : 'Add Lesson'}
-          </button>
-        </form>
-      `);
+          ${showRemove || isSaved ? `
+          <section class="le-card le-danger">
+            <div class="le-h">Danger zone</div>
+            ${showRemove ? `<div><button type="button" onclick="openRemoveLessonTimesSheet('${existing.id}')" class="le-btn le-btn-red">Remove upcoming times from the Schedule</button><div class="le-sub">Takes this lesson off the Schedule from today on. The lesson and booked sessions stay.</div></div>` : ''}
+            ${isSaved ? `<div><button type="button" onclick="deleteClassType('${existing.id}')" class="le-btn le-btn-red">Delete this lesson</button><div class="le-sub">Removes it from your lessons and booking options. Asks you to confirm twice.</div></div>` : ''}
+          </section>` : ''}
+        `,
+        footerHtml: `<div class="le-foot"><button type="button" onclick="closeModal()" class="le-btn le-btn-ghost">Cancel</button><button type="submit" class="le-btn le-btn-save">${isSaved ? 'Save changes' : 'Add lesson'}</button></div>`
+      });
       try { classTypeSyncCapacity(document.querySelector('form[onsubmit^="saveClassType"]')); } catch (err) {}
     }
 
+    function classTypeSyncDuration(f) {
+      const custom = f && f.duration.value === 'custom';
+      document.getElementById('le-dur-custom')?.classList.toggle('hidden', !custom);
+      if (custom && f.durationCustom) f.durationCustom.focus();
+    }
     function classTypeSyncCapacity(f) {
       if (!f) return;
       const multi = f.type.value !== '1-on-1 Private';
@@ -8868,7 +8924,11 @@
     function saveClassType(e, editId) {
       e.preventDefault();
       const f = e.target;
-      const dur = Number(f.duration.value);
+      let dur = Number(f.duration.value);
+      if (f.duration.value === 'custom') {
+        dur = Math.round(Number(f.durationCustom && f.durationCustom.value));
+        if (!(dur >= 5 && dur <= 480)) { showToast('Enter a custom length between 5 and 480 minutes.'); return; }
+      }
       const durationLabel = `${dur} min`;
       const cashPrice = Number(f.cashPrice.value);
       const cardPrice = Number(f.cardPrice.value);
@@ -8883,7 +8943,7 @@
         cardPrice,
         location: f.location.value.trim(),
         desc: f.desc.value.trim() || 'Fastpitch training lesson with Coach Gina.',
-        payUrl: cleanPayUrl(f.payUrl?.value),
+        ...(f.payUrl ? { payUrl: cleanPayUrl(f.payUrl.value) } : {}),
         approvedOnly: !!(f.approvedOnly && f.approvedOnly.checked),
         allowCredit: false,
         img: (() => {
@@ -22672,10 +22732,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.184.1';
+    const APP_VERSION = 'v3.185.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T22:50:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T22:55:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.185.0", "date": "2026-12-12", "title": "Cleaner lesson editor", "items": ["The lesson editor is now grouped into Basics, Pricing, Where & details, Availability, Access and a Danger zone. Format is a tap button row, session length a dropdown with a Custom option, cash and card prices sit side by side, and Cancel and Save stay at the bottom. Availability is one line showing how many of the next 60 days the lesson is offered. Delete lesson moved into the Danger zone. The per-lesson online payment link field is gone (existing links keep working)."] },
       { "version": "v3.184.1", "date": "2026-12-12", "title": "Hour lessons at :00 or :30", "items": ["Hour-long lessons can now be booked starting on the hour or half hour (7:00 or 7:30), as long as the whole lesson fits inside Gina's hours. Lessons can be back to back."] },
       { "version": "v3.184.0", "date": "2026-12-11", "title": "Guided booking: nothing preselected", "items": ["Book Sessions no longer starts with a lesson or a day picked. A Lessons, Day, Time timeline with a plain next-step line guides the athlete.","Choose a lesson, then tap a day, then tap a time; nothing is chosen for them. Starts fresh each visit and when switching athletes. Rebook still opens the lesson it names.","Each lesson card now shows its description.","Page title is now Book your Sessions.","Lighter look: selected items get a volt outline with no background fill."] },
       { "version": "v3.183.0", "date": "2026-12-11", "title": "Working hours stay whole", "items": ["Working hours on a day always show the full hours you set (like 6p to 9p), no matter which lessons are added. Typed lessons no longer cut the hours; the booking list still skips individual times a lesson takes.", "Days an earlier version had cut down are restored automatically the next time you open the Schedule page."] },
@@ -23333,7 +23394,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Hour lessons can start on the hour or half hour.';
+    const APP_RELEASE_NOTES = 'Lesson editor redesigned: sections, segmented format and length, side-by-side prices, sticky Save';
 
     function reloadLatestAppVersion() {
       try {
