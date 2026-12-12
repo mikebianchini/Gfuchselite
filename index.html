@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.181.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.181.3' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -8798,6 +8798,7 @@
                 <button type="button" onclick="convertLessonToSchedule('${existing.id}')" class="mt-2 w-full py-2.5 rounded-xl bg-[#010101] text-[#D5FF5F] font-extrabold cursor-pointer">Move it into the Schedule page</button>`
               : `Set on the <b>Schedule</b> page. Open a day to make individual lessons available. Group lessons and clinics are only bookable where you tap <b>Add lesson availability</b> to offer that lesson at a set time (it can repeat). ${existing && !isDup ? `<div class="mt-1.5 text-[var(--text-muted)]">Now: ${formatSessionAvailabilitySummary(existing)}</div>` : ''}`}
             </div>
+            ${existing && !isDup && isGroupLessonType(existing) ? `<button type="button" onclick="openRemoveLessonTimesSheet('${existing.id}')" class="w-full py-2.5 rounded-xl surface-soft text-[13px] font-extrabold cursor-pointer" style="color:#e11d48">Remove upcoming times from the Schedule</button>` : ''}
           </div>
 
           <button type="submit" class="w-full py-3 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer shadow-lg hover:brightness-95 transition">
@@ -8986,6 +8987,90 @@
         ? ` • ${fmt24To12Short(t.availableStart)}–${fmt24To12Short(t.availableEnd)} EST`
         : '';
       return `${dayText}${timeText}`;
+    }
+
+    // ---- Remove every upcoming time of one lesson (Lesson editor -> "Remove upcoming times") ----
+    // Clears repeating times, one-time times and lesson hours on days from today on. The lesson itself, other lessons and
+    // your open hours stay. Booked sessions are never cancelled here.
+    let _lrUndo = null;
+    function lrHas(b, id) { return b && Array.isArray(b.lessons) && b.lessons.includes(id); }
+    function lrEsc(v) { return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+    function lrScan(id) {
+      const av = state.cal.availability || {}, today = getTodayIsoEst();
+      const rules = (av.rules || []).filter(r => (r.lessons || []).includes(id) && (r.repeat !== 'none' ? (!r.until || r.until >= today) : r.from >= today));
+      let weekly = 0; for (let d = 0; d < 7; d++) weekly += ((av.weeklyBlocks || {})[d] || []).filter(b => lrHas(b, id)).length;
+      let dated = 0; Object.keys(av.dateOverrides || {}).filter(k => k >= today).forEach(k => { dated += ((av.dateOverrides[k] || {}).blocks || []).filter(b => lrHas(b, id)).length; });
+      let first = '', last = '', n = 0;
+      for (let i = 0; i < 400; i++) {
+        const iso = ahAddDays(today, i), eff = getEffectiveDayAvailability(iso);
+        if ((eff.events || []).concat(eff.off ? [] : eff.blocks).some(b => lrHas(b, id))) { n++; if (!first) first = iso; last = iso; }
+      }
+      const endless = rules.some(r => r.repeat !== 'none' && !r.until) || weekly > 0;
+      const booked = (state.sessions || []).filter(x => x && x.lessonId === id && x.status !== 'Canceled' && x.dateIso >= today).sort((a, b) => (a.dateIso + a.time).localeCompare(b.dateIso + b.time));
+      return { rules, weekly, dated, first, last, days: n, endless, booked };
+    }
+    function openRemoveLessonTimesSheet(id) {
+      const t = (state.cal.eventTypes || []).find(e => e.id === id); if (!t) return;
+      const sc = lrScan(id);
+      const none = !sc.rules.length && !sc.weekly && !sc.dated;
+      let body;
+      if (none) {
+        body = `<p class="text-[13px] font-semibold text-[var(--text-muted)]">${lrEsc(t.title)} has no upcoming times on the Schedule.</p>`;
+      } else {
+        body = `<div class="rl-sec"><b>What will be removed</b>
+            <div class="text-[13px] leading-snug mt-1">${sc.days} day${sc.days === 1 ? '' : 's'} with ${lrEsc(t.title)} in the next 400 days${sc.first ? `, from ${lrEsc(calDateLabel(sc.first))} to ${lrEsc(calDateLabel(sc.last))}` : ''}.${sc.endless ? ' It repeats with no end date, so repeating times will be ended.' : ''}</div>
+            <div class="text-[12px] text-[var(--text-muted)] mt-1">${sc.rules.length} lesson time${sc.rules.length === 1 ? '' : 's'} (${sc.rules.filter(r => r.repeat !== 'none').length} repeating) · ${sc.weekly} in weekly hours · ${sc.dated} on specific days</div></div>
+          <p class="text-[12px] text-[var(--text-muted)] mt-2">Your lesson, other lessons and open hours stay as they are. Past days are not changed.</p>`;
+      }
+      if (sc.booked.length) {
+        body += `<div class="rl-sec mt-3"><b>${sc.booked.length} booked session${sc.booked.length === 1 ? '' : 's'} (kept, not cancelled)</b>${sc.booked.map(x => `<div class="sch-slot is-taken" style="grid-template-columns:1fr auto"><span style="color:inherit"><b>${lrEsc(sessionAthletesList(x).map(a => a.name).join(', ') || 'Athlete')}</b></span><em>${lrEsc(calDateLabel(x.dateIso))} ${lrEsc(x.time || '')}</em></div>`).join('')}</div>
+          <p class="text-[12px] text-[var(--text-muted)] mt-2">Cancel these from the Schedule if you want to, so families get a message.</p>`;
+      }
+      openSheetModal({
+        eyebrow: 'Heads up', title: `Remove upcoming ${lrEsc(t.title)} times?`, subtitle: 'Takes it off the Schedule from today on.',
+        bodyHtml: body,
+        footerHtml: `<div class="space-y-2">${none ? '' : `<button type="button" onclick="lrApply('${id}')" class="w-full h-12 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer shadow-md">Remove ${sc.days} day${sc.days === 1 ? '' : 's'} of ${lrEsc(t.title)}</button>`}
+          <button type="button" onclick="closeModal()" class="w-full h-10 rounded-xl text-[13px] font-extrabold cursor-pointer surface-soft">${none ? 'Close' : 'Never mind'}</button></div>`
+      });
+    }
+    function lrApply(id) {
+      const av = state.cal.availability, today = getTodayIsoEst(), clone = (x) => JSON.parse(JSON.stringify(x));
+      const t = (state.cal.eventTypes || []).find(e => e.id === id);
+      _lrUndo = { id, rules: clone(av.rules || []), weekly: clone(av.weeklyBlocks || {}), days: clone(av.days || []), ov: clone(av.dateOverrides || {}) };
+      const yest = ahAddDays(today, -1);
+      av.rules = (av.rules || []).filter(r => {
+        if (!(r.lessons || []).includes(id)) return true;
+        if ((r.lessons || []).length > 1) { r.lessons = r.lessons.filter(x => x !== id); return true; }
+        if (r.repeat === 'none') return r.from < today;
+        if (r.from >= today) return false;
+        if (!r.until || r.until >= today) r.until = yest;
+        return true;
+      });
+      const strip = (blocks) => (blocks || []).filter(b => { if (!lrHas(b, id)) return true; b.lessons = b.lessons.filter(x => x !== id); return b.lessons.length > 0; });
+      for (let d = 0; d < 7; d++) {
+        if (!(av.weeklyBlocks || {})[d]) continue;
+        av.weeklyBlocks[d] = strip(av.weeklyBlocks[d]);
+        if (!av.weeklyBlocks[d].length) av.days = (av.days || []).filter(x => x !== d);
+      }
+      Object.keys(av.dateOverrides || {}).filter(k => k >= today).forEach(k => {
+        const o = av.dateOverrides[k]; if (!o || !Array.isArray(o.blocks)) return;
+        const before = o.blocks.length; o.blocks = strip(o.blocks);
+        if (!o.blocks.length && before) o.off = true;
+      });
+      if (t) t._modifiedAt = Date.now();
+      render();
+      openSheetModal({
+        eyebrow: 'Done', title: `${lrEsc(t ? t.title : 'Lesson')} times removed`, subtitle: 'From today on. Booked sessions were not touched.',
+        bodyHtml: '<p class="text-[13px] font-semibold text-[var(--text-muted)]">Changed your mind? You can undo this right now.</p>',
+        footerHtml: `<div class="space-y-2"><button type="button" onclick="lrUndo()" class="w-full h-12 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer shadow-md">Undo</button><button type="button" onclick="closeModal()" class="w-full h-10 rounded-xl text-[13px] font-extrabold cursor-pointer surface-soft">Done</button></div>`
+      });
+    }
+    function lrUndo() {
+      const u = _lrUndo; if (!u) return;
+      const av = state.cal.availability;
+      av.rules = u.rules; av.weeklyBlocks = u.weekly; av.days = u.days; av.dateOverrides = u.ov;
+      _lrUndo = null; closeModal(); render();
+      showToast('Undone. The lesson times are back.');
     }
 
     // Move an older per-lesson custom schedule into the Schedule page (coach hours with this lesson chosen)
@@ -22541,10 +22626,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.181.2';
+    const APP_VERSION = 'v3.181.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T20:45:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T21:10:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.181.3", "date": "2026-12-11", "title": "Remove a group lesson's upcoming times", "items": ["Open a group lesson and tap Remove upcoming times from the Schedule. It shows how many days, the date range and anyone booked, then takes the lesson off the Schedule from today on (repeating times end, one-time times go). The lesson itself and your other lessons stay. Booked sessions are kept. Undo is right there."] },
       { "version": "v3.181.2", "date": "2026-12-11", "title": "Group lessons only where you add them", "items": ["A group lesson (like Small Group Hitting) no longer shows up just because it has its own weekly hours. It is offered, and listed on the day, only on the times you add it to (Add lesson availability, Tell me your schedule or a repeating time). Where it is added it replaces Individual for that time; the rest of your hours say Individual."] },
       { "version": "v3.181.1", "date": "2026-12-11", "title": "Added lesson times always show", "items": ["A lesson that has its own weekly hours (like Small Group Slapping) was ignoring times you added for it on a day, so it did not appear in the day's time slots or for families booking. Times you add for a lesson now always show, in addition to its weekly hours.", "Schedule day card: time slots in your open hours now just say Individual. A group lesson is named only on the times where you added it."] },
       { "version": "v3.181.0", "date": "2026-12-11", "title": "Typed times take their slot", "items": ["Tell me your schedule no longer asks whether to add alongside or replace. What you type takes that time slot: lessons already at that time are replaced (the preview lists them), the rest of the day's hours stay for individual lessons, and a session that is already booked is never dropped."] },
@@ -23195,7 +23281,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Group lessons show only where you add them to a time, and replace Individual there.';
+    const APP_RELEASE_NOTES = 'Group lessons: one button removes all their upcoming times from the Schedule.';
 
     function reloadLatestAppVersion() {
       try {
