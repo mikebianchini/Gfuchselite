@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.196.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.197.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4774,6 +4774,33 @@
       #mobile-bottom-dock-wrap { gap: 8px; }
       #mobile-bottom-dock-wrap #mobile-menu-pill, #mobile-bottom-dock-wrap #mobile-search-pill { width: 56px; height: 56px; flex-basis: 56px; }
     }
+
+    /* Booking calendar (v3.197.0) */
+    .bk-cal-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 0 4px; }
+    .bk-cal-title { font-size: 22px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; display: flex; align-items: baseline; gap: 7px; }
+    .bk-cal-title span { font-size: 17px; font-weight: 600; color: var(--text-muted); letter-spacing: 0; }
+    .bk-cal-nav { display: flex; gap: 8px; }
+    .bk-mnav { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--ad-card, rgba(1,1,1,.05)); border: 1px solid var(--ad-line, rgba(15,23,42,.12)); color: var(--text-main); cursor: pointer; transition: transform .15s, background .15s, opacity .15s; }
+    .bk-mnav:active:not(:disabled) { transform: scale(.9); }
+    .bk-mnav:disabled { opacity: .3; cursor: default; }
+    .bk-dow { text-align: center; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); padding: 6px 0 2px; }
+    .bk-cal-grid { row-gap: 6px; column-gap: 4px; }
+    .bk-d { aspect-ratio: 1 / 1; min-height: 44px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; position: relative; }
+    .bk-d-off { color: var(--text-muted); opacity: .4; font-weight: 500; }
+    .bk-d-on { background: rgba(78,96,117,.12); color: var(--text-main); cursor: pointer; transition: transform .15s, background .15s; -webkit-tap-highlight-color: transparent; }
+    .bk-d-on:active { transform: scale(.92); }
+    html.dark .bk-d-on { background: rgba(154,192,214,.14); }
+    .bk-pip { width: 5px; height: 5px; border-radius: 50%; margin-top: 4px; background: #4E6075; }
+    html.dark .bk-pip { background: #9AC0D6; }
+    .bk-pip-cart { background: #D5FF5F; box-shadow: 0 0 0 1px #010101; }
+    .bk-today:not(.bk-day-on) { box-shadow: inset 0 0 0 2px #4E6075; opacity: 1; }
+    .bk-d-off.bk-today { opacity: .75; }
+    html.dark .bk-today:not(.bk-day-on) { box-shadow: inset 0 0 0 2px #9AC0D6; }
+    .bk-d.bk-day-on { background: #010101; color: #D5FF5F; box-shadow: 0 6px 16px rgba(1,1,1,.28); font-weight: 800; }
+    .bk-d.bk-day-on .bk-pip { background: #D5FF5F; }
+    html.dark .bk-d.bk-day-on { background: #D5FF5F; color: #010101; box-shadow: 0 6px 16px rgba(213,255,95,.18); }
+    html.dark .bk-d.bk-day-on .bk-pip { background: #010101; }
+    @media (prefers-reduced-motion: reduce) { .bk-d-on, .bk-mnav { transition: none; } .bk-d-on:active, .bk-mnav:active:not(:disabled) { transform: none; } }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -8141,6 +8168,7 @@
     function calChangeMonth(delta) {
       const [ty, tm] = getTodayIsoEst().split('-').map(Number);
       if (delta < 0 && state.cal.year * 12 + state.cal.month <= ty * 12 + (tm - 1)) return;
+      window._bkMonthDir = delta;
       state.cal.month += delta;
       if (state.cal.month > 11) { state.cal.month = 0; state.cal.year += 1; }
       if (state.cal.month < 0) { state.cal.month = 11; state.cal.year -= 1; }
@@ -8690,22 +8718,17 @@
         const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
         const slots = calSlotEntries(iso);
         const hasSlots = slots.length > 0;
-        if (!hasSlots) { _cells.push(`<div class="aspect-square" aria-hidden="true"></div>`); continue; }
+        const isToday = iso === getTodayIsoEst();
+        if (!hasSlots) { _cells.push(`<div class="bk-d bk-d-off${isToday ? ' bk-today' : ''}" aria-hidden="true"><span>${day}</span></div>`); continue; }
         const isSelected = iso === state.cal.selectedDate;
         const hasCartOnDay = state.cal.cart.some(i => i.iso === iso);
         _cells.push(`
-          <button ${!hasSlots ? 'disabled' : `onclick="calSelectDate('${iso}')"`} class="aspect-square rounded-2xl flex flex-col items-center justify-center text-[13px] font-extrabold transition ${
-            isSelected
-              ? 'bk-day-on cursor-pointer'
-              : hasSlots
-                ? 'surface-soft hover:bg-[#D5FF5F] hover:text-[#010101] cursor-pointer'
-                : 'opacity-30 cursor-not-allowed'
-          }">
+          <button onclick="calSelectDate('${iso}')" aria-pressed="${isSelected}" aria-label="${calDateLabel(iso)}${isToday ? ', today' : ''}" class="bk-d bk-d-on${isToday ? ' bk-today' : ''} ${isSelected ? 'bk-day-on' : ''}">
             <span>${day}</span>
             ${hasCartOnDay
-              ? `<span class="w-1.5 h-1.5 rounded-full mt-0.5 bg-[#D5FF5F] ring-1 ring-[#010101]"></span>`
+              ? `<span class="bk-pip bk-pip-cart"></span>`
               : multi ? `<span class="flex gap-0.5 mt-0.5">${selLessons.filter(l => slots.some(x => x.evt.id === l.id)).map(l => `<span class="rounded-full" style="width:6px;height:6px;background:${bkColor(l.id)}"></span>`).join('')}</span>`
-              : hasSlots ? `<span class="w-1 h-1 rounded-full mt-0.5 ${isSelected ? 'bg-[#22c55e]' : 'bg-[#4E6075] dark:bg-[#9AC0D6]'}"></span>` : ''}
+              : hasSlots ? `<span class="bk-pip"></span>` : ''}
           </button>
         `);
       }
@@ -8765,18 +8788,18 @@
 
           <!-- Col 2: Interactive Month Calendar -->
           <div class="lg:col-span-5 p-5 sm:p-6 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)] space-y-4">
-            <div class="flex items-center justify-between">
-              <h2 class="font-extrabold text-sm">${monthName}</h2>
-              <div class="flex items-center gap-1.5">
-                <button onclick="calChangeMonth(-1)" ${(() => { const [ty, tm] = getTodayIsoEst().split('-').map(Number); return year * 12 + month <= ty * 12 + (tm - 1) ? 'disabled' : ''; })()} class="bk-mnav w-8 h-8 rounded-full surface-soft font-bold text-xs cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed">‹</button>
-                <button onclick="calChangeMonth(1)" class="bk-mnav w-8 h-8 rounded-full surface-soft font-bold text-xs cursor-pointer">›</button>
+            <div class="bk-cal-head">
+              <h2 class="bk-cal-title">${new Date(year, month, 1).toLocaleDateString('en-US', { month: 'long' })}<span>${year}</span></h2>
+              <div class="bk-cal-nav">
+                <button type="button" aria-label="Previous month" onclick="calChangeMonth(-1)" ${(() => { const [ty, tm] = getTodayIsoEst().split('-').map(Number); return year * 12 + month <= ty * 12 + (tm - 1) ? 'disabled' : ''; })()} class="bk-mnav"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+                <button type="button" aria-label="Next month" onclick="calChangeMonth(1)" class="bk-mnav"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
               </div>
             </div>
             ${multi ? `<div class="bk-legend flex flex-wrap text-xs font-bold" style="gap:6px 16px">${selLessons.map(l => `<span class="inline-flex items-center gap-1.5"><i class="bk-dot" style="background:${bkColor(l.id)}"></i>${escTag(l.title)}</span>`).join('')}</div>` : ''}
-            <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-extrabold text-[var(--text-muted)] uppercase">
+            <div class="bk-dow grid grid-cols-7" aria-hidden="true">
               <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
             </div>
-            <div class="grid grid-cols-7 gap-1.5">
+            <div class="bk-cal-grid grid grid-cols-7">
               ${calendarCells}
             </div>
           </div>
@@ -23308,11 +23331,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.196.3';
+    const APP_VERSION = 'v3.197.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T09:50:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T14:10:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.196.3", "date": "2026-12-12", "title": "Athlete bottom bar", "items": ["The athlete bottom bar is Hub, Book and Recaps. Billing is in the Menu."] },
+      { "version": "v3.197.0", "date": "2026-12-12", "title": "Booking calendar redesign", "items": ["Bigger month title, matching round prev/next buttons", "Open days are filled circles; closed days are faded; today has a ring", "Selected day is a solid circle; months slide when you change them"] },
+      { "version": "v3.197.0", "date": "2026-12-12", "title": "Athlete bottom bar", "items": ["The athlete bottom bar is Hub, Book and Recaps. Billing is in the Menu."] },
       { "version": "v3.196.2", "date": "2026-12-12", "title": "Notes back in the bottom bar", "items": ["The coach bottom bar is now Home, Schedule, Athletes and Notes. Payments is in the Menu again."] },
       { "version": "v3.196.1", "date": "2026-12-12", "title": "Update check fixed", "items": ["Fixed the check that shows the Update banner when a new version is out (a merge had broken it)."] },
       { "version": "v3.196.0", "date": "2026-12-12", "title": "Bottom tab bar: Schedule and Payments one tap away", "items": ["Coach bottom bar: Home, Schedule, Athletes, Payments. Notes and Lessons moved to the Menu.", "Athlete bottom bar now includes Billing."] },
@@ -23999,7 +24023,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Billing removed from the athlete bottom bar (still in the Menu)';
+    const APP_RELEASE_NOTES = 'Booking calendar redesign: clearer days, today and selected markers, smoother month change';
 
     function reloadLatestAppVersion() {
       try {
@@ -28212,7 +28236,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const dayOnly = !info.pushed && stepChanged && window._bkStepKey && window._bkStepKey.split('|').slice(0, 2).join('|') === stepKey.split('|').slice(0, 2).join('|');
       window._bkStepKey = stepKey;
       if (stepChanged) {
-        if (dayOnly) { stag(root.querySelectorAll('.bk-times-head, .bk-slots > *'), { y: 22, gap: 45 }); stag(root.querySelectorAll('.bk-card .grid.grid-cols-7:last-of-type > button'), { y: 8, gap: 6, d: 380 }); }
+        if (dayOnly) { stag(root.querySelectorAll('.bk-times-head, .bk-slots > *'), { y: 22, gap: 45 }); if (window._bkMonthDir) { const g = root.querySelector('.bk-cal-grid'); const dx = window._bkMonthDir * 28; bkAnim(g, [{ opacity: 0, transform: `translateX(${dx}px)` }, { opacity: 1, transform: 'none' }], { duration: 360, easing: BK_OUT }); const t = root.querySelector('.bk-cal-title'); bkAnim(t, [{ opacity: 0, transform: `translateX(${dx / 2}px)` }, { opacity: 1, transform: 'none' }], { duration: 320, easing: BK_OUT }); } else stag(root.querySelectorAll('.bk-cal-grid > button'), { y: 8, gap: 6, d: 380 }); window._bkMonthDir = 0; }
         else if (bookingDepth() === 0) stag(root.querySelectorAll('.bk-lesson'), { y: 36, gap: 80 });
         else if (bookingDepth() === 1) stag(root.querySelectorAll('.bk-lessonbar, .bk-card > *'), { y: 30, gap: 90 });
         else if (bookingDepth() === 3) stag(root.querySelectorAll('.co-top, .co-sec'), { y: 34, gap: 90 });
