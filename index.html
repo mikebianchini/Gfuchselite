@@ -24765,8 +24765,9 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <label class="block"><span class="le-l">Date</span><input type="date" value="${r.from || ''}" onchange="evDate(this.value)" class="le-in" /></label>
           ${r.mode === 'exact'
             ? `<label class="block"><span class="le-l">Start time</span><input type="time" value="${r.start}" onchange="evSet('start', this.value, true)" class="le-in" /></label>
-               <div><span class="le-l">Lesson length</span>${btns(String(Number(r.len) || 0), (() => { const o = [['0', 'Auto'], ['30', '30'], ['45', '45'], ['60', '60'], ['90', '90']]; const L = Number(r.len) || 0; if (L && !o.some(x => x[0] === String(L))) o.splice(1, 0, [String(L), String(L)]); return o; })(), 'evLen')}
-               <span class="le-sub">${Number(r.len) > 0 ? `Each booking holds ${Number(r.len)} minutes.` : `Auto uses the lesson's own length (${schedBlockLen({ ...r, len: 0 })} min).`} Families can book this start time.</span></div>`
+               <div><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="le-l">Lesson length</span><b style="font-size:15px">${schedBlockLen({ ...r, len: Number(r.len) || 0 })} min</b></div>${btns(String(Number(r.len) || 0), [['0', 'Auto'], ['30', '30'], ['45', '45'], ['60', '60'], ['90', '90']].concat(Number(r.len) > 0 && ![30, 45, 60, 90].includes(Number(r.len)) ? [[String(Number(r.len)), String(Number(r.len))]] : []), 'evLen')}
+               <label class="block" style="margin-top:8px"><span class="le-l">Or type your own (minutes)</span><input type="number" inputmode="numeric" min="5" max="480" step="5" placeholder="e.g. 75" value="${Number(r.len) > 0 && ![30, 45, 60, 90].includes(Number(r.len)) ? Number(r.len) : ''}" onchange="evLen(this.value)" class="le-in" /></label>
+               <span class="le-sub">${Number(r.len) > 0 ? `Each booking holds ${Number(r.len)} minutes for this lesson time.` : `Auto: uses the lesson's own length. Pick a number to change it for this lesson time only.`} Families can book this start time.</span></div>`
             : `<div class="wh-blk"><input type="time" value="${r.start}" onchange="evSet('start', this.value, true)" class="le-in" /><span>to</span><input type="time" value="${r.end}" onchange="evSet('end', this.value, true)" class="le-in" /></div>
                <span class="le-sub" style="margin-top:-4px">This lesson was set up with a time window, so families can book any slot inside it. <button type="button" onclick="evMode('exact')" style="font-weight:800;text-decoration:underline">Use one start time instead</button></span>`}
         </div>
@@ -24790,7 +24791,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
     function evMode(v) { evSet('mode', v); }
-    function evLen(v) { evSet('len', Number(v) || 0); }
+    function evLen(v) { let n = Math.round(Number(v) || 0); if (n > 0) n = Math.min(480, Math.max(5, n)); evSet('len', n); }
     function evRepeat(v) { evSet('repeat', v); }
     function evMonthMode(v) { evSet('monthMode', v); }
     // Plain-language summary of what the draft will offer families
