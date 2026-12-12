@@ -4359,6 +4359,7 @@
     .le-in { width: 100%; padding: 10px 12px; border-radius: 14px; background: var(--glass-soft); border: 1px solid var(--border-subtle); font-size: 14px; font-weight: 600; }
     .le-note { padding: 10px 12px; border-radius: 14px; font-size: 13px; line-height: 1.4; background: var(--glass-soft); border: 1px solid var(--border-subtle); }
     .le-note .le-sub { display: inline; }
+    .le-avail { font-size: 14px; font-weight: 700; line-height: 1.4; }
     .le-fee { font-size: 12px; line-height: 1.4; color: var(--text-muted); }
     .le-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .le-money { display: flex; align-items: center; border-radius: 14px; background: var(--glass-soft); border: 1px solid var(--border-subtle); padding-left: 12px; }
@@ -8826,16 +8827,13 @@
             </div>
           </section>
 
-          <section class="le-card">
+          ${(existing && existing.availabilityMode === 'custom') || isSaved ? `<section class="le-card">
             <div class="le-h">Availability</div>
             ${existing && existing.availabilityMode === 'custom' ? `
               <div class="le-note"><b>This lesson still has an older custom schedule:</b> ${formatSessionAvailabilitySummary(existing)}.</div>
               <button type="button" onclick="convertLessonToSchedule('${existing.id}')" class="le-btn le-btn-dark">Move it into the Schedule page</button>`
-            : `
-              <div id="le-avail-one" class="le-note"><b>Uses your working hours.</b> Individual lessons can be booked any time you are open on the Schedule page. Open a day there to set or change those hours.</div>
-              <div id="le-avail-grp" class="le-note hidden"><b>Only where you add it.</b> Group lessons and clinics are bookable only at the days and times you add on the Schedule page with <b>Add lesson availability</b> (a time can repeat). Your working hours do not apply.</div>
-              ${isSaved ? `<div class="le-sub">Right now: ${formatSessionAvailabilitySummary(existing)}</div>` : ''}`}
-          </section>
+            : `<div class="le-avail">${formatSessionAvailabilitySummary(existing)}</div>`}
+          </section>` : ''}
 
           <section class="le-card">
             <div class="le-h">Access</div>
@@ -8862,8 +8860,6 @@
       const multi = f.type.value !== '1-on-1 Private';
       document.getElementById('class-capacity-one')?.classList.toggle('hidden', multi);
       document.getElementById('class-capacity-pick')?.classList.toggle('hidden', !multi);
-      document.getElementById('le-avail-one')?.classList.toggle('hidden', multi);
-      document.getElementById('le-avail-grp')?.classList.toggle('hidden', !multi);
       if (multi && f.capacity && !f.capacity.dataset.touched) {
         const cur = Number(f.capacity.value) || 0;
         if (f.type.value === 'Camp / Clinic' && cur === 6) f.capacity.value = 16;
@@ -22680,7 +22676,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-11T22:30:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.184.0", "date": "2026-12-11", "title": "Cleaner lesson editor", "items": ["The lesson editor is now grouped into Basics, Pricing, Where & details, Availability, Access and a Danger zone. Format and session length are tap buttons, cash and card prices sit side by side, and Cancel and Save stay at the bottom. Availability now says plainly that individual lessons use your working hours and group lessons only run where you add them. Delete lesson moved into the Danger zone. The per-lesson online payment link field is gone (existing links keep working)."] },
+      { "version": "v3.184.0", "date": "2026-12-11", "title": "Cleaner lesson editor", "items": ["The lesson editor is now grouped into Basics, Pricing, Where & details, Availability, Access and a Danger zone. Format and session length are tap buttons, cash and card prices sit side by side, and Cancel and Save stay at the bottom. Availability is one line showing how many of the next 60 days the lesson is offered. Delete lesson moved into the Danger zone. The per-lesson online payment link field is gone (existing links keep working)."] },
       { "version": "v3.183.0", "date": "2026-12-11", "title": "Working hours stay whole", "items": ["Working hours on a day always show the full hours you set (like 6p to 9p), no matter which lessons are added. Typed lessons no longer cut the hours; the booking list still skips individual times a lesson takes.", "Days an earlier version had cut down are restored automatically the next time you open the Schedule page."] },
       { "version": "v3.182.1", "date": "2026-12-11", "title": "Slimmer Working hours box", "items": ["The Working hours box on a day is now one slim row: label, hours, a pencil to edit times, and the on/off switch."] },
       { "version": "v3.182.0", "date": "2026-12-11", "title": "Easier booking times", "items": ["Booking times are now larger tappable cards, grouped Morning / Afternoon / Evening, with the lesson shown on each.","Group lessons show how many spots are left (or Full) on the time itself.","Book Now is now Confirm, since it leads to the confirmation page.","Removed the 12h / 24h switch (here and in Settings); times are always 12-hour."] },
