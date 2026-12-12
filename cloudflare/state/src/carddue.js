@@ -11,6 +11,8 @@ import { etToMs, minutesOf, etMinutesOf } from './sms.js';
 const ROW = 'rows/main_v2.json';
 const HOUR = 3600000;
 const LEAD = 48 * HOUR;
+// Go-live cutoff (Dec 12 2026, 2 PM ET): only lessons whose 48 h mark comes after this get an email, so nothing already inside 48 h is back-filled.
+const START_MS = Date.UTC(2026, 11, 12, 19, 0, 0);
 const QUIET_START = 8 * 60, QUIET_END = 21 * 60 - 15;   // same 8 AM - 8:45 PM Eastern window as the text reminders
 const getJSON = async (env, key) => { const o = await env.STATE.get(key); return o ? o.json() : null; };
 const putJSON = (env, key, obj) => env.STATE.put(key, JSON.stringify(obj), { httpMetadata: { contentType: 'application/json' } });
@@ -79,7 +81,7 @@ export async function sendCardDueNotices(env, { now = Date.now(), dryRun = false
     const startMs = etToMs(s.dateIso, minutesOf(s.time));
     if (!(startMs > now + HOUR) || startMs - now > LEAD + 8 * HOUR) continue;   // past / about to start / still far off
     const due = cardDueMs(startMs);
-    if (now < due) continue;
+    if (now < due || due < START_MS) continue;
     // Booked after the 48 h mark: card payment was due at booking, so the checkout already asked. No reminder.
     if (Number(p.createdAt) > due) { skipped.push({ pay: p.id, why: 'booked inside 48 h' }); continue; }
     const key = `s:${s.id}:${ath.id}`;
