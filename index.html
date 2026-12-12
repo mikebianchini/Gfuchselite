@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.197.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.198.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -7074,7 +7074,7 @@
       const es = state.cal.emailSettings || {};
       const senders = {};
       EMAIL_KINDS.forEach(k => { senders[k.key] = String((es.senders || {})[k.key] || k.def); });
-      return { fromName: es.fromName || 'Coach Gina', senders, alertsTo: es.alertsTo || '', replyTo: es.replyTo || '', autoConfirm: es.autoConfirm !== false, autoReceipts: es.autoReceipts !== false };
+      return { fromName: es.fromName || 'Coach Gina', senders, alertsTo: es.alertsTo || '', replyTo: es.replyTo || '', autoConfirm: es.autoConfirm !== false, autoReceipts: es.autoReceipts !== false, autoCardDue: es.autoCardDue !== false };
     }
     function emailAlertsTo() { return getEmailSettings().alertsTo || getBusinessInfo().email; }
     function openEmailSettingsSheet() {
@@ -7092,6 +7092,7 @@
           <div class="eml-sect">Sent automatically</div>
           <label class="ntf-sw-row"><span><b>Booking confirmations</b><small>When a family books a session</small></span><input type="checkbox" class="nsw" name="autoConfirm" ${es.autoConfirm ? 'checked' : ''}></label>
           <label class="ntf-sw-row"><span><b>Receipts</b><small>When a payment is first marked paid (or paid online)</small></span><input type="checkbox" class="nsw" name="autoReceipts" ${es.autoReceipts ? 'checked' : ''}></label>
+          <label class="ntf-sw-row"><span><b>Card payment due</b><small>One email 48 hours before a lesson, if the family chose card and hasn't paid</small></span><input type="checkbox" class="nsw" name="autoCardDue" ${es.autoCardDue ? 'checked' : ''}></label>
           <div class="eml-sect">Delivered to</div>
           <div class="eml-row"><label for="eml-to">Send my alerts to</label><input id="eml-to" name="alertsTo" type="email" value="${esc(es.alertsTo)}" placeholder="${esc(biz)}" autocapitalize="none" autocorrect="off" /></div>
           <div class="eml-row"><label for="eml-reply">Family replies go to</label><input id="eml-reply" name="replyTo" type="email" value="${esc(es.replyTo)}" placeholder="${esc(biz)}" autocapitalize="none" autocorrect="off" /></div>
@@ -7106,7 +7107,7 @@
       const mail = (v, label) => { const x = String(v || '').trim(); if (x && !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(x)) { bad.push(label); return ''; } return x; };
       const senders = {};
       EMAIL_KINDS.forEach(k => { senders[k.key] = local(f['s_' + k.key] && f['s_' + k.key].value, k.def); });
-      state.cal.emailSettings = { fromName: String(f.fromName.value || '').replace(/["<>]/g, '').trim().slice(0, 60) || 'Coach Gina', senders, alertsTo: mail(f.alertsTo.value, 'alerts address'), replyTo: mail(f.replyTo.value, 'reply address'), autoConfirm: !!f.autoConfirm.checked, autoReceipts: !!f.autoReceipts.checked, reminder: (state.cal.emailSettings || {}).reminder || undefined, _modifiedAt: Date.now() };
+      state.cal.emailSettings = { fromName: String(f.fromName.value || '').replace(/["<>]/g, '').trim().slice(0, 60) || 'Coach Gina', senders, alertsTo: mail(f.alertsTo.value, 'alerts address'), replyTo: mail(f.replyTo.value, 'reply address'), autoConfirm: !!f.autoConfirm.checked, autoReceipts: !!f.autoReceipts.checked, autoCardDue: !!f.autoCardDue.checked, reminder: (state.cal.emailSettings || {}).reminder || undefined, _modifiedAt: Date.now() };
       saveLocalState(); pushStateToSupabase(true);
       closeModal(); render(false);
       showToast(bad.length ? `Saved. Kept the default for: ${bad.join(', ')}` : 'Email addresses saved');
@@ -23331,10 +23332,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.197.0';
+    const APP_VERSION = 'v3.198.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T14:10:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T14:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.198.0", "date": "2026-12-12", "title": "Card payment due email, 48 hours out", "items": ["Card payments aren't required until 48 hours before the lesson. If a family chose to pay by card and hasn't paid by then, they get one friendly email with the amount and a Pay button.","Cash bookings, paid or waived lessons, and canceled lessons never get it. Lessons booked inside 48 hours already go to card checkout, so no extra email follows.","New switch in Settings > Email addresses > Sent automatically: Card payment due."] },
       { "version": "v3.197.0", "date": "2026-12-12", "title": "Booking calendar redesign", "items": ["Bigger month title, matching round prev/next buttons", "Open days are filled circles; closed days are faded; today has a ring", "Selected day is a solid circle; months slide when you change them"] },
       { "version": "v3.196.4", "date": "2026-12-12", "title": "Alerts newest first", "items": ["Alerts are sorted by latest message, newest at the top"] },
       { "version": "v3.196.3", "date": "2026-12-12", "title": "Athlete bottom bar", "items": ["The athlete bottom bar is Hub, Book and Recaps. Billing is in the Menu."] },
@@ -24024,7 +24026,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Booking calendar redesign: clearer days, today and selected markers, smoother month change';
+    const APP_RELEASE_NOTES = 'Families who chose to pay by card get a payment-due email 48 hours before the lesson';
 
     function reloadLatestAppVersion() {
       try {
