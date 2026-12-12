@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.191.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.192.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4633,6 +4633,14 @@
     .pr-access-sec .pr-info-row { cursor: default; }
     .pr-access-sec .pr-info-v.is-empty { color: var(--text-muted) !important; }
     .pr-access-sec .nsw { width: 46px; height: 28px; }
+
+    /* Booking steps slide like native screens (v3.192.0) */
+    @keyframes bkSlideFwd { from { transform: translateX(34px); opacity: 0; } to { transform: none; opacity: 1; } }
+    @keyframes bkSlideBack { from { transform: translateX(-34px); opacity: 0; } to { transform: none; opacity: 1; } }
+    #app-root.bk-slide-fwd { animation: bkSlideFwd .3s cubic-bezier(.2,.8,.2,1) both; }
+    #app-root.bk-slide-back { animation: bkSlideBack .3s cubic-bezier(.2,.8,.2,1) both; }
+    body.bk-sliding { overflow-x: hidden; }
+    @media (prefers-reduced-motion: reduce) { #app-root.bk-slide-fwd, #app-root.bk-slide-back { animation: none; } }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -23038,10 +23046,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.191.0';
+    const APP_VERSION = 'v3.192.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T23:55:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T08:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.192.0", "date": "2026-12-12", "title": "Booking steps slide over", "items": ["Moving between booking steps (lesson, day and times, checkout, confirmation) now slides in from the right, and going back slides the other way.","Swipe right to go back a step: drag from the left edge, or swipe anywhere that isn't a scrolling row or a form field.","Respects the reduced-motion setting; booking rules are unchanged."] },
       { "version": "v3.191.0", "date": "2026-12-11", "title": "Clearer booking cart and checkout", "items": ["Checkout now reads top to bottom: your lessons with each time and price, how you'd like to pay, then your details.","Cash and card show the full total side by side, with a plain note that card includes the processing fee and cash saves that amount.","The total, button and next-step note update as you switch between cash and card.","Added a readable 24-hour reschedule and cancellation policy (tap the link at checkout).","Removed the details and focus-notes boxes and shows each lesson's cash and card price side by side; your saved name and phone are used.","Fixed empty parentheses after the athlete's name, and renamed Add Cart to Add to cart."] },
       { "version": "v3.190.2", "date": "2026-12-11", "title": "Cleaner booking time card", "items": ["Booking: the open time card shows the full time range (8:00 – 8:30 PM) and no longer repeats the length.","Prices read as $60 cash and $65 card, the lesson description shows, and Confirm is the main button with Add to cart beside it.","The day header now says 2 time slots open."] },
       { "version": "v3.190.1", "date": "2026-12-11", "title": "Calendar-first booking day step", "items": ["On the Day step, the big Change lesson card and helper line are gone.","The calendar now sits right under the timeline so you can pick a day without scrolling. Weeks with nothing open are skipped, and the times list opens just below it.","The lessons you picked show in one slim bar. Tap + Add to see another lesson on the same calendar."] },
@@ -23711,7 +23720,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Clearer booking cart and checkout';
+    const APP_RELEASE_NOTES = 'Booking steps slide over; swipe right to go back';
 
     function reloadLatestAppVersion() {
       try {
@@ -27821,6 +27830,61 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       showToast('Avatar removed');
     }
 
+    // ---- Booking step slide + swipe back (v3.192.0) ----
+    function bookingDepth() {
+      if (state.cal.step === 'confirmed' && state.cal.lastBooking) return 4;
+      if (state.cal.step === 'details' && state.cal.cart.length > 0) return 3;
+      return state.cal.bkStep === 'when' ? 1 : 0;
+    }
+    function bookingSlide(root, dir) {
+      if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      root.classList.remove('bk-slide-fwd', 'bk-slide-back', 'view-enter');
+      void root.offsetWidth;
+      root.classList.add('bk-slide-' + dir);
+      document.body.classList.add('bk-sliding');
+      clearTimeout(window._bkSlideT);
+      window._bkSlideT = setTimeout(() => { root.classList.remove('bk-slide-fwd', 'bk-slide-back'); document.body.classList.remove('bk-sliding'); }, 340);
+    }
+    function bookingGoBack() {
+      const d = bookingDepth();
+      if (d === 3) { state.cal.step = 'calendar'; render(); return true; }
+      if (d === 1) { calBackToLessons(); return true; }
+      return false;
+    }
+    (function bookingSwipeBack() {
+      let sx = 0, sy = 0, mode = null, root = null;
+      const blocked = el => {
+        for (let n = el; n && n !== document.body; n = n.parentElement) {
+          if (/^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName) || n.isContentEditable || n.hasAttribute('data-noswipe')) return true;
+          if (n.scrollWidth > n.clientWidth + 2) { const ox = getComputedStyle(n).overflowX; if (ox === 'auto' || ox === 'scroll') return true; }
+        }
+        return false;
+      };
+      const active = () => state.role !== 'coach' && state.parentTab === 'book' && bookingDepth() !== 0 && bookingDepth() !== 4 && document.getElementById('modal-root')?.classList.contains('hidden') !== false;
+      document.addEventListener('touchstart', e => {
+        mode = null;
+        if (e.touches.length !== 1 || !active()) return;
+        const t = e.touches[0]; sx = t.clientX; sy = t.clientY; root = document.getElementById('app-root');
+        mode = (sx <= 28) ? 'edge' : (blocked(e.target) ? null : 'swipe');
+      }, { passive: true });
+      document.addEventListener('touchmove', e => {
+        if (!mode) return;
+        const t = e.touches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+        if (mode === 'dead') return;
+        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { mode = 'dead'; if (root) { root.style.transition = ''; root.style.transform = ''; } return; }
+        if (dx > 10 && root && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) { root.style.transition = 'none'; root.style.transform = `translateX(${Math.min(dx, 160) * 0.5}px)`; root.style.opacity = String(1 - Math.min(dx, 200) / 600); }
+      }, { passive: true });
+      document.addEventListener('touchend', e => {
+        if (!mode || mode === 'dead') { mode = null; return; }
+        const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+        const go = dx > (mode === 'edge' ? 70 : 90) && Math.abs(dy) < dx * 0.6;
+        if (root) { root.style.transition = ''; root.style.transform = ''; root.style.opacity = ''; }
+        mode = null;
+        if (go) bookingGoBack();
+      }, { passive: true });
+      document.addEventListener('touchcancel', () => { mode = null; if (root) { root.style.transition = ''; root.style.transform = ''; root.style.opacity = ''; } }, { passive: true });
+    })();
+
     function render(shouldSync = true) {
       if (window._staffGate) { staffGateRender(); return; }
       applyFamilyMode();
@@ -27875,6 +27939,10 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         : state.coachTab === 'recap' ? `draft:${(typeof _recapEditRecapId !== 'undefined' && _recapEditRecapId) || ''}:${state.selectedAthleteId || ''}` : '';
       if (noteKey && noteKey !== window._lastNoteKey) scrollAppToTop();
       window._lastNoteKey = noteKey;
+      const bkDepth = (state.role !== 'coach' && state.parentTab === 'book') ? bookingDepth() : null;
+      const bkPrev = window._bkDepthPrev;
+      window._bkDepthPrev = bkDepth;
+      if (root && bkDepth !== null && bkPrev != null && bkPrev !== bkDepth && viewKey === _lastRenderedViewKey) bookingSlide(root, bkDepth > bkPrev ? 'fwd' : 'back');
       if (viewKey !== _lastRenderedViewKey && root) {
         _lastRenderedViewKey = viewKey;
         root.classList.remove('view-enter');
