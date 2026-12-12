@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.184.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.184.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -7484,7 +7484,7 @@
       }
       if (!blocks.length) return [];
       const dur = Number(evt.duration) || 45;
-      const buf = Number(state.cal.availability.bufferMin) || 0;
+      const buf = 0; // no buffer between lessons (Mike, Dec 2026): back-to-back is fine
       const step = Math.max(15, dur + buf);
       // One lesson type per time: a window added for a different lesson takes that time away from this one.
       const taken = [];
@@ -7517,7 +7517,12 @@
         if (b.at) { tryAdd(timeToMins(b.at), b.len); return; }
         let cur = timeToMins(b.start);
         const end = timeToMins(b.end);
-        while (cur + dur <= end) { tryAdd(cur); cur += step; }
+        if (dur === 60) {
+          // Hour lessons can start on the hour or half hour (7:00 or 7:30) as long as the whole hour fits inside the hours.
+          // A start that overlaps a booked session or another lesson's window is dropped by tryAdd.
+          cur = Math.ceil(cur / 30) * 30;
+          while (cur + dur <= end) { tryAdd(cur); cur += 30; }
+        } else while (cur + dur <= end) { tryAdd(cur); cur += step; }
       });
       const nowHm = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'America/New_York' });
       return slots.sort().filter(t => iso !== todayIso || t > nowHm);
@@ -22667,10 +22672,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.184.0';
+    const APP_VERSION = 'v3.184.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T22:40:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T22:50:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.184.1", "date": "2026-12-12", "title": "Hour lessons at :00 or :30", "items": ["Hour-long lessons can now be booked starting on the hour or half hour (7:00 or 7:30), as long as the whole lesson fits inside Gina's hours. Lessons can be back to back."] },
       { "version": "v3.184.0", "date": "2026-12-11", "title": "Guided booking: nothing preselected", "items": ["Book Sessions no longer starts with a lesson or a day picked. A Lessons, Day, Time timeline with a plain next-step line guides the athlete.","Choose a lesson, then tap a day, then tap a time; nothing is chosen for them. Starts fresh each visit and when switching athletes. Rebook still opens the lesson it names.","Each lesson card now shows its description.","Page title is now Book your Sessions.","Lighter look: selected items get a volt outline with no background fill."] },
       { "version": "v3.183.0", "date": "2026-12-11", "title": "Working hours stay whole", "items": ["Working hours on a day always show the full hours you set (like 6p to 9p), no matter which lessons are added. Typed lessons no longer cut the hours; the booking list still skips individual times a lesson takes.", "Days an earlier version had cut down are restored automatically the next time you open the Schedule page."] },
       { "version": "v3.182.1", "date": "2026-12-11", "title": "Slimmer Working hours box", "items": ["The Working hours box on a day is now one slim row: label, hours, a pencil to edit times, and the on/off switch."] },
@@ -23327,7 +23333,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Booking is guided step by step with nothing preselected.';
+    const APP_RELEASE_NOTES = 'Hour lessons can start on the hour or half hour.';
 
     function reloadLatestAppVersion() {
       try {
