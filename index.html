@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.194.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.195.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4672,6 +4672,17 @@
       html { -webkit-tap-highlight-color: transparent; }
     }
     @media (prefers-reduced-motion: reduce) { .modal-sheet-enter { animation: none !important; } button:active, [role="button"]:active { transform: none !important; } }
+
+    /* Booking motion (v3.195.0) */
+    .bk-ghost-wrap { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+    .bk-ghost-wrap .bk-dim { position: absolute; inset: 0; background: rgba(0,0,0,.34); }
+    html.dark .bk-ghost-wrap .bk-dim { background: rgba(0,0,0,.55); }
+    .bk-ghost-wrap.bk-under { background: var(--bg-page); }
+    #app-root.bk-live { animation: none !important; min-height: 100dvh; position: relative; z-index: 1; background: var(--bg-page); will-change: transform; }
+    .bk-lesson, .bk-slot, .bk-multi-bar, .bk-day-on { will-change: transform; }
+    .bk-lesson { transition: transform .35s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease, border-color .3s ease, background .3s ease; }
+    .bk-lesson:active { transform: scale(.965); }
+    .bk-lesson.bk-on { transform: translateY(-3px); }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -23120,10 +23131,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.194.0';
+    const APP_VERSION = 'v3.195.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T08:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T09:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.195.0", "date": "2026-12-12", "title": "Booking motion you can see", "items": ["Booking steps now push in full-width over the old screen, which slides back and dims", "Swipe from the left to go back: the page follows your finger", "Lessons, days, times and the Next bar spring into place when you tap them", "Timeline fills as you go, totals count up, and booking confirmed pops with confetti"] },
       { "version": "v3.194.0", "date": "2026-12-12", "title": "Sliding screens and sheets", "items": ["Opening an athlete, a note or a conversation slides in from the right, and going back slides out the other way.","Switching between tabs slides in the direction of the menu order.","Pop-up sheets rise with a soft spring and slide back down when closed.","Buttons press in slightly when tapped.","Turns off automatically if your phone has Reduce Motion on."] },
       { "version": "v3.193.0", "date": "2026-12-12", "title": "Booking steps slide over", "items": ["Moving between booking steps (lesson, day and times, checkout, confirmation) now slides in from the right, and going back slides the other way.","Swipe right to go back a step: drag from the left edge, or swipe anywhere that isn't a scrolling row or a form field.","Respects the reduced-motion setting; booking rules are unchanged."] },
       { "version": "v3.192.0", "date": "2026-12-12", "title": "Black main buttons in light mode", "items": ["In light mode, the big buttons that submit or move to the next step (Confirm, Pay, Save, Continue) are now black with volt text. Dark mode is unchanged."] },
@@ -23797,7 +23809,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Screens and sheets slide in and out';
+    const APP_RELEASE_NOTES = 'Booking steps push in like iPhone screens, with swipe-back and a confetti confirmation';
 
     function reloadLatestAppVersion() {
       try {
@@ -27930,8 +27942,137 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         : ['home', 'book', 'video', 'packages', 'messages', 'safety', 'profile'];
       return order.indexOf(n.tab);
     }
-    function bookingSlide(root, dir) {
-      if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // ---- Booking motion (v3.195.0): real push/pop with parallax, interactive swipe-back, springs, staggers ----
+    const BK_EASE = 'cubic-bezier(.32,.72,0,1)';
+    const BK_SPRING = 'cubic-bezier(.34,1.56,.64,1)';
+    const BK_OUT = 'cubic-bezier(.22,1,.36,1)';
+    function bkReduced() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+    function bkAnim(el, kf, opt) { try { return el && el.animate ? el.animate(kf, opt) : null; } catch (e) { return null; } }
+    function bkSnapshot(root) {
+      const r = root.getBoundingClientRect();
+      const page = root.cloneNode(true);
+      page.removeAttribute('id'); page.className = root.className.replace(/\b(view-enter|bk-slide-\w+)\b/g, '');
+      page.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+      page.setAttribute('aria-hidden', 'true');
+      page.style.cssText = `position:absolute;left:${r.left}px;top:${r.top}px;width:${r.width}px;margin:0;pointer-events:none;`;
+      return page;
+    }
+    function bkWrap(z) { const w = document.createElement('div'); w.className = 'bk-ghost-wrap'; w.style.zIndex = z; document.body.appendChild(w); return w; }
+    function bkPush(root, dir, ghostPage, swiped) {
+      const D = 440;
+      document.body.classList.add('bk-sliding');
+      root.classList.add('bk-live');
+      const done = () => { root.classList.remove('bk-live'); root.style.transform = ''; root.style.boxShadow = ''; document.body.classList.remove('bk-sliding'); };
+      const wrap = bkWrap(dir === 'fwd' ? 0 : 30);
+      const dim = document.createElement('div'); dim.className = 'bk-dim';
+      let last;
+      if (dir === 'fwd') {
+        // new page pushes in from the right over the old one, which slides back 30% and dims
+        if (ghostPage) { wrap.appendChild(ghostPage); bkAnim(ghostPage, [{ transform: 'translateX(0)' }, { transform: 'translateX(-30%)' }], { duration: D, easing: BK_EASE, fill: 'both' }); }
+        wrap.appendChild(dim); bkAnim(dim, [{ opacity: 0 }, { opacity: 1 }], { duration: D, easing: BK_EASE, fill: 'both' });
+        bkAnim(root, [{ transform: 'translateX(100%)', boxShadow: '-18px 0 40px rgba(0,0,0,.35)' }, { transform: 'translateX(0)', boxShadow: '-18px 0 40px rgba(0,0,0,0)' }], { duration: D, easing: BK_EASE });
+        last = bkAnim(root, [{ opacity: 1 }, { opacity: 1 }], { duration: D });
+      } else {
+        // old page peels off to the right (with its shadow) while the one under it slides up from -30% and un-dims
+        wrap.appendChild(dim); dim.style.zIndex = 0;
+        bkAnim(dim, [{ opacity: 1 }, { opacity: 0 }], { duration: D, easing: BK_EASE, fill: 'both' });
+        bkAnim(root, [{ transform: 'translateX(-30%)' }, { transform: 'translateX(0)' }], { duration: D, easing: BK_EASE });
+        if (ghostPage) {
+          ghostPage.style.boxShadow = '-18px 0 40px rgba(0,0,0,.35)'; ghostPage.style.background = 'var(--bg-page)'; ghostPage.style.zIndex = 1;
+          wrap.appendChild(ghostPage);
+          if (swiped) bkAnim(ghostPage, [{ transform: 'translateX(100%)' }, { transform: 'translateX(100%)' }], { duration: D, fill: 'both' });
+          else bkAnim(ghostPage, [{ transform: 'translateX(0)' }, { transform: 'translateX(100%)' }], { duration: D, easing: BK_EASE, fill: 'both' });
+        }
+        last = bkAnim(root, [{ opacity: 1 }, { opacity: 1 }], { duration: D });
+      }
+      setTimeout(() => { wrap.remove(); done(); }, D + 40);
+      return D;
+    }
+    // Post-render choreography for the athlete booking flow only
+    function bkMotionAfter(root, info) {
+      if (bkReduced() || !root) return;
+      const delay0 = info.pushed ? 170 : 0;
+      const stag = (nodes, o = {}) => { [...nodes].slice(0, 14).forEach((n, i) => bkAnim(n, [{ opacity: 0, transform: `translateY(${o.y || 28}px) scale(.96)` }, { opacity: 1, transform: 'none' }], { duration: o.d || 560, delay: delay0 + i * (o.gap || 55), easing: BK_OUT, fill: 'backwards' })); };
+      const seen = window._bkSeen || (window._bkSeen = new Set());
+      const now = new Set();
+      const fresh = (k) => { now.add(k); return !seen.has(k); };
+      // 1) staggered entrance when the step or the chosen day changes
+      const stepKey = `${bookingDepth()}|${state.cal.bkStep}|${state.cal.selectedDate || ''}|${state.cal.month}`;
+      const stepChanged = stepKey !== window._bkStepKey;
+      const dayOnly = !info.pushed && stepChanged && window._bkStepKey && window._bkStepKey.split('|').slice(0, 2).join('|') === stepKey.split('|').slice(0, 2).join('|');
+      window._bkStepKey = stepKey;
+      if (stepChanged) {
+        if (dayOnly) { stag(root.querySelectorAll('.bk-times-head, .bk-slots > *'), { y: 22, gap: 45 }); stag(root.querySelectorAll('.bk-card .grid.grid-cols-7:last-of-type > button'), { y: 8, gap: 6, d: 380 }); }
+        else if (bookingDepth() === 0) stag(root.querySelectorAll('.bk-lesson'), { y: 36, gap: 80 });
+        else if (bookingDepth() === 1) stag(root.querySelectorAll('.bk-lessonbar, .bk-card > *'), { y: 30, gap: 90 });
+        else if (bookingDepth() === 3) stag(root.querySelectorAll('.co-top, .co-sec'), { y: 34, gap: 90 });
+        else if (bookingDepth() === 4) stag(root.querySelectorAll('#bk-confirmed > *:not(:first-child)'), { y: 30, gap: 90 });
+      }
+      // 2) selection animations (only for things that just became selected)
+      root.querySelectorAll('.bk-lesson').forEach((el, i) => {
+        if (el.classList.contains('bk-on') && fresh('lesson' + i)) {
+          bkAnim(el, [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-8px) scale(1.05)', offset: .38 }, { transform: 'translateY(-2px) scale(.99)', offset: .7 }, { transform: 'translateY(0) scale(1)' }], { duration: 520, easing: BK_OUT });
+          const ck = el.querySelector('.bk-check.on'); if (ck) bkAnim(ck, [{ transform: 'scale(0) rotate(-40deg)' }, { transform: 'scale(1.5) rotate(8deg)', offset: .6 }, { transform: 'scale(1) rotate(0)' }], { duration: 480, easing: BK_OUT });
+        }
+      });
+      root.querySelectorAll('.bk-day-on').forEach(el => { if (fresh('day:' + el.textContent.trim() + state.cal.month)) bkAnim(el, [{ transform: 'scale(.6)' }, { transform: 'scale(1.22)', offset: .55 }, { transform: 'scale(1)' }], { duration: 480, easing: BK_OUT }); });
+      root.querySelectorAll('.bk-slot-open').forEach(el => { if (fresh('slot:' + (el.querySelector('.bk-slot-time') || {}).textContent)) bkAnim(el, [{ opacity: .4, transform: 'scale(.94) translateY(10px)' }, { opacity: 1, transform: 'scale(1.015)', offset: .6 }, { opacity: 1, transform: 'none' }], { duration: 460, easing: BK_OUT }); });
+      root.querySelectorAll('.bk-multi-bar').forEach((el, i) => { if (fresh('nextbar' + i)) bkAnim(el, [{ transform: 'translateY(90px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 520, easing: BK_SPRING }); });
+      root.querySelectorAll('.bk-change, .bk-lessonbar').forEach((el, i) => { if (fresh('chg' + i + bookingDepth()) && !info.pushed) bkAnim(el, [{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: BK_OUT }); });
+      // 3) timeline: dots pop, connector fills, prompt text slides
+      root.querySelectorAll('.bk-steps li').forEach((li, i) => {
+        const st = li.classList.contains('done') ? 'd' : li.classList.contains('on') ? 'o' : 'x';
+        const k = 'tl' + i + st;
+        if (st !== 'x' && fresh(k)) {
+          const dot = li.querySelector('.bk-tl-dot'); if (dot) bkAnim(dot, [{ transform: 'scale(.4)' }, { transform: 'scale(1.35)', offset: .55 }, { transform: 'scale(1)' }], { duration: 520, easing: BK_OUT, delay: 120 });
+          if (i > 0) { try { li.animate([{ transform: 'scaleX(0)', transformOrigin: 'left center' }, { transform: 'scaleX(1)', transformOrigin: 'left center' }], { duration: 500, easing: BK_EASE, pseudoElement: '::before', fill: 'backwards' }); } catch (e) {} }
+          const lb = li.querySelector('.bk-tl-lbl, .bk-tl-val'); if (st === 'd') { const v = li.querySelector('.bk-tl-val'); if (v && v.textContent) bkAnim(v, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 180, easing: BK_OUT, fill: 'backwards' }); }
+        }
+      });
+      const pr = root.querySelector('.bk-prompt'); if (pr) { const k = 'pr' + pr.textContent; if (fresh(k)) bkAnim(pr, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: BK_OUT, delay: delay0 + 60, fill: 'backwards' }); }
+      // 4) money: totals count and bump when they change
+      const prev = window._bkMoney || {}; const nm = {};
+      root.querySelectorAll('.co-grand > span:last-child, .co-line > span:last-child, .co-submit-main > span:nth-child(1), .co-submit-sub').forEach((el, i) => {
+        const m = el.textContent.match(/\$(\d+(?:\.\d+)?)/); if (!m) return;
+        const key = (el.className || el.parentElement.className || '') + i; const to = parseFloat(m[1]); nm[key] = to;
+        const from = prev[key];
+        if (from != null && from !== to) {
+          const txt = el.textContent; const t0 = performance.now();
+          const tick = (t) => { const p = Math.min(1, (t - t0) / 520), e = 1 - Math.pow(1 - p, 3); const v = from + (to - from) * e; el.textContent = txt.replace(/\$\d+(?:\.\d+)?/, '$' + (Number.isInteger(to) ? Math.round(v) : v.toFixed(2))); if (p < 1) requestAnimationFrame(tick); else el.textContent = txt; };
+          requestAnimationFrame(tick);
+          bkAnim(el, [{ transform: 'scale(1)' }, { transform: 'scale(1.18)', offset: .35 }, { transform: 'scale(1)' }], { duration: 520, easing: BK_OUT });
+        }
+      });
+      window._bkMoney = nm;
+      root.querySelectorAll('.co-item').forEach(el => { if (fresh('item' + (el.querySelector('.co-item-t') || {}).textContent + (el.querySelector('.co-item-when') || {}).textContent) && !stepChanged) bkAnim(el, [{ opacity: 0, transform: 'translateX(40px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 480, easing: BK_OUT }); });
+      // 5) celebration on the confirmation screen
+      const cf = root.querySelector('#bk-confirmed');
+      if (cf && fresh('confirmed')) {
+        const ck = cf.firstElementChild;
+        if (ck) {
+          bkAnim(ck, [{ transform: 'scale(0) rotate(-120deg)' }, { transform: 'scale(1.3) rotate(10deg)', offset: .6 }, { transform: 'scale(1) rotate(0)' }], { duration: 760, delay: delay0 + 120, easing: BK_OUT, fill: 'backwards' });
+          bkAnim(ck, [{ boxShadow: '0 0 0 0 rgba(213,255,95,.9)' }, { boxShadow: '0 0 0 34px rgba(213,255,95,0)' }], { duration: 1100, delay: delay0 + 600, easing: 'ease-out' });
+          setTimeout(() => bkConfetti(ck), delay0 + 380);
+        }
+      }
+      seen.clear(); now.forEach(k => seen.add(k));
+    }
+    function bkConfetti(anchor) {
+      if (bkReduced() || !anchor || !anchor.isConnected) return;
+      const r = anchor.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const wrap = bkWrap(60); const cols = ['#D5FF5F', '#3E5573', '#F59E0B', '#22C55E', '#ffffff', '#9AC0D6'];
+      for (let i = 0; i < 44; i++) {
+        const p = document.createElement('i'); const s = 6 + Math.random() * 7;
+        p.style.cssText = `position:absolute;left:${cx}px;top:${cy}px;width:${s}px;height:${Math.random() > .5 ? s : s * 2.2}px;border-radius:${Math.random() > .5 ? '50%' : '2px'};background:${cols[i % cols.length]};box-shadow:0 0 0 1px rgba(1,1,1,.12)`;
+        wrap.appendChild(p);
+        const a = (Math.PI * 2 * i) / 44 + Math.random() * .4, v = 130 + Math.random() * 190;
+        const dx = Math.cos(a) * v, dy = Math.sin(a) * v - 90;
+        bkAnim(p, [{ transform: 'translate(-50%,-50%) scale(.4) rotate(0)', opacity: 1 }, { transform: `translate(${dx}px,${dy}px) scale(1) rotate(${Math.random() * 540}deg)`, opacity: 1, offset: .5 }, { transform: `translate(${dx * 1.15}px,${dy + 260}px) scale(.9) rotate(${Math.random() * 900}deg)`, opacity: 0 }], { duration: 1500 + Math.random() * 500, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
+      }
+      setTimeout(() => wrap.remove(), 2200);
+    }
+    function bookingSlide(root, dir) { /* legacy hook kept for non-booking screens */
+      if (bkReduced()) return;
       root.classList.remove('bk-slide-fwd', 'bk-slide-back', 'view-enter');
       void root.offsetWidth;
       root.classList.add('bk-slide-' + dir);
@@ -27946,7 +28087,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       return false;
     }
     (function bookingSwipeBack() {
-      let sx = 0, sy = 0, mode = null, root = null;
+      let sx = 0, sy = 0, st = 0, mode = null, root = null, under = null, dim = null, lastX = 0, lastT = 0, vx = 0;
       const blocked = el => {
         for (let n = el; n && n !== document.body; n = n.parentElement) {
           if (/^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName) || n.isContentEditable || n.hasAttribute('data-noswipe')) return true;
@@ -27955,28 +28096,46 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         return false;
       };
       const active = () => state.role !== 'coach' && state.parentTab === 'book' && bookingDepth() !== 0 && bookingDepth() !== 4 && document.getElementById('modal-root')?.classList.contains('hidden') !== false;
+      const reset = () => { if (root) { root.classList.remove('bk-live'); root.style.transition = ''; root.style.transform = ''; root.style.boxShadow = ''; } if (under) { under.remove(); under = null; } document.body.classList.remove('bk-sliding'); };
+      const track = dx => {
+        const w = window.innerWidth, p = Math.max(0, Math.min(1, dx / w));
+        root.style.transform = `translateX(${Math.max(0, dx)}px)`; root.style.boxShadow = `-18px 0 40px rgba(0,0,0,${.35 * (1 - p * .6)})`;
+        if (dim) dim.style.opacity = String(1 - p);
+      };
       document.addEventListener('touchstart', e => {
         mode = null;
-        if (e.touches.length !== 1 || !active()) return;
-        const t = e.touches[0]; sx = t.clientX; sy = t.clientY; root = document.getElementById('app-root');
+        if (e.touches.length !== 1 || !active() || bkReduced()) return;
+        const t = e.touches[0]; sx = lastX = t.clientX; sy = t.clientY; st = lastT = performance.now(); vx = 0; root = document.getElementById('app-root');
         mode = (sx <= 28) ? 'edge' : (blocked(e.target) ? null : 'swipe');
       }, { passive: true });
       document.addEventListener('touchmove', e => {
-        if (!mode) return;
+        if (!mode || !root) return;
         const t = e.touches[0], dx = t.clientX - sx, dy = t.clientY - sy;
         if (mode === 'dead') return;
-        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { mode = 'dead'; if (root) { root.style.transition = ''; root.style.transform = ''; } return; }
-        if (dx > 10 && root && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) { root.style.transition = 'none'; root.style.transform = `translateX(${Math.min(dx, 160) * 0.5}px)`; root.style.opacity = String(1 - Math.min(dx, 200) / 600); }
+        if (mode !== 'drag' && Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { mode = 'dead'; reset(); return; }
+        if (mode !== 'drag' && dx > 10 && dx > Math.abs(dy)) {
+          mode = 'drag'; document.body.classList.add('bk-sliding'); root.classList.add('bk-live');
+          under = bkWrap(0); under.classList.add('bk-under'); dim = document.createElement('div'); dim.className = 'bk-dim'; dim.style.opacity = '1'; under.appendChild(dim);
+        }
+        if (mode === 'drag') { const now = performance.now(); if (now > lastT) vx = (t.clientX - lastX) / (now - lastT); lastX = t.clientX; lastT = now; track(dx); }
       }, { passive: true });
       document.addEventListener('touchend', e => {
-        if (!mode || mode === 'dead') { mode = null; return; }
-        const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
-        const go = dx > (mode === 'edge' ? 70 : 90) && Math.abs(dy) < dx * 0.6;
-        if (root) { root.style.transition = ''; root.style.transform = ''; root.style.opacity = ''; }
-        mode = null;
-        if (go) bookingGoBack();
+        if (mode !== 'drag') { mode = null; return; }
+        const dx = e.changedTouches[0].clientX - sx, w = window.innerWidth;
+        const go = dx > w * 0.38 || (vx > 0.5 && dx > 40);
+        mode = null; const r = root;
+        const rem = Math.max(120, 360 * (1 - dx / w));
+        if (go) {
+          const a = bkAnim(r, [{ transform: `translateX(${dx}px)` }, { transform: 'translateX(100%)' }], { duration: rem, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
+          if (dim) bkAnim(dim, [{ opacity: dim.style.opacity }, { opacity: 0 }], { duration: rem, fill: 'forwards' });
+          setTimeout(() => { window._bkSwiped = true; reset(); r.getAnimations().forEach(x => x.cancel()); r.style.transform = 'translateX(100%)'; bookingGoBack(); r.style.transform = ''; }, rem);
+        } else {
+          bkAnim(r, [{ transform: `translateX(${dx}px)` }, { transform: 'translateX(0)' }], { duration: 420, easing: BK_SPRING });
+          if (dim) bkAnim(dim, [{ opacity: dim.style.opacity }, { opacity: 1 }], { duration: 420 });
+          r.style.transform = ''; setTimeout(reset, 430);
+        }
       }, { passive: true });
-      document.addEventListener('touchcancel', () => { mode = null; if (root) { root.style.transition = ''; root.style.transform = ''; root.style.opacity = ''; } }, { passive: true });
+      document.addEventListener('touchcancel', () => { if (mode === 'drag') reset(); mode = null; }, { passive: true });
     })();
 
     function render(shouldSync = true) {
@@ -27986,6 +28145,10 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       try { clipThumbsSoon(); } catch (e) {}
       renderChrome();
       const root = document.getElementById('app-root');
+      const _inBook = state.role !== 'coach' && state.parentTab === 'book';
+      const _bkPrev = window._slidePrev;
+      const _bkPush = !!(_inBook && root && _bkPrev && _bkPrev.role !== 'coach' && _bkPrev.tab === 'book' && _bkPrev.depth !== bookingDepth() && !bkReduced());
+      const _bkSnap = _bkPush && !window._bkSwiped ? bkSnapshot(root) : null;
       const viewKey = state.role === 'coach'
         ? `coach:${state.coachTab}:${state.coachTab === 'athletes' ? state.rosterView + ':' + (state.selectedAthleteId || '') : ''}`
         : `parent:${state.parentTab}`;
@@ -28044,8 +28207,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         if (navPrev.tab === navNow.tab) { if (navPrev.depth !== navNow.depth) dir = navNow.depth > navPrev.depth ? 'fwd' : 'back'; }
         else if (_isPoppingNav) dir = 'back';
         else { const a = navTabIndex(navPrev), b = navTabIndex(navNow); if (a >= 0 && b >= 0 && a !== b) dir = b > a ? 'fwd' : 'back'; }
-        if (dir && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { bookingSlide(root, dir); slid = true; }
+        if (_bkPush) { bkPush(root, navNow.depth > navPrev.depth ? 'fwd' : 'back', _bkSnap, !!window._bkSwiped); slid = true; }
+        else if (dir && !(_inBook && navPrev.tab === 'book') && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { bookingSlide(root, dir); slid = true; }
       }
+      window._bkSwiped = false;
+      if (_inBook && root) { try { bkMotionAfter(root, { pushed: _bkPush }); } catch (e) {} } else { window._bkSeen = null; window._bkStepKey = null; window._bkMoney = null; }
       if (viewKey !== _lastRenderedViewKey && root) {
         _lastRenderedViewKey = viewKey;
         if (!slid) {
