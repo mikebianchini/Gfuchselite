@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.190.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.190.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3185,6 +3185,15 @@
     html.dark .bk-day-on { box-shadow: 0 0 0 3px #D5FF5F; }
     .bk-act-go { background: #D5FF5F; color: #010101; }
     .bk-slot-for { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--text-muted); }
+    .bk-close { min-height: 36px; padding: 0 10px; margin-right: -6px; font-size: 13px; font-weight: 700; color: var(--text-muted); cursor: pointer; }
+    .bk-blk { display: flex; flex-direction: column; gap: 6px; }
+    .bk-blk-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .bk-blk-title { font-size: 15px; font-weight: 800; }
+    .bk-blk-when { font-size: 12px; font-weight: 700; color: var(--text-muted); margin-top: 2px; }
+    .bk-blk-desc { font-size: 13px; line-height: 1.45; font-weight: 600; color: var(--text-muted); }
+    .bk-price { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+    .bk-price b { font-size: 16px; font-weight: 800; color: var(--text-main); }
+    .bk-acts { display: grid; grid-template-columns: 1fr 1.5fr; gap: 8px; margin-top: 8px; }
     .bk-opt { padding: 10px 12px; border-radius: 14px; background: var(--ad-card, rgba(255,255,255,.7)); border: 1px solid var(--ad-line, rgba(15,23,42,.1)); }
     @media (max-width: 1023px) {
       .bk-m, .bk-m-h { display: block; }
@@ -7782,6 +7791,19 @@
       render(false);
     }
 
+    // "8:00 – 8:30 PM" (am/pm shown once when both ends share it)
+    function calTimeRange(t, mins) {
+      const [h, m] = t.split(':').map(Number);
+      const e = h * 60 + m + (Number(mins) || 0);
+      const end = String(Math.floor(e / 60) % 24).padStart(2, '0') + ':' + String(e % 60).padStart(2, '0');
+      const a = calFormatTime(t), b = calFormatTime(end);
+      return a.slice(-2) === b.slice(-2) ? `${a.slice(0, -3)} – ${b}` : `${a} – ${b}`;
+    }
+    function calPriceRow(l) {
+      const cash = getCashPrice(l), card = getCardPrice(l);
+      return cash === card ? `<div class="bk-price"><span><b>$${cash}</b></span></div>` : `<div class="bk-price"><span><b>$${cash}</b> cash</span><span><b>$${card}</b> card</span></div>`;
+    }
+
     // Time list for the selected day: one tappable row per time (single lesson or several), grouped Morning / Afternoon / Evening.
     function calSlotRows(iso) {
       const entries = calSlotEntries(iso);
@@ -7818,16 +7840,18 @@
           const inCart = state.cal.cart.find(i => i.slotKey === slotKey);
           const cap = lessonCapacity(l);
           const left = cap > 1 ? slotSpotsLeft(l, iso, t) : null;
-          const h = `<div class="flex items-center justify-between gap-2"><span class="font-extrabold text-[14px]"><i class="bk-dot" style="background:${bkColor(l.id)}"></i>${escTag(l.title)}</span>${left !== null ? spotsPill(l, left) : `<span class="text-xs font-bold text-[var(--text-muted)]">${l.durationLabel}</span>`}</div><div class="text-xs text-[var(--text-muted)] mt-0.5">${l.durationLabel} · ${formatDualPrice(l)}</div>`;
-          if (inCart) return `<div class="bk-opt">${h}<div class="mt-2 flex items-center justify-between text-[13px] font-extrabold"><span>${inCart.evt.id === l.id ? '✓ In your cart' : '✓ Time already in cart'}</span><button onclick="calRemoveFromCart('${inCart.id}')" class="underline cursor-pointer">Remove</button></div></div>`;
-          if (cap > 1 && me && slotHasAthlete(l, iso, t, me.id)) return `<div class="bk-opt">${h}<div class="mt-2 text-[13px] font-extrabold" style="color:#16a34a">✓ ${escTag(me.name.split(' ')[0])} is booked</div></div>`;
+          const _len = Number(calSlotLenFor(iso, l.id, t)) || Number(l.duration) || 45;
+          const h = `<div class="bk-blk-h"><span class="bk-blk-title">${showHead ? `<i class="bk-dot" style="background:${bkColor(l.id)}"></i>` : ''}${escTag(l.title)}</span>${left !== null ? spotsPill(l, left) : ''}</div>${showHead ? `<div class="bk-blk-when">${calTimeRange(t, _len)}</div>` : ''}${l.desc ? `<div class="bk-blk-desc">${escTag(l.desc)}</div>` : ''}${calPriceRow(l)}`;
+          const wrap = x => showHead ? `<div class="bk-opt">${x}</div>` : `<div class="bk-blk">${x}</div>`;
+          if (inCart) return wrap(`${h}<div class="mt-2 flex items-center justify-between text-[13px] font-extrabold"><span>${inCart.evt.id === l.id ? '✓ In your cart' : '✓ Time already in cart'}</span><button onclick="calRemoveFromCart('${inCart.id}')" class="underline cursor-pointer">Remove</button></div>`);
+          if (cap > 1 && me && slotHasAthlete(l, iso, t, me.id)) return wrap(`${h}<div class="mt-2 text-[13px] font-extrabold" style="color:#16a34a">✓ ${escTag(me.name.split(' ')[0])} is booked</div>`);
           if (left === 0) {
             const wl = me ? waitlistEntryFor(l, iso, t, me.id) : null;
-            return `<div class="bk-opt">${h}${wl ? `<div class="mt-2 flex items-center justify-between text-xs text-[var(--text-muted)]"><span>${wl.status === 'Notified' ? 'A spot opened. Check your alerts.' : 'You are on the waitlist.'}</span><button onclick="calLeaveWaitlist('${wl.id}')" class="underline cursor-pointer">Leave</button></div>` : `<button onclick="calJoinWaitlist('${t}','${l.id}')" class="mt-2 w-full bk-act bk-act-dark">Full · request waitlist spot</button>`}</div>`;
+            return wrap(`${h}${wl ? `<div class="mt-2 flex items-center justify-between text-xs text-[var(--text-muted)]"><span>${wl.status === 'Notified' ? 'A spot opened. Check your alerts.' : 'You are on the waitlist.'}</span><button onclick="calLeaveWaitlist('${wl.id}')" class="underline cursor-pointer">Leave</button></div>` : `<button onclick="calJoinWaitlist('${t}','${l.id}')" class="mt-2 w-full bk-act bk-act-dark">Full · request waitlist spot</button>`}`);
           }
-          return `<div class="bk-opt">${h}<div class="grid grid-cols-2 gap-1.5 mt-2.5"><button onclick="calAddToCart('${t}', false, '${l.id}')" class="bk-act bk-act-dark">+ Add Cart</button><button onclick="calAddToCart('${t}', true, '${l.id}')" class="bk-act bk-act-go">Confirm →</button></div></div>`;
+          return wrap(`${h}<div class="bk-acts"><button onclick="calAddToCart('${t}', false, '${l.id}')" class="bk-act bk-act-dark">Add to cart</button><button onclick="calAddToCart('${t}', true, '${l.id}')" class="bk-act bk-act-go">Confirm →</button></div>`);
         }).join('');
-        return `${head}<div class="bk-slot-open"><div class="bk-slot-open-h"><span class="bk-slot-time">${calFormatTime(t)}</span><button onclick="state.cal.selectedTime=null; render(false);" class="text-xs underline cursor-pointer text-[var(--text-muted)]">Close</button></div>${lessons.length > 1 ? '<div class="text-xs font-bold text-[var(--text-muted)] px-1">Choose a lesson</div>' : ''}${blocks}</div>`;
+        return `${head}<div class="bk-slot-open"><div class="bk-slot-open-h"><span class="bk-slot-time">${showHead ? calFormatTime(t) : calTimeRange(t, Number(calSlotLenFor(iso, lessons[0].id, t)) || Number(lessons[0].duration) || 45)}</span><button onclick="state.cal.selectedTime=null; render(false);" class="bk-close" aria-label="Close">Close</button></div>${lessons.length > 1 ? '<div class="text-xs font-bold text-[var(--text-muted)] px-1">Choose a lesson</div>' : ''}${blocks}</div>`;
       }).join('');
     }
 
@@ -8457,7 +8481,7 @@
           <div id="bk-times" class="${state.cal.selectedDate ? '' : 'bk-times-empty '}lg:col-span-3 p-5 sm:p-6 space-y-3">
             ${state.cal.selectedDate ? `<div class="bk-times-head">
               <div class="font-extrabold text-sm">${calDateLabel(state.cal.selectedDate)}</div>
-              <div class="bk-times-count">${availableSlots.length} time${availableSlots.length === 1 ? '' : 's'} open</div>
+              <div class="bk-times-count">${availableSlots.length} time slot${availableSlots.length === 1 ? '' : 's'} open</div>
             </div>
             <div class="bk-slots">${calSlotRows(state.cal.selectedDate)}</div>` : `<div class="bk-hint bk-hint-day"><b>Pick a day</b><span>Tap a day with a dot on the calendar to see its times.</span></div>`}
           </div>
@@ -22955,10 +22979,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.190.1';
+    const APP_VERSION = 'v3.190.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T23:15:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T23:50:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.190.2", "date": "2026-12-11", "title": "Cleaner booking time card", "items": ["Booking: the open time card shows the full time range (8:00 – 8:30 PM) and no longer repeats the length.","Prices read as $60 cash and $65 card, the lesson description shows, and Confirm is the main button with Add to cart beside it.","The day header now says 2 time slots open."] },
       { "version": "v3.190.1", "date": "2026-12-11", "title": "Calendar-first booking day step", "items": ["On the Day step, the big Change lesson card and helper line are gone.","The calendar now sits right under the timeline so you can pick a day without scrolling. Weeks with nothing open are skipped, and the times list opens just below it.","The lessons you picked show in one slim bar. Tap + Add to see another lesson on the same calendar."] },
       { "version": "v3.190.0", "date": "2026-12-11", "title": "New athlete page", "items": ["Header tiles for Next session, Balance (cash and card) and Homework, each tappable.", "Quick actions: Text, Book, Write note, Get paid.", "A Remember line shows the first line of coach notes.", "Tabs: Sessions, Homework, Profile, Settings. Access & links and Manage live in Settings.", "Past sessions show paid/due and homework video status on each row. The Player info card was removed; tap a chip to edit."] },
       { "version": "v3.189.0", "date": "2026-12-11", "title": "Tidier athlete profile header", "items": ["The athlete header now shows just the essentials: name, grad year, position, bats/throws, school, team and the session counts.", "New Access & links card right below it: last seen, next session, View as, Family link, App access and lesson approvals, each with a short description."] },
@@ -23626,7 +23651,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Calendar-first booking day step';
+    const APP_RELEASE_NOTES = 'Cleaner booking time card';
 
     function reloadLatestAppVersion() {
       try {
