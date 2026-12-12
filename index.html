@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.195.6' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.195.7' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4761,6 +4761,10 @@
     @media (max-width: 1023px) and (prefers-reduced-motion: reduce) { #toast.toast-enter { animation: none; } }
     /* dark sheets: lighter top edge so the sheet separates from the blurred page behind */
     html.dark #modal-root > .modal-surface { border-top-color: rgba(255,255,255,.26); box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 -10px 44px rgba(0,0,0,.65); }
+    /* ---- sheet detents (v3.195.7): picker sheets open at medium height; swipe up to expand, down to dismiss ---- */
+    .modal-sheet-shell { transition: max-height .32s cubic-bezier(.22,1,.36,1); }
+    @media (max-width: 639px) { .sheet-med .modal-sheet-shell { max-height: min(62dvh, calc(var(--vvh, 100dvh) - 12px)); } }
+    @media (prefers-reduced-motion: reduce) { .modal-sheet-shell { transition: none; } }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -5698,7 +5702,7 @@
       m.onclick = (e) => { if (e.target === m) closeModal(); };
     }
 
-    function openSheetModal({ eyebrow = '', title = '', subtitle = '', bodyHtml = '', footerHtml = '', formOnsubmit = '', maxWidth = 'max-w-md' } = {}) {
+    function openSheetModal({ eyebrow = '', title = '', subtitle = '', bodyHtml = '', footerHtml = '', formOnsubmit = '', maxWidth = 'max-w-md', detent = '' } = {}) {
       const m = document.getElementById('modal-root');
       m.classList.remove('items-center', 'p-4');
       m.classList.add('items-end', 'p-0');
@@ -5726,7 +5730,7 @@
       const content = formOnsubmit
         ? `<form onsubmit="${formOnsubmit}" class="modal-sheet-shell">${inner}</form>`
         : `<div class="modal-sheet-shell">${inner}</div>`;
-      m.innerHTML = `<div class="modal-sheet-enter modal-surface rounded-t-[28px] sm:rounded-[26px] ${maxWidth} w-full overflow-hidden">${content}</div>`;
+      m.innerHTML = `<div class="modal-sheet-enter modal-surface${detent === 'medium' ? ' sheet-med' : ''} rounded-t-[28px] sm:rounded-[26px] ${maxWidth} w-full overflow-hidden">${content}</div>`;
       m.classList.remove('hidden');
       m.classList.add('flex');
       m.onclick = (e) => { if (e.target === m) closeModal(); };
@@ -17459,7 +17463,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         const res = await fetch(location.pathname.replace(/[^/]*$/, '') + 'index.html?vcheck=' + Date.now(), { cache: 'no-store' });
         if (!res.ok) return;
         const txt = await res.text();
-        const m = txt.match(/const APP_VERSION = '(v\d+(?:\.\d+)*)'/);
+        const m = txt.match(/const APP_VERSION = 'v3.195.7'/);
         if (!m) return;
         const latest = m[1];
         if (compareVersions(latest, APP_VERSION) > 0) showUpdateBanner(latest);
@@ -21748,6 +21752,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <div class="pr2-done-main"><b>${pe && pe.status === 'Refunded' ? 'Refunded' : `Paid $${Number(one.amount || 0).toLocaleString()}`}</b>${pe && pe.refundedTotal ? `<em class="pr2-refunded">$${Number(pe.refundedTotal).toLocaleString()} refunded</em>` : ''}<span>${esc([one.method, paidWhen].filter(Boolean).join(' · '))}</span>${pe && pe.receiptNo ? `<em>Receipt ${esc(pe.receiptNo)}</em>` : ''}</div>
         </div>` : '';
       openSheetModal({
+        detent: 'medium',
         eyebrow: one ? (one.paid ? 'Paid' : one.state === 'upcoming' ? 'Upcoming session' : 'Payment due') : 'Mark sessions paid',
         title: one ? one.name : `${rows[0].name}`,
         subtitle: one ? (one.family || '') : `${rows.length} sessions`,
@@ -22043,6 +22048,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const email = a ? (a.parentEmail || a.playerEmail || '') : '';
       state._reminder = { keys: keysCsv, phone, email, name: a ? a.name : rows[0].name };
       openSheetModal({
+        detent: 'medium',
         eyebrow: 'Send reminder',
         title: `${esc(rows[0].name)}`,
         subtitle: `${parts.count} unpaid · ${parts.cash !== parts.card ? `$${parts.cash} cash or $${parts.card} card` : `$${parts.cash}`}`,
@@ -22522,6 +22528,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const days = rsOpenSlots(s);
       window._rsDays = days;
       openSheetModal({
+        detent: 'medium',
         eyebrow: 'Reschedule',
         title: s.lessonTitle || s.focus || 'Your session',
         subtitle: `Currently ${s.day || s.dateIso} at ${s.time}`,
@@ -23292,10 +23299,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.195.6';
+    const APP_VERSION = 'v3.195.7';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-12T09:50:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.195.7", "date": "2026-12-12", "title": "Sheets and swipe-back feel more native", "items": ["Mark paid, Send reminder and Reschedule sheets open at half height; swipe up to expand, down to close.", "Swipe back from the left edge now drags the page with your finger and slides it off."] },
       { "version": "v3.195.6", "date": "2026-12-12", "title": "iPhone polish: launch screen, toast, keyboard, icons", "items": ["Launch screens and the status bar now match light and dark mode.", "Toasts drop in at the top on phones and swipe up to dismiss.", "The iPhone keyboard return key says Search, Next or Done.", "Separate home-screen icons for Android masking, and dark sheets have a clearer top edge."] },
       { "version": "v3.195.5.1", "date": "2026-12-12", "title": "Restored touch polish", "items": ["The easier-tap, no-long-press-select and header fixes from the last update were missing; they are back."] },
       { "version": "v3.195.5", "date": "2026-12-12", "title": "Syncing screen on first open", "items": ["On a new phone or computer, the app now shows a Syncing screen until your data arrives, instead of saying you're all caught up."] },
@@ -23977,7 +23985,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Launch screens that match the theme, top toast, keyboard Next/Done keys';
+    const APP_RELEASE_NOTES = 'Picker sheets open half height, and swiping back drags the whole page';
 
     function reloadLatestAppVersion() {
       try {
@@ -28397,9 +28405,9 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         else if (_isPoppingNav) dir = 'back';
         else { const a = navTabIndex(navPrev), b = navTabIndex(navNow); if (a >= 0 && b >= 0 && a !== b) dir = b > a ? 'fwd' : 'back'; }
         if (_bkPush) { bkPush(root, navNow.depth > navPrev.depth ? 'fwd' : 'back', _bkSnap, !!window._bkSwiped); slid = true; }
-        else if (dir && !(_inBook && navPrev.tab === 'book') && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { bookingSlide(root, dir); slid = true; }
+        else if (dir && !window._skipSlideOnce && !(_inBook && navPrev.tab === 'book') && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { bookingSlide(root, dir); slid = true; }
       }
-      window._bkSwiped = false;
+      window._bkSwiped = false; window._skipSlideOnce = false;
       if (_inBook && root) { try { bkMotionAfter(root, { pushed: _bkPush }); } catch (e) {} } else { window._bkSeen = null; window._bkStepKey = null; window._bkMoney = null; }
       if (viewKey !== _lastRenderedViewKey && root) {
         _lastRenderedViewKey = viewKey;
@@ -28681,6 +28689,9 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           if (!mCtx) return;
           const dx = e.touches[0].clientX - mCtx.x0;
           const dy = e.touches[0].clientY - mCtx.y0;
+          if (dy < -22 && Math.abs(dy) > Math.abs(dx) * 1.25 && mCtx.sheet.classList.contains('sheet-med') && getSheetScrollTop(mCtx.sheet) <= 2) {
+            mCtx.sheet.classList.remove('sheet-med'); vibrateTap(); mCtx = null; return;
+          }
           if (dy > 10 && dy > Math.abs(dx) * 1.25 && getSheetScrollTop(mCtx.sheet) <= 2) {
             mCtx.dy = dy;
             mCtx.sheet.style.transition = 'none';
@@ -28798,10 +28809,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           backPill.style.opacity = '0';
           backPill.style.transform = 'translate3d(-110%, -50%, 0)';
         }
-        const mainEl = document.getElementById('main-content');
+        const mainEl = document.getElementById('app-root');
         if (mainEl && mainEl.style.transform) {
           mainEl.style.transition = 'transform 0.22s cubic-bezier(0.22,1,0.36,1)';
           mainEl.style.transform = '';
+          mainEl.style.boxShadow = '';
         }
       };
 
@@ -28874,10 +28886,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
             pill.style.borderColor = 'rgba(255,255,255,0.16)';
           }
         }
-        const mainEl = document.getElementById('main-content');
+        const mainEl = document.getElementById('app-root');
         if (mainEl) {
           mainEl.style.transition = 'none';
-          mainEl.style.transform = `translate3d(${Math.round(progress * 16)}px, 0, 0)`;
+          const reducedBack = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          if (reducedBack) mainEl.style.transform = `translate3d(${Math.round(progress * 16)}px, 0, 0)`;
+          else { mainEl.style.transform = `translate3d(${Math.round(Math.max(0, dx))}px, 0, 0)`; mainEl.style.boxShadow = '-14px 0 34px rgba(0,0,0,.2)'; }
         }
       }, { passive: true });
 
@@ -28886,6 +28900,22 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         const { dx, locked } = backCtx;
         backCtx = null;
         if (locked !== 'x') return;
+        const mainEl = document.getElementById('app-root');
+        const reducedBack = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (dx >= BACK_THRESHOLD && mainEl && !reducedBack) {
+          // the page follows the finger off screen, then the previous screen appears already in place
+          if (backPill) { backPill.style.transition = 'opacity .12s'; backPill.style.opacity = '0'; }
+          vibrateTap();
+          mainEl.style.transition = 'transform 0.2s cubic-bezier(0.32,0.72,0,1)';
+          mainEl.style.transform = 'translate3d(100%, 0, 0)';
+          setTimeout(() => {
+            window._skipSlideOnce = true;
+            setTimeout(() => { window._skipSlideOnce = false; }, 600);
+            mainEl.style.transition = 'none'; mainEl.style.transform = ''; mainEl.style.boxShadow = '';
+            navigateBack();
+          }, 190);
+          return;
+        }
         resetBackVisuals();
         if (dx >= BACK_THRESHOLD) {
           vibrateTap();
