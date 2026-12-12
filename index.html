@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.177.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.177.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -22493,11 +22493,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.177.1';
+    const APP_VERSION = 'v3.177.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T19:40:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T19:50:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.177.1", "date": "2026-12-11", "title": "Hour lessons start on the hour", "items": ["60-minute (and 120-minute) lessons are only offered at :00, like 6:00 or 7:00, never 6:30. Shorter lessons keep their current times."] },
+      { "version": "v3.177.2", "date": "2026-12-11", "title": "Hour lessons start on the hour", "items": ["60-minute (and 120-minute) lessons are only offered at :00, like 6:00 or 7:00, never 6:30. Shorter lessons keep their current times."] },
+      { "version": "v3.177.1", "date": "2026-12-11", "title": "Schedule day card: duplicate row removed", "items": ["Removed the dashed open-hours row (6:00–9:00 PM, Open, + Book) from the day card. The hours chip, Time slots list and Add lesson availability already show the same thing."] },
       { "version": "v3.177.0", "date": "2026-12-11", "title": "Test number for texts", "items": ["Settings › Text reminders has a Test number. The Send a test text button goes there instead of the Business phone (blank = Business phone)."] },
       { "version": "v3.176.0", "date": "2026-12-11", "title": "Homework videos", "items": ["Athletes and parents can record or pick a video on their homework and send it to Gina (up to 95 MB, 3 per homework), with a progress bar, Replace and Remove.", "Gina watches it right on the homework card and taps Mark reviewed. The athlete page shows how many are waiting.", "Gina gets an alert (bell, push, and email if her alerts are on) when a video is sent.", "Family links can only add or remove videos on their own athlete's homework."] },
       { "version": "v3.175.0", "date": "2026-12-11", "title": "Book several lessons at once", "items": ["Booking: tap Compare several lessons, pick more than one, and see all of them on one calendar, each lesson in its own color.","Each day shows a colored dot per lesson open that day. Times list which lessons fit; if more than one does, choose the lesson, then Add Cart or Book Now.","Group and clinic lessons still show only where Gina added them. Open hours stay individual-only."] },
@@ -25903,10 +25904,10 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       </button>`;
     }
     // Lessons for one day with Open rows slotted in between. rowFn draws a lesson; compact = narrow week-grid columns.
-    function homeDayRowsHtml(d, rowFn = (s) => renderCoachSessionRow(s, false), compact = false) {
+    function homeDayRowsHtml(d, rowFn = (s) => renderCoachSessionRow(s, false), compact = false, noGaps = false) {
       const list = d.sessions || [];
       let gaps = [];
-      try { gaps = homeOpenGaps(d.iso, list); } catch (e) { gaps = []; }
+      try { gaps = noGaps ? [] : homeOpenGaps(d.iso, list); } catch (e) { gaps = []; }
       const toMin = (x) => { const t = parseTime12To24(x.time || '23:59') || '23:59'; const [h, m] = t.split(':').map(Number); return h * 60 + (m || 0); };
       let gi = 0, html = '';
       list.forEach(s => {
@@ -26082,7 +26083,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <button type="button" onclick="openEventSheet(null, '${iso}')" class="sch-open">${uiIcon('plus', 'w-4 h-4')} Add lesson availability<small>One lesson at a set time</small></button>
         </div>
         <div class="sch-list">
-          ${sessions.length || homeOpenGaps(iso, sessions).length ? homeDayRowsHtml({ iso, sessions }, (x) => renderScheduleTile(x, iso, true)) : `<div class="sch-empty">${eff.off && !(eff.events || []).length ? 'Closed. Families cannot book this day.' : 'No lessons booked yet.'}</div>`}
+          ${sessions.length ? homeDayRowsHtml({ iso, sessions }, (x) => renderScheduleTile(x, iso, true), false, true) : `<div class="sch-empty">${eff.off && !(eff.events || []).length ? 'Closed. Families cannot book this day.' : 'No lessons booked yet.'}</div>`}
         </div>
         <div class="sch-foot">
           <button type="button" onclick="openDuplicateDaySheet('${iso}')" class="sch-weekly">${uiIcon('copy', 'w-4 h-4')} Duplicate this day</button>
