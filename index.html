@@ -22753,7 +22753,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-11T22:20:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.186.0", "date": "2026-12-11", "title": "Clearer Edit lesson time sheet", "items": ["Edit lesson time now shows a plain-language summary of what families will see, groups Lesson, When and Repeat into cards, uses tap buttons for Repeat, and offers one start time only (older time windows still work).", "Removing is its own section that explains 'this day only' versus 'every repeat', warns when athletes are signed up, and asks before deleting everything."] },
+      { "version": "v3.186.0", "date": "2026-12-11", "title": "Clearer Edit lesson time sheet", "items": ["Edit lesson time now shows a plain-language summary of what families will see, groups Lesson, When and Repeat into cards, uses tap buttons for Repeat, and offers one start time only (older time windows still work), and lets you set the lesson length.", "Removing is its own section that explains 'this day only' versus 'every repeat', warns when athletes are signed up, and asks before deleting everything."] },
       { "version": "v3.185.1", "date": "2026-12-12", "title": "Collapsible Tell me your schedule", "items": ["Tap the Tell me your schedule header to fold the box away or open it. It starts folded and remembers your choice on each device."] },
       { "version": "v3.185.0", "date": "2026-12-12", "title": "Cleaner lesson editor", "items": ["The lesson editor is now grouped into Basics, Pricing, Where & details, Availability, Access and a Danger zone. Format is a tap button row, session length a dropdown with a Custom option, cash and card prices sit side by side, and Cancel and Save stay at the bottom. Availability is one line showing how many of the next 60 days the lesson is offered. Delete lesson moved into the Danger zone. The per-lesson online payment link field is gone (existing links keep working)."] },
       { "version": "v3.184.1", "date": "2026-12-12", "title": "Hour lessons at :00 or :30", "items": ["Hour-long lessons can now be booked starting on the hour or half hour (7:00 or 7:30), as long as the whole lesson fits inside Gina's hours. Lessons can be back to back."] },
@@ -24765,7 +24765,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <label class="block"><span class="le-l">Date</span><input type="date" value="${r.from || ''}" onchange="evDate(this.value)" class="le-in" /></label>
           ${r.mode === 'exact'
             ? `<label class="block"><span class="le-l">Start time</span><input type="time" value="${r.start}" onchange="evSet('start', this.value, true)" class="le-in" /></label>
-               <span class="le-sub" style="margin-top:-4px">Families can book this start time.</span>`
+               <div><span class="le-l">Lesson length</span>${btns(String(Number(r.len) || 0), (() => { const o = [['0', 'Auto'], ['30', '30'], ['45', '45'], ['60', '60'], ['90', '90']]; const L = Number(r.len) || 0; if (L && !o.some(x => x[0] === String(L))) o.splice(1, 0, [String(L), String(L)]); return o; })(), 'evLen')}
+               <span class="le-sub">${Number(r.len) > 0 ? `Each booking holds ${Number(r.len)} minutes.` : `Auto uses the lesson's own length (${schedBlockLen({ ...r, len: 0 })} min).`} Families can book this start time.</span></div>`
             : `<div class="wh-blk"><input type="time" value="${r.start}" onchange="evSet('start', this.value, true)" class="le-in" /><span>to</span><input type="time" value="${r.end}" onchange="evSet('end', this.value, true)" class="le-in" /></div>
                <span class="le-sub" style="margin-top:-4px">This lesson was set up with a time window, so families can book any slot inside it. <button type="button" onclick="evMode('exact')" style="font-weight:800;text-decoration:underline">Use one start time instead</button></span>`}
         </div>
@@ -24789,6 +24790,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
     function evMode(v) { evSet('mode', v); }
+    function evLen(v) { evSet('len', Number(v) || 0); }
     function evRepeat(v) { evSet('repeat', v); }
     function evMonthMode(v) { evSet('monthMode', v); }
     // Plain-language summary of what the draft will offer families
@@ -24800,7 +24802,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const t12 = (t) => { const [h, m] = String(t || '00:00').split(':').map(Number); return `${h % 12 || 12}:${String(m || 0).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
       const dshort = (iso) => parseIsoLocal(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
       const dn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], full = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-      const time = r.mode === 'exact' ? `at ${t12(r.start)}` : `${t12(r.start)} to ${t12(r.end)}`;
+      const L = r.mode === 'exact' ? schedBlockLen({ ...r, len: Number(r.len) || 0 }) : 0;
+      const time = r.mode === 'exact' ? `at ${t12(r.start)}${L ? `, ${L} min` : ''}` : `${t12(r.start)} to ${t12(r.end)}`;
       let when = '';
       if (!r.from) when = 'Pick a date';
       else if (r.repeat === 'none') when = `${parseIsoLocal(r.from).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })} ${time}`;
