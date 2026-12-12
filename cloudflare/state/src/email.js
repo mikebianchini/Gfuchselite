@@ -16,7 +16,7 @@
 
 const ROW = 'rows/main_v2.json';
 const TZ = 'America/New_York';
-const SKIP_STATUS = new Set(['Canceled', 'Completed', 'No-Show', 'Late Cancel']);
+export const SKIP_STATUS = new Set(['Canceled', 'Completed', 'No-Show', 'Late Cancel']);
 const EMAIL_RE = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
 
 const getJSON = async (env, key) => { const o = await env.STATE.get(key); return o ? o.json() : null; };
@@ -43,7 +43,7 @@ function minutesOf(t) {
 }
 
 function ntfDefaults(data) { return Object.assign({ inapp: true, email: true, push: true }, (data.cal && data.cal.notifDefaults) || {}); }
-function wantsEmail(data, ath) { return !!Object.assign({}, ntfDefaults(data), (ath && ath.notifPrefs) || {}).email; }
+export function wantsEmail(data, ath) { return !!Object.assign({}, ntfDefaults(data), (ath && ath.notifPrefs) || {}).email; }
 export function athleteEmails(ath) {
   return [...new Set([ath.parentEmail, ath.playerEmail, ath.email].map(e => String(e || '').trim().toLowerCase()).filter(e => EMAIL_RE.test(e)))];
 }
@@ -51,8 +51,8 @@ function business(data) { return (data.cal && data.cal.business) || {}; }
 // Settings › Email in the app (state.cal.emailSettings): which @gfuchselite.com address sends each kind of email,
 // where Gina's alerts go, and where family replies go. Senders must be on the verified domain (EMAIL_DOMAIN).
 const SENDER_DEFAULTS = { reminder: 'notifications', recap: 'notifications', schedule: 'notifications', alert: 'notifications', confirmation: 'confirmation', receipt: 'receipt' };
-const TYPE_KIND = { reminder: 'reminder', recap: 'recap', moved: 'schedule', canceled: 'schedule', booking: 'alert', athlete_cancel: 'alert', athlete_reschedule: 'alert', homework_video: 'alert', confirmation: 'confirmation', receipt: 'receipt', test: 'alert' };
-function emailSettings(data) { return (data && data.cal && data.cal.emailSettings) || {}; }
+const TYPE_KIND = { reminder: 'reminder', recap: 'recap', moved: 'schedule', canceled: 'schedule', booking: 'alert', athlete_cancel: 'alert', athlete_reschedule: 'alert', homework_video: 'alert', confirmation: 'confirmation', receipt: 'receipt', payment_due: 'receipt', test: 'alert' };
+export function emailSettings(data) { return (data && data.cal && data.cal.emailSettings) || {}; }
 export function senderFor(env, data, type) {
   const domain = String(env.EMAIL_DOMAIN || 'gfuchselite.com').toLowerCase();
   const es = emailSettings(data), kind = TYPE_KIND[type] || 'reminder';

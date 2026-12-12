@@ -86,7 +86,7 @@ export function etToMs(iso, minutes) {
   t = wall - etOffsetMs(t);
   return t;
 }
-function etMinutesOf(ms) {
+export function etMinutesOf(ms) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: TZ, hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(ms)).map(x => [x.type, x.value]));
   return (+p.hour % 24) * 60 + (+p.minute);
 }

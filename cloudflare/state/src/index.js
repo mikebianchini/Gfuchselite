@@ -15,6 +15,7 @@
 //   GET    /snap/:id/:name -> one snapshot (admin key)
 //
 // Keys are only ever `rows/<id>.json` and `snaps/<id>/<name>.json`; ids are [A-Za-z0-9_-].
+import { sendCardDueNotices } from './carddue.js';
 import { emailForNotification, sendTomorrowReminders, sendTestEmail, sendTestReminder, reminderLog, sendEmail, layout, para, coachEmail, athleteEmails, famLink } from './email.js';
 import { FAM_TOKEN_RE, buildFamilySlice, applyFamilyPut } from './family.js';
 import { authRoute, staffFromReq, lockOn } from './auth.js';
@@ -377,6 +378,7 @@ export default {
   async scheduled(event, env, ctx) {
     if (event.cron === '*/15 * * * *') {
       ctx.waitUntil(sendDueTextReminders(env).catch(e => env.STATE.put(`sms/errors/${Date.now()}.json`, JSON.stringify({ cron: String(e && e.message || e) }))));
+      ctx.waitUntil(sendCardDueNotices(env).catch(e => env.STATE.put(`email/errors/${Date.now()}.json`, JSON.stringify({ cron: 'carddue ' + String(e && e.message || e) }))));
       return;
     }
     ctx.waitUntil(sendTomorrowReminders(env).catch(e => env.STATE.put(`email/errors/${Date.now()}.json`, JSON.stringify({ cron: String(e && e.message || e) }))));
@@ -554,6 +556,9 @@ export default {
       // Admin only: what the text cron would send right now (sends nothing), or run it now.
       if (parts[1] === 'text-dry-run' && isAdmin && req.method === 'GET') return json(await sendDueTextReminders(env, { dryRun: true, now: Number(url.searchParams.get('at')) || Date.now() }), 200, h);
       if (parts[1] === 'text-now' && isAdmin && req.method === 'POST') return json(await sendDueTextReminders(env), 200, h);
+      // Admin only: the "card payment due" emails (48 h before a lesson). dry-run sends nothing; ?at=<ms> pretends it is that time.
+      if (parts[1] === 'carddue-dry-run' && isAdmin && req.method === 'GET') return json(await sendCardDueNotices(env, { dryRun: true, now: Number(url.searchParams.get('at')) || Date.now() }), 200, h);
+      if (parts[1] === 'carddue-now' && isAdmin && req.method === 'POST') return json(await sendCardDueNotices(env), 200, h);
       if (parts[1] === 'remind-now' && isAdmin && req.method === 'POST') return json(await sendTomorrowReminders(env, { force: true }), 200, h);
       return json({ error: 'not found' }, 404, h);
     }
