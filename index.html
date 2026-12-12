@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.181.4' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.182.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3129,7 +3129,29 @@
     .bk-chip.on { background: #010101; color: #D5FF5F; border-color: #010101; }
     html.dark .bk-chip.on { background: #D5FF5F; color: #010101; border-color: #D5FF5F; }
     .bk-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 0; flex: none; }
-    .bk-slot-for { display: block; margin: 3px 0 0 14px; font-size: 12px; font-weight: 700; color: var(--text-muted); }
+    .bk-times-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .bk-times-count { font-size: 12px; font-weight: 700; color: var(--text-muted); }
+    .bk-slots { display: flex; flex-direction: column; gap: 8px; }
+    .bk-period { margin: 8px 2px 0; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }
+    .bk-slot { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 60px; padding: 10px 14px; border-radius: 18px; text-align: left; cursor: pointer; background: var(--ad-card, rgba(1,1,1,.04)); border: 1px solid var(--ad-line, rgba(15,23,42,.1)); color: var(--text-main); transition: transform .12s, border-color .12s; }
+    .bk-slot:active { transform: scale(.985); }
+    @media (hover: hover) { .bk-slot:hover { border-color: #010101; } html.dark .bk-slot:hover { border-color: #D5FF5F; } }
+    .bk-slot-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .bk-slot-time { font-size: 17px; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+    .bk-slot-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
+    .bk-chev { font-size: 22px; line-height: 1; color: var(--text-muted); }
+    .bk-pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+    .bk-pill-ok { background: rgba(34,197,94,.16); color: #15803d; }
+    .bk-pill-low { background: rgba(245,158,11,.18); color: #b45309; }
+    .bk-pill-full { background: rgba(239,68,68,.16); color: #dc2626; }
+    html.dark .bk-pill-ok { color: #4ade80; } html.dark .bk-pill-low { color: #fbbf24; } html.dark .bk-pill-full { color: #f87171; }
+    .bk-slot-open { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 20px; background: var(--ad-card, rgba(1,1,1,.04)); border: 2px solid #010101; }
+    html.dark .bk-slot-open { border-color: #D5FF5F; }
+    .bk-slot-open-h { display: flex; align-items: center; justify-content: space-between; }
+    .bk-act { min-height: 44px; border-radius: 14px; font-size: 14px; font-weight: 800; cursor: pointer; }
+    .bk-act-dark { background: #010101; color: #D5FF5F; border: 1px solid #D5FF5F33; }
+    .bk-act-go { background: #D5FF5F; color: #010101; }
+    .bk-slot-for { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--text-muted); }
     .bk-opt { padding: 10px 12px; border-radius: 14px; background: var(--ad-card, rgba(255,255,255,.7)); border: 1px solid var(--ad-line, rgba(15,23,42,.1)); }
     @media (max-width: 1023px) {
       .bk-m, .bk-m-h { display: block; }
@@ -4714,7 +4736,6 @@
         month: 10, // 0-indexed: 10 = Nov 2026, 11 = Dec 2026
         selectedDate: '2026-11-27',
         selectedTime: null,
-        timeFormat: '12h',
         timezone: 'America/New_York',
         payMode: 'credit',
         cart: [],
@@ -7359,7 +7380,6 @@
     // CAL.COM-STYLE BOOKING ENGINE (3-Column Calendar + Slots + Details + .ICS)
     // =========================================================================
     function calFormatTime(hhmm) {
-      if (state.cal.timeFormat === '24h') return hhmm;
       const [hStr, m] = hhmm.split(':');
       const h = parseInt(hStr, 10);
       const ampm = h >= 12 ? 'PM' : 'AM';
@@ -7501,36 +7521,52 @@
       render(false);
     }
 
-    // Combined times for several lessons: one row per time; picking a time shows one booking block per lesson that fits it.
-    function calMultiSlotRows(iso) {
+    // Time list for the selected day: one tappable row per time (single lesson or several), grouped Morning / Afternoon / Evening.
+    function calSlotRows(iso) {
       const entries = calSlotEntries(iso);
-      if (!entries.length) return `<div class="p-4 rounded-2xl surface-soft text-[13px] text-[var(--text-muted)] text-center">No open slots on this date for these lessons. Pick another highlighted day!</div>`;
+      if (!entries.length) return `<div class="p-4 rounded-2xl surface-soft text-[13px] text-[var(--text-muted)] text-center">No open slots on this date. Pick another highlighted day!</div>`;
+      const sel = calSelectedLessons();
+      const multi = sel.length > 1;
       const byTime = {}; entries.forEach(x => { (byTime[x.t] = byTime[x.t] || []).push(x.evt); });
       const me = getActiveAthlete();
-      return Object.keys(byTime).sort().map(t => {
+      const times = Object.keys(byTime).sort();
+      const periodOf = t => { const h = parseInt(t, 10); return h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : 'Evening'; };
+      const periods = new Set(times.map(periodOf));
+      let lastP = '';
+      const spotsPill = (l, left) => {
+        const cap = lessonCapacity(l);
+        if (left === 0) return `<span class="bk-pill bk-pill-full">Full</span>`;
+        return `<span class="bk-pill ${left <= 2 ? 'bk-pill-low' : 'bk-pill-ok'}">${left} spot${left === 1 ? '' : 's'} left</span>`;
+      };
+      return times.map(t => {
         const lessons = byTime[t];
-        const names = lessons.map(l => escTag(l.title)).join(' · ');
+        let head = '';
+        const pr = periodOf(t);
+        if (periods.size > 1 && pr !== lastP) { head = `<div class="bk-period">${pr}</div>`; lastP = pr; }
+        const groupInfo = lessons.filter(l => lessonCapacity(l) > 1).map(l => ({ l, left: slotSpotsLeft(l, iso, t) }));
+        const sub = multi
+          ? `<span class="flex gap-1 items-center">${lessons.map(l => `<i class="bk-dot" style="background:${bkColor(l.id)};margin-right:0"></i>`).join('')}</span><span>${lessons.length > 1 ? 'Choose: ' : ''}${lessons.map(l => escTag(l.title)).join(' · ')}</span>`
+          : `<span>${lessons[0].durationLabel}${lessonCapacity(lessons[0]) > 1 ? ' · group' : ''}</span>`;
         if (state.cal.selectedTime !== t) {
-          return `<button onclick="state.cal.selectedTime='${t}'; render();" class="bk-slot w-full py-2.5 px-3 rounded-2xl surface-soft text-left cursor-pointer transition">
-            <span class="flex items-center gap-2 text-[13px] font-extrabold"><span class="flex gap-0.5">${lessons.map(l => `<i class="bk-dot" style="background:${bkColor(l.id)}"></i>`).join('')}</span><span>${calFormatTime(t)}</span></span>
-            <span class="bk-slot-for">${lessons.length > 1 ? 'Fits: ' : ''}${names}</span></button>`;
+          const side = groupInfo.length ? groupInfo.map(g => (multi && groupInfo.length > 1 ? '' : '') + spotsPill(g.l, g.left)).join('') : '<span class="bk-chev" aria-hidden="true">›</span>';
+          return `${head}<button type="button" onclick="state.cal.selectedTime='${t}'; render(false);" class="bk-slot"><span class="bk-slot-main"><span class="bk-slot-time">${calFormatTime(t)}</span><span class="bk-slot-for">${sub}</span></span><span class="bk-slot-side">${side}</span></button>`;
         }
+        const showHead = multi || lessons.length > 1;
         const blocks = lessons.map(l => {
           const slotKey = `${iso}@${t}`;
           const inCart = state.cal.cart.find(i => i.slotKey === slotKey);
           const cap = lessonCapacity(l);
           const left = cap > 1 ? slotSpotsLeft(l, iso, t) : null;
-          const head = `<div class="flex items-center justify-between gap-2"><span class="font-extrabold text-[13px]"><i class="bk-dot" style="background:${bkColor(l.id)}"></i>${escTag(l.title)}</span><span class="text-xs font-bold text-[var(--text-muted)]">${l.durationLabel}${left !== null ? ` · ${left} of ${cap} left` : ''}</span></div>`;
-          if (inCart) return `<div class="bk-opt">${head}<div class="mt-1.5 flex items-center justify-between text-[13px] font-extrabold"><span>${inCart.evt.id === l.id ? '✓ In your cart' : '✓ Time already in cart'}</span><button onclick="calRemoveFromCart('${inCart.id}')" class="underline cursor-pointer">Remove</button></div></div>`;
-          if (cap > 1 && me && slotHasAthlete(l, iso, t, me.id)) return `<div class="bk-opt">${head}<div class="mt-1.5 text-[13px] font-extrabold" style="color:#16a34a">✓ ${escTag(me.name.split(' ')[0])} is booked</div></div>`;
+          const h = `<div class="flex items-center justify-between gap-2"><span class="font-extrabold text-[14px]"><i class="bk-dot" style="background:${bkColor(l.id)}"></i>${escTag(l.title)}</span>${left !== null ? spotsPill(l, left) : `<span class="text-xs font-bold text-[var(--text-muted)]">${l.durationLabel}</span>`}</div><div class="text-xs text-[var(--text-muted)] mt-0.5">${l.durationLabel} · ${formatDualPrice(l)}</div>`;
+          if (inCart) return `<div class="bk-opt">${h}<div class="mt-2 flex items-center justify-between text-[13px] font-extrabold"><span>${inCart.evt.id === l.id ? '✓ In your cart' : '✓ Time already in cart'}</span><button onclick="calRemoveFromCart('${inCart.id}')" class="underline cursor-pointer">Remove</button></div></div>`;
+          if (cap > 1 && me && slotHasAthlete(l, iso, t, me.id)) return `<div class="bk-opt">${h}<div class="mt-2 text-[13px] font-extrabold" style="color:#16a34a">✓ ${escTag(me.name.split(' ')[0])} is booked</div></div>`;
           if (left === 0) {
             const wl = me ? waitlistEntryFor(l, iso, t, me.id) : null;
-            return `<div class="bk-opt">${head}${wl ? `<div class="mt-1.5 flex items-center justify-between text-xs text-[var(--text-muted)]"><span>${wl.status === 'Notified' ? 'A spot opened. Check your alerts.' : 'You are on the waitlist.'}</span><button onclick="calLeaveWaitlist('${wl.id}')" class="underline cursor-pointer">Leave</button></div>` : `<button onclick="calJoinWaitlist('${t}','${l.id}')" class="mt-2 w-full py-2 rounded-xl bg-[#010101] text-[#D5FF5F] text-[13px] font-extrabold cursor-pointer">Full · request waitlist spot</button>`}</div>`;
+            return `<div class="bk-opt">${h}${wl ? `<div class="mt-2 flex items-center justify-between text-xs text-[var(--text-muted)]"><span>${wl.status === 'Notified' ? 'A spot opened. Check your alerts.' : 'You are on the waitlist.'}</span><button onclick="calLeaveWaitlist('${wl.id}')" class="underline cursor-pointer">Leave</button></div>` : `<button onclick="calJoinWaitlist('${t}','${l.id}')" class="mt-2 w-full py-2.5 rounded-xl bg-[#010101] text-[#D5FF5F] text-[13px] font-extrabold cursor-pointer">Full · request waitlist spot</button>`}</div>`;
           }
-          return `<div class="bk-opt">${head}<div class="text-xs text-[var(--text-muted)] mt-0.5">${formatDualPrice(l)}</div>
-            <div class="grid grid-cols-2 gap-1.5 mt-2"><button onclick="calAddToCart('${t}', false, '${l.id}')" class="py-2 rounded-xl bg-[#010101] text-[#D5FF5F] text-[13px] font-extrabold cursor-pointer">+ Add Cart</button><button onclick="calAddToCart('${t}', true, '${l.id}')" class="py-2 rounded-xl bg-[#D5FF5F] text-[#010101] text-[13px] font-extrabold cursor-pointer">Book Now →</button></div></div>`;
+          return `<div class="bk-opt">${h}<div class="grid grid-cols-2 gap-1.5 mt-2.5"><button onclick="calAddToCart('${t}', false, '${l.id}')" class="bk-act bk-act-dark">+ Add Cart</button><button onclick="calAddToCart('${t}', true, '${l.id}')" class="bk-act bk-act-go">Book Now →</button></div></div>`;
         }).join('');
-        return `<div class="space-y-1.5 p-2 rounded-2xl surface-soft"><div class="flex items-center justify-between px-1 text-[13px] font-extrabold"><span>${calFormatTime(t)}${lessons.length > 1 ? ' · choose a lesson' : ''}</span><button onclick="state.cal.selectedTime=null; render();" class="text-xs underline cursor-pointer text-[var(--text-muted)]">Close</button></div>${blocks}</div>`;
+        return `${head}<div class="bk-slot-open"><div class="bk-slot-open-h"><span class="bk-slot-time">${calFormatTime(t)}</span><button onclick="state.cal.selectedTime=null; render(false);" class="text-xs underline cursor-pointer text-[var(--text-muted)]">Close</button></div>${lessons.length > 1 ? '<div class="text-xs font-bold text-[var(--text-muted)] px-1">Choose a lesson</div>' : ''}${blocks}</div>`;
       }).join('');
     }
 
@@ -8135,59 +8171,11 @@
 
           <!-- Col 3: Time Slots + Add to Cart / Book Now -->
           <div id="bk-times" class="lg:col-span-3 p-5 sm:p-6 space-y-3">
-            <div class="flex items-center justify-between gap-2">
+            <div class="bk-times-head">
               <div class="font-extrabold text-sm">${calDateLabel(state.cal.selectedDate)}</div>
-              <div class="flex p-0.5 rounded-full surface-soft text-xs font-extrabold">
-                <button onclick="state.cal.timeFormat='12h'; render();" class="px-2 py-0.5 rounded-full cursor-pointer ${state.cal.timeFormat === '12h' ? 'bg-[#010101] text-[#D5FF5F]' : 'text-[var(--text-muted)]'}">12h</button>
-                <button onclick="state.cal.timeFormat='24h'; render();" class="px-2 py-0.5 rounded-full cursor-pointer ${state.cal.timeFormat === '24h' ? 'bg-[#010101] text-[#D5FF5F]' : 'text-[var(--text-muted)]'}">24h</button>
-              </div>
+              <div class="bk-times-count">${availableSlots.length} time${availableSlots.length === 1 ? '' : 's'} open</div>
             </div>
-            <div class="space-y-2 ${multi ? '' : 'max-h-72 '}overflow-y-auto no-scrollbar pr-0.5">
-              ${multi ? calMultiSlotRows(state.cal.selectedDate) : availableSlots.length ? availableSlots.map(t => {
-                const slotKey = `${state.cal.selectedDate}@${t}`;
-                const inCartItem = state.cal.cart.find(i => i.slotKey === slotKey);
-                if (inCartItem) {
-                  return `
-                    <div class="p-2.5 rounded-2xl bg-[#D5FF5F]/25 border border-[#010101]/20 flex items-center justify-between text-[13px] font-extrabold">
-                      <span>✓ ${calFormatTime(t)}</span>
-                      <button onclick="calRemoveFromCart('${inCartItem.id}')" class="text-[13px] underline cursor-pointer">Remove</button>
-                    </div>
-                  `;
-                }
-                const selected = state.cal.selectedTime === t;
-                const _evt = state.cal.eventTypes.find(e => e.id === state.cal.eventTypeId) || state.cal.eventTypes[0];
-                const _cap = lessonCapacity(_evt);
-                const _left = _cap > 1 ? slotSpotsLeft(_evt, state.cal.selectedDate, t) : null;
-                const _me = getActiveAthlete();
-                if (_cap > 1 && _me && slotHasAthlete(_evt, state.cal.selectedDate, t, _me.id)) {
-                  return `<div class="p-2.5 rounded-2xl surface-soft flex items-center justify-between text-[13px] font-extrabold"><span>${calFormatTime(t)}</span><span style="color:#16a34a">✓ ${_me.name.split(' ')[0]} is booked</span></div>`;
-                }
-                if (_left === 0) {
-                  const _wl = _me ? waitlistEntryFor(_evt, state.cal.selectedDate, t, _me.id) : null;
-                  return `
-                    <div class="p-2.5 rounded-2xl surface-soft text-[13px] font-extrabold">
-                      <div class="flex items-center justify-between gap-2"><span>${calFormatTime(t)}</span><span class="px-2 py-0.5 rounded-full text-xs" style="background:rgba(239,68,68,.16);color:#ef4444">Full · 0 of ${_cap} spots</span></div>
-                      ${_wl ? `<div class="mt-2 flex items-center justify-between gap-2"><span class="text-xs text-[var(--text-muted)]">${_wl.status === 'Notified' ? 'A spot opened. Check your alerts.' : 'You are on the waitlist.'}</span><button onclick="calLeaveWaitlist('${_wl.id}')" class="text-xs underline cursor-pointer">Leave</button></div>`
-                        : `<button onclick="calJoinWaitlist('${t}')" class="mt-2 w-full py-2 rounded-xl bg-[#010101] text-[#D5FF5F] text-[13px] font-extrabold cursor-pointer">Request waitlist spot</button>`}
-                    </div>`;
-                }
-                const _spotsTag = _left !== null ? `<span class="text-xs font-bold" style="${_left <= 2 ? 'color:#d97706' : 'color:var(--text-muted)'}">${_left} of ${_cap} spots left</span>` : '';
-                return selected ? `
-                  <div class="space-y-1.5 p-2 rounded-2xl surface-soft">
-                    <div class="text-center text-[13px] font-extrabold">${calFormatTime(t)} ${_spotsTag ? '<div>' + _spotsTag + '</div>' : ''}</div>
-                    <div class="grid grid-cols-2 gap-1.5">
-                      <button onclick="calAddToCart('${t}', false)" class="py-2 rounded-xl bg-[#010101] text-[#D5FF5F] text-[13px] font-extrabold cursor-pointer">+ Add Cart</button>
-                      <button onclick="calAddToCart('${t}', true)" class="py-2 rounded-xl bg-[#D5FF5F] text-[#010101] text-[13px] font-extrabold cursor-pointer">Book Now →</button>
-                    </div>
-                  </div>
-                ` : `
-                  <button onclick="state.cal.selectedTime='${t}'; render();" class="w-full py-2.5 px-3 rounded-2xl surface-soft hover:border-[#010101] text-[13px] font-extrabold flex items-center justify-center gap-2 cursor-pointer transition">
-                    <span class="w-1.5 h-1.5 rounded-full bg-[#22c55e]"></span>
-                    <span>${calFormatTime(t)}</span>${_spotsTag ? ' ' + _spotsTag : ''}
-                  </button>
-                `;
-              }).join('') : `<div class="p-4 rounded-2xl surface-soft text-[13px] text-[var(--text-muted)] text-center">No open slots on this date. Pick another highlighted day!</div>`}
-            </div>
+            <div class="bk-slots">${calSlotRows(state.cal.selectedDate)}</div>
           </div>
         </div>
       `;
@@ -22626,10 +22614,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.181.4';
+    const APP_VERSION = 'v3.182.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T21:10:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T21:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.182.0", "date": "2026-12-11", "title": "Easier booking times", "items": ["Booking times are now larger tappable cards, grouped Morning / Afternoon / Evening, with the lesson shown on each.","Group lessons show how many spots are left (or Full) on the time itself.","Removed the 12h / 24h switch (here and in Settings); times are always 12-hour."] },
       { "version": "v3.181.4", "date": "2026-12-11", "title": "Remove a group lesson's upcoming times", "items": ["Open a group lesson and tap Remove upcoming times from the Schedule. It shows how many days, the date range and anyone booked, then takes the lesson off the Schedule from today on (repeating times end, one-time times go). The lesson itself and your other lessons stay. Booked sessions are kept. Undo is right there."] },
       { "version": "v3.181.3", "date": "2026-12-11", "title": "Turning on working hours is one tap", "items": ["Turning on Make me available now shows the normal Working hours card with an Edit times button. The time editor (Add time range, Done) only opens when you tap Edit times."] },
       { "version": "v3.181.2", "date": "2026-12-11", "title": "Group lessons only where you add them", "items": ["A group lesson (like Small Group Hitting) no longer shows up just because it has its own weekly hours. It is offered, and listed on the day, only on the times you add it to (Add lesson availability, Tell me your schedule or a repeating time). Where it is added it replaces Individual for that time; the rest of your hours say Individual."] },
@@ -23282,7 +23271,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Group lessons: one button removes all their upcoming times from the Schedule.';
+    const APP_RELEASE_NOTES = 'Cleaner booking time cards with spots left on group lessons; 12-hour times only.';
 
     function reloadLatestAppVersion() {
       try {
@@ -23525,17 +23514,6 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
                     <div class="text-[var(--text-muted)]">Pittsburgh • Eastern Time (America/New_York)</div>
                   </div>
                   <span class="px-2.5 py-1 rounded-full bg-[#010101] text-[#D5FF5F] text-xs font-extrabold">ET</span>
-                </div>
-
-                <div class="surface-soft rounded-2xl p-3.5 flex items-center justify-between gap-3">
-                  <div>
-                    <div class="font-extrabold">Time format</div>
-                    <div class="text-[var(--text-muted)]">Used on schedules and booking times</div>
-                  </div>
-                  <div class="inline-flex rounded-xl p-0.5 card-white shrink-0" role="group" aria-label="Time format">
-                    <button aria-pressed="${state.cal.timeFormat !== '24h'}" onclick="state.cal.timeFormat='12h'; render();" class="tap-ext px-2.5 py-1 rounded-lg text-[13px] font-extrabold cursor-pointer ${state.cal.timeFormat !== '24h' ? 'bg-[#010101] text-[#D5FF5F]' : 'text-[var(--text-muted)]'}">12h</button>
-                    <button aria-pressed="${state.cal.timeFormat === '24h'}" onclick="state.cal.timeFormat='24h'; render();" class="tap-ext px-2.5 py-1 rounded-lg text-[13px] font-extrabold cursor-pointer ${state.cal.timeFormat === '24h' ? 'bg-[#010101] text-[#D5FF5F]' : 'text-[var(--text-muted)]'}">24h</button>
-                  </div>
                 </div>
 
                 <div class="surface-soft rounded-2xl p-3.5">
@@ -24837,7 +24815,6 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     function fmt24To12Short(hm) {
       if (!hm || !hm.includes(':')) return hm || '';
       const [h, m] = hm.split(':').map(Number);
-      if (state.cal?.timeFormat === '24h') return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
       const ap = h >= 12 ? 'p' : 'a';
       const h12 = h % 12 || 12;
       return m ? `${h12}:${String(m).padStart(2, '0')}${ap}` : `${h12}${ap}`;
