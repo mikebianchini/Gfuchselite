@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.195.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.195.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5506,6 +5506,43 @@
       `;
     }
 
+    // Haptics. iPhone Safari has no Vibration API, so on iOS 17.4+ we click a hidden
+    // <input type="checkbox" switch>, which makes the system play its tick. Android/others use navigator.vibrate.
+    // Must run inside a user gesture (tap handler). kinds: 'tick' (light), 'success' (two ticks), 'warn' (three).
+    const gfeHaptic = (() => {
+      let lab = null, last = 0;
+      const canVib = typeof navigator.vibrate === 'function';
+      const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const ensure = () => {
+        if (lab || !document.body) return lab;
+        lab = document.createElement('label');
+        lab.id = 'gfe-haptic'; lab.setAttribute('aria-hidden', 'true');
+        lab.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden';
+        const inp = document.createElement('input');
+        inp.type = 'checkbox'; inp.setAttribute('switch', ''); inp.tabIndex = -1;
+        lab.appendChild(inp); document.body.appendChild(lab);
+        return lab;
+      };
+      const one = () => {
+        try {
+          if (canVib && !isIos) { navigator.vibrate(10); return; }
+          if (isIos) { const l = ensure(); if (l) l.click(); }
+        } catch (_) {}
+      };
+      return function (kind = 'tick') {
+        const now = Date.now();
+        if (now - last < 45) return; last = now;
+        one();
+        if (kind === 'success') setTimeout(one, 70);
+        else if (kind === 'warn') { setTimeout(one, 70); setTimeout(one, 140); }
+      };
+    })();
+    // light tick on common controls: dock tabs, segmented switches, toggles, tab bars
+    document.addEventListener('click', (e) => {
+      const t = e.target && e.target.closest ? e.target.closest('#mobile-bottom-nav button, .role-switch button, .rc-switch, label.ms-toggle, [role="tab"], [role="switch"], input[type="checkbox"]:not([switch])') : null;
+      if (t && !t.closest('#gfe-haptic')) gfeHaptic('tick');
+    }, true);
+
     function showToast(msg) {
       const el = document.getElementById('toast');
       if (!el) return;
@@ -8124,6 +8161,7 @@
       e.preventDefault();
       if (!state.cal.cart.length) return;
       if (!ahPreviewOk(getActiveAthlete(), 'book this session')) return;
+      gfeHaptic('success');
       const _bk = getActiveAthlete() || {};
       const focusNote = e.target.notes ? e.target.notes.value.trim() : '';
       const parentName = e.target.parentName ? e.target.parentName.value : (_bk.parentName || '');
@@ -21744,6 +21782,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     function applyPayRows(keysCsv, paid, method, useCard = false) {
       const rows = findLedgerRows(keysCsv);
       if (!rows.length) return;
+      if (paid) gfeHaptic('success');
       const priceMap = new Map(rows.map(r => [r.key, payRowPrices(r)]));
       const paidIds = [], newlyPaid = [];
       const amtEl = document.getElementById('prs-amount');
@@ -23131,10 +23170,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.195.0';
+    const APP_VERSION = 'v3.195.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T09:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T09:50:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.195.1", "date": "2026-12-12", "title": "Real haptics on iPhone", "items": ["Haptic feedback now works on iPhone (it was silent before).", "Ticks on dock tabs, switches and toggles; a double tick when a booking is confirmed or a payment is marked paid."] },
       { "version": "v3.195.0", "date": "2026-12-12", "title": "Booking motion you can see", "items": ["Booking steps now push in full-width over the old screen, which slides back and dims", "Swipe from the left to go back: the page follows your finger", "Lessons, days, times and the Next bar spring into place when you tap them", "Timeline fills as you go, totals count up, and booking confirmed pops with confetti"] },
       { "version": "v3.194.0", "date": "2026-12-12", "title": "Sliding screens and sheets", "items": ["Opening an athlete, a note or a conversation slides in from the right, and going back slides out the other way.","Switching between tabs slides in the direction of the menu order.","Pop-up sheets rise with a soft spring and slide back down when closed.","Buttons press in slightly when tapped.","Turns off automatically if your phone has Reduce Motion on."] },
       { "version": "v3.193.0", "date": "2026-12-12", "title": "Booking steps slide over", "items": ["Moving between booking steps (lesson, day and times, checkout, confirmation) now slides in from the right, and going back slides the other way.","Swipe right to go back a step: drag from the left edge, or swipe anywhere that isn't a scrolling row or a form field.","Respects the reduced-motion setting; booking rules are unchanged."] },
@@ -23809,7 +23849,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Booking steps push in like iPhone screens, with swipe-back and a confetti confirmation';
+    const APP_RELEASE_NOTES = 'Taps now give a real haptic tick on iPhone';
 
     function reloadLatestAppVersion() {
       try {
@@ -28343,7 +28383,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     // =========================================================================
     (function initMobileSwipeGestures() {
       const SWIPE_THRESHOLD = 72;
-      const vibrateTap = () => { try { if (navigator.vibrate) navigator.vibrate(12); } catch (_) {} };
+      const vibrateTap = () => gfeHaptic('tick');
 
       // 1. Swipe-Action Rows (Sessions & Payments)
       let rowCtx = null;
