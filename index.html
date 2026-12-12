@@ -24765,9 +24765,10 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <label class="block"><span class="le-l">Date</span><input type="date" value="${r.from || ''}" onchange="evDate(this.value)" class="le-in" /></label>
           ${r.mode === 'exact'
             ? `<label class="block"><span class="le-l">Start time</span><input type="time" value="${r.start}" onchange="evSet('start', this.value, true)" class="le-in" /></label>
-               <div><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="le-l">Lesson length</span><b style="font-size:15px">${schedBlockLen({ ...r, len: Number(r.len) || 0 })} min</b></div>${btns(String(Number(r.len) || 0), [['0', 'Auto'], ['30', '30'], ['45', '45'], ['60', '60'], ['90', '90']].concat(Number(r.len) > 0 && ![30, 45, 60, 90].includes(Number(r.len)) ? [[String(Number(r.len)), String(Number(r.len))]] : []), 'evLen')}
+               ${r._lenOpen ? `<div><span class="le-l">Lesson length</span>${btns(String(Number(r.len) || 0), [['0', 'Auto'], ['30', '30'], ['45', '45'], ['60', '60'], ['90', '90']].concat(Number(r.len) > 0 && ![30, 45, 60, 90].includes(Number(r.len)) ? [[String(Number(r.len)), String(Number(r.len))]] : []), 'evLen')}
                <label class="block" style="margin-top:8px"><span class="le-l">Or type your own (minutes)</span><input type="number" inputmode="numeric" min="5" max="480" step="5" placeholder="e.g. 75" value="${Number(r.len) > 0 && ![30, 45, 60, 90].includes(Number(r.len)) ? Number(r.len) : ''}" onchange="evLen(this.value)" class="le-in" /></label>
-               <span class="le-sub">${Number(r.len) > 0 ? `Each booking holds ${Number(r.len)} minutes for this lesson time.` : `Auto: uses the lesson's own length. Pick a number to change it for this lesson time only.`} Families can book this start time.</span></div>`
+               <span class="le-sub">Auto uses the lesson's own length (${schedBlockLen({ ...r, len: 0 })} min).</span></div>`
+               : `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><span class="le-l" style="margin:0">Lesson length <b style="color:inherit;font-size:15px;margin-left:4px">${schedBlockLen({ ...r, len: Number(r.len) || 0 })} min</b>${Number(r.len) > 0 ? '' : ' <span class="le-sub">(auto)</span>'}</span><button type="button" onclick="evLenOpen()" style="font-weight:800;font-size:13px;text-decoration:underline;padding:6px 2px">Edit</button></div>`}`
             : `<div class="wh-blk"><input type="time" value="${r.start}" onchange="evSet('start', this.value, true)" class="le-in" /><span>to</span><input type="time" value="${r.end}" onchange="evSet('end', this.value, true)" class="le-in" /></div>
                <span class="le-sub" style="margin-top:-4px">This lesson was set up with a time window, so families can book any slot inside it. <button type="button" onclick="evMode('exact')" style="font-weight:800;text-decoration:underline">Use one start time instead</button></span>`}
         </div>
@@ -24791,7 +24792,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
     function evMode(v) { evSet('mode', v); }
-    function evLen(v) { let n = Math.round(Number(v) || 0); if (n > 0) n = Math.min(480, Math.max(5, n)); evSet('len', n); }
+    function evLenOpen() { _evDraft._lenOpen = true; eventRender(); }
+    function evLen(v) { let n = Math.round(Number(v) || 0); if (n > 0) n = Math.min(480, Math.max(5, n)); _evDraft._lenOpen = false; evSet('len', n); }
     function evRepeat(v) { evSet('repeat', v); }
     function evMonthMode(v) { evSet('monthMode', v); }
     // Plain-language summary of what the draft will offer families
@@ -24864,7 +24866,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const av = state.cal.availability; if (!Array.isArray(av.rules)) av.rules = [];
       const clash = schedRuleClash(r);
       if (clash) { showToast(clash); return; }
-      const clean = { ...r, at: r.start }; delete clean._isNew; delete clean._iso;
+      const clean = { ...r, at: r.start }; delete clean._isNew; delete clean._iso; delete clean._lenOpen;
       const i = av.rules.findIndex(x => x.id === r.id);
       if (i >= 0) av.rules[i] = clean; else av.rules.push(clean);
       _evDraft = null; closeModal(); render();
