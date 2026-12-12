@@ -14,7 +14,7 @@
 // Inbound webhook (replies, STOP/START): POST https://data.gfuchselite.com/sms/inbound
 //
 //   GET  /notify/status         -> also { sms: { configured, provider, enabled } }
-//   POST /notify/sms-test       -> one test text to Gina's Business phone (needs a provider; ignores the app switch)
+//   POST /notify/sms-test       -> one test text to the test number in Settings (else Gina's Business phone; needs a provider; ignores the app switch)
 //   GET  /notify/sms-log?since= -> reminder texts sent + replies received (the app adds them to its sent log)
 //   GET  /notify/sms-optouts    -> numbers that replied STOP (staff only)
 //   POST /notify/sms-audience   { sessionIds }        -> who a day-of text would reach / who it wouldn't (staff only)
@@ -206,7 +206,9 @@ export async function sendTestText(env) {
   if (!smsProvider(env)) return { ok: false, error: 'text not configured' };
   const data = (await getJSON(env, ROW)) || {};
   const biz = (data.cal && data.cal.business) || {};
-  const to = toE164(biz.phone);
+  // A test number saved in Settings › Text reminders wins; otherwise Gina's Business phone.
+  const testTo = toE164(data.cal && data.cal.smsSettings && data.cal.smsSettings.testPhone);
+  const to = testTo || toE164(biz.phone);
   if (!to) return { ok: false, error: 'no coach phone (Settings > Business phone)' };
   const r = await sendSms(env, to, 'GF Elite: Test text from the app. Session reminders by text are working. Reply STOP to opt out.');
   return r.ok ? { ok: true, to: '…' + to.slice(-4) } : r;

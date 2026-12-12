@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.176.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.177.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -6612,7 +6612,7 @@
     // Off until (1) the worker has a text provider, (2) Gina turns on Settings › Notifications › Text reminders,
     // (3) the family turns on Text on their Hub (with the consent wording below). STOP replies are honored by the worker.
     // =========================================================================
-    function getSmsSettings() { const s = state.cal.smsSettings || {}; return { enabled: s.enabled === true, reminders: s.reminders !== false, toAthlete: s.toAthlete === true, template: s.template || '' }; }
+    function getSmsSettings() { const s = state.cal.smsSettings || {}; return { enabled: s.enabled === true, reminders: s.reminders !== false, toAthlete: s.toAthlete === true, template: s.template || '', testPhone: s.testPhone || '' }; }
     function smsOn() { return getSmsSettings().enabled; }
     let _smsStatusP = null;
     function smsStatus() {
@@ -6786,12 +6786,19 @@
                 <input type="checkbox" class="nsw" ${st.enabled ? 'checked' : ''} ${!ready && !st.enabled ? 'disabled' : ''} onchange="setSmsEnabled(this.checked)">
               </label>
               ${st.enabled || ready ? `<label class="ntf-sw-row"><span><b>Also text the athlete's own phone</b><small>Off: parent's phone only (athlete's phone if there's no parent phone)</small></span><input type="checkbox" class="nsw" ${st.toAthlete ? 'checked' : ''} onchange="setSmsSetting('toAthlete', this.checked)"></label>` : ''}
+              ${ready ? `<label class="ntf-sw-row" style="display:block"><span><b>Test number</b><small>Where "Send a test text" goes. Blank: the Business phone.</small></span><input type="tel" inputmode="tel" autocomplete="off" placeholder="412-555-0144" value="${ahEsc(fmtPhone(st.testPhone))}" class="w-full px-3 py-2 rounded-2xl surface-soft mt-2" style="border:1px solid var(--ad-line)" onchange="setSmsTestPhone(this.value)"></label>` : ''}
               ${ready ? `<div class="flex flex-wrap items-center gap-2"><button type="button" class="ntf-btn ghost" onclick="smsTest(this)">Send a test text</button>${st.enabled ? `<button type="button" class="ntf-btn ghost" onclick="openTextFamiliesSheet('${getTodayIsoEst()}')">Text families about a session</button>` : ''}</div>` : ''}
               <p class="ntf-note">Families turn on Text themselves on their Hub (Profile › Notifications) and agree to get texts. Anyone who replies STOP gets no more texts. Texts aren't sent before 8 AM or after 9 PM.</p>`;
     }
     function setSmsSetting(key, val) {
       state.cal.smsSettings = Object.assign({}, state.cal.smsSettings || {}, { [key]: val, _modifiedAt: Date.now() });
       saveLocalState(); pushStateToSupabase(true); render(false);
+    }
+    function setSmsTestPhone(v) {
+      const d = String(v || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+      if (d && d.length !== 10) { showToast('Enter a 10-digit US number'); return; }
+      setSmsSetting('testPhone', d);
+      showToast(d ? 'Test number saved. Tap Send a test text.' : 'Test number cleared. Tests go to the Business phone.');
     }
     async function setSmsEnabled(on) {
       if (on) { const s = await smsStatus(); if (!s.configured) { showToast('Text isn’t set up on the server yet'); render(false); return; } }
@@ -22483,10 +22490,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.176.0';
+    const APP_VERSION = 'v3.177.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T19:15:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T19:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.177.0", "date": "2026-12-11", "title": "Test number for texts", "items": ["Settings › Text reminders has a Test number. The Send a test text button goes there instead of the Business phone (blank = Business phone)."] },
       { "version": "v3.176.0", "date": "2026-12-11", "title": "Homework videos", "items": ["Athletes and parents can record or pick a video on their homework and send it to Gina (up to 95 MB, 3 per homework), with a progress bar, Replace and Remove.", "Gina watches it right on the homework card and taps Mark reviewed. The athlete page shows how many are waiting.", "Gina gets an alert (bell, push, and email if her alerts are on) when a video is sent.", "Family links can only add or remove videos on their own athlete's homework."] },
       { "version": "v3.175.0", "date": "2026-12-11", "title": "Book several lessons at once", "items": ["Booking: tap Compare several lessons, pick more than one, and see all of them on one calendar, each lesson in its own color.","Each day shows a colored dot per lesson open that day. Times list which lessons fit; if more than one does, choose the lesson, then Add Cart or Book Now.","Group and clinic lessons still show only where Gina added them. Open hours stay individual-only."] },
       { "version": "v3.174.1", "date": "2026-12-11", "title": "Simpler Schedule day card", "items": ["Edit times on a day, with as many ranges as you like (6 to 8 PM and 9 to 11 PM). Each range is for that day only.", "Removed the Add availability button from a day. Availability now comes from Add lesson availability, weekly hours and the Tell me your schedule box.", "New Make me available switch on a closed day. It opens 6 to 9 PM by default, and the hours you change apply to that day only.", "The day now lists its time slots, showing what can be booked at each time and what is already booked.", "Only one lesson type can be offered at a time: a lesson window takes that time from the other lessons, and overlapping lesson times can't be saved.", "Fielding is never offered unless you pick it on a lesson time. A lesson time with no lesson picked is plain individual lessons."] },
@@ -23123,7 +23131,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Athletes can send a video of their homework; Gina gets an alert and marks it reviewed.';
+    const APP_RELEASE_NOTES = 'Text reminders: pick a test number for the test text.';
 
     function reloadLatestAppVersion() {
       try {
