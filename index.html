@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.176.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.176.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -22483,10 +22483,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.176.0';
+    const APP_VERSION = 'v3.176.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T19:15:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T19:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.176.1", "date": "2026-12-11", "title": "Schedule day card: duplicate row removed", "items": ["Removed the dashed open-hours row (6:00–9:00 PM, Open, + Book) from the day card. The hours chip, Time slots list and Add lesson availability already show the same thing."] },
       { "version": "v3.176.0", "date": "2026-12-11", "title": "Homework videos", "items": ["Athletes and parents can record or pick a video on their homework and send it to Gina (up to 95 MB, 3 per homework), with a progress bar, Replace and Remove.", "Gina watches it right on the homework card and taps Mark reviewed. The athlete page shows how many are waiting.", "Gina gets an alert (bell, push, and email if her alerts are on) when a video is sent.", "Family links can only add or remove videos on their own athlete's homework."] },
       { "version": "v3.175.0", "date": "2026-12-11", "title": "Book several lessons at once", "items": ["Booking: tap Compare several lessons, pick more than one, and see all of them on one calendar, each lesson in its own color.","Each day shows a colored dot per lesson open that day. Times list which lessons fit; if more than one does, choose the lesson, then Add Cart or Book Now.","Group and clinic lessons still show only where Gina added them. Open hours stay individual-only."] },
       { "version": "v3.174.1", "date": "2026-12-11", "title": "Simpler Schedule day card", "items": ["Edit times on a day, with as many ranges as you like (6 to 8 PM and 9 to 11 PM). Each range is for that day only.", "Removed the Add availability button from a day. Availability now comes from Add lesson availability, weekly hours and the Tell me your schedule box.", "New Make me available switch on a closed day. It opens 6 to 9 PM by default, and the hours you change apply to that day only.", "The day now lists its time slots, showing what can be booked at each time and what is already booked.", "Only one lesson type can be offered at a time: a lesson window takes that time from the other lessons, and overlapping lesson times can't be saved.", "Fielding is never offered unless you pick it on a lesson time. A lesson time with no lesson picked is plain individual lessons."] },
@@ -23123,7 +23124,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Athletes can send a video of their homework; Gina gets an alert and marks it reviewed.';
+    const APP_RELEASE_NOTES = 'Schedule day card: removed the duplicate open-hours row.';
 
     function reloadLatestAppVersion() {
       try {
@@ -25891,10 +25892,10 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       </button>`;
     }
     // Lessons for one day with Open rows slotted in between. rowFn draws a lesson; compact = narrow week-grid columns.
-    function homeDayRowsHtml(d, rowFn = (s) => renderCoachSessionRow(s, false), compact = false) {
+    function homeDayRowsHtml(d, rowFn = (s) => renderCoachSessionRow(s, false), compact = false, noGaps = false) {
       const list = d.sessions || [];
       let gaps = [];
-      try { gaps = homeOpenGaps(d.iso, list); } catch (e) { gaps = []; }
+      try { gaps = noGaps ? [] : homeOpenGaps(d.iso, list); } catch (e) { gaps = []; }
       const toMin = (x) => { const t = parseTime12To24(x.time || '23:59') || '23:59'; const [h, m] = t.split(':').map(Number); return h * 60 + (m || 0); };
       let gi = 0, html = '';
       list.forEach(s => {
@@ -26070,7 +26071,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <button type="button" onclick="openEventSheet(null, '${iso}')" class="sch-open">${uiIcon('plus', 'w-4 h-4')} Add lesson availability<small>One lesson at a set time</small></button>
         </div>
         <div class="sch-list">
-          ${sessions.length || homeOpenGaps(iso, sessions).length ? homeDayRowsHtml({ iso, sessions }, (x) => renderScheduleTile(x, iso, true)) : `<div class="sch-empty">${eff.off && !(eff.events || []).length ? 'Closed. Families cannot book this day.' : 'No lessons booked yet.'}</div>`}
+          ${sessions.length ? homeDayRowsHtml({ iso, sessions }, (x) => renderScheduleTile(x, iso, true), false, true) : `<div class="sch-empty">${eff.off && !(eff.events || []).length ? 'Closed. Families cannot book this day.' : 'No lessons booked yet.'}</div>`}
         </div>
         <div class="sch-foot">
           <button type="button" onclick="openDuplicateDaySheet('${iso}')" class="sch-weekly">${uiIcon('copy', 'w-4 h-4')} Duplicate this day</button>
