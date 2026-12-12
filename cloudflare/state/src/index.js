@@ -375,11 +375,13 @@ async function applyWebhook(env, msg) {
 
 // ---- In-app card payments (Clover iframe token -> server-side charge) ----
 // Off until the secret CLOVER_PRIVATE_KEY is set AND the var CLOVER_INAPP = "1". The app saves an intent with mode "inapp"
-// whose item amounts are the CASH price in cents. The server alone decides the charge: cash total + 3.5% processing fee
+// whose item amounts are the CASH price in cents. The server alone decides the charge: cash total + the processing fee
 // (half up to the cent, on the total), so a browser can never pick its own amount.
 // Clover endpoints: sandbox https://scl-sandbox.dev.clover.com/v1/charges (documented); production is assumed to be
 // https://scl.clover.com/v1/charges [UNVERIFIED], override with the var CLOVER_CHARGE_HOST.
-export const feeCentsFor = (cashCents) => Math.floor((Number(cashCents) * 35 + 500) / 1000);
+// Fee % comes from Gina's setting in the app's data (cal.clover.feePct, default 3, 0 to 10), read at charge time.
+export const feeCentsFor = (cashCents, pct = 3) => Math.floor((Number(cashCents) * Math.round(pct * 100) + 5000) / 10000);
+async function feePctFromData(env) { const d = await getJSON(env, ROW_MAIN); const v = Number(d && d.cal && d.cal.clover && d.cal.clover.feePct); return Number.isFinite(v) && v >= 0 && v <= 10 ? v : 3; }
 async function chargeInApp(env, req, token, h) {
   const bad = (error, status = 400, extra = {}) => json({ ok: false, error, ...extra }, status, h);
   if (env.CLOVER_INAPP !== '1' || !env.CLOVER_PRIVATE_KEY) return bad('not_enabled', 503);
@@ -391,7 +393,7 @@ async function chargeInApp(env, req, token, h) {
   const items = await openItems(env, intent, true);
   if (!items.length) return bad('already_paid', 200);
   const cash = items.reduce((n, i) => n + i.amountCents, 0);
-  const fee = feeCentsFor(cash), total = cash + fee;
+  const fee = feeCentsFor(cash, await feePctFromData(env)), total = cash + fee;
   if (total < 50) return bad('too_small');
   const lockKey = `pay/charging/${token}.json`;
   const lock = await getJSON(env, lockKey);

@@ -36,7 +36,12 @@ const OPEN = /^(due|pending|unpaid|scheduled)$/i;
 const isCardChoice = (p) => /^card$/i.test(String(p.method || '').trim());
 
 // Same math as the app's payRowPrices(): cash amount + the lesson's card fee (or the one fee all lessons share).
-function cardFeeFor(data, s) {
+function cardFeeFor(data, s, amount = 0) {
+  const cl = (data.cal && data.cal.clover) || {};
+  if (cl.autoCheckout && cl.inAppCard && cl.publicKey && cl.merchantId) {   // one price + the processing fee % (same math as the app and the charge)
+    const v = Number(cl.feePct), pct = Number.isFinite(v) && v >= 0 && v <= 10 ? v : 3, c = Math.round(Number(amount) * 100);
+    return Math.floor((c * Math.round(pct * 100) + 5000) / 10000) / 100;
+  }
   const types = (data.cal && data.cal.eventTypes) || [];
   const norm = (v) => String(v || '').trim().toLowerCase();
   const names = [s.lessonTitle, s.focus, s.type].map(norm).filter(Boolean);
@@ -87,7 +92,7 @@ export async function sendCardDueNotices(env, { now = Date.now(), dryRun = false
     const key = `s:${s.id}:${ath.id}`;
     if (await env.STATE.head(`pay/paidkeys/${encodeURIComponent(key)}`)) continue;   // Clover confirmed, app hasn't recorded it yet
     if (await env.STATE.head(`carddue/sent/${p.id}`)) continue;
-    const cents = Math.round((Number(p.amount || 0) + cardFeeFor(data, s)) * 100);
+    const cents = Math.round((Number(p.amount || 0) + cardFeeFor(data, s, p.amount)) * 100);
     if (cents < 50) continue;
     if (!wantsEmail(data, ath)) continue;
     const first = String(ath.name || '').split(' ')[0] || 'Your athlete';
