@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.195.7' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.195.8' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -17463,7 +17463,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         const res = await fetch(location.pathname.replace(/[^/]*$/, '') + 'index.html?vcheck=' + Date.now(), { cache: 'no-store' });
         if (!res.ok) return;
         const txt = await res.text();
-        const m = txt.match(/const APP_VERSION = 'v3.195.7'/);
+        const m = txt.match(/const APP_VERSION = 'v3.195.8'/);
         if (!m) return;
         const latest = m[1];
         if (compareVersions(latest, APP_VERSION) > 0) showUpdateBanner(latest);
@@ -23299,10 +23299,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.195.7';
+    const APP_VERSION = 'v3.195.8';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-12T09:50:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.195.8", "date": "2026-12-12", "title": "Press and hold for quick actions", "items": ["Press and hold a session or athlete card (coach) for a quick menu: Open, Edit, Reschedule, Book, Notes, Call, Text.", "Call and Text only open your phone or Messages app. Nothing is sent."] },
       { "version": "v3.195.7", "date": "2026-12-12", "title": "Sheets and swipe-back feel more native", "items": ["Mark paid, Send reminder and Reschedule sheets open at half height; swipe up to expand, down to close.", "Swipe back from the left edge now drags the page with your finger and slides it off."] },
       { "version": "v3.195.6", "date": "2026-12-12", "title": "iPhone polish: launch screen, toast, keyboard, icons", "items": ["Launch screens and the status bar now match light and dark mode.", "Toasts drop in at the top on phones and swipe up to dismiss.", "The iPhone keyboard return key says Search, Next or Done.", "Separate home-screen icons for Android masking, and dark sheets have a clearer top edge."] },
       { "version": "v3.195.5.1", "date": "2026-12-12", "title": "Restored touch polish", "items": ["The easier-tap, no-long-press-select and header fixes from the last update were missing; they are back."] },
@@ -23985,7 +23986,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Picker sheets open half height, and swiping back drags the whole page';
+    const APP_RELEASE_NOTES = 'Hold an athlete or session card for Call, Text, Reschedule and more';
 
     function reloadLatestAppVersion() {
       try {
@@ -28928,6 +28929,74 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         backCtx = null;
         resetBackVisuals();
       }, { passive: true });
+    })();
+
+    // =========================================================================
+    // LONG-PRESS QUICK MENUS (coach): hold a session or athlete card for call / text / reschedule / open.
+    // Nothing is sent: Call and Text only open the phone / Messages app.
+    // =========================================================================
+    (function initLongPressMenus() {
+      const HOLD_MS = 480, SLOP = 10;
+      let ctx = null, swallow = 0;
+      const digits = (v) => String(v || '').replace(/\D/g, '');
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const find = (target) => {
+        const row = target.closest && target.closest('[data-swipe-type="session"][data-swipe-id]');
+        if (row) return { kind: 'session', id: row.getAttribute('data-swipe-id'), athId: row.getAttribute('data-athlete-id') || '' };
+        let el = target;
+        while (el && el !== document.body) {
+          const oc = el.getAttribute && el.getAttribute('onclick');
+          const m = oc && oc.match(/openCoachAthleteDetail\('([^']+)'\)/);
+          if (m) return { kind: 'athlete', id: m[1], athId: m[1] };
+          el = el.parentElement;
+        }
+        return null;
+      };
+      const item = (icon, label, js) => `<button type="button" onclick="closeModal();${js}" class="w-full flex items-center gap-3 px-4 rounded-2xl surface-soft text-left text-[16px] font-extrabold" style="min-height:52px;cursor:pointer;border:1px solid var(--border-subtle, rgba(120,150,180,.35))">${uiIcon(icon, 'w-5 h-5 shrink-0')}<span>${label}</span></button>`;
+      const link = (icon, label, href) => `<a href="${href}" onclick="closeModal()" class="w-full flex items-center gap-3 px-4 rounded-2xl surface-soft text-left text-[16px] font-extrabold" style="min-height:52px;border:1px solid var(--border-subtle, rgba(120,150,180,.35))">${uiIcon(icon, 'w-5 h-5 shrink-0')}<span>${label}</span></a>`;
+      const open = (hit) => {
+        const ath = (state.athletes || []).find(a => a.id === hit.athId);
+        const sess = hit.kind === 'session' ? (state.sessions || []).find(x => x.id === hit.id) : null;
+        const name = ath ? ath.name : (sess && sess.athleteName) || 'Athlete';
+        const phone = digits(ath && (ath.parentPhone || ath.playerPhone || ath.phone));
+        const rows = [];
+        if (sess) {
+          rows.push(item('edit', 'Edit session', `openManageSessionModal('${esc(sess.id)}')`));
+          if (typeof openRescheduleSheet === 'function') rows.push(item('calendar', 'Reschedule', `openRescheduleSheet('${esc(sess.id)}')`));
+        }
+        if (ath) {
+          rows.push(item('user', 'Open athlete', `openCoachAthleteDetail('${esc(ath.id)}')`));
+          if (hit.kind === 'athlete') {
+            rows.push(item('calendar', 'Book a session', `openAddSessionForAthleteModal('${esc(ath.id)}')`));
+            rows.push(item('note', 'Notes', `openAthleteProfileNotes('${esc(ath.id)}')`));
+          }
+        }
+        if (phone.length >= 10) {
+          rows.push(link('phone', 'Call', 'tel:' + phone));
+          rows.push(link('message', 'Text', 'sms:' + phone));
+        }
+        if (!rows.length) return;
+        openSheetModal({ detent: 'medium', eyebrow: hit.kind === 'session' ? 'Session' : 'Athlete', title: name, bodyHtml: `<div class="space-y-2">${rows.join('')}</div>` });
+      };
+      document.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1 || state.role !== 'coach') return;
+        if (!document.getElementById('modal-root').classList.contains('hidden')) return;
+        if (e.target.closest && e.target.closest('input, textarea, select, #mobile-bottom-nav, #mobile-drawer')) return;
+        const hit = find(e.target);
+        if (!hit) return;
+        const x0 = e.touches[0].clientX, y0 = e.touches[0].clientY;
+        ctx = { x0, y0, t: setTimeout(() => { if (!ctx) return; ctx = null; swallow = Date.now() + 700; try { gfeHaptic('tick'); } catch (_) {} open(hit); }, HOLD_MS) };
+      }, { passive: true });
+      document.addEventListener('touchmove', (e) => {
+        if (!ctx) return;
+        if (Math.abs(e.touches[0].clientX - ctx.x0) > SLOP || Math.abs(e.touches[0].clientY - ctx.y0) > SLOP) { clearTimeout(ctx.t); ctx = null; }
+      }, { passive: true });
+      const cancel = () => { if (ctx) { clearTimeout(ctx.t); ctx = null; } };
+      document.addEventListener('touchend', cancel, { passive: true });
+      document.addEventListener('touchcancel', cancel, { passive: true });
+      // the tap that ends a long press must not also open the card
+      document.addEventListener('click', (e) => { if (Date.now() < swallow) { e.preventDefault(); e.stopPropagation(); } }, true);
+      document.addEventListener('contextmenu', (e) => { if (Date.now() < swallow) e.preventDefault(); });
     })();
 
     // =========================================================================
