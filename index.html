@@ -8026,10 +8026,11 @@
       e.preventDefault();
       if (!state.cal.cart.length) return;
       if (!ahPreviewOk(getActiveAthlete(), 'book this session')) return;
-      const focusNote = e.target.notes.value.trim();
-      const parentName = e.target.parentName.value;
-      const email = (getActiveAthlete() || {}).parentEmail || '';
-      const phone = fmtPhone(e.target.phone.value);
+      const _bk = getActiveAthlete() || {};
+      const focusNote = e.target.notes ? e.target.notes.value.trim() : '';
+      const parentName = e.target.parentName ? e.target.parentName.value : (_bk.parentName || '');
+      const email = _bk.parentEmail || '';
+      const phone = fmtPhone(e.target.phone ? e.target.phone.value : (_bk.parentPhone || ''));
       try {
         const bAth = getActiveAthlete();
         if (bAth && e.target.smsOptIn && e.target.smsOptIn.checked && smsOn()) {
@@ -8319,25 +8320,9 @@
             </div>
             ${renderCheckoutOrder(isCashSelected, cashTotal, cardTotal, activeTotal)}
             ${activeTotal > 0 ? `<section class="co-sec">${renderCheckoutPayPicker(isCashSelected, cashTotal, cardTotal)}${renderCheckoutTotal(isCashSelected, cashTotal, cardTotal, activeTotal)}</section>` : ''}
-            <section class="co-sec">
-              <h2 class="co-h">Your details</h2>
-              <div class="co-fields">
-                <div>
-                  <label class="co-lbl" for="co-name">Parent / guardian name</label>
-                  <input id="co-name" name="parentName" autocomplete="name" value="${escTag(ath.parentName)}" class="co-in" required />
-                </div>
-                <div>
-                  <label class="co-lbl" for="co-phone">Mobile phone</label>
-                  <input id="co-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" value="${fmtPhone(ath.parentPhone)}" class="co-in" required />
-                </div>
-                <div>
-                  <label class="co-lbl" for="co-notes">What should Gina focus on? <span class="co-opt">Optional</span></label>
-                  <textarea id="co-notes" name="notes" rows="2" class="co-in" placeholder="e.g., hitting, pitching, fielding, pre-tournament tune-up"></textarea>
-                </div>
-              </div>
-              ${smsOn() && !(ath.notifPrefs && ath.notifPrefs.text === true) ? `
-              <label class="sms-opt"><input type="checkbox" name="smsOptIn" /><span><b>Text me about my sessions (optional)</b><br>${ahEsc(SMS_CONSENT)} <span class="sms-legal">${SMS_LEGAL_HTML}</span></span></label>` : ''}
-            </section>
+            ${smsOn() && !(ath.notifPrefs && ath.notifPrefs.text === true) ? `<section class="co-sec">
+<label class="sms-opt"><input type="checkbox" name="smsOptIn" /><span><b>Text me about my sessions (optional)</b><br>${ahEsc(SMS_CONSENT)} <span class="sms-legal">${SMS_LEGAL_HTML}</span></span></label>
+            </section>` : ''}
             <section class="co-sec co-final">
               <label class="co-policy">
                 <input type="checkbox" checked required />
@@ -23016,7 +23001,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-11T23:55:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.191.0", "date": "2026-12-11", "title": "Clearer booking cart and checkout", "items": ["Checkout now reads top to bottom: your lessons with each time and price, how you'd like to pay, then your details.","Cash and card show the full total side by side, with a plain note that card includes the processing fee and cash saves that amount.","The total, button and next-step note update as you switch between cash and card.","Fixed empty parentheses after the athlete's name, and renamed Add Cart to Add to cart."] },
+      { "version": "v3.191.0", "date": "2026-12-11", "title": "Clearer booking cart and checkout", "items": ["Checkout now reads top to bottom: your lessons with each time and price, how you'd like to pay, then your details.","Cash and card show the full total side by side, with a plain note that card includes the processing fee and cash saves that amount.","The total, button and next-step note update as you switch between cash and card.","Removed the details and focus-notes boxes from checkout; your saved name and phone are used.","Fixed empty parentheses after the athlete's name, and renamed Add Cart to Add to cart."] },
       { "version": "v3.190.1", "date": "2026-12-11", "title": "Calendar-first booking day step", "items": ["On the Day step, the big Change lesson card and helper line are gone.","The calendar now sits right under the timeline so you can pick a day without scrolling. Weeks with nothing open are skipped, and the times list opens just below it.","The lessons you picked show in one slim bar. Tap + Add to see another lesson on the same calendar."] },
       { "version": "v3.190.0", "date": "2026-12-11", "title": "New athlete page", "items": ["Header tiles for Next session, Balance (cash and card) and Homework, each tappable.", "Quick actions: Text, Book, Write note, Get paid.", "A Remember line shows the first line of coach notes.", "Tabs: Sessions, Homework, Profile, Settings. Access & links and Manage live in Settings.", "Past sessions show paid/due and homework video status on each row. The Player info card was removed; tap a chip to edit."] },
       { "version": "v3.189.0", "date": "2026-12-11", "title": "Tidier athlete profile header", "items": ["The athlete header now shows just the essentials: name, grad year, position, bats/throws, school, team and the session counts.", "New Access & links card right below it: last seen, next session, View as, Family link, App access and lesson approvals, each with a short description."] },
