@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.195.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.195.3' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -1737,6 +1737,14 @@
       display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 20px; color: #fff; animation: ubIn .35s cubic-bezier(.22,1,.36,1);
       background: linear-gradient(155deg, rgba(27,49,72,0.96) 0%, rgba(15,29,45,0.96) 100%); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%);
       border: 1px solid rgba(170,212,240,0.25); box-shadow: inset 0 1px 0 rgba(210,234,252,0.25), 0 16px 40px rgba(10,24,42,0.35); }
+    /* offline pill */
+    #offline-pill { white-space: nowrap; position: fixed; z-index: 89; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 8px); display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 9999px; font-size: 13px; font-weight: 800; color: #010101; background: #FDE68A; border: 1px solid rgba(1,1,1,0.12); box-shadow: 0 8px 24px rgba(10,24,42,0.18); animation: ofIn .3s cubic-bezier(.22,1,.36,1); max-width: calc(100% - 24px); pointer-events: none; }
+    #offline-pill.is-back { background: #D5FF5F; }
+    html.dark #offline-pill { background: #3B3115; color: #FDE68A; border-color: rgba(253,230,138,0.3); }
+    html.dark #offline-pill.is-back { background: #26340F; color: #D5FF5F; border-color: rgba(213,255,95,0.3); }
+    body:has(#update-banner) #offline-pill { top: calc(env(safe-area-inset-top, 0px) + 84px); }
+    @keyframes ofIn { from { opacity: 0; transform: translate(-50%, -10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+    @media (prefers-reduced-motion: reduce) { #offline-pill { animation: none; } }
     @keyframes ubIn { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translate(-50%, 0); } }
     .ub-dot { width: 10px; height: 10px; flex-shrink: 0; border-radius: 9999px; background: #D5FF5F; box-shadow: 0 0 0 4px rgba(213,255,95,0.25); }
     .ub-text { flex: 1; min-width: 0; }
@@ -17385,6 +17393,27 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const base = location.pathname + '?v=' + v + location.hash;
       location.replace(base);
     }
+    // Offline awareness: slim pill when the connection drops, brief "Back online" when it returns.
+    (function initOfflinePill() {
+      let t = 0;
+      const show = (txt, back) => {
+        clearTimeout(t);
+        let el = document.getElementById('offline-pill');
+        if (!el) { el = document.createElement('div'); el.id = 'offline-pill'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+        el.classList.toggle('is-back', !!back);
+        el.textContent = txt;
+        if (back) t = setTimeout(() => { const x = document.getElementById('offline-pill'); if (x) x.remove(); }, 2200);
+      };
+      const off = () => show('Offline · showing saved data', false);
+      window.addEventListener('offline', off);
+      window.addEventListener('online', () => { if (document.getElementById('offline-pill')) show('Back online', true); try { refreshFromSupabase(false); } catch (_) {} });
+      const start = () => { if (navigator.onLine === false) off(); };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+      // cache the app shell for instant, offline-capable launches
+      if ('serviceWorker' in navigator && location.protocol !== 'file:' && /^https?:$/.test(location.protocol)) {
+        window.addEventListener('load', () => { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (_) {} });
+      }
+    })();
     setTimeout(checkForAppUpdate, 4000);
     setInterval(checkForAppUpdate, 60 * 1000);
     window.addEventListener('pageshow', () => checkForAppUpdate());
@@ -23170,10 +23199,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.195.2';
+    const APP_VERSION = 'v3.195.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-12T09:50:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.195.3", "date": "2026-12-12", "title": "Offline banner and instant launch", "items": ["The app is saved on your phone, so it opens instantly and still shows your schedule with no signal.", "A small banner says when you're offline and when you're back online."] },
       { "version": "v3.195.2", "date": "2026-12-12", "title": "Pull to refresh updates in place", "items": ["Pulling down now refreshes your data in place instead of reloading the whole app: your scroll and screen stay put.", "Shows Refreshing, then Updated just now (or You're offline / Couldn't refresh)."] },
       { "version": "v3.195.1", "date": "2026-12-12", "title": "Real haptics on iPhone", "items": ["Haptic feedback now works on iPhone (it was silent before).", "Ticks on dock tabs, switches and toggles; a double tick when a booking is confirmed or a payment is marked paid."] },
       { "version": "v3.195.0", "date": "2026-12-12", "title": "Booking motion you can see", "items": ["Booking steps now push in full-width over the old screen, which slides back and dims", "Swipe from the left to go back: the page follows your finger", "Lessons, days, times and the Next bar spring into place when you tap them", "Timeline fills as you go, totals count up, and booking confirmed pops with confetti"] },
@@ -23850,7 +23880,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Pull down refreshes your data without reloading the page';
+    const APP_RELEASE_NOTES = 'The app now opens instantly and works offline with saved data';
 
     function reloadLatestAppVersion() {
       try {
