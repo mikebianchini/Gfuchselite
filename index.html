@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.195.8' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.196.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4765,6 +4765,15 @@
     .modal-sheet-shell { transition: max-height .32s cubic-bezier(.22,1,.36,1); }
     @media (max-width: 639px) { .sheet-med .modal-sheet-shell { max-height: min(62dvh, calc(var(--vvh, 100dvh) - 12px)); } }
     @media (prefers-reduced-motion: reduce) { .modal-sheet-shell { transition: none; } }
+    /* ---- bottom tab bar v3.196.0: four tabs fit the pill ---- */
+    @media (max-width: 1023px) {
+      #mobile-bottom-nav button { min-width: 0; padding-left: 2px; padding-right: 2px; }
+      #mobile-bottom-nav button > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+      #mobile-bottom-nav { padding-left: 4px !important; padding-right: 4px !important; gap: 0 !important; }
+      #mobile-bottom-nav button > span:last-child { font-size: 10px !important; letter-spacing: -.01em; font-weight: 700 !important; }
+      #mobile-bottom-dock-wrap { gap: 8px; }
+      #mobile-bottom-dock-wrap #mobile-menu-pill, #mobile-bottom-dock-wrap #mobile-search-pill { width: 56px; height: 56px; flex-basis: 56px; }
+    }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -6109,10 +6118,10 @@
       const drawerNav = document.getElementById('mobile-drawer-nav');
       if (drawerNav) { drawerNav.innerHTML = buildFullNav(); hlSelFlush(drawerNav); }
 
-      // Mobile bottom dock: primary tabs pill (Home, Notes, Athletes; Schedule lives in the side menu) + separate Menu Liquid Glass pill
+      // Mobile bottom dock (v3.196.0): coach Home, Schedule, Athletes, Payments (Messages unread shows on the Menu button); athlete Hub, Book, Recaps, Billing. Lessons, Notes, Business, Settings stay in the Menu.
       const mobileDockItems = isCoach
-        ? [...['today', 'notes', 'athletes'].map(id => navItems.find(item => item.id === id)).filter(Boolean), ...(notifItem ? [notifItem] : [])]
-        : [...navItems.slice(0, 3), ...(navItems.find(i => i.msg && i.has) ? [navItems.find(i => i.msg)] : []), ...(notifItem ? [notifItem] : [])];
+        ? ['today', 'schedule', 'athletes', 'payments'].map(id => navItems.find(item => item.id === id)).filter(Boolean)
+        : [...navItems.slice(0, 4), ...(notifItem ? [notifItem] : [])];
       document.getElementById('mobile-bottom-nav').innerHTML = mobileDockItems.map(item => {
         const active = item.id === activeTab;
         return `
@@ -6126,7 +6135,7 @@
         `;
       }).join('');
       hlSelFlush(document.getElementById('mobile-bottom-nav'));
-      const searchPill = document.getElementById('mobile-search-pill');
+            const searchPill = document.getElementById('mobile-search-pill');
       if (searchPill) searchPill.style.display = isCoach ? '' : 'none';
       const menuPill = document.getElementById('mobile-menu-pill');
       if (menuPill) {
@@ -23299,10 +23308,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.195.8';
+    const APP_VERSION = 'v3.196.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-12T09:50:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.196.0", "date": "2026-12-12", "title": "Bottom tab bar: Schedule and Payments one tap away", "items": ["Coach bottom bar: Home, Schedule, Athletes, Payments. Notes and Lessons moved to the Menu.", "Athlete bottom bar now includes Billing."] },
       { "version": "v3.195.8", "date": "2026-12-12", "title": "Press and hold for quick actions", "items": ["Press and hold a session or athlete card (coach) for a quick menu: Open, Edit, Reschedule, Book, Notes, Call, Text.", "Call and Text only open your phone or Messages app. Nothing is sent."] },
       { "version": "v3.195.7", "date": "2026-12-12", "title": "Sheets and swipe-back feel more native", "items": ["Mark paid, Send reminder and Reschedule sheets open at half height; swipe up to expand, down to close.", "Swipe back from the left edge now drags the page with your finger and slides it off."] },
       { "version": "v3.195.6", "date": "2026-12-12", "title": "iPhone polish: launch screen, toast, keyboard, icons", "items": ["Launch screens and the status bar now match light and dark mode.", "Toasts drop in at the top on phones and swipe up to dismiss.", "The iPhone keyboard return key says Search, Next or Done.", "Separate home-screen icons for Android masking, and dark sheets have a clearer top edge."] },
@@ -23986,7 +23996,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Hold an athlete or session card for Call, Text, Reschedule and more';
+    const APP_RELEASE_NOTES = 'Coach tab bar now has Home, Schedule, Athletes and Payments; athletes get Billing too';
 
     function reloadLatestAppVersion() {
       try {
