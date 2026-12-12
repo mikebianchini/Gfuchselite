@@ -535,9 +535,9 @@ export default {
         return json(await sendTestReminder(env, b || {}, me.email), 200, h);
       }
       if (parts[1] === 'log' && req.method === 'GET') return json(await reminderLog(env, Number(url.searchParams.get('since') || 0)), 200, h);
-      if (parts[1] === 'sms-test' && req.method === 'POST') return json(await sendTestText(env), 200, h);
       // Text data and sends are staff-only whatever the staff-lock switch says (a family phone must never reach them).
       if (parts[1] && parts[1].startsWith('sms-') && !isAdmin && !(await staffFromReq(env, req))) return json({ error: 'sign in required', signin: 1 }, 401, h);
+      if (parts[1] === 'sms-test' && req.method === 'POST') return json(await sendTestText(env), 200, h);
       if (parts[1] === 'sms-log' && req.method === 'GET') return json(await smsLog(env, Number(url.searchParams.get('since') || 0)), 200, h);
       if (parts[1] === 'sms-optouts' && req.method === 'GET') return json(await smsOptouts(env), 200, h);
       if ((parts[1] === 'sms-audience' || parts[1] === 'sms-notice') && req.method === 'POST') {
