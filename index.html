@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.182.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.183.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -22614,10 +22614,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.182.0';
+    const APP_VERSION = 'v3.183.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T21:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T22:10:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.183.0", "date": "2026-12-11", "title": "Working hours stay whole", "items": ["Working hours on a day always show the full hours you set (like 6p to 9p), no matter which lessons are added. Typed lessons no longer cut the hours; the booking list still skips individual times a lesson takes.", "Days an earlier version had cut down are restored automatically the next time you open the Schedule page."] },
       { "version": "v3.182.0", "date": "2026-12-11", "title": "Easier booking times", "items": ["Booking times are now larger tappable cards, grouped Morning / Afternoon / Evening, with the lesson shown on each.","Group lessons show how many spots are left (or Full) on the time itself.","Book Now is now Confirm, since it leads to the confirmation page.","Removed the 12h / 24h switch (here and in Settings); times are always 12-hour."] },
       { "version": "v3.181.4", "date": "2026-12-11", "title": "Remove a group lesson's upcoming times", "items": ["Open a group lesson and tap Remove upcoming times from the Schedule. It shows how many days, the date range and anyone booked, then takes the lesson off the Schedule from today on (repeating times end, one-time times go). The lesson itself and your other lessons stay. Booked sessions are kept. Undo is right there."] },
       { "version": "v3.181.3", "date": "2026-12-11", "title": "Turning on working hours is one tap", "items": ["Turning on Make me available now shows the normal Working hours card with an Edit times button. The time editor (Add time range, Done) only opens when you tap Edit times."] },
@@ -23271,7 +23272,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Cleaner booking time cards with spots left on group lessons; 12-hour times only.';
+    const APP_RELEASE_NOTES = 'Working hours always show the full range; typed lessons no longer cut them.';
 
     function reloadLatestAppVersion() {
       try {
@@ -25350,6 +25351,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
 
     function nlsBarHtml() {
       setTimeout(indivMaybeNotice, 700);
+      setTimeout(() => { try { const n = nlsRepairCarved(); if (n) { render(false); showToast(`Restored the full working hours on ${n} day${n === 1 ? '' : 's'}.`); } } catch (e) {} }, 900);
       const undo = _nlsUndo ? `<div class="nls-undo"><span>${nlsEsc(_nlsUndo.label)}</span><button type="button" onclick="nlsUndo()">Undo</button><button type="button" class="nls-x" aria-label="Dismiss" onclick="nlsDismissUndo()">✕</button></div>` : '';
       return `${undo}<div class="nls" id="nls">
         <div class="nls-top">${uiIcon('sparkle', 'w-4 h-4')}<b>Tell me your schedule</b><span>Type it, or tap the mic on your keyboard</span></div>
@@ -25480,7 +25482,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const dayRows = Object.keys(byDay).sort().map(iso => {
         const ex = nlsExisting(iso);
         return `<div class="nls-day"><div class="nls-dl"><b>${nlsEsc(nlsDayLabel(iso))}</b>${ex.length ? `<small>Already: ${nlsEsc(ex.join(', '))}</small>` : '<small>Nothing set yet</small>'}</div>
-          <div class="nls-acts">${byDay[iso].map(a => { const x = nlsActionText(a); return `<div class="nls-act ${x.cls}">${nlsEsc(x.t)}</div>`; }).join('')}${(() => { const cl = nlsClaims(iso, P.actions); return cl.replace.map(x => `<div class="nls-keep warn">Takes the place of: ${nlsEsc(x.label)}</div>`).join('') + cl.keep.map(x => `<div class="nls-keep warn">${nlsEsc(x.label)} stays (a session is booked), so the new time overlaps it</div>`).join(''); })()}${(() => { const ci = nlsCarveInfo(iso, P.actions); if (!ci) return ''; return `<div class="nls-keep">${ci.windows.length ? 'Individual lessons fill the rest: ' + nlsEsc(ci.windows.map(x => nlsFmt(x.start) + '–' + nlsFmt(x.end)).join(', ')) : 'No time left for individual lessons'}</div>`; })()}${(byDay[iso].some(a => a.kind === 'close' || a.kind === 'remove') && nlsSessionTimes(iso).length) ? `<div class="nls-keep">Stays open for your scheduled session${nlsSessionTimes(iso).length === 1 ? '' : 's'}: ${nlsEsc(nlsSessionTimes(iso).map(nlsFmt).join(', '))}</div>` : ''}</div></div>`;
+          <div class="nls-acts">${byDay[iso].map(a => { const x = nlsActionText(a); return `<div class="nls-act ${x.cls}">${nlsEsc(x.t)}</div>`; }).join('')}${(() => { const cl = nlsClaims(iso, P.actions); return cl.replace.map(x => `<div class="nls-keep warn">Takes the place of: ${nlsEsc(x.label)}</div>`).join('') + cl.keep.map(x => `<div class="nls-keep warn">${nlsEsc(x.label)} stays (a session is booked), so the new time overlaps it</div>`).join(''); })()}${(() => { const ci = nlsCarveInfo(iso, P.actions); if (!ci) return ''; return `<div class="nls-keep">Working hours stay ${nlsEsc(ci.base.map(x => nlsFmt(x.start) + '–' + nlsFmt(x.end)).join(', '))}. ${ci.windows.length ? 'Individual lessons fill the rest: ' + nlsEsc(ci.windows.map(x => nlsFmt(x.start) + '–' + nlsFmt(x.end)).join(', ')) : 'No time left for individual lessons'}</div>`; })()}${(byDay[iso].some(a => a.kind === 'close' || a.kind === 'remove') && nlsSessionTimes(iso).length) ? `<div class="nls-keep">Stays open for your scheduled session${nlsSessionTimes(iso).length === 1 ? '' : 's'}: ${nlsEsc(nlsSessionTimes(iso).map(nlsFmt).join(', '))}</div>` : ''}</div></div>`;
       }).join('');
       const ruleRows = rules.map(a => { const x = nlsActionText(a); return `<div class="nls-day"><div class="nls-dl"><b>Repeating</b><small>from ${nlsEsc(nlsDayLabel(a.from))}${a.until ? ' to ' + nlsEsc(nlsDayLabel(a.until)) : ', no end date'}</small></div><div class="nls-acts"><div class="nls-act">${nlsEsc(x.t)}</div></div></div>`; }).join('');
       const n = P.actions.length;
@@ -25527,6 +25529,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const indiv = cur.filter(b => !b.at && b.start && !(Array.isArray(b.lessons) && b.lessons.length));
       const dflt = Object.assign({ start: '18:00', end: '21:00' }, (state.cal.availability || {}).defaultOpen || {});
       let pieces = indiv.length ? indiv.map(b => [nlsMin(b.start), nlsMin(b.end)]) : [[nlsMin(dflt.start), nlsMin(dflt.end)]];
+      const base = pieces.map(x => x.slice());
       les.forEach(a => {
         const lo = nlsMin(a.kind === 'slot' ? a.at : a.start), hi = a.kind === 'slot' ? lo + (nlsDuration(a) || 60) : nlsMin(a.end);
         const next = [];
@@ -25534,7 +25537,32 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         pieces = next;
       });
       pieces = pieces.filter(([x, y]) => y - x >= 15);
-      return { windows: pieces.map(([x, y]) => ({ start: nlsHm(x), end: nlsHm(y) })), hadIndiv: indiv.length > 0 };
+      return { windows: pieces.map(([x, y]) => ({ start: nlsHm(x), end: nlsHm(y) })), hadIndiv: indiv.length > 0, base: base.map(([x, y]) => ({ start: nlsHm(x), end: nlsHm(y) })), dflt };
+    }
+    // Days an earlier version cut down (hours split around a typed lesson, ids start with nr-): put the full working hours back
+    function nlsRepairCarved() {
+      const av = state.cal && state.cal.availability; if (!av || !av.dateOverrides) return 0;
+      let fixed = 0;
+      Object.keys(av.dateOverrides).forEach(iso => {
+        const ov = av.dateOverrides[iso]; if (!ov || ov.off || !Array.isArray(ov.blocks) || !ov.blocks.some(b => String(b.id || '').startsWith('nr-'))) return;
+        const types = state.cal.eventTypes || [];
+        const longest = (ids) => Math.max(0, ...(ids || []).map(id => Number((types.find(e => e.id === id) || {}).duration) || 0)) || 60;
+        const spans = [];
+        ((av.rules) || []).filter(r => ruleMatchesDate(r, iso)).forEach(r => { const ex = r.mode === 'exact', lo = nlsMin(ex ? r.at : r.start); spans.push([lo, ex ? lo + (Number(r.len) || longest(r.lessons)) : nlsMin(r.end)]); });
+        ov.blocks.forEach(b => { if (Array.isArray(b.lessons) && b.lessons.length) { const lo = nlsMin(b.at || b.start); spans.push([lo, b.at ? lo + (Number(b.len) || longest(b.lessons)) : nlsMin(b.end)]); } });
+        const wins = ov.blocks.filter(b => !b.at && b.start && !(Array.isArray(b.lessons) && b.lessons.length)).map(b => [nlsMin(b.start), nlsMin(b.end)]).sort((a, b) => a[0] - b[0]);
+        let grew = true;
+        while (grew) {
+          grew = false;
+          for (const w of wins) for (const sp of spans) { if (sp[1] >= w[0] && sp[0] <= w[1] && (sp[0] < w[0] || sp[1] > w[1])) { w[0] = Math.min(w[0], sp[0]); w[1] = Math.max(w[1], sp[1]); grew = true; } }
+        }
+        const merged = [];
+        wins.forEach(w => { const l = merged[merged.length - 1]; if (l && w[0] <= l[1]) l[1] = Math.max(l[1], w[1]); else merged.push(w.slice()); });
+        const rest = ov.blocks.filter(b => b.at || !b.start || (Array.isArray(b.lessons) && b.lessons.length));
+        ov.blocks = rest.concat(merged.map(([x, y], i) => ({ id: 'nf-' + Date.now().toString(36) + i, start: nlsHm(x), end: nlsHm(y), lessons: [] })));
+        fixed++;
+      });
+      return fixed;
     }
     function nlsSkipRules(av, iso, lessonIds) {
       (av.rules || []).forEach(r => {
@@ -25593,11 +25621,9 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       Object.keys(work).forEach(iso => { work[iso].blocks = nlsMergeWindows(work[iso].blocks, stamp, () => (k++)); });
       Object.keys(work).forEach(iso => {
         const ci = nlsCarveInfo(iso, P.actions);
-        if (ci) {
-          const keep = work[iso].blocks.filter(b => b.at || !b.start || (Array.isArray(b.lessons) && b.lessons.length));
-          work[iso].blocks = keep.concat(ci.windows.map((x, i) => ({ id: 'nr-' + stamp + (k++), start: x.start, end: x.end, lessons: [] })));
-          work[iso].off = !work[iso].blocks.length;
-        }
+        // Working hours are never cut down by lessons. The day keeps its full hours (or the default hours if it had none);
+        // the booking list skips individual times that a lesson takes.
+        if (ci && !ci.hadIndiv) { work[iso].blocks.push({ id: 'nf-' + stamp + (k++), start: ci.dflt.start, end: ci.dflt.end, lessons: [] }); work[iso].off = false; }
       });
       Object.keys(work).forEach(iso => {
         const w = work[iso];
