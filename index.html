@@ -3940,6 +3940,15 @@
     .sch-avail-act { display: flex; gap: 8px; margin-top: 10px; }
     .sch-avail-act button { flex: 1; justify-content: center; }
     .sch-avail-act .is-done { background: #D5FF5F; color: #010101; border-color: transparent; }
+    .sch-avail-c { padding: 6px 12px; margin-bottom: 8px; }
+    .sch-avail-line { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+    .sch-avail-t { flex: 1; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; cursor: pointer; }
+    .sch-avail-t b { font-size: 14px; font-weight: 800; }
+    .sch-avail-t small { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+    .sch-avail-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+    .sch-avail-chips i { font-style: normal; font-weight: 800; font-size: 12.5px; padding: 3px 9px; border-radius: 999px; background: rgba(213,255,95,0.5); color: #010101; }
+    .sch-avail-edit { width: 40px; height: 40px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; border: 1px solid var(--ad-line); background: var(--card-white-bg); cursor: pointer; }
+    .sch-avail-c .sch-avail-hrs:first-of-type { margin-top: 4px; }
     .sch-avail-hint { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-top: 8px; }
     .sch-slots { margin: 0 0 10px; }
     .sch-slots-h { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); margin: 4px 2px 6px; }
@@ -22619,6 +22628,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_UPDATED_AT = '2026-12-11T22:10:00-05:00';
     const APP_CHANGELOG = [
       { "version": "v3.183.0", "date": "2026-12-11", "title": "Working hours stay whole", "items": ["Working hours on a day always show the full hours you set (like 6p to 9p), no matter which lessons are added. Typed lessons no longer cut the hours; the booking list still skips individual times a lesson takes.", "Days an earlier version had cut down are restored automatically the next time you open the Schedule page."] },
+      { "version": "v3.182.1", "date": "2026-12-11", "title": "Slimmer Working hours box", "items": ["The Working hours box on a day is now one slim row: label, hours, a pencil to edit times, and the on/off switch."] },
       { "version": "v3.182.0", "date": "2026-12-11", "title": "Easier booking times", "items": ["Booking times are now larger tappable cards, grouped Morning / Afternoon / Evening, with the lesson shown on each.","Group lessons show how many spots are left (or Full) on the time itself.","Book Now is now Confirm, since it leads to the confirmation page.","Removed the 12h / 24h switch (here and in Settings); times are always 12-hour."] },
       { "version": "v3.181.4", "date": "2026-12-11", "title": "Remove a group lesson's upcoming times", "items": ["Open a group lesson and tap Remove upcoming times from the Schedule. It shows how many days, the date range and anyone booked, then takes the lesson off the Schedule from today on (repeating times end, one-time times go). The lesson itself and your other lessons stay. Booked sessions are kept. Undo is right there."] },
       { "version": "v3.181.3", "date": "2026-12-11", "title": "Turning on working hours is one tap", "items": ["Turning on Make me available now shows the normal Working hours card with an Edit times button. The time editor (Add time range, Done) only opens when you tap Edit times."] },
@@ -26317,10 +26327,13 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const blocks = on ? eff.blocks.filter(b => !b.at) : [];
       const editing = on && state.schedule && state.schedule.editHrs === iso;
       const rng = (b) => `${fmt24To12Short(b.start)}–${fmt24To12Short(b.end)}`;
-      return `<div class="sch-avail ${on ? 'is-on' : ''}">
-        <label class="sch-avail-row"><span><b>${on ? 'Working hours' : 'Make me available'}</b><small>${on ? 'Hours for this day only' : 'Opens this day, ' + fmtAvailSummary({ blocks: [defaultOpenBlock()] }) + ' to start'}</small></span>
-          <input type="checkbox" role="switch" class="sch-sw" ${on ? 'checked' : ''} ${past ? 'disabled' : ''} onchange="schedDayToggle('${iso}', this.checked)" aria-label="Make me available on this day" /></label>
-        ${on && !editing ? `<div class="sch-avail-sum"><span>${blocks.map(b => `<i>${rng(b)}</i>`).join('') || '<i>Set times</i>'}</span>${past ? '' : `<button type="button" onclick="schedDayEdit('${iso}', true)">${uiIcon('clock', 'w-3.5 h-3.5')} Edit times</button>`}</div>` : ''}
+      const swId = 'sch-sw-' + iso;
+      const chips = on && !editing ? `<span class="sch-avail-chips">${blocks.map(b => `<i>${rng(b)}</i>`).join('') || '<i>Set times</i>'}</span>` : '';
+      const hint = on ? '' : `<small>${fmtAvailSummary({ blocks: [defaultOpenBlock()] })} to start</small>`;
+      const editBtn = on && !editing && !past ? `<button type="button" class="sch-avail-edit" onclick="schedDayEdit('${iso}', true)" aria-label="Edit times" title="Edit times">${uiIcon('edit', 'w-4 h-4')}</button>` : '';
+      return `<div class="sch-avail sch-avail-c ${on ? 'is-on' : ''}">
+        <div class="sch-avail-line"><label for="${swId}" class="sch-avail-t"><b>${on ? 'Working hours' : 'Make me available'}</b>${hint}${chips}</label>
+          ${editBtn}<input type="checkbox" id="${swId}" role="switch" class="sch-sw" ${on ? 'checked' : ''} ${past ? 'disabled' : ''} onchange="schedDayToggle('${iso}', this.checked)" aria-label="Make me available on this day" /></div>
         ${editing ? `${blocks.map(b => `<div class="sch-avail-hrs"><input type="time" value="${b.start}" onchange="schedDayHours('${iso}', '${b.id}', 'start', this.value)" aria-label="Start time" /><span>to</span><input type="time" value="${b.end}" onchange="schedDayHours('${iso}', '${b.id}', 'end', this.value)" aria-label="End time" /><button type="button" class="sch-avail-x" onclick="schedDayRemoveRange('${iso}', '${b.id}')" aria-label="Remove these hours">✕</button></div>`).join('')}
           <div class="sch-avail-act"><button type="button" onclick="schedDayAddRange('${iso}')">+ Add time range</button><button type="button" class="is-done" onclick="schedDayEdit('${iso}', false)">Done</button></div>
           <div class="sch-avail-hint">Add as many ranges as you like, like 6–8 PM and 9–11 PM. Changes apply to this day only.</div>` : ''}
