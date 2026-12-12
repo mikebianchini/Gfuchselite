@@ -8286,7 +8286,7 @@
     function calCartTotals() {
       const cashTotal = state.cal.cart.reduce((sum, item) => sum + getCashPrice(item.evt), 0);
       const cardTotal = state.cal.cart.reduce((sum, item) => sum + getCardPrice(item.evt), 0);
-      if (inAppOn()) { // 3% processing fee on the lesson total, shown as its own line (half up to the cent)
+      if (inAppOn()) { // 3.7% processing fee on the lesson total, shown as its own line (half up to the cent)
         const cashCents = state.cal.cart.reduce((n, i) => n + Math.round(getCashPrice(i.evt) * 100), 0), feeCents = cardFeeCents(cashCents);
         const cardT = (cashCents + feeCents) / 100;
         return { cashTotal: cashCents / 100, cardTotal: cardT, activeTotal: state.cal.checkoutMethod === 'cash' ? cashCents / 100 : cardT, cashCents, feeCents };
@@ -18150,7 +18150,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       let total = 0, feeLeft = ev && ev.inApp ? Number(ev.feeCents || 0) : 0, cashLeft = rows.reduce((n, r) => n + Math.round(payRowPrices(r).cash * 100), 0);
       rows.forEach(r => {
         const e = ensurePayEntry(r);
-        if (ev && ev.inApp) { // paid in the app: the entry keeps the lesson (cash) price; the 3% fee is recorded beside it
+        if (ev && ev.inApp) { // paid in the app: the entry keeps the lesson (cash) price; the 3.7% fee is recorded beside it
           const c = Math.round(payRowPrices(r).cash * 100), share = cashLeft > 0 ? Math.min(feeLeft, Math.round(feeLeft * c / cashLeft)) : 0;
           e.amount = c / 100; e.cardFee = share / 100; total += (c + share) / 100; feeLeft -= share; cashLeft -= c;
         } else { e.amount = payRowPrices(r).card; total += e.amount; }
@@ -18207,11 +18207,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
 
     // ---- In-app card payments (Dec 12 2026): Clover's embedded card form inside our own pay sheet ----
     // Off until Settings → Payments → "Pay inside the app" is on AND the Clover public key + merchant ID are saved.
-    // Rule (Mike): card adds a separate 3% "Card processing fee" on the lesson total (half up to the cent); cash has no fee.
+    // Rule (Mike): card adds a separate 3.7% "Card processing fee" on the lesson total (half up to the cent); cash has no fee.
     // The worker (POST /pay/<token>/charge) decides the amount again, so the browser never sets the price.
     const LATER_HOURS = 48;
-    // Card processing fee %: Gina sets it in Settings → Payments (default 3). The worker reads the same value when it charges.
-    function cardFeePct() { const v = Number(((state.cal && state.cal.clover) || {}).feePct); return Number.isFinite(v) && v >= 0 && v <= 10 ? Math.round(v * 100) / 100 : 3; }
+    // Card processing fee %: Gina sets it in Settings → Payments (default 3.7). The worker reads the same value when it charges.
+    function cardFeePct() { const v = Number(((state.cal && state.cal.clover) || {}).feePct); return Number.isFinite(v) && v >= 0 && v <= 10 ? Math.round(v * 100) / 100 : 3.7; }
     function inAppOn() { const c = (state.cal && state.cal.clover) || {}; return cloverAuto() && !!c.inAppCard && !!c.publicKey && !!c.merchantId; }
     const cardFeeCents = (cashCents) => Math.floor((Number(cashCents) * Math.round(cardFeePct() * 100) + 5000) / 10000);
     const fmtUsd = (cents) => '$' + (Number(cents) / 100).toFixed(2).replace(/\.00$/, '');
@@ -23555,7 +23555,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     }
 
     function cloverSetInApp(on) { state.cal.clover = { ...(state.cal.clover || {}), inAppCard: !!on }; render(); showToast(on ? 'In-app card payments saved' : 'In-app card payments off'); }
-    function cloverSetFee(v) { let n = Number(v); if (!Number.isFinite(n)) n = 3; n = Math.min(10, Math.max(0, Math.round(n * 100) / 100)); state.cal.clover = { ...(state.cal.clover || {}), feePct: n }; render(false); showToast(`Card processing fee is ${n}%`); }
+    function cloverSetFee(v) { let n = Number(v); if (!Number.isFinite(n)) n = 3.7; n = Math.min(10, Math.max(0, Math.round(n * 100) / 100)); state.cal.clover = { ...(state.cal.clover || {}), feePct: n }; render(false); showToast(`Card processing fee is ${n}%`); }
     function cloverSetField(k, v) { state.cal.clover = { ...(state.cal.clover || {}), [k]: String(v || '').trim().slice(0, 80) }; render(false); }
     function cloverSetAuto(on) {
       state.cal.clover = { ...(state.cal.clover || {}), autoCheckout: !!on };
@@ -23582,7 +23582,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-12T17:00:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.199.0", "date": "2026-12-12", "title": "In-app card payments (not switched on yet)", "items": ["New checkout: Pay now, Pay later (48 hours before each lesson) or Cash, with a separate card processing fee line (3%, Gina can change it in Settings → Payments)", "Lessons get one price instead of separate cash and card prices once in-app payments are on", "Pay now opens a card form inside the app, with Apple Pay and Google Pay where supported", "Stays off until Settings → Payments → Pay inside the app is on and the Clover keys are saved"] },
+      { "version": "v3.199.0", "date": "2026-12-12", "title": "In-app card payments (not switched on yet)", "items": ["New checkout: Pay now, Pay later (48 hours before each lesson) or Cash, with a separate card processing fee line (3.7%, Gina can change it in Settings → Payments)", "Lessons get one price instead of separate cash and card prices once in-app payments are on", "Pay now opens a card form inside the app, with Apple Pay and Google Pay where supported", "Stays off until Settings → Payments → Pay inside the app is on and the Clover keys are saved"] },
       { "version": "v3.199.0", "date": "2026-12-12", "title": "Card payment due email, 48 hours out", "items": ["Card payments aren't required until 48 hours before the lesson. If a family chose to pay by card and hasn't paid by then, they get one friendly email with the amount and a Pay button.","Cash bookings, paid or waived lessons, and canceled lessons never get it. Lessons booked inside 48 hours already go to card checkout, so no extra email follows.","New switch in Settings > Email addresses > Sent automatically: Card payment due."] },
       { "version": "v3.197.0", "date": "2026-12-12", "title": "Booking calendar redesign", "items": ["Bigger month title, matching round prev/next buttons", "Open days are filled circles; closed days are faded; today has a ring", "Selected day is a solid circle; months slide when you change them"] },
       { "version": "v3.196.4", "date": "2026-12-12", "title": "Alerts newest first", "items": ["Alerts are sorted by latest message, newest at the top"] },

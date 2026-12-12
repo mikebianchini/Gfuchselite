@@ -160,7 +160,7 @@ The Schedule page has a "Tell me your schedule" box. The state worker route `POS
 Setup: create an Anthropic API key at console.anthropic.com, then in this folder run `npx wrangler secret put ANTHROPIC_API_KEY` and paste it. The key never goes in the app or the repo. Unset (or if the call fails) = the app falls back to its built-in word reader, and the preview says which reader was used. `/health` shows `ai: 1` when the key is set.
 
 ## In-app card payments (v3.199.0, off by default)
-Families pay on Clover's embedded card form inside the app (Apple Pay / Google Pay too). The browser gets a one-time card token from Clover and sends it to `POST /pay/<token>/charge`; the worker alone decides the amount (lesson cash total + the card processing fee Gina sets in the app, default 3%, half up to the cent) and charges it.
+Families pay on Clover's embedded card form inside the app (Apple Pay / Google Pay too). The browser gets a one-time card token from Clover and sends it to `POST /pay/<token>/charge`; the worker alone decides the amount (lesson cash total + the card processing fee Gina sets in the app, default 3.7%, half up to the cent) and charges it.
 1. Clover Merchant Dashboard → Settings → Ecommerce → API tokens: create the token for the iframe type. Put the **public** key and merchant ID in the app (Settings → Payments → Pay inside the app).
 2. `npx wrangler secret put CLOVER_PRIVATE_KEY` (private key; never in chat or the repo). Add the var `CLOVER_INAPP = "1"`. Production charge host defaults to `https://scl.clover.com` (UNVERIFIED, docs only list the sandbox `scl-sandbox.dev.clover.com`); override with `CLOVER_CHARGE_HOST`.
 3. Apple Pay needs the domain verified with Apple through Clover before the wallet button shows.

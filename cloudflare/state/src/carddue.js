@@ -39,7 +39,7 @@ const isCardChoice = (p) => /^card$/i.test(String(p.method || '').trim());
 function cardFeeFor(data, s, amount = 0) {
   const cl = (data.cal && data.cal.clover) || {};
   if (cl.autoCheckout && cl.inAppCard && cl.publicKey && cl.merchantId) {   // one price + the processing fee % (same math as the app and the charge)
-    const v = Number(cl.feePct), pct = Number.isFinite(v) && v >= 0 && v <= 10 ? v : 3, c = Math.round(Number(amount) * 100);
+    const v = Number(cl.feePct), pct = Number.isFinite(v) && v >= 0 && v <= 10 ? v : 3.7, c = Math.round(Number(amount) * 100);
     return Math.floor((c * Math.round(pct * 100) + 5000) / 10000) / 100;
   }
   const types = (data.cal && data.cal.eventTypes) || [];
