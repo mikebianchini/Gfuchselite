@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.181.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.181.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -7402,7 +7402,9 @@
       const dow = new Date(y, m - 1, d).getDay();
 
       let blocks = [];
-      if (evt.availabilityMode === 'custom') {
+      // Group lessons are never general availability: they are offered only where Gina added them to a day/time.
+      const _ownHours = evt.availabilityMode === 'custom' && !isGroupLessonType(evt);
+      if (_ownHours) {
         // The lesson has its own weekly hours and its own date changes, like the coach schedule.
         // Times Gina added for this very lesson on a date (Add lesson availability, Tell me your schedule) always count too:
         // they are explicit, so a lesson with its own weekly hours still shows on the day she adds it.
@@ -7428,7 +7430,7 @@
       const step = Math.max(15, dur + buf);
       // One lesson type per time: a window added for a different lesson takes that time away from this one.
       const taken = [];
-      if (evt.availabilityMode !== 'custom') {
+      if (!_ownHours) {
         (getEffectiveDayAvailability(iso).events || []).filter(b => !blockAllowsLesson(b, evt.id)).forEach(b => {
           const st = timeToMins(b.at || b.start);
           taken.push({ st, en: b.at ? st + schedBlockLen(b) : timeToMins(b.end) });
@@ -22539,10 +22541,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.181.1';
+    const APP_VERSION = 'v3.181.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T20:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T20:45:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.181.2", "date": "2026-12-11", "title": "Group lessons only where you add them", "items": ["A group lesson (like Small Group Hitting) no longer shows up just because it has its own weekly hours. It is offered, and listed on the day, only on the times you add it to (Add lesson availability, Tell me your schedule or a repeating time). Where it is added it replaces Individual for that time; the rest of your hours say Individual."] },
       { "version": "v3.181.1", "date": "2026-12-11", "title": "Added lesson times always show", "items": ["A lesson that has its own weekly hours (like Small Group Slapping) was ignoring times you added for it on a day, so it did not appear in the day's time slots or for families booking. Times you add for a lesson now always show, in addition to its weekly hours.", "Schedule day card: time slots in your open hours now just say Individual. A group lesson is named only on the times where you added it."] },
       { "version": "v3.181.0", "date": "2026-12-11", "title": "Typed times take their slot", "items": ["Tell me your schedule no longer asks whether to add alongside or replace. What you type takes that time slot: lessons already at that time are replaced (the preview lists them), the rest of the day's hours stay for individual lessons, and a session that is already booked is never dropped."] },
       { "version": "v3.180.1", "date": "2026-12-11", "title": "Working hours wording", "items": ["On the Schedule page, the day's general hours are now called Working hours instead of Individual lessons. Wording only; open hours still book individual lessons."] },
@@ -23192,7 +23195,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'A lesson with its own weekly hours now shows on days you add it by typing or Add lesson availability.';
+    const APP_RELEASE_NOTES = 'Group lessons show only where you add them to a time, and replace Individual there.';
 
     function reloadLatestAppVersion() {
       try {
@@ -26302,10 +26305,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const label = (evts) => {
         const ind = evts.filter(e => !isGroupLessonType(e) && !isFieldingLesson(e));
         const other = evts.filter(e => isGroupLessonType(e) || isFieldingLesson(e));
-        const named = ind.length ? other.filter(e => addedIds.has(e.id)) : other;
+        // either-or: a group lesson added to this time replaces Individual there
+        const named = other.filter(e => addedIds.has(e.id));
         const out = [];
-        if (ind.length) out.push('Individual');
-        named.forEach(e => out.push(esc2(e.title)));
+        if (named.length) named.forEach(e => out.push(esc2(e.title)));
+        else if (ind.length) out.push('Individual');
+        else other.forEach(e => out.push(esc2(e.title)));
         return out.join(' · ');
       };
       return `<div class="sch-slots"><div class="sch-slots-h">Time slots</div>${list.map(r => {
