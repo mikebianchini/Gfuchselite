@@ -3978,6 +3978,20 @@
     .sch-avail-chips i { font-style: normal; font-weight: 800; font-size: 12.5px; padding: 3px 9px; border-radius: 999px; background: rgba(213,255,95,0.5); color: #010101; }
     .sch-avail-edit { width: 40px; height: 40px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; border: 1px solid var(--ad-line); background: var(--card-white-bg); cursor: pointer; }
     .sch-avail-c .sch-avail-hrs:first-of-type { margin-top: 4px; }
+    .sch-ed { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+    .sch-rg { border: 1px solid var(--ad-line); border-radius: 14px; padding: 10px 12px 12px; background: var(--card-white-bg); }
+    .sch-rg-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; }
+    .sch-rg-top > span { font-size: 12px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; }
+    .sch-rg .sch-avail-x { width: auto; height: auto; display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 8px; font-size: 12.5px; font-weight: 700; background: transparent; color: #dc2626; cursor: pointer; }
+    .sch-rg-f { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .sch-rg-f label small { display: block; font-size: 12px; font-weight: 700; color: var(--text-muted); margin-bottom: 3px; }
+    .sch-rg-f input { width: 100%; min-width: 0; font-weight: 800; padding: 9px 8px; text-align: center; border: 1px solid var(--ad-line); border-radius: 12px; background: var(--ad-card, transparent); }
+    .sch-rg-f input::-webkit-calendar-picker-indicator { display: none; }
+    .sch-rg-add { width: 100%; padding: 11px; border-radius: 12px; border: 1.5px dashed var(--ad-line); background: transparent; font-size: 14px; font-weight: 800; cursor: pointer; color: inherit; }
+    .sch-ed-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .sch-ed-foot span { font-size: 13px; font-weight: 800; min-width: 0; }
+    .sch-ed-foot em { display: block; font-style: normal; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+    .sch-ed-foot .is-done { flex: none; padding: 11px 26px; border-radius: 12px; background: #D5FF5F; color: #010101; font-size: 14px; font-weight: 800; cursor: pointer; border: 0; }
     .sch-avail-hint { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-top: 8px; }
     .sch-slots { margin: 0 0 10px; }
     .sch-slots-h { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); margin: 4px 2px 6px; }
@@ -22754,6 +22768,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_UPDATED_AT = '2026-12-11T22:20:00-05:00';
     const APP_CHANGELOG = [
       { "version": "v3.186.0", "date": "2026-12-11", "title": "Clearer Edit lesson time sheet", "items": ["Edit lesson time now shows a plain-language summary of what families will see, groups Lesson, When and Repeat into cards, uses tap buttons for Repeat, and offers one start time only (older time windows still work), and lets you set the lesson length.", "Removing is its own section that explains 'this day only' versus 'every repeat', warns when athletes are signed up, and asks before deleting everything."] },
+      { "version": "v3.185.3", "date": "2026-12-11", "title": "Roomier working hours editor", "items": ["Each time range is now its own card with From and To fields that show the full time, a clear Remove button, a full-width Add another range button, and a one-line summary of the day next to Done."] },
+      { "version": "v3.185.2", "date": "2026-12-12", "title": "Tell me your schedule starts open", "items": ["The Tell me your schedule box now starts open. You can still fold it, and it remembers your choice on each device."] },
       { "version": "v3.185.1", "date": "2026-12-12", "title": "Collapsible Tell me your schedule", "items": ["Tap the Tell me your schedule header to fold the box away or open it. It starts folded and remembers your choice on each device."] },
       { "version": "v3.185.0", "date": "2026-12-12", "title": "Cleaner lesson editor", "items": ["The lesson editor is now grouped into Basics, Pricing, Where & details, Availability, Access and a Danger zone. Format is a tap button row, session length a dropdown with a Custom option, cash and card prices sit side by side, and Cancel and Save stay at the bottom. Availability is one line showing how many of the next 60 days the lesson is offered. Delete lesson moved into the Danger zone. The per-lesson online payment link field is gone (existing links keep working)."] },
       { "version": "v3.184.1", "date": "2026-12-12", "title": "Hour lessons at :00 or :30", "items": ["Hour-long lessons can now be booked starting on the hour or half hour (7:00 or 7:30), as long as the whole lesson fits inside Gina's hours. Lessons can be back to back."] },
@@ -25571,8 +25587,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         </div>
       </div>`;
     }
-    // Open/closed state is remembered per device. Closed by default; open while there is typed text.
-    function nlsIsOpen() { try { if (_nlsDraft) return true; return localStorage.getItem('gfe.nlsOpen') === '1'; } catch (e) { return !!_nlsDraft; } }
+    // Open/closed state is remembered per device. Open by default; always open while there is typed text.
+    function nlsIsOpen() { try { if (_nlsDraft) return true; return localStorage.getItem('gfe.nlsOpen') !== '0'; } catch (e) { return !!_nlsDraft; } }
     function nlsSetOpen(on) {
       try { localStorage.setItem('gfe.nlsOpen', on ? '1' : '0'); } catch (e) {}
       const box = document.getElementById('nls'); if (!box) return;
@@ -26542,9 +26558,9 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       return `<div class="sch-avail sch-avail-c ${on ? 'is-on' : ''}">
         <div class="sch-avail-line"><label for="${swId}" class="sch-avail-t"><b>${on ? 'Working hours' : 'Make me available'}</b>${hint}${chips}</label>
           ${editBtn}<input type="checkbox" id="${swId}" role="switch" class="sch-sw" ${on ? 'checked' : ''} ${past ? 'disabled' : ''} onchange="schedDayToggle('${iso}', this.checked)" aria-label="Make me available on this day" /></div>
-        ${editing ? `${blocks.map(b => `<div class="sch-avail-hrs"><input type="time" value="${b.start}" onchange="schedDayHours('${iso}', '${b.id}', 'start', this.value)" aria-label="Start time" /><span>to</span><input type="time" value="${b.end}" onchange="schedDayHours('${iso}', '${b.id}', 'end', this.value)" aria-label="End time" /><button type="button" class="sch-avail-x" onclick="schedDayRemoveRange('${iso}', '${b.id}')" aria-label="Remove these hours">✕</button></div>`).join('')}
-          <div class="sch-avail-act"><button type="button" onclick="schedDayAddRange('${iso}')">+ Add time range</button><button type="button" class="is-done" onclick="schedDayEdit('${iso}', false)">Done</button></div>
-          <div class="sch-avail-hint">Add as many ranges as you like, like 6–8 PM and 9–11 PM. Changes apply to this day only.</div>` : ''}
+        ${editing ? `<div class="sch-ed">${blocks.map((b, i) => `<div class="sch-rg"><div class="sch-rg-top"><span>${blocks.length > 1 ? `Hours ${i + 1}` : 'Hours'}</span><button type="button" class="sch-avail-x" onclick="schedDayRemoveRange('${iso}', '${b.id}')" aria-label="Remove these hours">${uiIcon('trash', 'w-4 h-4')} Remove</button></div><div class="sch-rg-f"><label><small>From</small><input type="time" value="${b.start}" onchange="schedDayHours('${iso}', '${b.id}', 'start', this.value)" aria-label="Start time" /></label><label><small>To</small><input type="time" value="${b.end}" onchange="schedDayHours('${iso}', '${b.id}', 'end', this.value)" aria-label="End time" /></label></div></div>`).join('')}
+          <button type="button" class="sch-rg-add" onclick="schedDayAddRange('${iso}')">+ Add another range</button>
+          <div class="sch-ed-foot"><span>${blocks.length ? blocks.map(rng).join(' · ') : 'No hours set'}<em>This day only</em></span><button type="button" class="is-done" onclick="schedDayEdit('${iso}', false)">Done</button></div></div>` : ''}
       </div>`;
     }
     function schedDayEdit(iso, on) { if (!state.schedule) state.schedule = {}; state.schedule.editHrs = on ? iso : null; render(false); }
