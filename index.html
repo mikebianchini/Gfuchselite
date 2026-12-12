@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.181.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.181.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -7404,14 +7404,18 @@
       let blocks = [];
       if (evt.availabilityMode === 'custom') {
         // The lesson has its own weekly hours and its own date changes, like the coach schedule.
+        // Times Gina added for this very lesson on a date (Add lesson availability, Tell me your schedule) always count too:
+        // they are explicit, so a lesson with its own weekly hours still shows on the day she adds it.
+        const own = (getEffectiveDayAvailability(iso).events || []).filter(b => Array.isArray(b.lessons) && b.lessons.includes(evt.id));
         const le = lessonDayAvailability(evt, iso);
-        if (le.off || !le.blocks.length) return [];
+        let mine = le.off ? [] : le.blocks.slice();
         // an explicit Day Off on the coach schedule still wins, unless this lesson set that date itself
-        if (!le.isOverride) {
+        if (mine.length && !le.isOverride) {
           const eff = getEffectiveDayAvailability(iso);
-          if (eff.isOverride && eff.off) return [];
+          if (eff.isOverride && eff.off) mine = [];
         }
-        blocks = le.blocks;
+        blocks = mine.concat(own);
+        if (!blocks.length) return [];
       } else {
         const eff = getEffectiveDayAvailability(iso);
         // all-lesson hours for the day, plus any events created for this lesson
@@ -22535,10 +22539,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.181.0';
+    const APP_VERSION = 'v3.181.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-11T21:20:00-05:00';
+    const APP_UPDATED_AT = '2026-12-11T20:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.181.1", "date": "2026-12-11", "title": "Added lesson times always show", "items": ["A lesson that has its own weekly hours (like Small Group Slapping) was ignoring times you added for it on a day, so it did not appear in the day's time slots or for families booking. Times you add for a lesson now always show, in addition to its weekly hours.", "Schedule day card: time slots in your open hours now just say Individual. A group lesson is named only on the times where you added it."] },
       { "version": "v3.181.0", "date": "2026-12-11", "title": "Typed times take their slot", "items": ["Tell me your schedule no longer asks whether to add alongside or replace. What you type takes that time slot: lessons already at that time are replaced (the preview lists them), the rest of the day's hours stay for individual lessons, and a session that is already booked is never dropped."] },
       { "version": "v3.180.1", "date": "2026-12-11", "title": "Working hours wording", "items": ["On the Schedule page, the day's general hours are now called Working hours instead of Individual lessons. Wording only; open hours still book individual lessons."] },
       { "version": "v3.180.0", "date": "2026-12-11", "title": "A typed time range is the session length", "items": ["A group lesson you type with a range (\"slapper group 6-7\") is a session starting at 6 that lasts the length of the range (1 hour), even if the lesson's usual length is different. It shows under Time slots and books at that length."] },
@@ -23187,7 +23192,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Typed times take their slot; no add-or-replace question, booked sessions are kept.';
+    const APP_RELEASE_NOTES = 'A lesson with its own weekly hours now shows on days you add it by typing or Add lesson availability.';
 
     function reloadLatestAppVersion() {
       try {
@@ -26290,11 +26295,17 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const list = Object.values(rows).sort((a, b) => a.t.localeCompare(b.t));
       if (!list.length) return '';
       const esc2 = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      // Plain open-hours times just say Individual. A group/other lesson is named only where Gina added it to this day
+      // (a lesson with its own weekly hours is not named on a time that is also open for individual lessons).
+      const effDay = getEffectiveDayAvailability(iso);
+      const addedIds = new Set([].concat(effDay.off ? [] : effDay.blocks, effDay.events || []).flatMap(b => (Array.isArray(b.lessons) ? b.lessons : [])));
       const label = (evts) => {
         const ind = evts.filter(e => !isGroupLessonType(e) && !isFieldingLesson(e));
+        const other = evts.filter(e => isGroupLessonType(e) || isFieldingLesson(e));
+        const named = ind.length ? other.filter(e => addedIds.has(e.id)) : other;
         const out = [];
-        if (ind.length) out.push('Individual ' + [...new Set(ind.map(e => Number(e.duration) || 0))].sort((a, b) => a - b).join(' or ') + ' min');
-        evts.filter(e => isGroupLessonType(e) || isFieldingLesson(e)).forEach(e => out.push(esc2(e.title)));
+        if (ind.length) out.push('Individual');
+        named.forEach(e => out.push(esc2(e.title)));
         return out.join(' · ');
       };
       return `<div class="sch-slots"><div class="sch-slots-h">Time slots</div>${list.map(r => {
