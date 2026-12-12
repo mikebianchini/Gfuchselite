@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.195.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.195.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -23170,10 +23170,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.195.1';
+    const APP_VERSION = 'v3.195.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-12T09:50:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.195.2", "date": "2026-12-12", "title": "Pull to refresh updates in place", "items": ["Pulling down now refreshes your data in place instead of reloading the whole app: your scroll and screen stay put.", "Shows Refreshing, then Updated just now (or You're offline / Couldn't refresh)."] },
       { "version": "v3.195.1", "date": "2026-12-12", "title": "Real haptics on iPhone", "items": ["Haptic feedback now works on iPhone (it was silent before).", "Ticks on dock tabs, switches and toggles; a double tick when a booking is confirmed or a payment is marked paid."] },
       { "version": "v3.195.0", "date": "2026-12-12", "title": "Booking motion you can see", "items": ["Booking steps now push in full-width over the old screen, which slides back and dims", "Swipe from the left to go back: the page follows your finger", "Lessons, days, times and the Next bar spring into place when you tap them", "Timeline fills as you go, totals count up, and booking confirmed pops with confetti"] },
       { "version": "v3.194.0", "date": "2026-12-12", "title": "Sliding screens and sheets", "items": ["Opening an athlete, a note or a conversation slides in from the right, and going back slides out the other way.","Switching between tabs slides in the direction of the menu order.","Pop-up sheets rise with a soft spring and slide back down when closed.","Buttons press in slightly when tapped.","Turns off automatically if your phone has Reduce Motion on."] },
@@ -23849,7 +23850,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Taps now give a real haptic tick on iPhone';
+    const APP_RELEASE_NOTES = 'Pull down refreshes your data without reloading the page';
 
     function reloadLatestAppVersion() {
       try {
@@ -28295,6 +28296,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       let pulling = false;
       let refreshing = false;
       let pullDist = 0;
+      let armed = false;
       const THRESHOLD = 68;
 
       function resetPtr() {
@@ -28308,6 +28310,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         text.textContent = 'Pull to refresh';
         pulling = false;
         pullDist = 0;
+        armed = false;
       }
 
       const getAppScrollTop = () => {
@@ -28339,11 +28342,13 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         indicator.style.transform = `translate(-50%, ${Math.round(-20 + pullDist)}px)`;
 
         if (pullDist >= THRESHOLD) {
+          if (!armed) { armed = true; try { gfeHaptic('tick'); } catch (_) {} }
           icon.style.transform = 'rotate(180deg)';
           text.textContent = 'Release to refresh';
           pill.style.background = '#D5FF5F';
           pill.style.color = '#010101';
         } else {
+          armed = false;
           icon.style.transform = `rotate(${Math.round(progress * 150)}deg)`;
           text.textContent = 'Pull to refresh';
           pill.style.background = '';
@@ -28363,11 +28368,27 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           icon.classList.add('ptr-spinning');
           pill.style.background = '';
           pill.style.color = '';
-          text.textContent = 'Refreshing page...';
+          text.textContent = 'Refreshing…';
 
-          setTimeout(() => {
-            reloadLatestAppVersion();
-          }, 250);
+          // Pull fresh data in place (no page reload: scroll and screen stay put).
+          const finish = (ok, msg) => {
+            icon.classList.remove('ptr-spinning');
+            icon.textContent = ok ? '✓' : '!';
+            text.textContent = msg;
+            if (ok) { try { gfeHaptic('success'); } catch (_) {} }
+            setTimeout(() => { resetPtr(); refreshing = false; }, ok ? 900 : 1500);
+          };
+          const timeout = new Promise(r => setTimeout(() => r('timeout'), 8000));
+          const work = (async () => {
+            if (navigator.onLine === false) return 'offline';
+            try { checkForAppUpdate(false); } catch (_) {}
+            try { return (await refreshFromSupabase(true)) ? 'ok' : 'fail'; } catch (_) { return 'fail'; }
+          })();
+          Promise.race([work, timeout]).then((r) => {
+            if (r === 'offline') finish(false, 'You’re offline');
+            else if (r === 'timeout' || r === 'fail') finish(false, 'Couldn’t refresh');
+            else finish(true, 'Updated just now');
+          });
         } else {
           resetPtr();
         }
