@@ -225,7 +225,7 @@ h1{font-size:22px;margin:0 0 4px}p{color:#4b5563;margin:6px 0 0;line-height:1.45
 input,select,textarea{font-size:16px}
 button{margin-top:18px;width:100%;height:52px;border:0;border-radius:16px;background:#010101;color:#D5FF5F;font-size:16px;font-weight:800;cursor:pointer}
 .n{margin-top:12px;font-size:12.5px;color:#6b7280;text-align:center}
-.u{background:#fef3c7;color:#92400e;border-radius:12px;padding:8px 10px;font-size:13.5px}.k{display:block;margin-top:16px;text-align:center;color:#010101;font-weight:700;font-size:14px}</style></head><body><div class="c">${inner}</div></body></html>`,
+.u{background:#fef3c7;color:#92400e;border-radius:12px;padding:8px 10px;font-size:13.5px}.done{display:block;margin-top:18px;height:52px;line-height:52px;border-radius:16px;background:#010101;color:#D5FF5F;font-size:16px;font-weight:800;text-align:center;text-decoration:none}.k{display:block;margin-top:16px;text-align:center;color:#010101;font-weight:700;font-size:14px}</style></head><body><div class="c">${inner}</div></body></html>`,
     { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
 }
 const brand = '<div class="b">Gina Fuchs Elite Fastpitch</div>';
@@ -267,7 +267,14 @@ async function payPage(env, req, token) {
     const map = done ? await getJSON(env, `pay/checkouts/${done}.json`) : null;
     if (map && !map.paidAt && map.token === token) await putJSON(env, `pay/returns/${done}.json`, { sid: done, token, keys: map.keys || [], amountCents: map.totalCents, athleteId: intent.athleteId, athleteName: who, at: Date.now() });
     const paid = map && map.paidAt;
-    return page('Thank you', `${brand}<h1>${paid ? 'Paid — thank you!' : 'Thank you!'}</h1><p>${paid ? `${money(map.totalCents)} was received by card.` : 'Clover is confirming your payment. Coach Gina will see it shortly — you can close this page.'}</p>${backLink}`);
+    // This page stays until the family taps Done: no timer, no auto-redirect, so they can read the receipt.
+    const keySet = new Set((map && map.keys) || []);
+    const paidItems = (intent.items || []).filter(i => !keySet.size || keySet.has(i.key));
+    const total = map ? map.totalCents : paidItems.reduce((n, i) => n + Number(i.amountCents || 0), 0);
+    const ok = '<div style="width:56px;height:56px;border-radius:50%;background:#D5FF5F;color:#010101;font-size:28px;font-weight:800;display:flex;align-items:center;justify-content:center;margin:0 0 12px">✓</div>';
+    return page('Thank you', `${brand}${ok}<h1>${paid ? 'Paid — thank you!' : 'Thank you!'}</h1><p>${paid ? `${money(map.totalCents)} was received by card.` : 'Clover is confirming your payment. Coach Gina will see it shortly. Your lessons are booked either way.'}</p>
+${itemRows(paidItems, who)}${paidItems.length ? `<div class="t"><span>${paid ? 'Paid' : 'Total'}</span><span>${money(total)}</span></div>` : ''}
+<a class="done" href="https://app.gfuchselite.com/?paid=1">Done</a><div class="n">Keep this page open as long as you like. Tap Done when you're ready.</div>`);
   }
   if (url.searchParams.get('failed')) {
     return page('Payment not completed', `${brand}<h1>Payment didn't go through</h1><p>No money was taken. You can try again below, or pay at your next session.</p>
