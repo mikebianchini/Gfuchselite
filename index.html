@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.206.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.206.3' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -13106,7 +13106,7 @@
 
             ${todaySessions.length ? `
               <div class="space-y-3">
-                ${homeDayRowsHtml({ iso: today.iso, sessions: todaySessions })}
+                ${homeDayRowsHtml({ iso: today.iso, sessions: todaySessions.filter(x => x.status !== 'Canceled') })}
               </div>
             ` : `
               <div class="card-white rounded-[22px] p-4 flex items-center justify-between gap-3">
@@ -13164,7 +13164,7 @@
                       <span class="text-xs font-extrabold uppercase tracking-wider text-[#4E6075] dark:text-[#9AC0D6]">${d.isTomorrow ? `Tomorrow • ${d.shortLabel}` : d.shortLabel}</span>
                       <span class="text-[13px] font-bold text-[var(--text-muted)]">${d.sessions.filter(x => x.status !== 'Canceled').length ? `${d.sessions.filter(x => x.status !== 'Canceled').length} session${d.sessions.filter(x => x.status !== 'Canceled').length === 1 ? '' : 's'}` : 'Nothing booked'}</span>
                     </div>
-                    ${homeDayRowsHtml(d)}
+                    ${homeDayRowsHtml({ ...d, sessions: d.sessions.filter(x => x.status !== 'Canceled') })}
                   </div>
                 `).join('<hr class="section-divider opacity-70" aria-hidden="true" />')}
               </div>
@@ -24124,10 +24124,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.206.2';
+    const APP_VERSION = 'v3.206.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T23:45:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T23:15:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.206.3", "date": "2026-12-12", "title": "Canceled lessons stay on the Schedule", "items": ["Canceled lessons show on the day and week views, marked Canceled, until you delete them. They never block a time. Home still hides them."] },
       { "version": "v3.206.2", "date": "2026-12-12", "title": "Canceled lessons hidden", "items": ["Canceled lessons no longer show on the Schedule day and week views or Home, and show as a red outline on the month view. The time reopens right away."] },
       { "version": "v3.206.1", "date": "2026-12-12", "title": "Simpler athlete page header", "items": ["Removed the Text, Book, Write note and Get paid buttons and the Remember line from the athlete page. Coach notes are still on the Profile tab.", "Sessions, Homework, Profile and Settings are now icon tabs with a small label under each."] },
       { "version": "v3.206.0", "date": "2026-12-12", "title": "Desktop booking gives the calendar the room", "items": ["On desktop, once you pick a lesson the big lesson cards are replaced by a slim lesson list on the left, so the calendar and times fill the screen.", "Choose multiple lessons, Full and waitlist, and Next work the same. Phones are unchanged."] },
@@ -24847,7 +24848,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Canceled lessons hidden on Schedule and Home; month view outlines them in red';
+    const APP_RELEASE_NOTES = 'Canceled lessons stay on the Schedule day and week views, marked Canceled, and never block a time';
 
     function reloadLatestAppVersion() {
       try {
@@ -27928,7 +27929,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     }
     // Lessons for one day with Open rows slotted in between. rowFn draws a lesson; compact = narrow week-grid columns.
     function homeDayRowsHtml(d, rowFn = (s) => renderCoachSessionRow(s, false), compact = false, noGaps = false) {
-      const list = (d.sessions || []).filter(x => x && x.status !== 'Canceled');   // canceled lessons are hidden; the slot reopens
+      const list = (d.sessions || []).filter(x => x);
       let gaps = [];
       try { gaps = noGaps ? [] : homeOpenGaps(d.iso, list); } catch (e) { gaps = []; }
       const toMin = (x) => { const t = parseTime12To24(x.time || '23:59') || '23:59'; const [h, m] = t.split(':').map(Number); return h * 60 + (m || 0); };
@@ -28117,7 +28118,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <button type="button" onclick="openEventSheet(null, '${iso}')" class="sch-open">${uiIcon('plus', 'w-4 h-4')} Add lesson availability<small>One lesson at a set time</small></button>
         </div>
         <div class="sch-list">
-          ${live.length ? homeDayRowsHtml({ iso, sessions: live }, (x) => renderScheduleTile(x, iso, true), false, true) : `<div class="sch-empty">${eff.off && !(eff.events || []).length ? 'Closed. Families cannot book this day.' : 'No lessons booked yet.'}</div>`}
+          ${sessions.length ? homeDayRowsHtml({ iso, sessions }, (x) => renderScheduleTile(x, iso, true), false, true) : `<div class="sch-empty">${eff.off && !(eff.events || []).length ? 'Closed. Families cannot book this day.' : 'No lessons booked yet.'}</div>`}
         </div>
         <div class="sch-foot">
           <button type="button" onclick="openDuplicateDaySheet('${iso}')" class="sch-weekly">${uiIcon('copy', 'w-4 h-4')} Duplicate this day</button>
@@ -28167,7 +28168,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
             isToday: iso === todayIso,
             isSelected: iso === anchorIso,
             eff: getEffectiveDayAvailability(iso),
-            sessions: getSessionsForIso(iso).filter(x => x.status !== 'Canceled')
+            sessions: getSessionsForIso(iso)
           });
         }
         // Phone: a 7-day strip picks the day and one agenda shows it. Desktop: the 7-column grid.
@@ -28211,7 +28212,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
                   ${dayEventsHtml(d.iso, true)}
 
                   <div class="space-y-1.5">
-                    ${d.sessions.filter(x => x.status !== 'Canceled').length || homeOpenGaps(d.iso, d.sessions).length ? homeDayRowsHtml(d, (s) => renderScheduleTile(s, d.iso, true), true) : `<div class="text-[13px] text-[var(--text-muted)] py-2 text-center opacity-70">No lessons</div>`}
+                    ${d.sessions.length || homeOpenGaps(d.iso, d.sessions).length ? homeDayRowsHtml(d, (s) => renderScheduleTile(s, d.iso, true), true) : `<div class="text-[13px] text-[var(--text-muted)] py-2 text-center opacity-70">No lessons</div>`}
                   </div>
                 </div>
 
