@@ -24,8 +24,10 @@ const nice = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', {
 const nice12 = (t24) => { const [h, m] = t24.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`; };
 
 export const entryMatches = (w, o) => {
-  if (!w || w.lessonId !== o.lessonId || w.status === 'Booked') return false;
-  const scope = w.scope === 'day' || w.scope === 'week' ? w.scope : 'time';
+  if (!w || w.status === 'Booked') return false;
+  const scope = w.scope === 'day' || w.scope === 'week' || w.scope === 'any' ? w.scope : 'time';
+  if (scope === 'any') return !w.lessonId || w.lessonId === o.lessonId;
+  if (w.lessonId !== o.lessonId) return false;
   if (scope === 'time') return w.iso === o.iso && w.time24 === o.time24;
   if (scope === 'day') return w.iso === o.iso;
   return weekStart(w.iso) === weekStart(o.iso);
