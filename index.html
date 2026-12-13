@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.208.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.208.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -8450,7 +8450,7 @@
       const yp = evt && evt.yearPrices, y = priceYearOf(iso);
       if (yp && typeof yp === 'object') {
         const k = Object.keys(yp).map(Number).filter(n => Number.isFinite(n) && n <= y && yp[n] && yp[n].cash !== undefined && yp[n].cash !== '').sort((a, b) => b - a)[0];
-        if (k !== undefined) { const e = yp[k], cash = Number(e.cash) || 0; return { cash, card: e.card !== undefined && e.card !== '' ? Number(e.card) : cash }; }
+        if (k !== undefined) { const e = yp[k], cash = Number(e.cash) || 0; return { cash, card: cash }; } // 2027 on: one price, card adds the processing fee % at checkout (Mike, Dec 13 2026)
       }
       return { cash: Number(evt?.cashPrice ?? evt?.price ?? 0), card: Number(evt?.cardPrice ?? evt?.price ?? 0) };
     }
@@ -9685,7 +9685,6 @@
       const cardV = existing ? Number(existing.cardPrice ?? existing.price ?? 0) : (onePrice() ? DEFAULT_LESSON_PRICE : DEFAULT_LESSON_PRICE + 3);
       const y27 = (existing && existing.yearPrices && existing.yearPrices[2027]) || null;
       const cash27 = y27 && y27.cash !== undefined ? Number(y27.cash) : cashV;
-      const card27 = y27 && y27.card !== undefined ? Number(y27.card) : (onePrice() ? cash27 : cardV);
       const showRemove = isSaved && isGroupLessonType(existing);
       openSheetModal({
         eyebrow: 'Lesson type / class',
@@ -9741,15 +9740,11 @@
             <div class="le-h" style="margin-top:14px">Pricing · 2027</div>
             <div class="le-two">
               <div>
-                <label class="le-l" for="le-cash27">${onePrice() ? 'Price' : 'Cash'}</label>
+                <label class="le-l" for="le-cash27">Price</label>
                 <div class="le-money"><span>$</span><input id="le-cash27" name="cashPrice2027" type="number" inputmode="decimal" min="0" step="1" value="${cash27}" required /></div>
               </div>
-              ${onePrice() ? '' : `<div>
-                <label class="le-l" for="le-card27">Card (Clover)</label>
-                <div class="le-money"><span>$</span><input id="le-card27" name="cardPrice2027" type="number" inputmode="decimal" min="0" step="1" value="${card27}" required /></div>
-              </div>`}
             </div>
-            <div class="le-fee">Lessons dated 2027 or later use the 2027 price. Lessons already booked keep the price they were booked at.</div>
+            <div class="le-fee">One price for everyone in 2027. Families who pay by card cover the ${cardFeePct()}% processing fee at checkout; cash has no fee. Lessons already booked keep the price they were booked at.</div>
             <div id="clover-hint" class="le-fee">${onePrice() ? `One price for everyone. Paying by card adds a ${cardFeePct()}% processing fee at checkout; cash has no fee.` : cloverHintHtml(cashV, cardV)}</div>
           </section>
 
@@ -9817,9 +9812,8 @@
       const cashPrice = Number(f.cashPrice.value);
       const cardPrice = onePrice() ? cashPrice : Number(f.cardPrice.value);
       const cash27 = f.cashPrice2027 ? Number(f.cashPrice2027.value) : cashPrice;
-      const card27 = onePrice() || !f.cardPrice2027 ? cash27 : Number(f.cardPrice2027.value);
       const payload = {
-        yearPrices: { ...((state.cal.eventTypes.find(t => t.id === editId) || {}).yearPrices || {}), 2027: { cash: cash27, card: card27 } },
+        yearPrices: { ...((state.cal.eventTypes.find(t => t.id === editId) || {}).yearPrices || {}), 2027: { cash: cash27 } },
         title: f.title.value.trim(),
         type: f.type.value,
         capacity: f.type.value === '1-on-1 Private' ? 1 : Math.max(2, Math.min(60, Math.floor(Number(f.capacity?.value)) || 6)),
@@ -24404,12 +24398,13 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.208.0';
+    const APP_VERSION = 'v3.208.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T09:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T09:20:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.208.0", "date": "2026-12-13", "title": "Lesson prices by year", "items": ["Each lesson now has a 2026 price and a 2027 price (Edit lesson). Sessions dated 2027 or later use the 2027 price; anything already booked keeps its recorded price.", "Payments MCP summary adds a yearly total."] },
-      { "version": "v3.208.0", "date": "2026-12-13", "title": "Gemini sign-in fix", "items": ["Gemini’s full set of return addresses is now accepted."] },
+      { "version": "v3.208.1", "date": "2026-12-13", "title": "One price in 2027", "items": ["2027 lesson prices are a single price. Paying by card adds the processing fee at checkout; cash has no fee."] },
+      { "version": "v3.208.1", "date": "2026-12-13", "title": "Lesson prices by year", "items": ["Each lesson now has a 2026 price and a 2027 price (Edit lesson). Sessions dated 2027 or later use the 2027 price; anything already booked keeps its recorded price.", "Payments MCP summary adds a yearly total."] },
+      { "version": "v3.208.1", "date": "2026-12-13", "title": "Gemini sign-in fix", "items": ["Gemini’s full set of return addresses is now accepted."] },
       { "version": "v3.207.5", "date": "2026-12-13", "title": "AI sign-in troubleshooting", "items": ["If an AI app’s sign-in is refused, the server keeps a note of why."] },
       { "version": "v3.207.4", "date": "2026-12-13", "title": "Gemini can connect", "items": ["The Gemini web app can now sign in to the read-only GF Elite connection."] },
       { "version": "v3.207.3", "date": "2026-12-13", "title": "Ask AI error fix", "items": ["Ask AI retries once if the AI service rejects a setting, and shows the exact error if it still fails."] },
@@ -25141,7 +25136,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Lesson prices by year (2026 and 2027).';
+    const APP_RELEASE_NOTES = '2027 lessons have one price (card fee paid by family).';
 
     function reloadLatestAppVersion() {
       try {
