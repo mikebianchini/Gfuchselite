@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.203.9' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.203.10' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -18520,6 +18520,13 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const err = document.getElementById('clv-err'); if (err) { err.textContent = cs.error || ''; err.hidden = !cs.error; }
       const b = document.getElementById('clv-pay'); if (b) { b.disabled = !!cs.busy; b.textContent = cs.busy ? 'Processing…' : `Pay ${fmtUsd(cs.total)}`; }
     }
+    // Clover hands the wallet token over as event.detail.tokenRecieved.id (Clover's own spelling); other shapes kept as fallbacks.
+    function clvWalletToken(ev) {
+      const d = (ev && ev.detail) || ev || {};
+      const tk = d.tokenRecieved || d.tokenReceived || d.token || d.tokenData || null;
+      const id = (tk && (tk.id || tk.token)) || d.id || (typeof tk === 'string' ? tk : '');
+      return id ? String(id) : '';
+    }
     async function openCardSheet(keysCsv) {
       const rows = findLedgerRows(keysCsv).filter(r => !r.paid);
       if (!rows.length) { showToast('Nothing left to pay.'); return; }
@@ -18551,13 +18558,13 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             const ap = els.create('PAYMENT_REQUEST_BUTTON_APPLE_PAY', { applePaymentRequest, sessionIdentifier: c.merchantId });
             const w = document.getElementById('clv-wallet'); const holder = document.createElement('div'); holder.id = 'clv-apple'; w.appendChild(holder);
             ap.mount('#clv-apple'); cs.apple = true; const o = document.getElementById('clv-or'); if (o) o.hidden = false;
-            window.addEventListener('paymentMethod', (ev) => { const d = (ev && ev.detail) || ev || {}; const t = d.id || (d.token && (d.token.id || d.token)) || (d.tokenData && d.tokenData.token); if (t && window._cardSheet === cs && !cs.done) cardSheetCharge(String(t), true); });
+            window.addEventListener('paymentMethod', (ev) => { const t = clvWalletToken(ev); if (t && window._cardSheet === cs && !cs.done && !cs.busy) cardSheetCharge(t, true); });
             window.addEventListener('paymentMethodEnd', (ev) => { const d = (ev && ev.detail) || ev || {}; if (d.status === 'session_cancelled') cs.busy = false, cardSheetPaint(); });
           }
         } catch (e) {}
         try { // Apple Pay / Google Pay: shown by Clover only where the device and domain support it
           const pr = els.create('PAYMENT_REQUEST_BUTTON', { paymentReqData: { total: { label: 'Gina Fuchs Elite', amount: cs.total }, options: { button: { buttonType: 'short' } } } });
-          pr.addEventListener('paymentMethod', (td) => { const t = td && (td.token || (td.tokenData && td.tokenData.token) || td.id); if (t) cardSheetCharge(String(t)); });
+          pr.addEventListener('paymentMethod', (td) => { const t = clvWalletToken(td); if (t && !cs.busy && !cs.done) cardSheetCharge(t); });
           pr.mount('#clv-wallet'); const o = document.getElementById('clv-or'); if (o) o.hidden = false;
         } catch (e) {}
       } catch (e) { window._cardSheet.error = 'The card form couldn’t load. Check your connection and try again.'; cardSheetPaint(); }
@@ -23848,10 +23855,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.203.9';
+    const APP_VERSION = 'v3.203.10';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T20:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T20:45:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.203.10", "date": "2026-12-12", "title": "Apple Pay fix", "items": ["Apple Pay and Google Pay now pick up the payment token from Clover correctly, so the charge can go through."] },
       { "version": "v3.203.9", "date": "2026-12-12", "title": "Wallet buttons", "items": ["Apple Pay and Google Pay buttons are now the same height with a gap between them."] },
       { "version": "v3.203.8", "date": "2026-12-12", "title": "Apple Pay", "items": ["The card window shows an Apple Pay button on iPhones and Macs once the app's domain is verified in Clover."] },
       { "version": "v3.203.7", "date": "2026-12-12", "title": "Pay button on upcoming sessions", "items": ["Unpaid upcoming sessions paid by card now show the amount and a Pay button right on the card.", "The until time and location now sit on their own lines on session cards, so they no longer overlap or get cut off."] },
@@ -24556,7 +24564,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Apple Pay and Google Pay buttons the same size, side by side in the card window';
+    const APP_RELEASE_NOTES = 'Apple Pay and Google Pay: read the wallet token the way Clover sends it';
 
     function reloadLatestAppVersion() {
       try {
