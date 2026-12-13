@@ -22,7 +22,7 @@ const LIVE = (s) => s && s.status !== 'Canceled';
 const clip = (v, n) => String(v ?? '').slice(0, n);
 
 // Profile fields a family may change (Gina-only fields like tags, coach notes, credits and archive are not here).
-const ATH_FIELDS = ['firstName', 'lastName', 'name', 'initials', 'ageGroup', 'gradYear', 'height', 'position', 'batsThrows', 'team', 'school',
+const ATH_FIELDS = ['firstName', 'lastName', 'name', 'initials', 'ageGroup', 'gradYear', 'height', 'position', 'batsThrows', 'team', 'school', 'college',
   'birthday', 'playerPhone', 'playerEmail', 'parentName', 'parentPhone', 'parentEmail', 'email', 'emergencyContact', 'medicalNotes',
   'avatar', 'photoUrl', 'picMode', 'notifPrefs', 'msgSeenAt', 'notifSeenAt', 'monthlyGoal', 'goals', 'hwChecks', 'waiverSigned', 'waiverDate'];
 // Approved-athletes-only lessons: same rule as lessonNeedsApproval() in index.html. Family phones can never write
