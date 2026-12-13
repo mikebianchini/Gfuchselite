@@ -125,7 +125,9 @@ const TOOLS = {
         if (paid) { m.paidDollars += amt; m.paidCount++; if (/cash/i.test(String(p.method || ''))) m.paidCashDollars += amt; else if (/card|clover/i.test(String(p.method || ''))) m.paidCardDollars += amt; }
         else { m.dueDollars += amt; m.dueCount++; }
       }
-      return { note: 'Paid months use the paid date; due items use the lesson date.', months: Object.values(months).sort((x, y) => y.month.localeCompare(x.month)).map(m => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, typeof v === 'number' ? money(v) : v]))) };
+      const years = {};
+      for (const m of Object.values(months)) { const y = years[m.month.slice(0, 4)] || (years[m.month.slice(0, 4)] = { year: m.month.slice(0, 4), paidDollars: 0, dueDollars: 0 }); y.paidDollars += m.paidDollars; y.dueDollars += m.dueDollars; }
+      return { note: 'Paid months use the paid date; due items use the lesson date. Each amount is the price recorded when booked (2026 and 2027 lesson prices differ); years rolls up the months shown.', years: Object.values(years).sort((x, y) => y.year.localeCompare(x.year)).map(y => ({ year: y.year, paidDollars: money(y.paidDollars), dueDollars: money(y.dueDollars) })), months: Object.values(months).sort((x, y) => y.month.localeCompare(x.month)).map(m => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, typeof v === 'number' ? money(v) : v]))) };
     }
   }
 };
