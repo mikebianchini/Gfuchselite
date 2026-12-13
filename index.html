@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.203.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.203.4' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -8065,7 +8065,7 @@
       const list = ids.length ? types.filter(e => ids.includes(e.id)) : types.filter(e => blockAllowsLesson(b, e.id));
       return Math.max(30, ...list.map(e => Number(e.duration) || 0));
     }
-    function calGetSlotsForDate(iso, evtArg) {
+    function calGetSlotsForDate(iso, evtArg, withFull) {
       const evt = evtArg || state.cal.eventTypes.find(e => e.id === state.cal.eventTypeId) || state.cal.eventTypes[0];
       if (!evt) return [];
       if (state.role === 'parent' && !lessonAllowedFor(evt, getActiveAthlete())) return []; // approved-only lessons: no times for others
@@ -8124,7 +8124,7 @@
         if (taken.some(x => cur < x.en && cur + dd > x.st)) return;
         const clash = busy.some(x => cur < x.en + buf && cur + dd + buf > x.st);
         // a group/camp session of this lesson starting here stays listed (join or waitlist) unless something else overlaps
-        const _joinable = clash && lessonCapacity(evt) > 1 && busy.some(x => x.st === cur && x.lessonId === evt.id) && !busy.some(x => x.st !== cur && cur < x.en + buf && cur + dd + buf > x.st);
+        const _joinable = clash && (lessonCapacity(evt) > 1 || withFull) && busy.some(x => x.st === cur && x.lessonId === evt.id) && !busy.some(x => x.st !== cur && cur < x.en + buf && cur + dd + buf > x.st);
         if ((!clash || _joinable) && !slots.includes(tStr)) slots.push(tStr);
       };
       blocks.forEach(b => {
@@ -8152,9 +8152,10 @@
     }
     const BK_COLORS = ['#22c55e', '#f59e0b', '#38bdf8', '#e879f9', '#f87171'];
     function bkColor(id) { const i = lessonsOrdered().findIndex(l => l.id === id); return BK_COLORS[Math.max(0, i) % BK_COLORS.length]; }
-    function calSlotEntries(iso) {
+    // withFull: also list times of one-on-one lessons that are already booked, so families can join the waitlist for them
+    function calSlotEntries(iso, withFull) {
       const out = [];
-      calSelectedLessons().forEach(evt => calGetSlotsForDate(iso, evt).forEach(t => out.push({ t, evt })));
+      calSelectedLessons().forEach(evt => calGetSlotsForDate(iso, evt, withFull).forEach(t => out.push({ t, evt })));
       return out.sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : 0);
     }
     // Start the lesson picker with nothing chosen (new visit, switching athlete, viewing as someone else).
@@ -8197,7 +8198,7 @@
 
     // Time list for the selected day: one tappable row per time (single lesson or several), grouped Morning / Afternoon / Evening.
     function calSlotRows(iso) {
-      const entries = calSlotEntries(iso);
+      const entries = calSlotEntries(iso, true);
       if (!entries.length) return `<div class="p-4 rounded-2xl surface-soft text-[13px] text-[var(--text-muted)] text-center">No open slots on this date. Pick another highlighted day!</div>`;
       const sel = calSelectedLessons();
       const multi = sel.length > 1;
@@ -8217,7 +8218,7 @@
         let head = '';
         const pr = periodOf(t);
         if (periods.size > 1 && pr !== lastP) { head = `<div class="bk-period">${pr}</div>`; lastP = pr; }
-        const groupInfo = lessons.filter(l => lessonCapacity(l) > 1).map(l => ({ l, left: slotSpotsLeft(l, iso, t) }));
+        const groupInfo = lessons.filter(l => lessonCapacity(l) > 1 || slotSpotsLeft(l, iso, t) <= 0).map(l => ({ l, left: slotSpotsLeft(l, iso, t) }));
         const sub = multi
           ? `<span class="flex gap-1 items-center">${lessons.map(l => `<i class="bk-dot" style="background:${bkColor(l.id)};margin-right:0"></i>`).join('')}</span><span>${lessons.length > 1 ? 'Choose: ' : ''}${lessons.map(l => escTag(l.title)).join(' · ')}</span>`
           : `<span>${lessons[0].durationLabel}${lessonCapacity(lessons[0]) > 1 ? ' · group' : ''}</span>`;
@@ -8230,7 +8231,7 @@
           const slotKey = `${iso}@${t}`;
           const inCart = state.cal.cart.find(i => i.slotKey === slotKey);
           const cap = lessonCapacity(l);
-          const left = cap > 1 ? slotSpotsLeft(l, iso, t) : null;
+          const left = (cap > 1 || slotSpotsLeft(l, iso, t) <= 0) ? slotSpotsLeft(l, iso, t) : null;
           const _len = Number(calSlotLenFor(iso, l.id, t)) || Number(l.duration) || 45;
           const h = `<div class="bk-blk-h"><span class="bk-blk-title">${showHead ? `<i class="bk-dot" style="background:${bkColor(l.id)}"></i>` : ''}${escTag(l.title)}</span>${left !== null ? spotsPill(l, left) : ''}</div>${showHead ? `<div class="bk-blk-when">${calTimeRange(t, _len)}</div>` : ''}${l.desc ? `<div class="bk-blk-desc">${escTag(l.desc)}</div>` : ''}${calPriceRow(l)}`;
           const wrap = x => showHead ? `<div class="bk-opt">${x}</div>` : `<div class="bk-blk">${x}</div>`;
@@ -23802,10 +23803,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.203.3';
+    const APP_VERSION = 'v3.203.4';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T20:10:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T20:20:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.203.4", "date": "2026-12-12", "title": "Waitlist for booked private lessons", "items": ["A private (1-on-1) time that is already booked now shows as Full with a Join waitlist button, so families can join the waitlist for it."] },
       { "version": "v3.203.3", "date": "2026-12-12", "title": "Card form sizing", "items": ["Card number, date, CVV and ZIP fields and the Apple Pay / Google Pay button are the right height.", "After booking with Pay now, the card window opens right away instead of flashing the confirmation first."] },
       { "version": "v3.203.3", "date": "2026-12-12", "title": "Waitlist texts switch", "items": ["Settings > Text reminders has a new switch, Send waitlist texts to families. Off keeps waitlist texts going only to the test number."] },
       { "version": "v3.203.1", "date": "2026-12-12", "title": "View as booking: no confirmation popup", "items": ["Booking a session while viewing as an athlete no longer asks Continue first."] },
@@ -24504,7 +24506,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Card form fields now the right size; pay window opens right away after booking';
+    const APP_RELEASE_NOTES = 'Booked private lesson times now show Full with a waitlist button';
 
     function reloadLatestAppVersion() {
       try {
