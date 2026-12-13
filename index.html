@@ -8288,31 +8288,8 @@
       if (window.innerWidth < 1024) setTimeout(() => { const t = document.getElementById('bk-times'); if (t) window.scrollTo({ top: t.getBoundingClientRect().top + window.scrollY - 150, behavior: 'smooth' }); }, 60);
     }
 
-    // One standard lesson price (Mike, Dec 13 2026): new lessons start at $70, and "Set all lessons to $70" on the Lessons page applies it to every lesson after a confirm.
+    // One standard lesson price (Mike, Dec 13 2026): new lessons start at $70.
     const DEFAULT_LESSON_PRICE = 70;
-    function lessonsNotAtDefault() { return (state.cal.eventTypes || []).filter(t => Number(getCashPrice(t)) !== DEFAULT_LESSON_PRICE); }
-    function openSetAllPricesSheet() {
-      const rows = lessonsNotAtDefault();
-      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      openSheetModal({
-        eyebrow: 'Lessons', title: `Set all lessons to $${DEFAULT_LESSON_PRICE}?`,
-        subtitle: rows.length ? `${rows.length} ${rows.length === 1 ? 'lesson changes' : 'lessons change'}. The rest already cost $${DEFAULT_LESSON_PRICE}.` : `Every lesson already costs $${DEFAULT_LESSON_PRICE}.`,
-        bodyHtml: `<div style="display:grid;gap:8px">${rows.map(t => `<div style="display:flex;justify-content:space-between;gap:12px;font-weight:700"><span>${esc(t.title)}</span><span>$${esc(getCashPrice(t))} → $${DEFAULT_LESSON_PRICE}</span></div>`).join('')}</div>
-          <p class="le-sub" style="margin-top:14px">Only the lesson price changes. Sessions already booked and payments already owed keep the price they were booked at. ${onePrice() ? `Paying by card still adds the ${cardFeePct()}% processing fee at checkout.` : 'Each lesson keeps its current card add-on.'}</p>`,
-        footerHtml: `<div class="le-foot"><button type="button" onclick="closeModal()" class="le-btn le-btn-ghost">Cancel</button>${rows.length ? `<button type="button" onclick="applySetAllPrices()" class="le-btn le-btn-save">Set to $${DEFAULT_LESSON_PRICE}</button>` : ''}</div>`
-      });
-    }
-    function applySetAllPrices() {
-      const now = Date.now();
-      lessonsNotAtDefault().forEach(t => {
-        const add = onePrice() ? 0 : Math.max(0, Number(getCardPrice(t)) - Number(getCashPrice(t)));
-        t.price = DEFAULT_LESSON_PRICE; t.cashPrice = DEFAULT_LESSON_PRICE; t.cardPrice = DEFAULT_LESSON_PRICE + add; t._modifiedAt = now;
-      });
-      closeModal();
-      try { (state.sessionRecaps || []).forEach(r => { if (r.shareToken && !r.isDraft) refreshNoteShareSnapshot(r); }); } catch (err) {}
-      render();
-      showToast(`All lessons are now $${DEFAULT_LESSON_PRICE}.`);
-    }
 
     function getCashPrice(evt) {
       return Number(evt?.cashPrice ?? evt?.price ?? 0);
@@ -10042,7 +10019,6 @@
           <div class="pay-hero-actions">
             <button type="button" onclick="openClassTypeModal(null)" class="pay-btn">${uiIcon('plus', 'w-4 h-4')} New lesson</button>
             <button type="button" onclick="openAddSessionModal()" class="pay-btn is-glass">${uiIcon('calendar', 'w-4 h-4')} Book a session</button>
-            ${lessonsNotAtDefault().length ? `<button type="button" onclick="openSetAllPricesSheet()" class="pay-btn is-glass">${uiIcon('dollar', 'w-4 h-4')} All lessons $${DEFAULT_LESSON_PRICE}</button>` : ''}
           </div>
         </section>
         <div class="pay-tabs ls-tabs" role="tablist">
@@ -23812,7 +23788,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-12T21:30:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.202.0", "date": "2026-12-12", "title": "One standard lesson price: $70", "items": ["New lessons start at $70 (it was $75).", "New All lessons $70 button on the Lessons page sets every lesson to $70 after you confirm. Booked sessions and money already owed keep their price."] },
+      { "version": "v3.202.0", "date": "2026-12-12", "title": "Default lesson price: $70", "items": ["New lessons start at $70 (it was $75), and the built-in starter lessons are $70. Lessons you already have keep their prices."] },
       { "version": "v3.201.0", "date": "2026-12-12", "title": "Pay links and double-charge protection (in-app payments still off)", "items": ["Emailed pay links, including the 48-hour card reminder, show the card form on the page once in-app payments are on", "Each card charge carries an idempotency key so a retry can't charge twice", "The 48-hour email shows the lesson price plus the card processing fee"] },
       { "version": "v3.201.0", "date": "2026-12-12", "title": "Waitlist texts (test mode)", "items": ["Families can join a waitlist for one time, any time that day, or any day that week, and edit or leave from My waitlists.", "Waitlist texts have their own opt-in, separate from session reminders.", "Gina sees openings that match people waiting and sends one text to everyone eligible; first to tap books it.", "Respects approved-only lessons. Texts go only to the test number until switched on."] },
       { "version": "v3.199.0", "date": "2026-12-12", "title": "In-app card payments (not switched on yet)", "items": ["New checkout: Pay now, Pay later (48 hours before each lesson) or Cash, with a separate card processing fee line (3.7%, Gina can change it in Settings → Payments)", "Lessons get one price instead of separate cash and card prices once in-app payments are on", "Pay now opens a card form inside the app, with Apple Pay and Google Pay where supported", "Stays off until Settings → Payments → Pay inside the app is on and the Clover keys are saved"] },
@@ -24506,7 +24482,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'One standard lesson price: new lessons start at $70, and one button sets every lesson to $70';
+    const APP_RELEASE_NOTES = 'New lessons start at $70 (was $75)';
 
     function reloadLatestAppVersion() {
       try {
