@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.206.5' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.206.6' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -15970,6 +15970,8 @@
             if (String(f).startsWith('tag:')) { const k = decodeURIComponent(String(f).slice(4)).toLowerCase(); if (!athleteTags(a).some(t => t.toLowerCase() === k)) return false; }
             if (['10U', '12U', '14U', '16U', '18U'].includes(f) && a.ageGroup !== f) return false;
           }
+          if (!isArchived && state.rosterPortal === 'no' && athAccessOn(a)) return false;
+          if (!isArchived && state.rosterPortal === 'yes' && !athAccessOn(a)) return false;
           if (q) {
             const hay = `${a.name} ${a.firstName || ''} ${a.lastName || ''} ${a.parentName || ''} ${a.position || ''} ${a.ageGroup || ''} ${a.gradYear || ''} ${a.team || ''} ${a.school || ''} ${a.college || ''} ${athleteTags(a).join(' ')}`.toLowerCase();
             if (!hay.includes(q) && !nlPreds.every(p => p.test(a))) return false;
@@ -16038,7 +16040,7 @@
           <div class="card-white rounded-[28px] p-8 text-center space-y-2">
             <div class="text-sm font-extrabold">${state.rosterFilter === 'archived' && !state.rosterSearch ? 'No archived athletes' : `No athletes match "${escRosterFilterName(state.rosterSearch || (getRosterSavedFilters().find(x => x.id === state.rosterFilter) || {}).name || state.rosterFilter)}"`}</div>
             <p class="text-sm text-[var(--text-muted)]">${state.rosterFilter === 'archived' ? 'Archived athletes appear here with all their session notes and videos preserved.' : 'Try clearing your search, picking another filter, or editing this saved filter.'}</p>
-            <button onclick="state.rosterSearch=''; state.rosterFilter='all'; render(false);" class="mt-1 px-4 py-2 rounded-full bg-[#010101] text-[#D5FF5F] text-[13px] font-extrabold cursor-pointer">Show All ${activeTotal} Active Athletes</button>
+            <button onclick="state.rosterSearch=''; state.rosterFilter='all'; state.rosterPortal='all'; render(false);" class="mt-1 px-4 py-2 rounded-full bg-[#010101] text-[#D5FF5F] text-[13px] font-extrabold cursor-pointer">Show All ${activeTotal} Active Athletes</button>
           </div>
         `;
       }
@@ -16280,6 +16282,20 @@
       if (nl) nl.innerHTML = renderRosterNlChips();
     }
 
+    function setRosterPortal(v) {
+      state.rosterPortal = v === 'no' || v === 'yes' ? v : 'all';
+      const vis = new Set(getFilteredRosterAthletes().map(a => a.id));
+      if (Array.isArray(state.rosterSelected)) state.rosterSelected = state.rosterSelected.filter(id => vis.has(id));
+      render(false);
+    }
+    function renderRosterPortalChips() {
+      const act = state.athletes.filter(a => !a.archived);
+      const noN = act.filter(a => !athAccessOn(a)).length;
+      const yesN = act.length - noN;
+      const cur = state.rosterPortal || 'all';
+      const chip = (v, label) => `<button type="button" onclick="setRosterPortal('${v}')" aria-pressed="${cur === v}" class="tap-ext px-3 py-1.5 rounded-full text-[13px] font-extrabold whitespace-nowrap shrink-0 cursor-pointer transition ${cur === v ? 'bg-[#010101] text-[#D5FF5F] shadow-sm' : 'card-white text-[var(--text-muted)]'}">${label}</button>`;
+      return `<div id="roster-portal" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"><span class="inline-flex items-center text-[var(--text-muted)] shrink-0" title="Portal access" aria-label="Portal access">${uiIcon('key', 'w-4 h-4')}</span>${chip('all', 'All')}${chip('no', `No access (${noN})`)}${chip('yes', `Has access (${yesN})`)}</div>`;
+    }
     function setRosterFilter(f) {
       state.rosterFilter = f;
       render(false);
@@ -17523,6 +17539,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                 }).join('')}
                 <button onclick="openRosterFilterBuilder()" class="tap-ext px-3 py-1.5 rounded-full text-[13px] font-extrabold whitespace-nowrap shrink-0 cursor-pointer border border-dashed border-[var(--border-subtle)] text-[#2E4A66] dark:text-[#D5FF5F]">+ Save Filter</button>
               </div>
+              ${renderRosterPortalChips()}
             </div>
 
             <!-- Sortable Roster Table -->
@@ -24145,10 +24162,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.206.5';
+    const APP_VERSION = 'v3.206.6';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T23:50:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T23:59:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.206.6", "date": "2026-12-12", "title": "Filter athletes by portal access", "items": ["Athletes list has a Portal row: All, No access, Has access, with counts. Select works on the filtered list so you can message them as a group."] },
       { "version": "v3.206.5", "date": "2026-12-12", "title": "Give portal access from the athlete page", "items": ["Athletes without portal access show a Give access card at the top of their page. If they have no email yet, it asks you to add one.", "Once they have access, the card goes away. Remove portal access with the Portal access switch in Settings."] },
       { "version": "v3.206.4", "date": "2026-12-12", "title": "Message a family from the athlete page", "items": ["New Message button on the athlete page. Pick Text (opens your Messages with the parent and athlete filled in), Send in app, or Email. Nothing sends until you tap."] },
       { "version": "v3.206.4", "date": "2026-12-12", "title": "Canceled lessons stay on the Schedule", "items": ["Canceled lessons show on the day and week views, marked Canceled, until you delete them. They never block a time. Home still hides them."] },
@@ -24871,7 +24889,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Give portal access from the athlete page';
+    const APP_RELEASE_NOTES = 'Filter the Athletes list by portal access';
 
     function reloadLatestAppVersion() {
       try {
