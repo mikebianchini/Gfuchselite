@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.206.8' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.207.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2499,6 +2499,20 @@
     .nl-chip { font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #010101; color: #D5FF5F; }
     .nl-chip.is-text { background: var(--ad-card); color: var(--ad-label); box-shadow: 0 0 0 1px var(--ad-line); }
     #roster-nl:empty { display: none; }
+    .rs-phone { display: none !important; }
+    .rs-desk-only { }
+    @media (max-width: 639px) { .rs-desk { display: none !important; } .rs-phone { display: inline-flex !important; } .rs-phone-block { display: block !important; } }
+    .rs-phone-block { display: none; }
+    .rs-filters-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 42px; padding: 0 14px; border-radius: 16px; font-size: 14px; font-weight: 800; cursor: pointer; background: #010101; color: #D5FF5F; flex: 1; }
+    .rs-filters-btn.is-off { background: var(--card-white-bg, #fff); color: inherit; box-shadow: 0 0 0 1px var(--ad-line, rgba(1,1,1,0.1)); }
+    .rfs-h { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--ad-label); margin: 2px 0 8px; }
+    .rfs-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+    .rfs-pill { padding: 9px 14px; border-radius: 999px; font-size: 14px; font-weight: 800; cursor: pointer; background: var(--card-white-bg, #fff); box-shadow: 0 0 0 1px var(--ad-line, rgba(1,1,1,0.1)); }
+    .rfs-pill.is-on { background: #010101; color: #D5FF5F; box-shadow: none; }
+    .ai-ask-btn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 4px; padding: 6px 11px; border-radius: 999px; background: #D5FF5F; color: #010101; font-size: 13px; font-weight: 800; cursor: pointer; }
+    .ai-ask-btn:disabled { opacity: .6; }
+    .nl-chip .nl-x { margin-left: 6px; font-size: 15px; line-height: 1; font-weight: 800; color: inherit; opacity: .75; cursor: pointer; padding: 0 2px; }
+    .nl-note { font-size: 12px; font-weight: 600; color: var(--ad-label); width: 100%; }
     .nl-save { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 800; padding: 6px 12px; border-radius: 999px; background: #D5FF5F; color: #010101; cursor: pointer; }
     .sg-opt { display: block; cursor: pointer; }
     .sg-opt > span { display: block; padding: 12px 14px; border-radius: 16px; background: var(--ad-card, rgba(1,1,1,0.03)); box-shadow: 0 0 0 1px var(--ad-line, rgba(1,1,1,0.12)); }
@@ -15888,12 +15902,167 @@
       }
       return preds;
     }
+    // ---- Phone layout: one Filters button + sheet (Status, Portal, Groups, Columns) ----
+    function rosterFilterCount() { return ((state.rosterFilter || 'all') !== 'all' ? 1 : 0) + ((state.rosterPortal || 'all') !== 'all' ? 1 : 0); }
+    function rosterFilterLabel(id) {
+      if (id === 'today') return 'Today';
+      if (id === 'archived') return 'Archived';
+      if (String(id).startsWith('tag:')) return '# ' + decodeURIComponent(String(id).slice(4));
+      const sf = getRosterSavedFilters().find(x => x.id === id);
+      return sf ? sf.name : '';
+    }
+    function rosterActiveFilterChips() {
+      const f = state.rosterFilter || 'all', pt = state.rosterPortal || 'all';
+      const chips = [];
+      if (f !== 'all') chips.push(`<span class="nl-chip">${escRosterFilterName(rosterFilterLabel(f))}<button type="button" aria-label="Clear filter" onclick="setRosterFilter('all')" class="nl-x">×</button></span>`);
+      if (pt !== 'all') chips.push(`<span class="nl-chip">${pt === 'no' ? 'No portal access' : 'Has portal access'}<button type="button" aria-label="Clear portal filter" onclick="setRosterPortal('all')" class="nl-x">×</button></span>`);
+      return chips.length ? `<div class="rs-phone-block"><div class="nl-chips">${chips.join('')}</div></div>` : '';
+    }
+    function rosterFiltersSheetBody() {
+      const act = state.athletes.filter(a => !a.archived);
+      const noN = act.filter(a => !athAccessOn(a)).length;
+      const f = state.rosterFilter || 'all', pt = state.rosterPortal || 'all';
+      const archivedN = state.athletes.filter(a => a.archived).length;
+      const todayIso = getTodayIsoEst();
+      const todayN = new Set(state.sessions.filter(x => x.dateIso === todayIso).map(x => x.athleteId).filter(Boolean)).size;
+      const pill = (on, label, click) => `<button type="button" onclick="${click}" class="rfs-pill ${on ? 'is-on' : ''}">${label}</button>`;
+      const status = [
+        pill(f === 'all', `Active (${act.length})`, "rfsPick('f','all')"),
+        pill(f === 'today', `Today (${todayN})`, "rfsPick('f','today')"),
+        ...getRosterSavedFilters().map(sf => pill(f === sf.id, `${escRosterFilterName(sf.name)} (${countRosterFilter(sf.id)})`, `rfsPick('f','${sf.id}')`)),
+        ...getAllAthleteTags().filter(t => state.athletes.some(a => !a.archived && athleteTags(a).includes(t))).map(t => pill(f === 'tag:' + encodeURIComponent(t), `# ${escRosterFilterName(t)}`, `rfsPick('f','tag:${encodeURIComponent(t)}')`)),
+        pill(f === 'archived', `Archived (${archivedN})`, "rfsPick('f','archived')")
+      ].join('');
+      return `
+        <div><div class="rfs-h">Status</div><div class="rfs-pills">${status}</div></div>
+        <div><div class="rfs-h">Portal access</div><div class="rfs-pills">${pill(pt === 'all', 'All', "rfsPick('p','all')")}${pill(pt === 'no', `No access (${noN})`, "rfsPick('p','no')")}${pill(pt === 'yes', `Has access (${act.length - noN})`, "rfsPick('p','yes')")}</div></div>
+        <div><div class="rfs-h">More</div><div class="rfs-pills"><button type="button" onclick="closeModal();openGroupsSheet()" class="rfs-pill">${uiIcon('users', 'w-4 h-4')} Groups</button><button type="button" onclick="closeModal();openRosterColumnsModal()" class="rfs-pill">${uiIcon('sliders', 'w-4 h-4')} Columns</button><button type="button" onclick="closeModal();openRosterFilterBuilder()" class="rfs-pill">+ Save filter</button></div></div>`;
+    }
+    function rfsDoneLabel() { const n = getFilteredRosterAthletes().length; return `Show ${n} athlete${n === 1 ? '' : 's'}`; }
+    function openRosterFiltersSheet() {
+      openSheetModal({ eyebrow: 'Athletes', title: 'Filters', bodyHtml: rosterFiltersSheetBody(), footerHtml: `<button type="button" id="rfs-done" onclick="closeModal()" class="ap-save">${rfsDoneLabel()}</button>`, detent: 'medium' });
+    }
+    function rfsPick(kind, v) {
+      if (kind === 'f') { state.rosterFilter = v; render(false); }
+      else setRosterPortal(v);
+      const body = document.querySelector('#modal-root .modal-scroll-body');
+      if (body) body.innerHTML = rosterFiltersSheetBody();
+      const done = document.getElementById('rfs-done'); if (done) done.textContent = rfsDoneLabel();
+    }
+    // ---- "Ask AI" athlete search: the AI only turns the sentence into filters; the phone does the filtering and never changes data ----
+    let _rosterAi = null, _rosterAiBusy = false;
+    function rosterClassLevels() {
+      const d = new Date(getTodayIsoEst() + 'T12:00:00');
+      const sr = d.getFullYear() + (d.getMonth() >= 6 ? 1 : 0);
+      return { senior: sr, junior: sr + 1, sophomore: sr + 2, freshman: sr + 3 };
+    }
+    function rosterAiPreds(plan) {
+      const f = (plan && plan.filters && typeof plan.filters === 'object') ? plan.filters : {};
+      const out = [];
+      const int = (v, lo, hi) => { const n = Math.round(Number(v)); return isFinite(n) && n >= lo && n <= hi ? n : null; };
+      const days = (n) => n % 30 === 0 && n >= 30 ? `${n / 30} month${n === 30 ? '' : 's'}` : `${n} day${n === 1 ? '' : 's'}`;
+      const seen = (a) => getAthleteLastSeenInfo(a.id).daysAgo;
+      const hasSeen = (a) => { const x = seen(a); return x !== null && x !== undefined; };
+      const upcoming = (a) => !!getAthleteNextSession(a.id);
+      const add = (key, label, test) => out.push({ key, label, test });
+      if (Array.isArray(f.gradYears)) { const ys = f.gradYears.map(y => int(y, 2000, 2050)).filter(Boolean).map(String); if (ys.length) add('gradYears', `Grad ${ys.join(' or ')}`, a => ys.includes(String(a.gradYear || ''))); }
+      if (f.portal === 'yes') add('portal', 'Has portal access', a => athAccessOn(a));
+      if (f.portal === 'no') add('portal', 'No portal access', a => !athAccessOn(a));
+      const over = int(f.owesOver, 1, 100000);
+      if (over) add('owes', `Owes over $${over}`, a => getAthleteUnpaidInfo(a.id).total > over);
+      else if (f.owes === true) add('owes', 'Owes money', a => getAthleteUnpaidInfo(a.id).total > 0);
+      else if (f.owes === false) add('owes', 'All paid up', a => !(getAthleteUnpaidInfo(a.id).total > 0));
+      const sw = int(f.seenWithinDays, 1, 3650);
+      if (sw) add('seenWithin', `Seen in last ${days(sw)}`, a => hasSeen(a) && seen(a) <= sw);
+      const ns = int(f.notSeenDays, 1, 3650);
+      if (ns) add('notSeen', `Not seen in ${days(ns)}`, a => !hasSeen(a) || seen(a) > ns);
+      const nb = int(f.notBookedDays, 1, 3650);
+      if (nb) add('notBooked', `No lesson in ${days(nb)}, none booked`, a => !upcoming(a) && (!hasSeen(a) || seen(a) > nb));
+      if (f.hasUpcoming === true) add('upcoming', 'Has a lesson booked', a => upcoming(a));
+      if (f.hasUpcoming === false) add('upcoming', 'Nothing booked', a => !upcoming(a));
+      const minL = int(f.minLessons, 0, 10000), maxL = int(f.maxLessons, 0, 10000);
+      if (minL !== null && minL > 0) add('minLessons', `${minL}+ lessons`, a => athleteLessonCount(a) >= minL);
+      if (maxL !== null) add('maxLessons', maxL === 0 ? 'No lessons yet' : `${maxL} or fewer lessons`, a => athleteLessonCount(a) <= maxL);
+      if (Array.isArray(f.tags)) {
+        const all = getAllAthleteTags();
+        f.tags.forEach(t => { const real = all.find(x => x.toLowerCase() === String(t).toLowerCase()); if (real) add('tag:' + real, `Group: ${real}`, a => athleteTags(a).some(x => x.toLowerCase() === real.toLowerCase())); });
+      }
+      if (Array.isArray(f.positions)) {
+        const codes = f.positions.map(c => String(c).toUpperCase()).filter(c => ['P', 'C', '1B', '2B', '3B', 'SS', 'OF', 'IF', 'UT'].includes(c));
+        if (codes.length) {
+          const has = (a, code) => {
+            const p = String(a.position || '').toUpperCase();
+            if (code === 'OF') return /\b(OF|LF|CF|RF|OUTFIELD)/.test(p);
+            if (code === 'IF') return /\b(IF|1B|2B|3B|SS|INFIELD)/.test(p);
+            if (code === 'UT') return /UTIL/.test(p);
+            if (code === 'P') return /(^|[^A-Z])P([^A-Z]|$)|PITCH/.test(p);
+            if (code === 'C') return /(^|[^A-Z])C([^A-Z]|$)|CATCH/.test(p);
+            return new RegExp('(^|[^A-Z0-9])' + code + '([^A-Z0-9]|$)').test(p);
+          };
+          add('positions', `Position: ${codes.join(' or ')}`, a => codes.some(c => has(a, c)));
+        }
+      }
+      const bt = (a) => parseBatsThrows(a.batsThrows);
+      if (['L', 'R', 'S'].includes(f.bats)) add('bats', `Bats ${{ L: 'left', R: 'right', S: 'switch' }[f.bats]}`, a => bt(a).bats === f.bats);
+      if (['L', 'R'].includes(f.throws)) add('throws', `Throws ${f.throws === 'L' ? 'left' : 'right'}`, a => bt(a).throws === f.throws);
+      if (Array.isArray(f.contains)) f.contains.slice(0, 5).forEach((c, i) => {
+        const v = String((c && c.value) || '').trim().toLowerCase().slice(0, 60);
+        const fld = ['college', 'school', 'team', 'name'].includes(c && c.field) ? c.field : null;
+        if (!v || !fld) return;
+        const get = (a) => fld === 'name' ? `${a.name} ${a.firstName || ''} ${a.lastName || ''}` : String(a[fld] || '');
+        add('contains' + i, `${fld[0].toUpperCase() + fld.slice(1)}: “${v}”`, a => get(a).toLowerCase().includes(v));
+      });
+      if (f.noPhone === true) add('noPhone', 'No phone number', a => !a.parentPhone && !a.playerPhone);
+      if (f.noEmail === true) add('noEmail', 'No email', a => !a.parentEmail && !a.playerEmail);
+      if (f.hasDraft === true) { add('hasDraft', 'Draft notes', a => state.sessionRecaps.some(x => x.isDraft && x.athleteId === a.id)); }
+      const unclear = (Array.isArray(plan && plan.unclear) ? plan.unclear : []).map(u => String(u).slice(0, 140)).filter(Boolean).slice(0, 3);
+      return { preds: out, unclear };
+    }
+    function rosterAiActive() { return !!(_rosterAi && _rosterAi.text === (state.rosterSearch || '').trim() && _rosterAi.items.length); }
+    async function rosterAskAi() {
+      const text = (state.rosterSearch || '').trim();
+      if (text.length < 3 || _rosterAiBusy) return;
+      _rosterAiBusy = true; rosterAiBtnState();
+      let r = null;
+      try {
+        const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 12000);
+        const resp = await gfeFetch(STATE_WORKER_URL + '/ai/roster', { method: 'POST', cache: 'no-store', signal: ctl.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, classLevels: rosterClassLevels(), tags: getAllAthleteTags() }) });
+        clearTimeout(to);
+        const j = resp.ok ? await resp.json() : null;
+        if (j && j.ok && j.plan) r = rosterAiPreds(j.plan);
+      } catch (e) {}
+      _rosterAiBusy = false;
+      if ((state.rosterSearch || '').trim() !== text) { rosterAiBtnState(); return; }
+      if (!r) { rosterAiBtnState(); showToast('Ask AI isn’t available right now. The normal search still works.'); return; }
+      if (!r.preds.length) { rosterAiBtnState(); showToast(r.unclear[0] ? `Couldn’t use that: ${r.unclear[0]}` : 'Couldn’t read that one. Try rewording it.'); return; }
+      _rosterAi = { text, items: r.preds, unclear: r.unclear };
+      updateRosterSearch(state.rosterSearch);
+    }
+    function rosterAiRemove(i) {
+      if (!_rosterAi) return;
+      _rosterAi.items.splice(i, 1);
+      if (!_rosterAi.items.length) { _rosterAi = null; state.rosterSearch = ''; const inp = document.getElementById('roster-search-input'); if (inp) inp.value = ''; }
+      updateRosterSearch(state.rosterSearch);
+    }
+    function rosterAiBtnState() {
+      const b = document.getElementById('roster-ai-btn'); if (!b) return;
+      const q = (state.rosterSearch || '').trim();
+      b.style.display = q.length >= 3 && !rosterAiActive() ? '' : 'none';
+      b.disabled = _rosterAiBusy; b.lastChild.textContent = _rosterAiBusy ? ' Reading…' : ' Ask AI';
+    }
     function renderRosterNlChips() {
       const q = (state.rosterSearch || '').trim();
       if (!q) return '';
+      const n = getFilteredRosterAthletes().length;
+      if (rosterAiActive()) {
+        return `<div class="nl-chips">
+        <span class="nl-lead">${uiIcon('sparkle', 'w-3.5 h-3.5')} AI read it as</span>${_rosterAi.items.map((p, i) => `<span class="nl-chip">${p.label}<button type="button" aria-label="Remove ${p.label}" onclick="rosterAiRemove(${i})" class="nl-x">×</button></span>`).join('')}
+        ${_rosterAi.unclear.length ? `<span class="nl-note">Couldn’t use: ${_rosterAi.unclear.join('; ').replace(/</g, '&lt;')}</span>` : ''}
+        ${n ? `<span class="nl-actions"><button type="button" onclick="openBulkTagSheet('${getFilteredRosterAthletes().map(a => a.id).join(',')}')" class="nl-save is-ghost">${uiIcon('tag', 'w-3.5 h-3.5')} Tag ${n}</button><button type="button" onclick="openSaveSearchGroup()" class="nl-save">${uiIcon('plus', 'w-3.5 h-3.5')} Save ${n} as group</button></span>` : ''}
+      </div>`;
+      }
       const preds = parseRosterQuery(q);
       const smart = preds.filter(p => !p.isText);
-      const n = getFilteredRosterAthletes().length;
       return `<div class="nl-chips">
         ${smart.length ? `<span class="nl-lead">${uiIcon('sparkle', 'w-3.5 h-3.5')} Showing</span>${preds.map(p => `<span class="nl-chip ${p.isText ? 'is-text' : ''}">${p.label}</span>`).join('')}` : ''}
         ${n ? `<span class="nl-actions"><button type="button" onclick="openBulkTagSheet('${getFilteredRosterAthletes().map(a => a.id).join(',')}')" class="nl-save is-ghost">${uiIcon('tag', 'w-3.5 h-3.5')} Tag ${n}</button><button type="button" onclick="openSaveSearchGroup()" class="nl-save">${uiIcon('plus', 'w-3.5 h-3.5')} Save ${n} as group</button></span>` : ''}
@@ -15905,7 +16074,7 @@
       const list = getFilteredRosterAthletes();
       if (!list.length) return;
       const esc = escRosterFilterName;
-      const smart = parseRosterQuery(q).filter(p => !p.isText).map(p => p.label);
+      const smart = rosterAiActive() ? _rosterAi.items.map(p => p.label) : parseRosterQuery(q).filter(p => !p.isText).map(p => p.label);
       const suggested = (smart.length ? smart.join(' · ') : q).slice(0, 28);
       openSheetModal({
         eyebrow: 'Save as group',
@@ -15919,7 +16088,7 @@
           </div>
           <div class="grid gap-2">
             <label class="sg-opt"><input type="radio" name="sgMode" value="fixed" checked class="sr-only" /><span><b>Just these ${list.length}</b><em>The group stays the same until you edit it</em></span></label>
-            <label class="sg-opt"><input type="radio" name="sgMode" value="smart" class="sr-only" /><span><b>Keep it updated</b><em>Anyone who matches “${esc(q)}” later is added automatically</em></span></label>
+            ${rosterAiActive() ? '' : `<label class="sg-opt"><input type="radio" name="sgMode" value="smart" class="sr-only" /><span><b>Keep it updated</b><em>Anyone who matches “${esc(q)}” later is added automatically</em></span></label>`}
           </div>
           <div class="sg-names">${list.map(a => `<span>${esc(a.name)}</span>`).join('')}</div>`,
         footerHtml: `<button type="submit" class="ap-save">Save group</button>`
@@ -15931,7 +16100,7 @@
       const name = (form.elements.sgName?.value || '').trim();
       if (!name) return;
       const q = (state.rosterSearch || '').trim();
-      const mode = (form.querySelector('input[name="sgMode"]:checked') || {}).value || 'fixed';
+      const mode = rosterAiActive() ? 'fixed' : (form.querySelector('input[name="sgMode"]:checked') || {}).value || 'fixed';
       const rules = mode === 'smart' ? { lastSeen: 'any', text: q } : { lastSeen: 'any', athleteIds: getFilteredRosterAthletes().map(a => a.id), query: q };
       const id = 'sf-' + Date.now();
       getRosterSavedFilters().push({ id, name, rules, createdAt: Date.now() });
@@ -15959,7 +16128,8 @@
       const dir = state.rosterSortDir === 'desc' ? -1 : 1;
 
       const savedFilter = String(f).startsWith('sf-') ? getRosterSavedFilters().find(x => x.id === f) : null;
-      const nlPreds = q ? parseRosterQuery(q) : [];
+      const aiOn = rosterAiActive();
+      const nlPreds = q && !aiOn ? parseRosterQuery(q) : [];
       return state.athletes
         .filter(a => {
           const isArchived = Boolean(a.archived);
@@ -15977,7 +16147,9 @@
           }
           if (!isArchived && state.rosterPortal === 'no' && athAccessOn(a)) return false;
           if (!isArchived && state.rosterPortal === 'yes' && !athAccessOn(a)) return false;
-          if (q) {
+          if (q && aiOn) {
+            if (!_rosterAi.items.every(p => p.test(a))) return false;
+          } else if (q) {
             const hay = `${a.name} ${a.firstName || ''} ${a.lastName || ''} ${a.parentName || ''} ${a.position || ''} ${a.ageGroup || ''} ${a.gradYear || ''} ${a.team || ''} ${a.school || ''} ${a.college || ''} ${athleteTags(a).join(' ')}`.toLowerCase();
             if (!hay.includes(q) && !nlPreds.every(p => p.test(a))) return false;
           }
@@ -16279,6 +16451,8 @@
 
     function updateRosterSearch(val) {
       state.rosterSearch = val;
+      if (_rosterAi && _rosterAi.text !== String(val || '').trim()) _rosterAi = null;
+      rosterAiBtnState();
       const box = document.getElementById('roster-list-container');
       const countEl = document.getElementById('roster-match-count');
       if (box) box.innerHTML = renderRosterRowsHtml();
@@ -17524,10 +17698,13 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                   <input
                     type="search"
                     value="${(state.rosterSearch || '').replace(/"/g, '&quot;')}"
+                    id="roster-search-input"
                     oninput="updateRosterSearch(this.value)"
-                    placeholder="Search or ask: “3 or more lessons”, “owes money”, “2027 catchers”"
-                    class="w-full pl-10 pr-4 py-2.5 rounded-2xl card-white text-[16px] sm:text-sm font-medium"
+                    onkeydown="if(event.key==='Enter'){event.preventDefault();rosterAskAi();}"
+                    placeholder="Search or ask: “2027 catchers”, “owes money”"
+                    class="w-full pl-10 pr-24 py-2.5 rounded-2xl card-white text-[16px] sm:text-sm font-medium"
                   />
+                  <button type="button" id="roster-ai-btn" onclick="rosterAskAi()" style="display:${(state.rosterSearch || '').trim().length >= 3 && !rosterAiActive() ? '' : 'none'}" class="ai-ask-btn">${uiIcon('sparkle', 'w-3.5 h-3.5')}<span> Ask AI</span></button>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
                   <label for="roster-sort-select" class="hidden sm:inline text-[13px] font-bold text-[var(--text-muted)] whitespace-nowrap pl-1">Sort:</label>
@@ -17548,15 +17725,17 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                       return `<option value="${opt.val}" ${cur === opt.val ? 'selected' : ''}>${opt.label}</option>`;
                     }).join('')}
                   </select>
-                  <button type="button" onclick="openGroupsSheet()" aria-label="Groups" class="rs-select-btn">${uiIcon('users', 'w-4 h-4')}<span class="hidden sm:inline">Groups</span></button>
+                  <button type="button" onclick="openRosterFiltersSheet()" aria-label="Filters" id="roster-filters-btn" class="rs-filters-btn rs-phone ${rosterFilterCount() ? '' : 'is-off'}">${uiIcon('sliders', 'w-4 h-4')}<span>Filters${rosterFilterCount() ? ' · ' + rosterFilterCount() : ''}</span></button>
+                  <button type="button" onclick="openGroupsSheet()" aria-label="Groups" class="rs-select-btn rs-desk">${uiIcon('users', 'w-4 h-4')}<span class="hidden sm:inline">Groups</span></button>
                   <button type="button" onclick="toggleRosterSelecting()" aria-label="Select athletes to group or message" class="rs-select-btn ${state.rosterSelecting ? 'is-on' : ''}">${uiIcon(state.rosterSelecting ? 'x' : 'check', 'w-4 h-4')}<span class="hidden sm:inline">${state.rosterSelecting ? 'Cancel' : 'Select'}</span></button>
-                  <button type="button" onclick="openRosterColumnsModal()" aria-label="Choose roster columns" class="shrink-0 inline-flex items-center gap-1.5 px-3 py-2.5 rounded-2xl card-white text-sm font-extrabold cursor-pointer">
+                  <button type="button" onclick="openRosterColumnsModal()" aria-label="Choose roster columns" class="rs-desk shrink-0 inline-flex items-center gap-1.5 px-3 py-2.5 rounded-2xl card-white text-sm font-extrabold cursor-pointer">
                     ${uiIcon('sliders', 'w-4 h-4')}<span class="hidden sm:inline">Columns</span><span id="roster-columns-count" class="px-1.5 py-0.5 rounded-full bg-[#010101] text-[#D5FF5F] text-[11px] font-extrabold leading-none">${getRosterColumns().length + 1}</span>
                   </button>
                 </div>
               </div>
               <div id="roster-nl">${renderRosterNlChips()}</div>
-              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              ${rosterActiveFilterChips()}
+              <div class="rs-desk flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                 ${filters.map(f => {
                   const on = state.rosterFilter === f.id;
                   const click = f.saved && on ? `openRosterFilterBuilder('${f.id}')` : `setRosterFilter('${f.id}')`;
@@ -17564,7 +17743,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                 }).join('')}
                 <button onclick="openRosterFilterBuilder()" class="tap-ext px-3 py-1.5 rounded-full text-[13px] font-extrabold whitespace-nowrap shrink-0 cursor-pointer border border-dashed border-[var(--border-subtle)] text-[#2E4A66] dark:text-[#D5FF5F]">+ Save Filter</button>
               </div>
-              ${renderRosterPortalChips()}
+              <div class="rs-desk">${renderRosterPortalChips()}</div>
             </div>
 
             <!-- Sortable Roster Table -->
@@ -24189,10 +24368,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.206.8';
+    const APP_VERSION = 'v3.207.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T00:35:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T00:40:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.207.0", "date": "2026-12-13", "title": "Ask AI on the Athletes search", "items": ["Type a sentence like “seniors with no portal access who haven't booked in 30 days”, then tap Ask AI. It shows removable chips for what it understood and filters the list. Only the sentence is sent to the AI, never athlete info. Normal search is unchanged.", "On phones the Athletes search is tidier: one Filters button opens a sheet with Status, Portal access, Groups and Columns, and active filters show as small removable chips."] },
       { "version": "v3.206.8", "date": "2026-12-13", "title": "Portal access needs an email", "items": ["Give access is no longer offered when neither the athlete nor a parent has an email. The athlete page shows Add email instead, and the access switches are disabled with a short reason."] },
       { "version": "v3.206.7", "date": "2026-12-13", "title": "Give app access to several athletes at once", "items": ["With the No access filter on, Select shows an Access button that gives app access to the selected athletes. Athletes without an email are skipped. Nothing is sent."] },
       { "version": "v3.206.6", "date": "2026-12-12", "title": "Filter athletes by portal access", "items": ["Athletes list has a Portal row: All, No access, Has access, with counts. Select works on the filtered list so you can message them as a group. Athletes without portal access show a dashed outline with plain initials (lime tile when they have access)."] },
@@ -24918,7 +25098,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Portal access needs an email on file';
+    const APP_RELEASE_NOTES = 'Ask AI on the Athletes search: type a sentence, tap Ask AI, get removable filter chips.';
 
     function reloadLatestAppVersion() {
       try {

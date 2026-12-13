@@ -22,7 +22,7 @@ import { feePct, feeCentsFor, inAppReady, clv, idempotencyKey } from './inappcfg
 import { emailForNotification, sendTomorrowReminders, sendTestEmail, sendTestReminder, reminderLog, sendEmail, layout, para, coachEmail, athleteEmails, famLink } from './email.js';
 import { FAM_TOKEN_RE, buildFamilySlice, applyFamilyPut } from './family.js';
 import { authRoute, staffFromReq, lockOn } from './auth.js';
-import { aiSchedule } from './ai.js';
+import { aiSchedule, aiRoster } from './ai.js';
 import { mcpRoute } from './mcp.js';
 import { familyAthletes, athleteApproved } from './family.js';
 import { smsProvider, smsSettings, sendDueTextReminders, sendTestText, smsLog, smsOptouts, smsInbound, previewTextNotice, sendTextNotice } from './sms.js';
@@ -569,6 +569,12 @@ export default {
     if (parts[0] === 'ai' && parts[1] === 'schedule' && req.method === 'POST') {
       let b = {}; try { b = JSON.parse(await req.text()) || {}; } catch (_) {}
       try { const r = await aiSchedule(env, b); return json(r.out, r.status, h); } catch (e) { return json({ ok: false, error: 'ai_failed' }, 200, h); }
+    }
+
+    // "Ask AI" athlete search: sentence in, filters out (no athlete data sent). Same staff rule as above.
+    if (parts[0] === 'ai' && parts[1] === 'roster' && req.method === 'POST') {
+      let b = {}; try { b = JSON.parse(await req.text()) || {}; } catch (_) {}
+      try { const r = await aiRoster(env, b); return json(r.out, r.status, h); } catch (e) { return json({ ok: false, error: 'ai_failed' }, 200, h); }
     }
 
     // App-only payment endpoints
