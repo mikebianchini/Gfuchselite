@@ -7,6 +7,7 @@
 // Runs from the */15 cron. Email only (the approved text scope is session reminders only). Switch: emailSettings.autoCardDue.
 import { sendEmail, layout, para, athleteEmails, famLink, wantsEmail, emailSettings, SKIP_STATUS } from './email.js';
 import { etToMs, minutesOf, etMinutesOf } from './sms.js';
+import { inAppReady, feePct, feeCentsFor } from './inappcfg.js';
 
 const ROW = 'rows/main_v2.json';
 const HOUR = 3600000;
@@ -36,12 +37,7 @@ const OPEN = /^(due|pending|unpaid|scheduled)$/i;
 const isCardChoice = (p) => /^card$/i.test(String(p.method || '').trim());
 
 // Same math as the app's payRowPrices(): cash amount + the lesson's card fee (or the one fee all lessons share).
-function cardFeeFor(data, s, amount = 0) {
-  const cl = (data.cal && data.cal.clover) || {};
-  if (cl.autoCheckout && cl.inAppCard && cl.publicKey && cl.merchantId) {   // one price + the processing fee % (same math as the app and the charge)
-    const v = Number(cl.feePct), pct = Number.isFinite(v) && v >= 0 && v <= 10 ? v : 3.7, c = Math.round(Number(amount) * 100);
-    return Math.floor((c * Math.round(pct * 100) + 5000) / 10000) / 100;
-  }
+function cardFeeFor(data, s) {
   const types = (data.cal && data.cal.eventTypes) || [];
   const norm = (v) => String(v || '').trim().toLowerCase();
   const names = [s.lessonTitle, s.focus, s.type].map(norm).filter(Boolean);
@@ -52,17 +48,18 @@ function cardFeeFor(data, s, amount = 0) {
   return fees.length === 1 ? fees[0] : 0;
 }
 
-export function buildCardDueText(items) {
+// feeInfo { cents, pct } (in-app payments): lines show lesson prices, then one processing fee line on the total, so the email matches the charge.
+export function buildCardDueText(items, feeInfo) {
   const firsts = [...new Set(items.map(i => i.first))];
-  const total = items.reduce((n, i) => n + i.cents, 0);
+  const total = items.reduce((n, i) => n + i.cents, 0) + (feeInfo ? feeInfo.cents : 0);
   const one = items.length === 1;
   const title = one ? `Payment due: ${items[0].first}'s ${items[0].lesson}` : `Payment due for ${items.length} upcoming lessons`;
   const lines = items.map(i => `${i.first}: ${i.lesson}, ${i.when} - ${money(i.cents)}`);
   const body = one
-    ? [`Hi! ${items[0].first}'s ${items[0].lesson} is coming up on ${items[0].when}, and your card payment of ${money(total)} is now due.`,
+    ? [`Hi! ${items[0].first}'s ${items[0].lesson} is coming up on ${items[0].when}, and your card payment of ${money(total)}${feeInfo ? ` (${money(items[0].cents)} + ${money(feeInfo.cents)} card processing fee)` : ''} is now due.`,
        `You can pay online in under a minute: card, Apple Pay and Google Pay all work.`,
        `Questions? Just reply to this email. See you soon!`]
-    : [`Hi! Card payment is now due for ${firsts.length > 1 ? 'these upcoming lessons' : `${firsts[0]}'s upcoming lessons`}:`, ...lines, `Total: ${money(total)}`,
+    : [`Hi! Card payment is now due for ${firsts.length > 1 ? 'these upcoming lessons' : `${firsts[0]}'s upcoming lessons`}:`, ...lines, ...(feeInfo ? [`Card processing fee (${feeInfo.pct}%): ${money(feeInfo.cents)}`] : []), `Total: ${money(total)}`,
        `You can pay it all online in one go: card, Apple Pay and Google Pay all work.`,
        `Questions? Just reply to this email. See you soon!`];
   return { title, body: body.join('\n'), cta: `Pay ${money(total)} now` };
@@ -92,7 +89,8 @@ export async function sendCardDueNotices(env, { now = Date.now(), dryRun = false
     const key = `s:${s.id}:${ath.id}`;
     if (await env.STATE.head(`pay/paidkeys/${encodeURIComponent(key)}`)) continue;   // Clover confirmed, app hasn't recorded it yet
     if (await env.STATE.head(`carddue/sent/${p.id}`)) continue;
-    const cents = Math.round((Number(p.amount || 0) + cardFeeFor(data, s, p.amount)) * 100);
+    const ia = inAppReady(env, data);
+    const cents = ia ? Math.round(Number(p.amount || 0) * 100) : Math.round((Number(p.amount || 0) + cardFeeFor(data, s)) * 100);   // in-app: the lesson price; the fee % is added once on the total
     if (cents < 50) continue;
     if (!wantsEmail(data, ath)) continue;
     const first = String(ath.name || '').split(' ')[0] || 'Your athlete';
@@ -103,18 +101,20 @@ export async function sendCardDueNotices(env, { now = Date.now(), dryRun = false
       g.items.push(item); g.aths.set(ath.id, ath);
     }
   }
-  const plan = [...byAddr].map(([addr, g]) => ({ addr, g, items: g.items.sort((a, b) => a.startMs - b.startMs), text: buildCardDueText(g.items.slice().sort((a, b) => a.startMs - b.startMs)) }));
+  const iaOn = inAppReady(env, data), pct = feePct(data);
+  const feeFor = (its) => iaOn ? { pct, cents: feeCentsFor(its.reduce((n, i) => n + i.cents, 0), pct) } : null;
+  const plan = [...byAddr].map(([addr, g]) => ({ addr, g, items: g.items.sort((a, b) => a.startMs - b.startMs), text: buildCardDueText(g.items.slice().sort((a, b) => a.startMs - b.startMs), feeFor(g.items)) }));
   if (dryRun) return { ok: true, dryRun: true, skipped, would: plan.map(({ addr, items, text }) => ({ to: addr.replace(/^(.).*(@.*)$/, '$1…$2'), subject: text.title, body: text.body, button: text.cta, pays: items.map(i => i.pay) })) };
   let sent = 0;
   const logged = new Set();
   for (const { addr, g, items, text } of plan) {
-    const total = items.reduce((n, i) => n + i.cents, 0);
+    const total = items.reduce((n, i) => n + i.cents, 0) + (iaOn ? feeFor(items).cents : 0);
     const token = Array.from(crypto.getRandomValues(new Uint8Array(14)), b => b.toString(36).padStart(2, '0')).join('').slice(0, 28);
     const first = items[0];
     await putJSON(env, `pay/intents/${token}.json`, {
-      token, athleteId: first.athleteId, athleteName: [...new Set(items.map(i => i.athleteName))].join(' & ').slice(0, 80),
+      ...(iaOn ? { mode: 'inapp' } : {}), token, athleteId: first.athleteId, athleteName: [...new Set(items.map(i => i.athleteName))].join(' & ').slice(0, 80),
       payerName: String(g.ath.parentName || '').replace(/\s+family$/i, '').trim().slice(0, 120), payerEmail: addr,
-      items: items.map(i => ({ key: i.key, title: String(i.lesson).slice(0, 80), date: i.date, amountCents: i.cents })), totalCents: total, paidKeys: [], created: Date.now(), updated: Date.now()
+      items: items.map(i => ({ key: i.key, title: String(i.lesson).slice(0, 80), date: i.date, amountCents: i.cents })), totalCents: iaOn ? total - feeFor(items).cents : total, paidKeys: [], created: Date.now(), updated: Date.now()
     });
     const payUrl = `https://data.gfuchselite.com/pay/${token}`;
     const r = await sendEmail(env, data, { to: addr, subject: text.title, html: layout(text.title, para(text.body), { label: text.cta, url: payUrl }), text: [text.title, '', text.body, '', payUrl].join('\n'), key: `carddue-${items.map(i => i.pay).sort().join('-')}`.slice(0, 200), type: 'payment_due' });

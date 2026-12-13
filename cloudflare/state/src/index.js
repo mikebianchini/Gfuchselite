@@ -16,6 +16,7 @@
 //
 // Keys are only ever `rows/<id>.json` and `snaps/<id>/<name>.json`; ids are [A-Za-z0-9_-].
 import { sendCardDueNotices } from './carddue.js';
+import { feePct, feeCentsFor, inAppReady, clv, idempotencyKey } from './inappcfg.js';
 import { emailForNotification, sendTomorrowReminders, sendTestEmail, sendTestReminder, reminderLog, sendEmail, layout, para, coachEmail, athleteEmails, famLink } from './email.js';
 import { FAM_TOKEN_RE, buildFamilySlice, applyFamilyPut } from './family.js';
 import { authRoute, staffFromReq, lockOn } from './auth.js';
@@ -243,6 +244,9 @@ const pick = (o, ...names) => { for (const n of names) { if (o && o[n] !== undef
 async function openItems(env, intent, keepAmount = false) {
   const open = await getJSON(env, 'pay/open.json');
   const out = [];
+  // keepAmount (in-app): amounts are CASH cents. Prefer what Gina's app published (openCash); else trust an in-app intent's own amounts;
+  // an old hosted-checkout link only carries card prices, so its cash amount is unknown (null) and the page asks for a fresh link.
+  const cashOf = (i) => { const oc = open && open.openCash && open.openCash[i.key]; return oc != null ? Math.round(Number(oc)) : (intent.mode === 'inapp' ? i.amountCents : null); };
   for (const i of intent.items || []) {
     if (!i.key) continue;
     if ((intent.paidKeys || []).includes(i.key)) continue;
@@ -250,8 +254,8 @@ async function openItems(env, intent, keepAmount = false) {
     if (open && Array.isArray(open.known) && open.known.includes(i.key)) {
       const cur = open.open && open.open[i.key];
       if (cur === undefined) continue;                           // paid, waived or canceled since the link was made
-      out.push(keepAmount ? { ...i, amountCents: open.openCash && open.openCash[i.key] !== undefined ? Math.round(Number(open.openCash[i.key])) : i.amountCents } : { ...i, amountCents: Math.round(Number(cur)) || i.amountCents });
-    } else out.push(i);                                           // booked after Gina's app last published: trust the link
+      out.push(keepAmount ? { ...i, amountCents: cashOf(i) } : { ...i, amountCents: Math.round(Number(cur)) || i.amountCents });
+    } else out.push(keepAmount ? { ...i, amountCents: cashOf(i) } : i);   // booked after Gina's app last published: trust the link
   }
   return out;
 }
@@ -290,6 +294,14 @@ ${itemRows(paidItems, who)}${paidItems.length ? `<div class="t"><span>${paid ? '
       : page('All set', `${brand}<h1>Nothing left to pay</h1><p>These sessions are already taken care of${who ? ` for ${escH(who)}` : ''}. Questions? Reply to Coach Gina's message.</p>${backLink}`);
   }
   const changed = items.length !== (intent.items || []).length || total !== intent.totalCents;
+  // In-app payments on: show the card form on this page instead of redirecting to Clover Hosted Checkout.
+  const rowData = await getJSON(env, ROW_MAIN);
+  if (inAppReady(env, rowData)) {
+    const ia = await openItems(env, intent, true);
+    if (ia.some(i => i.amountCents === null)) return page('Link out of date', `${brand}<h1>This link is out of date</h1><p>Ask Coach Gina to send a new payment link.</p>${backLink}`, 410);
+    const cashNow = ia.reduce((n, i) => n + i.amountCents, 0);
+    return inAppPayPage(rowData, token, ia, who, ia.length !== (intent.items || []).length || (intent.totalCents != null && cashNow !== intent.totalCents));
+  }
   const ready = env.CLOVER_PRIVATE_KEY && env.CLOVER_MERCHANT_ID;
   // ?go=1 (the app's own Pay buttons and checkout) skips the summary and goes straight to Clover.
   if (req.method === 'POST' || url.searchParams.get('go') === '1') {
@@ -380,33 +392,35 @@ async function applyWebhook(env, msg) {
 // (half up to the cent, on the total), so a browser can never pick its own amount.
 // Clover endpoints: sandbox https://scl-sandbox.dev.clover.com/v1/charges (documented); production is assumed to be
 // https://scl.clover.com/v1/charges [UNVERIFIED], override with the var CLOVER_CHARGE_HOST.
-// Fee % comes from Gina's setting in the app's data (cal.clover.feePct, default 3.7, 0 to 10), read at charge time.
-export const feeCentsFor = (cashCents, pct = 3) => Math.floor((Number(cashCents) * Math.round(pct * 100) + 5000) / 10000);
-async function feePctFromData(env) { const d = await getJSON(env, ROW_MAIN); const v = Number(d && d.cal && d.cal.clover && d.cal.clover.feePct); return Number.isFinite(v) && v >= 0 && v <= 10 ? v : 3.7; }
 async function chargeInApp(env, req, token, h) {
   const bad = (error, status = 400, extra = {}) => json({ ok: false, error, ...extra }, status, h);
-  if (env.CLOVER_INAPP !== '1' || !env.CLOVER_PRIVATE_KEY) return bad('not_enabled', 503);
+  const data = await getJSON(env, ROW_MAIN);
+  if (!inAppReady(env, data)) return bad('not_enabled', 503);
   let body = {}; try { body = JSON.parse(await req.text()) || {}; } catch (_) {}
   const source = String(body.source || '');
   if (!/^[A-Za-z0-9_\-]{6,300}$/.test(source)) return bad('invalid_source');
   const intent = await getJSON(env, `pay/intents/${token}.json`);
-  if (!intent || intent.mode !== 'inapp') return bad('not_found', 404);
+  if (!intent) return bad('not_found', 404);
   const items = await openItems(env, intent, true);
   if (!items.length) return bad('already_paid', 200);
+  if (items.some(i => i.amountCents === null || !(i.amountCents >= 0))) return bad('relink', 200);   // old card-price link: needs a fresh one
   const cash = items.reduce((n, i) => n + i.amountCents, 0);
-  const fee = feeCentsFor(cash, await feePctFromData(env)), total = cash + fee;
+  const fee = feeCentsFor(cash, feePct(data)), total = cash + fee;
   if (total < 50) return bad('too_small');
   const lockKey = `pay/charging/${token}.json`;
   const lock = await getJSON(env, lockKey);
   if (lock && Date.now() - lock.at < 60000) return bad('in_progress', 409);   // best effort against double taps
   await putJSON(env, lockKey, { at: Date.now() });
   const host = (env.CLOVER_CHARGE_HOST || 'https://scl.clover.com').replace(/\/$/, '');
+  const keys = items.map(i => i.key);
+  // Idempotency (Clover: header idempotency-key, a v4 UUID, reuse it when retrying after a network error). One key per attempt.
+  const idem = await idempotencyKey(token, source, total, keys.slice().sort().join(','));
   let r, out = {};
   try {
     r = await fetch(`${host}/v1/charges`, {
       method: 'POST',
-      headers: { accept: 'application/json', 'content-type': 'application/json', authorization: `Bearer ${env.CLOVER_PRIVATE_KEY}`, 'x-forwarded-for': req.headers.get('CF-Connecting-IP') || '' },
-      body: JSON.stringify({ amount: total, currency: 'usd', source, ecomind: 'ecom', description: `Gina Fuchs Elite: ${items.length} lesson${items.length === 1 ? '' : 's'}`.slice(0, 120), ...(intent.payerEmail ? { receipt_email: intent.payerEmail } : {}), metadata: { token, keys: items.map(i => i.key).join(',').slice(0, 400) } })
+      headers: { accept: 'application/json', 'content-type': 'application/json', authorization: `Bearer ${env.CLOVER_PRIVATE_KEY}`, 'idempotency-key': idem, 'x-forwarded-for': req.headers.get('CF-Connecting-IP') || '' },
+      body: JSON.stringify({ amount: total, currency: 'usd', source, ecomind: 'ecom', description: `Gina Fuchs Elite: ${items.length} lesson${items.length === 1 ? '' : 's'}`.slice(0, 120), ...(intent.payerEmail ? { receipt_email: intent.payerEmail } : {}), metadata: { token, keys: keys.join(',').slice(0, 400) } })
     });
     out = await r.json().catch(() => ({}));
   } catch (e) { await env.STATE.delete(lockKey); return bad('network', 502); }
@@ -416,13 +430,54 @@ async function chargeInApp(env, req, token, h) {
     await putJSON(env, `pay/errors/${Date.now()}.json`, { token, stage: 'inapp-charge', status: r.status, type: out.type, code: out.code, decline: out.decline_code, message: String(out.message || '').slice(0, 200) });
     return bad('declined', 200, { message: String(out.message || '').slice(0, 160), decline: out.decline_code || '' });
   }
-  const at = Date.now(), paymentId = String(out.id || ('inapp-' + at)), keys = items.map(i => i.key);
+  const at = Date.now(), paymentId = String(out.id || ('inapp-' + at));
   for (const k of keys) await putJSON(env, `pay/paidkeys/${encodeURIComponent(k)}`, { paymentId, at, inApp: true });
   intent.paidKeys = [...new Set([...(intent.paidKeys || []), ...keys])];
   if ((intent.items || []).every(i => intent.paidKeys.includes(i.key))) intent.paid = { paymentId, at };
   await putJSON(env, `pay/intents/${token}.json`, intent);
   await putJSON(env, `pay/events/${String(at).padStart(13, '0')}-${paymentId}.json`, { id: paymentId, paymentId, inApp: true, token, at, athleteId: intent.athleteId, athleteName: intent.athleteName || '', keys, cashCents: cash, feeCents: fee, amountCents: total });
   return json({ ok: true, paymentId, cashCents: cash, feeCents: fee, amountCents: total, keys }, 200, h);
+}
+
+// The emailed / texted pay link (/pay/<token>) when in-app payments are on: Clover's card form right on this page (the Hosted
+// Checkout redirect can't be used with an iframe-type token). Charges through the same endpoint as the app's pay sheet.
+function inAppPayPage(data, token, items, who, changed) {
+  const c = clv(data), pct = feePct(data);
+  const cash = items.reduce((n, i) => n + i.amountCents, 0), fee = feeCentsFor(cash, pct), total = cash + fee;
+  const sdk = c.sandbox ? 'https://checkout.sandbox.dev.clover.com/sdk.js' : 'https://checkout.clover.com/sdk.js';
+  const cfg = JSON.stringify({ pk: String(c.publicKey), mid: String(c.merchantId), total }).replace(/</g, '\\u003c');
+  const rows = items.map(i => `<div class="r"><span>${escH(i.title)}<em>${escH([i.date, who].filter(Boolean).join(' · '))}</em></span><span>${money(i.amountCents)}</span></div>`).join('');
+  const css = `<style>.l{display:block;margin-top:10px;font-size:12.5px;font-weight:700;color:#6b7280}.in{margin-top:4px;min-height:48px;border:1.5px solid #d6dbe1;border-radius:14px;padding:0 12px;display:flex;align-items:center;background:#fff}.in iframe{width:100%}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.sub{display:flex;justify-content:space-between;margin-top:8px;font-size:13.5px;color:#4b5563}#err{display:none;margin-top:12px;background:#fee2e2;color:#b91c1c;border-radius:12px;padding:10px 12px;font-size:13.5px;font-weight:700}button:disabled{opacity:.6}#wal:empty{display:none}#wal{margin-top:14px}</style>`;
+  const html = `${brand}<div id="main"><h1>${money(total)} by card</h1><p>${who ? `For ${escH(who)}. ` : ''}Pay right here: card, Apple Pay or Google Pay.</p>
+${changed ? '<p class="u">Updated: anything already paid has been taken off.</p>' : ''}${rows}
+<div class="sub"><span>Card processing fee (${pct}%)</span><span>+${money(fee)}</span></div>
+<div class="t"><span>Total</span><span>${money(total)}</span></div>
+<div id="wal"></div>
+<label class="l">Card number<div class="in" id="cn"></div></label>
+<div class="two"><label class="l">Expires<div class="in" id="cd"></div></label><label class="l">CVV<div class="in" id="cv"></div></label></div>
+<label class="l">ZIP code<div class="in" id="cz"></div></label>
+<div id="err" role="alert"></div>
+<button type="button" id="pay">Pay ${money(total)}</button><div class="n">Your card goes straight to Clover, not this site.</div></div>
+<div id="ok" style="display:none"><div style="width:56px;height:56px;border-radius:50%;background:#D5FF5F;color:#010101;font-size:28px;font-weight:800;display:flex;align-items:center;justify-content:center;margin:0 0 12px">✓</div><h1>Paid, thank you!</h1><p id="okmsg"></p><a class="done" href="https://app.gfuchselite.com/?paid=1">Done</a></div>
+${css}<script src="${sdk}"></script><script>
+(function(){var C=${cfg};var err=document.getElementById('err'),btn=document.getElementById('pay'),busy=false;
+function show(m){err.textContent=m||'';err.style.display=m?'block':'none';}
+function fail(m){busy=false;btn.disabled=false;btn.textContent='Pay $'+(C.total/100).toFixed(2);show(m);}
+async function charge(src){busy=true;btn.disabled=true;btn.textContent='Processing…';show('');
+ try{var r=await fetch(location.pathname.replace(/\\/$/,'')+'/charge',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({source:src})});var o=await r.json().catch(function(){return{}});
+  if(o.ok||o.error==='already_paid'){document.getElementById('main').style.display='none';document.getElementById('ok').style.display='block';document.getElementById('okmsg').textContent='$'+((o.amountCents||C.total)/100).toFixed(2)+' was received by card.';return;}
+  fail(o.error==='declined'?(o.message||'Your card was declined. Try another card.'):o.error==='relink'?'This link is out of date. Ask Coach Gina for a new one.':o.error==='in_progress'?'A payment is already in progress. Wait a moment.':'The payment did not go through. You have not been charged.');
+ }catch(e){fail('Could not reach the payment server. If you were charged, Coach Gina will see it shortly.');}}
+try{var cl=new Clover(C.pk,{merchantId:C.mid}),el=cl.elements(),st={input:{fontSize:'16px',color:'#0B121B'}};
+ function mk(t,s){var e=el.create(t,st);e.mount(s);return e;}
+ mk('CARD_NUMBER','#cn');mk('CARD_DATE','#cd');mk('CARD_CVV','#cv');mk('CARD_POSTAL_CODE','#cz');
+ try{var pr=el.create('PAYMENT_REQUEST_BUTTON',{paymentReqData:{total:{label:'Gina Fuchs Elite',amount:C.total},options:{button:{buttonType:'long'}}}});
+  pr.addEventListener('paymentMethod',function(td){var t=td&&(td.token||(td.tokenData&&td.tokenData.token)||td.id);if(t)charge(String(t));});pr.mount('#wal');}catch(e){}
+ btn.onclick=function(){if(busy)return;busy=true;btn.disabled=true;btn.textContent='Processing…';show('');
+  cl.createToken().then(function(r){if(r&&r.errors){fail(Object.values(r.errors).filter(Boolean)[0]||'Check your card details.');return;}charge(r.token);}).catch(function(){fail('Something went wrong. You have not been charged.');});};
+}catch(e){show('The card form could not load. Check your connection and reload.');btn.disabled=true;}
+})();</script>`;
+  return page('Pay by card', html);
 }
 
 export default {
@@ -453,7 +508,7 @@ export default {
     const pp = onPayHost ? parts : (parts[0] === 'pay' ? parts.slice(1) : null);
     if (pp) {
       if (pp[0] === 'webhook' && req.method === 'POST') return payWebhook(env, req);
-      if (pp.length === 2 && pp[1] === 'charge' && TOK_RE.test(pp[0]) && req.method === 'POST') { if (!originOk && !isAdmin) return json({ ok: false, error: 'forbidden' }, 403, h); return chargeInApp(env, req, pp[0], h); }
+      if (pp.length === 2 && pp[1] === 'charge' && TOK_RE.test(pp[0]) && req.method === 'POST') { if (!originOk && !isAdmin && req.headers.get('Origin') !== url.origin) return json({ ok: false, error: 'forbidden' }, 403, h); return chargeInApp(env, req, pp[0], h); }
       if (pp.length === 1 && TOK_RE.test(pp[0]) && (req.method === 'GET' || req.method === 'POST')) return payPage(env, req, pp[0]);
       if (onPayHost && !pp.length) return page('Gina Fuchs Elite', `${brand}<h1>Payments</h1><p>Open the payment link Coach Gina sent you.</p>`);
     }
