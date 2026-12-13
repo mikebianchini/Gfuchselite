@@ -29,6 +29,7 @@ import { oauthRoute } from './mcpauth.js';
 import { familyAthletes, athleteApproved } from './family.js';
 import { smsProvider, smsSettings, sendDueTextReminders, sendTestText, smsLog, smsOptouts, smsInbound, previewTextNotice, sendTextNotice } from './sms.js';
 import { intakePublic, intakeAdmin } from './intake.js';
+import { schedSharePublic, schedShareAdmin } from './schedshare.js';
 import { previewWaitlistText, sendWaitlistText } from './waitlist.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -44,7 +45,7 @@ function cors(env, req) {
     originOk: ok,
     h: {
       'Access-Control-Allow-Origin': ok ? origin : 'null',
-      'Access-Control-Allow-Methods': 'GET,HEAD,PUT,POST,OPTIONS',
+      'Access-Control-Allow-Methods': 'GET,HEAD,PUT,POST,DELETE,OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type,x-admin-key,x-gfe-key,x-gfe-session,x-gfe-family',
       'Access-Control-Expose-Headers': 'x-updated-at,etag',
       'Access-Control-Max-Age': '86400',
@@ -529,6 +530,9 @@ export default {
     // Private athlete intake links: the token in /intake/<token> is the key, single use (intake.js). Staff tools below the staff lock.
     if (parts[0] === 'intake' && parts.length === 2) return intakePublic(env, req, parts[1]);
 
+    // Open-times page Gina shares (read-only, no sign-in): the token in /schedule/<token> is the key (schedshare.js).
+    if (parts[0] === 'schedule' && parts.length === 2) return schedSharePublic(env, req, parts[1]);
+
     // Read-only MCP endpoint for Claude / Gemini CLI. Bearer MCP_TOKEN is the key; off (404) until that secret is set.
     if (parts[0] === 'mcp' && parts.length === 1) return mcpRoute(env, req, h);
     // Sign-in for that endpoint (OAuth, staff only) so the Claude app can connect. See mcpauth.js.
@@ -572,6 +576,8 @@ export default {
       }
       if (!fam) return json({ error: 'sign in required', signin: 1 }, 401, h);
     }
+
+    if (parts[0] === 'sched-share' && parts.length === 2) return schedShareAdmin(env, req, parts[1], h);
 
     if (parts[0] === 'intake-admin') return intakeAdmin(env, req, parts, h, isAdmin);
 
