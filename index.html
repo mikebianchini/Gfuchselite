@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.201.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.202.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -1917,7 +1917,7 @@
     .pay-netlink b { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; color: #D5FF5F; }
     .pay-netlink b.is-neg { color: #fca5a5; }
     .pay-netlink em { font-style: normal; font-size: 13px; font-weight: 700; color: rgba(214,228,240,0.85); justify-self: end; }
-    .pay-hero-actions { margin-top: 12px; display: flex; gap: 8px; }
+    .pay-hero-actions { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
     .pay-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 12px; background: #D5FF5F; color: #010101; font-size: 13.5px; font-weight: 800; white-space: nowrap; cursor: pointer; border: 1px solid transparent; }
     .pay-btn:hover { filter: brightness(0.96); }
     .pay-btn.is-ghost { background: var(--ad-card, rgba(255,255,255,0.85)); color: var(--text-main); border-color: var(--border-subtle); }
@@ -5321,9 +5321,9 @@
             title: '1-on-1 Fielding & Defense',
             duration: 45,
             durationLabel: '45m',
-            price: 75,
-            cashPrice: 75,
-            cardPrice: 78,
+            price: 70,
+            cashPrice: 70,
+            cardPrice: 73,
             allowCredit: true,
             location: 'Gina Fuchs Elite Facility • Turf Field',
             desc: 'Infield/outfield footwork, glove-to-hand transfer, diving angles & throwing mechanics.',
@@ -5336,9 +5336,9 @@
             title: '1-on-1 Hitting / Catching',
             duration: 45,
             durationLabel: '45m',
-            price: 75,
-            cashPrice: 75,
-            cardPrice: 78,
+            price: 70,
+            cashPrice: 70,
+            cardPrice: 73,
             allowCredit: true,
             location: 'Gina Fuchs Elite Facility • Cage 1',
             desc: 'Swing path, exit velo, slapping footwork or catcher pop-time & framing.',
@@ -5351,9 +5351,9 @@
             title: 'Small Group Lab',
             duration: 60,
             durationLabel: '60m',
-            price: 45,
-            cashPrice: 45,
-            cardPrice: 47,
+            price: 70,
+            cashPrice: 70,
+            cardPrice: 73,
             allowCredit: false,
             location: 'Gina Fuchs Elite Facility • Turf Cage',
             desc: 'High-energy competitive reps capped at 6 players per session.',
@@ -5366,9 +5366,9 @@
             title: 'Winter Power Hitting & Defense Clinic',
             duration: 180,
             durationLabel: '3h',
-            price: 95,
-            cashPrice: 95,
-            cardPrice: 98,
+            price: 70,
+            cashPrice: 70,
+            cardPrice: 73,
             allowCredit: false,
             location: 'Gina Fuchs Elite Facility • Main Indoor',
             desc: 'Intensive 3-hour weekend workshop covering exit velocity, barrel path & defensive footwork.',
@@ -8288,6 +8288,32 @@
       if (window.innerWidth < 1024) setTimeout(() => { const t = document.getElementById('bk-times'); if (t) window.scrollTo({ top: t.getBoundingClientRect().top + window.scrollY - 150, behavior: 'smooth' }); }, 60);
     }
 
+    // One standard lesson price (Mike, Dec 13 2026): new lessons start at $70, and "Set all lessons to $70" on the Lessons page applies it to every lesson after a confirm.
+    const DEFAULT_LESSON_PRICE = 70;
+    function lessonsNotAtDefault() { return (state.cal.eventTypes || []).filter(t => Number(getCashPrice(t)) !== DEFAULT_LESSON_PRICE); }
+    function openSetAllPricesSheet() {
+      const rows = lessonsNotAtDefault();
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      openSheetModal({
+        eyebrow: 'Lessons', title: `Set all lessons to $${DEFAULT_LESSON_PRICE}?`,
+        subtitle: rows.length ? `${rows.length} ${rows.length === 1 ? 'lesson changes' : 'lessons change'}. The rest already cost $${DEFAULT_LESSON_PRICE}.` : `Every lesson already costs $${DEFAULT_LESSON_PRICE}.`,
+        bodyHtml: `<div style="display:grid;gap:8px">${rows.map(t => `<div style="display:flex;justify-content:space-between;gap:12px;font-weight:700"><span>${esc(t.title)}</span><span>$${esc(getCashPrice(t))} → $${DEFAULT_LESSON_PRICE}</span></div>`).join('')}</div>
+          <p class="le-sub" style="margin-top:14px">Only the lesson price changes. Sessions already booked and payments already owed keep the price they were booked at. ${onePrice() ? `Paying by card still adds the ${cardFeePct()}% processing fee at checkout.` : 'Each lesson keeps its current card add-on.'}</p>`,
+        footerHtml: `<div class="le-foot"><button type="button" onclick="closeModal()" class="le-btn le-btn-ghost">Cancel</button>${rows.length ? `<button type="button" onclick="applySetAllPrices()" class="le-btn le-btn-save">Set to $${DEFAULT_LESSON_PRICE}</button>` : ''}</div>`
+      });
+    }
+    function applySetAllPrices() {
+      const now = Date.now();
+      lessonsNotAtDefault().forEach(t => {
+        const add = onePrice() ? 0 : Math.max(0, Number(getCardPrice(t)) - Number(getCashPrice(t)));
+        t.price = DEFAULT_LESSON_PRICE; t.cashPrice = DEFAULT_LESSON_PRICE; t.cardPrice = DEFAULT_LESSON_PRICE + add; t._modifiedAt = now;
+      });
+      closeModal();
+      try { (state.sessionRecaps || []).forEach(r => { if (r.shareToken && !r.isDraft) refreshNoteShareSnapshot(r); }); } catch (err) {}
+      render();
+      showToast(`All lessons are now $${DEFAULT_LESSON_PRICE}.`);
+    }
+
     function getCashPrice(evt) {
       return Number(evt?.cashPrice ?? evt?.price ?? 0);
     }
@@ -9496,8 +9522,8 @@
       const curDur = existing?.duration || 45;
       const durList = durations.includes(curDur) ? durations : [...durations, curDur].sort((a, b) => a - b);
       const isSaved = !!(existing && !isDup);
-      const cashV = existing ? getCashPrice(existing) : 75;
-      const cardV = existing ? getCardPrice(existing) : 78;
+      const cashV = existing ? getCashPrice(existing) : DEFAULT_LESSON_PRICE;
+      const cardV = existing ? getCardPrice(existing) : (onePrice() ? DEFAULT_LESSON_PRICE : DEFAULT_LESSON_PRICE + 3);
       const showRemove = isSaved && isGroupLessonType(existing);
       openSheetModal({
         eyebrow: 'Lesson type / class',
@@ -10016,6 +10042,7 @@
           <div class="pay-hero-actions">
             <button type="button" onclick="openClassTypeModal(null)" class="pay-btn">${uiIcon('plus', 'w-4 h-4')} New lesson</button>
             <button type="button" onclick="openAddSessionModal()" class="pay-btn is-glass">${uiIcon('calendar', 'w-4 h-4')} Book a session</button>
+            ${lessonsNotAtDefault().length ? `<button type="button" onclick="openSetAllPricesSheet()" class="pay-btn is-glass">${uiIcon('dollar', 'w-4 h-4')} All lessons $${DEFAULT_LESSON_PRICE}</button>` : ''}
           </div>
         </section>
         <div class="pay-tabs ls-tabs" role="tablist">
@@ -23781,10 +23808,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.201.0';
+    const APP_VERSION = 'v3.202.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T20:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T21:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.202.0", "date": "2026-12-12", "title": "One standard lesson price: $70", "items": ["New lessons start at $70 (it was $75).", "New All lessons $70 button on the Lessons page sets every lesson to $70 after you confirm. Booked sessions and money already owed keep their price."] },
       { "version": "v3.201.0", "date": "2026-12-12", "title": "Pay links and double-charge protection (in-app payments still off)", "items": ["Emailed pay links, including the 48-hour card reminder, show the card form on the page once in-app payments are on", "Each card charge carries an idempotency key so a retry can't charge twice", "The 48-hour email shows the lesson price plus the card processing fee"] },
       { "version": "v3.201.0", "date": "2026-12-12", "title": "Waitlist texts (test mode)", "items": ["Families can join a waitlist for one time, any time that day, or any day that week, and edit or leave from My waitlists.", "Waitlist texts have their own opt-in, separate from session reminders.", "Gina sees openings that match people waiting and sends one text to everyone eligible; first to tap books it.", "Respects approved-only lessons. Texts go only to the test number until switched on."] },
       { "version": "v3.199.0", "date": "2026-12-12", "title": "In-app card payments (not switched on yet)", "items": ["New checkout: Pay now, Pay later (48 hours before each lesson) or Cash, with a separate card processing fee line (3.7%, Gina can change it in Settings → Payments)", "Lessons get one price instead of separate cash and card prices once in-app payments are on", "Pay now opens a card form inside the app, with Apple Pay and Google Pay where supported", "Stays off until Settings → Payments → Pay inside the app is on and the Clover keys are saved"] },
@@ -24478,7 +24506,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Emailed pay links work with the in-app card form; card charges are protected against double charging';
+    const APP_RELEASE_NOTES = 'One standard lesson price: new lessons start at $70, and one button sets every lesson to $70';
 
     function reloadLatestAppVersion() {
       try {
