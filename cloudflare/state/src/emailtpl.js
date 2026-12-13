@@ -54,8 +54,11 @@ export const KINDS = [
 const BY_ID = new Map(KINDS.map(k => [k.id, k]));
 export const kindById = (id) => BY_ID.get(id) || null;
 
-// Text styling (Settings › Email wording): **bold**, *italic* and [link text](https://address). Everything else is plain text.
-export const stripMarkup = (s) => String(s ?? '').replace(/\[([^\]]+)\]\((?:https?:\/\/|mailto:)[^\s)]+\)/g, '$1').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1');
+// Text styling (Settings › Email wording): **bold**, *italic*, [link text](https://address), ==highlight==,
+// {red}colored{/} (red, green, blue, gray) and line prefixes: "# " big, "-# " small, "> " centered (centered can come first: "> # ").
+// Everything else is plain text.
+export const LINE_RE = /^(>\s+)?(#\s+|-#\s+)?/;
+export const stripMarkup = (s) => String(s ?? '').replace(/\[([^\]]+)\]\((?:https?:\/\/|mailto:)[^\s)]+\)/g, '$1').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1').replace(/==(.+?)==/g, '$1').replace(/\{(?:red|green|blue|gray)\}/g, '').replace(/\{\/\}/g, '').split('\n').map(l => l.replace(LINE_RE, '')).join('\n');
 const clip = (v, n) => String(v ?? '').slice(0, n);
 const asList = (v) => (Array.isArray(v) ? v : String(v ?? '').split('\n')).map(x => String(x).trim()).filter(Boolean);
 const LIMIT = { subject: 150, body: 1500, button: 40 };
@@ -74,7 +77,7 @@ export function templateFor(data, id) {
 // {name} -> value for the kind's own fill-ins only; anything else is left as typed.
 export function fillKind(id, tpl, vals) {
   const k = kindById(id), names = new Set((k ? k.fields : []).map(f => f[0]));
-  return String(tpl || '').replace(/\{(\w+)\}/g, (m, n) => names.has(n) && vals && vals[n] != null ? String(vals[n]).replace(/\*/g, '').replace(/\]\(/g, '] (') : (names.has(n) ? '' : m));
+  return String(tpl || '').replace(/\{(\w+)\}/g, (m, n) => names.has(n) && vals && vals[n] != null ? String(vals[n]).replace(/\*/g, '').replace(/==/g, '=').replace(/\{(red|green|blue|gray|\/)\}/g, '').replace(/\]\(/g, '] (') : (names.has(n) ? '' : m));
 }
 // vals: plain values; list fields may be arrays or newline text and come out as "• " lines.
 export function renderKind(data, id, vals, button) {

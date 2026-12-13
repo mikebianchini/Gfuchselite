@@ -15,7 +15,7 @@
 //   GET  /notify/log?since=<ms> -> reminder emails the cron sent (the app adds them to its sent log)
 
 import { LOGO_B64, LOGO_W, LOGO_H } from './logo.js';
-import { renderKind, kindById, sampleVals, stripMarkup } from './emailtpl.js';
+import { renderKind, kindById, sampleVals, stripMarkup, LINE_RE } from './emailtpl.js';
 
 const ROW = 'rows/main_v2.json';
 const TZ = 'America/New_York';
@@ -94,6 +94,7 @@ const CSS = `
 .gfe-hd{background-image:linear-gradient(160deg,#2c3644 0%,#010101 62%) !important}
 .gfe-foot{color:#94A3B8 !important}
 .gfe-link{color:#D5FF5F !important}
+.gfe-c-red{color:#FF8A80 !important}.gfe-c-green{color:#8BE28B !important}.gfe-c-blue{color:#8AB4FF !important}.gfe-c-gray{color:#A7B2C2 !important}
 .gfe-shadow{box-shadow:0 0 0 1px #232c38 !important}
 }`;
 
@@ -119,22 +120,28 @@ ${bodyHtml}${btn}
 <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px"><tr><td class="gfe-foot" style="padding:16px 8px;font-size:12px;line-height:1.5;color:#777">${foot}</td></tr></table>
 </td></tr></table></body></html>`;
 }
-// **bold**, *italic*, [text](https://link) -> HTML (the text is escaped first, links must be http(s) or mailto).
+// **bold**, *italic*, ==highlight==, {red}colored{/}, [text](https://link) -> HTML (the text is escaped first, links must be http(s) or mailto).
+const COLORS = { red: '#C0261B', green: '#1B7F3B', blue: '#1D4ED8', gray: '#5B6676' };
 export const inline = (raw) => esc(raw)
   .replace(/\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/g, (m, t, u) => `<a class="gfe-link" href="${u}" target="_blank" style="color:#0a0a0a;font-weight:700;text-decoration:underline">${t}</a>`)
-  .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>');
+  .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>')
+  .replace(/==(.+?)==/g, `<span style="background-color:${BRAND.volt};color:#0a0a0a;padding:0 3px;border-radius:3px">$1</span>`)
+  .replace(/\{(red|green|blue|gray)\}(.+?)\{\/\}/g, (m, c, t) => `<span class="gfe-c-${c}" style="color:${COLORS[c]}">${t}</span>`);
 // Body text -> HTML. Lines starting with "• " go in one highlighted box (session lists); the rest are paragraphs.
 export const para = (t) => {
   const out = []; let box = [];
   const flush = () => { if (box.length) { out.push(`<div class="gfe-box" style="background-color:#f4f6f0;background-image:linear-gradient(#fafcf5,#f1f4ea);border-left:4px solid ${BRAND.volt};border-radius:8px;padding:12px 16px;margin:0 0 16px;box-shadow:0 1px 2px rgba(10,20,30,.08);font-size:16px;line-height:1.5;color:#111">${box.join('<br>')}</div>`); box = []; } };
   for (const l of String(t || '').split('\n').filter(Boolean)) {
     if (/^•\s/.test(l)) { box.push(inline(l.replace(/^•\s*/, ''))); continue; }
-    flush(); out.push(`<p class="gfe-p" style="margin:0 0 14px;font-size:16px;line-height:1.5;color:#111">${inline(l)}</p>`);
+    flush();
+    const m = l.match(LINE_RE), center = !!m[1], size = m[2] ? m[2].trim() : '', txt = l.slice(m[0].length);
+    const st = (size === '#' ? 'font-size:22px;font-weight:800;line-height:1.25;' : size === '-#' ? 'font-size:13px;line-height:1.45;' : 'font-size:16px;line-height:1.5;') + (center ? 'text-align:center;' : '');
+    out.push(`<p class="gfe-p${size === '-#' ? ' gfe-foot' : ''}" style="margin:0 0 14px;${st}color:${size === '-#' ? '#5B6676' : '#111'}">${inline(txt)}</p>`);
   }
   flush(); return out.join('');
 };
 // Plain-text twin of a layout() email (the "text" part every email carries).
-export const plainText = (title, bodyText, cta, opts = {}) => [title, '', String(bodyText || '').replace(/\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/g, '$1 ($2)').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1').replace(/^•\s/gm, '- '), ...(cta && cta.url ? ['', `${cta.label}: ${cta.url}`] : []), '', '--', opts.footer || EMAIL_FOOTER].join('\n');
+export const plainText = (title, bodyText, cta, opts = {}) => [title, '', String(bodyText || '').split('\n').map(l => /^•\s/.test(l) ? l : l.replace(LINE_RE, '')).join('\n').replace(/==(.+?)==/g, '$1').replace(/\{(?:red|green|blue|gray)\}/g, '').replace(/\{\/\}/g, '').replace(/\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/g, '$1 ($2)').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1').replace(/^•\s/gm, '- '), ...(cta && cta.url ? ['', `${cta.label}: ${cta.url}`] : []), '', '--', opts.footer || EMAIL_FOOTER].join('\n');
 
 export async function sendEmail(env, data, { to, subject, html, text, key, type }) {
   if (!env.RESEND_API_KEY) return { ok: false, error: 'email not configured' };

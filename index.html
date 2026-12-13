@@ -7400,7 +7400,7 @@
     function remPreview() {
       const f = remForm(), el = document.getElementById('rem-preview'); if (!f || !el) return;
       const lead = Number(f.leadDays.value);
-      el.innerHTML = 'Subject: ' + ahEsc(emlPlain(fillReminderPreview(f.subject.value.trim() || REM_DEFAULTS.subject, lead))) + '\n\n' + emlInlineHtml(fillReminderPreview(f.body.value.trim() || REM_DEFAULTS.body, lead));
+      el.innerHTML = 'Subject: ' + ahEsc(emlPlain(fillReminderPreview(f.subject.value.trim() || REM_DEFAULTS.subject, lead))) + '\n\n' + fillReminderPreview(f.body.value.trim() || REM_DEFAULTS.body, lead).split('\n').filter(l => l.trim()).map(emlLineHtml).join('');
     }
     function remReset() { const f = remForm(); if (!f) return; f.subject.value = REM_DEFAULTS.subject; f.body.value = REM_DEFAULTS.body; remPreview(); }
     function saveReminderEmail(e) {
@@ -7457,11 +7457,42 @@
     function emlInlineHtml(raw) {
       return ahEsc(raw)
         .replace(/\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/g, (m, t, u) => '<a href="#" onclick="return false" style="font-weight:700;text-decoration:underline;color:inherit">' + t + '</a>')
-        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>');
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>')
+        .replace(/==(.+?)==/g, '<span style="background:#D5FF5F;color:#0a0a0a;padding:0 3px;border-radius:3px">$1</span>')
+        .replace(/\{(red|green|blue|gray)\}(.+?)\{\/\}/g, (m, c, t) => '<span style="color:' + ({ red: '#E5483D', green: '#2FA855', blue: '#4C7DFF', gray: '#8591A3' })[c] + '">' + t + '</span>');
+    }
+    // One preview paragraph: "> " centered, "# " big, "-# " small.
+    function emlLineHtml(l) {
+      const m = l.match(/^(>\s+)?(#\s+|-#\s+)?/), size = m[2] ? m[2].trim() : '', txt = l.slice(m[0].length);
+      const st = (size === '#' ? 'font-size:19px;font-weight:800;line-height:1.25;' : size === '-#' ? 'font-size:12px;opacity:.7;' : '') + (m[1] ? 'text-align:center;' : '');
+      return '<p style="' + st + '">' + emlInlineHtml(txt) + '</p>';
     }
     function emlToolbar(taId) {
-      return `<div class="eml-tb"><button type="button" class="eml-tbb" style="font-weight:900" onmousedown="event.preventDefault()" onclick="emlFmt('${taId}','**')" aria-label="Bold">B</button><button type="button" class="eml-tbb" style="font-style:italic;font-weight:700" onmousedown="event.preventDefault()" onclick="emlFmt('${taId}','*')" aria-label="Italic">I</button><button type="button" class="eml-tbb" onmousedown="event.preventDefault()" onclick="emlLinkOpen('${taId}')" aria-label="Add a link"><span>Link</span></button></div>
+      const mb = (inner, act, label, st = '') => `<button type="button" class="eml-tbb" style="${st}" onmousedown="event.preventDefault()" onclick="${act}" aria-label="${label}">${inner}</button>`;
+      return `<div class="eml-tb">${mb('B', `emlFmt('${taId}','**')`, 'Bold', 'font-weight:900')}${mb('I', `emlFmt('${taId}','*')`, 'Italic', 'font-style:italic;font-weight:700')}${mb('<span>Link</span>', `emlLinkOpen('${taId}')`, 'Add a link')}${mb('<span style="background:#D5FF5F;color:#0a0a0a;padding:0 4px;border-radius:3px">Hi</span>', `emlFmt('${taId}','==')`, 'Highlight')}</div>
+        <div class="eml-tb">${mb('Big', `emlLine('${taId}','#')`, 'Big text for the line', 'font-weight:800')}${mb('<small>Small</small>', `emlLine('${taId}','-#')`, 'Small text for the line')}${mb('Center', `emlLine('${taId}','>')`, 'Center the line')}
+          ${['red', 'green', 'blue', 'gray'].map(c => mb('<i style="display:block;width:16px;height:16px;border-radius:50%;background:' + ({ red: '#E5483D', green: '#2FA855', blue: '#4C7DFF', gray: '#8591A3' })[c] + '"></i>', `emlColor('${taId}','${c}')`, c + ' text', 'min-width:36px;padding:6px 8px')).join('')}</div>
         <div class="eml-linkrow" id="${taId}-link" hidden><input type="url" inputmode="url" placeholder="https://…" autocapitalize="none" autocorrect="off" spellcheck="false" /><button type="button" class="ntf-btn" onclick="emlLinkAdd('${taId}')">Add</button></div>`;
+    }
+    // Line styles: toggle "# " (big), "-# " (small) or "> " (centered) on the line(s) the cursor or selection touches.
+    function emlLine(taId, kind) {
+      const el = document.getElementById(taId); if (!el) return;
+      const v = el.value, a = el.selectionStart ?? 0, b = el.selectionEnd ?? a;
+      const start = v.lastIndexOf('\n', a - 1) + 1; let end = v.indexOf('\n', b); if (end < 0) end = v.length;
+      const lines = v.slice(start, end).split('\n').map(l => {
+        if (/^•\s/.test(l)) return l;
+        const m = l.match(/^(>\s+)?(#\s+|-#\s+)?/); let center = !!m[1], size = m[2] ? m[2].trim() : '';
+        if (kind === '>') center = !center; else size = size === kind ? '' : kind;
+        return (center ? '> ' : '') + (size ? size + ' ' : '') + l.slice(m[0].length);
+      });
+      el.value = v.slice(0, start) + lines.join('\n') + v.slice(end);
+      el.focus(); el.setSelectionRange(start, start + lines.join('\n').length); el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    function emlColor(taId, c) {
+      const el = document.getElementById(taId); if (!el) return;
+      const a = el.selectionStart ?? el.value.length, b = el.selectionEnd ?? a, sel = el.value.slice(a, b) || 'text';
+      el.value = el.value.slice(0, a) + '{' + c + '}' + sel + '{/}' + el.value.slice(b);
+      el.focus(); el.dispatchEvent(new Event('input', { bubbles: true }));
     }
     function emlFmt(taId, mark) {
       const el = document.getElementById(taId); if (!el) return;
@@ -7483,7 +7514,7 @@
       const names = new Set(k.fields.map(f => f.key)), sample = Object.fromEntries(k.fields.map(f => [f.key, f.sample]));
       return String(tpl || '').replace(/\{(\w+)\}/g, (m, n) => names.has(n) ? sample[n] : m);
     }
-    const emlPlain = (t) => String(t || '').replace(/\[([^\]]+)\]\((?:https?:\/\/|mailto:)[^\s)]+\)/g, '$1').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1');
+    const emlPlain = (t) => String(t || '').replace(/\[([^\]]+)\]\((?:https?:\/\/|mailto:)[^\s)]+\)/g, '$1').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1').replace(/==(.+?)==/g, '$1').replace(/\{(?:red|green|blue|gray)\}/g, '').replace(/\{\/\}/g, '');
     let _emlKind = null, _emlFocus = null;
     function openEmailKindSheet(id) {
       const k = (_emlKinds || []).find(x => x.id === id); if (!k) return;
@@ -7499,7 +7530,7 @@
           <div class="eml-row"><label for="ek-btn">Button</label><input id="ek-btn" name="button" value="${esc(v('button'))}" maxlength="40" oninput="emlKindPreview()" onfocus="_emlFocus=this" /></div>
           <div class="eml-sect">Fill-ins (tap to add at the cursor)</div>
           <div class="eml-chips">${k.fields.map(f => `<button type="button" class="eml-chip" onmousedown="event.preventDefault()" onclick="emlInsert('${f.key}')" title="${ahEsc(f.desc)}">{${f.key}}</button>`).join('')}</div>
-          <p class="ntf-note">${k.fields.map(f => `<b>{${f.key}}</b> ${ahEsc(f.desc)}`).join(' · ')}. A line that starts with • goes in the highlighted box. Select text, then tap B, I or Link to style it.</p>
+          <p class="ntf-note">${k.fields.map(f => `<b>{${f.key}}</b> ${ahEsc(f.desc)}`).join(' · ')}. A line that starts with • goes in the highlighted box. Select text, then tap B, I, Link, Hi, or a color. Big, Small and Center style the whole line.</p>
           <div class="eml-sect">Preview</div>
           <div id="ek-preview" class="eml-pv"></div>
           <div class="flex flex-wrap items-center gap-2"><button type="button" class="ntf-btn ghost" onclick="emlKindTest(this)">Email me a test</button><button type="button" class="ntf-btn ghost" onclick="emlKindReset()">Reset to default</button><button type="button" class="ntf-btn ghost" onclick="openEmailWordingSheet()">Back to list</button></div>
@@ -7520,7 +7551,7 @@
       const lines = body.split('\n').filter(l => l.trim());
       let html = '', box = [];
       const flush = () => { if (box.length) { html += '<div class="eml-pvbox">' + box.join('<br>') + '</div>'; box = []; } };
-      lines.forEach(l => { if (/^•\s/.test(l)) box.push(emlInlineHtml(l.replace(/^•\s*/, ''))); else { flush(); html += '<p>' + emlInlineHtml(l) + '</p>'; } });
+      lines.forEach(l => { if (/^•\s/.test(l)) box.push(emlInlineHtml(l.replace(/^•\s*/, ''))); else { flush(); html += emlLineHtml(l); } });
       flush();
       el.innerHTML = '<div class="eml-pvsub">Subject: ' + ahEsc(emlPlain(emlFillPreview(k, f.subject.value.trim() || k.subject))) + '</div><h4>' + ahEsc(emlPlain(emlFillPreview(k, f.subject.value.trim() || k.subject))) + '</h4>' + html + '<div class="eml-pvbtn">' + ahEsc(emlPlain(emlFillPreview(k, f.button.value.trim() || k.button))) + '</div>';
     }
@@ -24794,7 +24825,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-13T17:30:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.216.0", "date": "2026-12-13", "title": "Text styling in emails", "items": ["In Settings > Notifications > Email wording you can now make text bold or italic and add links. Select the text, then tap B, I or Link. Previews and the emails show the styling."] },
+      { "version": "v3.216.0", "date": "2026-12-13", "title": "Text styling in emails", "items": ["In Settings > Notifications > Email wording you can make text bold, italic, highlighted or colored, add links, and make a line big, small or centered. Previews and the emails show the styling."] },
       { "version": "v3.213.1", "date": "2026-12-13", "title": "Shared open times stay current", "items": ["The shared open times page now checks bookings every time someone opens it. A time that gets booked disappears, group times recount their spots, and times that already passed today are hidden, even if your app is closed."] },
       { "version": "v3.215.0", "date": "2026-12-13", "title": "New email design and editable email wording", "items": ["Every email now has the same Gina Fuchs Elite look: logo header, big button, light and dark mode.", "Settings > Notifications > Email wording lets you change the subject, message and button of each email, with a preview and a test email to yourself.", "Every email also carries a plain-text version."] },
       { "version": "v3.215.0", "date": "2026-12-13", "title": "Portal access welcome email", "items": ["The first time an athlete is given Portal access (Give access, the bulk Access button, the Portal access switch, or approving a new athlete request), their athlete and parent emails get one welcome email with a Sign in to the Portal button.", "Sent once per athlete, never when access is turned off and on again. Switch in Settings > Email addresses > Portal access welcome (on by default)."] },
@@ -25540,7 +25571,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Bold, italic and links in email wording.';
+    const APP_RELEASE_NOTES = 'Text styling in email wording: bold, italic, colors, links, sizes.';
 
     function reloadLatestAppVersion() {
       try {
