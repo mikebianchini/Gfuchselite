@@ -436,7 +436,8 @@ async function chargeInApp(env, req, token, h) {
   if ((intent.items || []).every(i => intent.paidKeys.includes(i.key))) intent.paid = { paymentId, at };
   await putJSON(env, `pay/intents/${token}.json`, intent);
   await putJSON(env, `pay/events/${String(at).padStart(13, '0')}-${paymentId}.json`, { id: paymentId, paymentId, inApp: true, token, at, athleteId: intent.athleteId, athleteName: intent.athleteName || '', keys, cashCents: cash, feeCents: fee, amountCents: total });
-  return json({ ok: true, paymentId, cashCents: cash, feeCents: fee, amountCents: total, keys }, 200, h);
+  const src = out.source || {};   // brand + last 4 only (shown on the paid screen)
+  return json({ ok: true, paymentId, cashCents: cash, feeCents: fee, amountCents: total, keys, card: src.last4 ? { brand: String(src.brand || '').slice(0, 20), last4: String(src.last4).replace(/\D/g, '').slice(-4) } : null }, 200, h);
 }
 
 // The emailed / texted pay link (/pay/<token>) when in-app payments are on: Clover's card form right on this page (the Hosted
