@@ -64,6 +64,17 @@ const TOOLS = {
       };
     }
   },
+  roster_summary: {
+    description: 'Headcount of active athletes and who can sign in to the app (portal access, athlete.appAccess === true). Returns counts plus the athletes without access (first name + last initial, grad year). Archived and test athletes are not counted.',
+    inputSchema: { type: 'object', properties: { list: { type: 'boolean', description: 'Include the names of athletes without access (default true)' } } },
+    run(data, a) {
+      const active = (data.athletes || []).filter(cleanAth);
+      const withAccess = active.filter(x => x.appAccess === true), without = active.filter(x => x.appAccess !== true);
+      const out = { activeAthletes: active.length, withAppAccess: withAccess.length, withoutAppAccess: without.length };
+      if (a.list !== false) out.withoutAccess = without.slice(0, 300).map(x => ({ name: shortName(x), gradYear: x.gradYear || null }));
+      return out;
+    }
+  },
   who_owes: {
     description: 'Families with unpaid lesson balances (status Due). Per athlete: amount owed, number of lessons, oldest unpaid date. Sorted by amount.',
     inputSchema: { type: 'object', properties: {} },
