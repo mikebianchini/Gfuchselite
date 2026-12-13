@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.204.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.204.4' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -24098,12 +24098,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.204.3';
+    const APP_VERSION = 'v3.204.4';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-12T22:30:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.204.3", "date": "2026-12-12", "title": "Canceled lessons hidden", "items": ["Canceled lessons no longer show on the Schedule or Home. The time reopens right away."] },
-      { "version": "v3.204.3", "date": "2026-12-12", "title": "Waitlist settings", "items": ["Settings > Notifications > Waitlist shows who is waiting, with the waitlist text switch.", "Gina can add any athlete to a general waitlist (any lesson or one lesson, any opening) and remove entries."] },
+      { "version": "v3.204.4", "date": "2026-12-12", "title": "Canceled lessons hidden", "items": ["Canceled lessons no longer show on the Schedule day and week views or Home, and show as a red outline on the month view. The time reopens right away."] },
+      { "version": "v3.204.2", "date": "2026-12-12", "title": "Waitlist settings", "items": ["Settings > Notifications > Waitlist shows who is waiting, with the waitlist text switch.", "Gina can add any athlete to a general waitlist (any lesson or one lesson, any opening) and remove entries."] },
       { "version": "v3.204.1", "date": "2026-12-12", "title": "Booked-up days no longer gray out", "items": ["A day where every lesson is booked now stays tappable in Book Sessions and lists each time as Full, with the waitlist option, instead of looking unavailable"] },
       { "version": "v3.204.0", "date": "2026-12-12", "title": "Athlete groups and group messages", "items": ["Athletes list: Select now offers Add to group and Message.", "New Groups button lists each group with Message, View and Edit.", "Message a group by text from your phone, in app, or email. One message per family."] },
       { "version": "v3.204.0", "date": "2026-12-13", "title": "Waitlist openings on cancel or reschedule", "items": ["Gina gets an alert when a canceled or moved lesson has families waiting.", "Each opening offers: text everyone waiting, pick one girl and book her, or leave it open."] },
@@ -24815,7 +24815,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Canceled lessons no longer show on the Schedule or Home';
+    const APP_RELEASE_NOTES = 'Canceled lessons are hidden on Schedule and Home; the month view outlines them in red';
 
     function reloadLatestAppVersion() {
       try {
@@ -28135,7 +28135,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
             isToday: iso === todayIso,
             isSelected: iso === anchorIso,
             eff: getEffectiveDayAvailability(iso),
-            sessions: getSessionsForIso(iso)
+            sessions: getSessionsForIso(iso).filter(x => x.status !== 'Canceled')
           });
         }
         // Phone: a 7-day strip picks the day and one agenda shows it. Desktop: the 7-column grid.
@@ -28204,7 +28204,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
             isToday: iso === todayIso,
             isSelected: iso === anchorIso,
             eff: getEffectiveDayAvailability(iso),
-            sessions: getSessionsForIso(iso)
+            sessions: getSessionsForIso(iso).slice().sort((a, b) => (a.status === 'Canceled') - (b.status === 'Canceled'))   // canceled chips go last, outlined in red
           });
         }
         const selEff = getEffectiveDayAvailability(anchorIso);
@@ -28232,7 +28232,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
                     </div>
                     <div class="space-y-0.5 w-full overflow-hidden">
                       ${c.sessions.slice(0, 2).map(s => `
-                        <div class="truncate text-[10px] sm:text-[11px] font-extrabold px-1 sm:px-1.5 py-0.5 rounded-md ${c.isSelected ? 'bg-[#D5FF5F] text-[#010101]' : 'bg-[#010101] text-[#D5FF5F]'}">
+                        <div class="truncate text-[10px] sm:text-[11px] font-extrabold px-1 sm:px-1.5 py-0.5 rounded-md ${s.status === 'Canceled' ? 'line-through' : c.isSelected ? 'bg-[#D5FF5F] text-[#010101]' : 'bg-[#010101] text-[#D5FF5F]'}" ${s.status === 'Canceled' ? 'title="Canceled" style="background:transparent;color:#E5484D;box-shadow:inset 0 0 0 1.5px #E5484D"' : ''}>
                           ${s.time.replace(':00 ', '')} ${String(s.athletes?.[0] || s.lessonTitle || s.focus || 'Session').split(' ')[0]}
                         </div>
                       `).join('')}
@@ -28264,7 +28264,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
               for (let i = 0; i < firstDow; i++) miniCells.push('');
               for (let d = 1; d <= dim; d++) {
                 const iso = toIsoDate(y, mi, d);
-                const cnt = getSessionsForIso(iso).length;
+                const cnt = getSessionsForIso(iso).filter(x => x.status !== 'Canceled').length;
                 monthSessionCount += cnt;
                 const isTod = iso === todayIso;
                 miniCells.push(`
