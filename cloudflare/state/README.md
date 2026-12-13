@@ -176,3 +176,11 @@ Not done yet: the 48-hour card-due email (carddue.js) still links to the redirec
 ### Apple Pay on pay links
 
 `data.gfuchselite.com` serves Clover's Apple Pay domain file at `/.well-known/apple-developer-merchantid-domain-association` (`src/applepay.js`). Add the domain in Clover (Ecommerce payments > Apple Pay > iFrame integration) and click Verify. The pay-link page then shows Apple Pay on Apple devices and Google Pay elsewhere.
+
+## Read-only MCP for Claude / Gemini (`POST /mcp`, `src/mcp.js`)
+Lets an AI assistant ask questions about the app's data. Read only: nothing is written, sent or changed. OFF (404) until the secret exists.
+- Secret: Cloudflare dashboard → Workers → gf-elite-state → Settings → Variables and Secrets → add **Secret** named `MCP_TOKEN` (a long random string, 32+ characters). Never put it in chat or the repo. Rotate by changing the value.
+- Tools: `schedule`, `athlete_lookup`, `who_owes`, `waitlist`, `payments_summary`. Athletes appear as first name + last initial. No phone, email, address, birthday, medical/emergency info, notes, family tokens, or anything from Clover/card data.
+- Each call is logged (time, tool, arguments) in R2 under `mcp/log/`.
+- Claude Code: `claude mcp add --transport http gfe https://data.gfuchselite.com/mcp --header "Authorization: Bearer <your token>"`
+- Gemini CLI: add to `~/.gemini/settings.json`: `{ "mcpServers": { "gfe": { "httpUrl": "https://data.gfuchselite.com/mcp", "headers": { "Authorization": "Bearer <your token>" } } } }`

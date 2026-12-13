@@ -8,6 +8,7 @@
 //   GET/HEAD/PUT /family/:token -> one family's slice of main_v2 (family.js; the token is the family link)
 //   POST   /family-link    -> { email }: emails that family their Hub link(s) if the address is on an APPROVED athlete; else status not_approved
 //   /auth/*                -> Gina + admin sign-in with magic links (auth.js)
+//   POST   /mcp           -> read-only MCP tools for Claude/Gemini (mcp.js; Bearer MCP_TOKEN secret, off until set)
 //   GET    /health         -> { ok: true }
 //   /notify/*              -> email notifications + 6 PM reminders (email.js), text reminders (sms.js)
 //   POST   /sms/inbound    -> SMS provider webhook: replies + STOP/START (signature-checked; sms.js)
@@ -22,6 +23,7 @@ import { emailForNotification, sendTomorrowReminders, sendTestEmail, sendTestRem
 import { FAM_TOKEN_RE, buildFamilySlice, applyFamilyPut } from './family.js';
 import { authRoute, staffFromReq, lockOn } from './auth.js';
 import { aiSchedule } from './ai.js';
+import { mcpRoute } from './mcp.js';
 import { familyAthletes, athleteApproved } from './family.js';
 import { smsProvider, smsSettings, sendDueTextReminders, sendTestText, smsLog, smsOptouts, smsInbound, previewTextNotice, sendTextNotice } from './sms.js';
 import { previewWaitlistText, sendWaitlistText } from './waitlist.js';
@@ -520,6 +522,9 @@ export default {
       if (pp.length === 1 && TOK_RE.test(pp[0]) && (req.method === 'GET' || req.method === 'POST')) return payPage(env, req, pp[0]);
       if (onPayHost && !pp.length) return page('Gina Fuchs Elite', `${brand}<h1>Payments</h1><p>Open the payment link Coach Gina sent you.</p>`);
     }
+
+    // Read-only MCP endpoint for Claude / Gemini CLI. Bearer MCP_TOKEN is the key; off (404) until that secret is set.
+    if (parts[0] === 'mcp' && parts.length === 1) return mcpRoute(env, req, h);
 
     // SMS provider webhook (replies, STOP/START). No origin: the provider's signature is the check.
     if (parts[0] === 'sms' && parts[1] === 'inbound' && parts.length === 2 && req.method === 'POST') return smsInbound(env, req);
