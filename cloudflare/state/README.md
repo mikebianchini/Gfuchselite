@@ -189,5 +189,5 @@ Lets an AI assistant ask questions about the app's data. Read only: nothing is w
 So the Claude app / Claude Duet can connect without a pasted token. Same read-only tools. On whenever `MCP_TOKEN` is set (nothing else to configure).
 - In Claude: Customize → Connectors → Add custom connector → URL `https://data.gfuchselite.com/mcp`, leave the OAuth/advanced settings alone. Click Connect: enter your staff email, open the emailed link, tap Allow.
 - Only emails on the staff list (Gina, admin, coaches) can approve. Removing someone from staff cuts their access at their next call.
-- Endpoints: `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `/oauth/register|authorize|confirm|token`. Tokens: access 1 h, refresh 30 days (rotating), stored hashed in R2 `mcp/oauth/`. Redirects are limited to claude.ai / claude.com / one Gemini web callback (exact URL in `mcpauth.js`) / loopback.
+- Endpoints: `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `/oauth/register|authorize|confirm|token`. Tokens: access 1 h, refresh 30 days (rotating), stored hashed in R2 `mcp/oauth/`. Redirects are limited to claude.ai / claude.com / the Gemini web callbacks (exact URLs in `mcpauth.js`) / loopback.
 - The static `MCP_TOKEN` header path for Claude Code keeps working.
