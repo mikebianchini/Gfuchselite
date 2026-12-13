@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.205.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.206.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4562,6 +4562,30 @@
     .le-card .rl-days button.is-on { color: #010101; }
     .modal-scroll-body > .le-card + .le-card { margin-top: 0; }
     /* Booking polish (v3.187.0): roomier, clearer hierarchy, 44px+ touch targets on phones */
+    /* Desktop day/time step: lesson rail + wide calendar + times (v3.206.1). Phones keep their own layout. */
+    .bk-rail { display: none; }
+    @media (min-width: 1024px) {
+      .bk-flow[data-step="when"] .bk-strip, .bk-flow[data-step="when"] .bk-chips-wrap, .bk-flow[data-step="when"] .bk-col1 { display: none; }
+      .bk-flow[data-step="when"] .bk-card { grid-template-columns: 250px minmax(0, 1fr) 360px; }
+      #app-root:has(.bk-flow[data-step="when"]) { max-width: 1320px; }
+      .bk-flow[data-step="when"] .bk-card > * { grid-column: auto !important; }
+      .bk-flow[data-step="when"] .bk-rail { display: flex; flex-direction: column; gap: 6px; padding: 22px 14px; border-right: 1px solid var(--ad-line, rgba(60,60,67,.14)); }
+      .bk-rail-h { font-size: 12px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--text-muted); margin: 0 8px 6px; }
+      .bk-ri { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; width: 100%; text-align: left; padding: 11px 12px; border-radius: 16px; border: 1px solid transparent; background: transparent; color: var(--text-main); cursor: pointer; }
+      .bk-ri:hover { background: var(--ad-card, rgba(1,1,1,.05)); border-color: var(--ad-line, rgba(60,60,67,.14)); }
+      .bk-ri-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+      .bk-ri-main b { font-size: 14px; font-weight: 800; line-height: 1.3; }
+      .bk-ri-main small { font-size: 13px; font-weight: 600; color: var(--text-muted); }
+      .bk-ri.on { background: #010101; color: #D5FF5F; border-color: #010101; }
+      .bk-ri.on .bk-ri-main small { color: inherit; opacity: .8; }
+      html.dark .bk-ri.on { background: #D5FF5F; color: #010101; border-color: #D5FF5F; }
+      .bk-ri.on .bk-check.on { background: #D5FF5F; color: #010101; border-color: #D5FF5F; }
+      html.dark .bk-ri.on .bk-check.on { background: #010101; color: #D5FF5F; border-color: #010101; }
+      .bk-ri-multi { margin-top: 4px; min-height: 44px; border-radius: 16px; border: 1px dashed var(--ad-line, rgba(60,60,67,.3)); background: transparent; color: var(--text-main); font-weight: 800; font-size: 13px; cursor: pointer; }
+      .bk-ri-multi.on { border: 2px solid #D5FF5F; }
+      .bk-rail-desc { margin: 10px 8px 0; font-size: 13px; line-height: 1.5; font-weight: 600; color: var(--text-muted); }
+      .bk-rail-loc { margin: 2px 8px 0; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+    }
     .bk-lessonbar, .bk-lb-panel { display: none; }
     .bk-sub { margin: 6px 0 0; font-size: 15px; line-height: 1.5; font-weight: 600; color: var(--text-muted); }
     .bk-sub b { color: var(--text-main); font-weight: 800; }
@@ -8247,6 +8271,12 @@
       render(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+    function calRailPick(id) { state.cal.bkMulti = false; state.cal.eventTypeIds = [id]; state.cal.eventTypeId = id; state.cal.selectedTime = null; render(false); }
+    function calRailMulti() {
+      if (state.cal.bkMulti) { const first = (state.cal.eventTypeIds || [])[0] || state.cal.eventTypeId; state.cal.bkMulti = false; state.cal.eventTypeIds = [first]; state.cal.eventTypeId = first; }
+      else { state.cal.bkMulti = true; state.cal.eventTypeIds = [state.cal.eventTypeId]; }
+      state.cal.selectedTime = null; render(false);
+    }
     function calToggleLessonChip(id) {
       if (!state.cal.bkMulti) { state.cal.bkMulti = true; state.cal.eventTypeIds = [state.cal.eventTypeId]; }
       const ids = (state.cal.eventTypeIds || []).slice();
@@ -9012,6 +9042,14 @@
         ${chosen ? '' : `<div class="bk-hint" role="note"><b>Pick a lesson above</b><span>Open days and times appear once you choose.</span></div>`}
         <!-- Cal.com 3-Column Liquid Glass Booking Card -->
         <div class="bk-card card-white rounded-[32px] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+          <!-- Desktop lesson rail (hidden on phones) -->
+          <div class="bk-rail" role="group" aria-label="Lessons">
+            <div class="bk-rail-h">Lesson</div>
+            ${lessonsBookable().map(l => { const on = selLessons.some(x => x.id === l.id); const m = state.cal.bkMulti; return `<button type="button" onclick="${m ? `calToggleLessonChip('${l.id}')` : `calRailPick('${l.id}')`}" aria-pressed="${on}" class="bk-ri${on ? ' on' : ''}"><span class="bk-ri-main"><b>${m ? `<span class="bk-check${on ? ' on' : ''}" aria-hidden="true">${on ? '✓' : ''}</span>` : ''}${(m || selLessons.length > 1) ? `<i class="bk-dot" style="background:${bkColor(l.id)}"></i>` : ''}${escTag(l.title)}</b><small>${l.durationLabel}${lessonCapacity(l) > 1 ? ` · up to ${lessonCapacity(l)}` : ''} · ${getCashPrice(l) === getCardPrice(l) ? '$' + getCashPrice(l) : '$' + getCashPrice(l) + ' / $' + getCardPrice(l)}</small></span></button>`; }).join('')}
+            <button type="button" onclick="calRailMulti()" class="bk-ri-multi${state.cal.bkMulti ? ' on' : ''}">${state.cal.bkMulti ? 'Done choosing lessons' : '+ Choose multiple lessons'}</button>
+            ${!multi && evt.desc ? `<p class="bk-rail-desc">${escTag(evt.desc)}</p>` : ''}
+            ${!multi && evt.location ? `<p class="bk-rail-loc">📍 ${escTag(evt.location)}</p>` : ''}
+          </div>
           <!-- Col 1: Event Details -->
           <div class="bk-col1 lg:col-span-4 card-mist p-5 sm:p-6 flex flex-col justify-between gap-5">
             <div class="space-y-4">
@@ -24086,14 +24124,15 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.205.2';
+    const APP_VERSION = 'v3.206.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T22:55:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T23:25:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.205.2", "date": "2026-12-12", "title": "Simpler athlete page header", "items": ["Removed the Text, Book, Write note and Get paid buttons and the Remember line from the athlete page. Coach notes are still on the Profile tab.", "Sessions, Homework, Profile and Settings are now icon tabs with a small label under each."] },
-      { "version": "v3.205.1", "date": "2026-12-12", "title": "Parent info optional when adding an athlete", "items": ["Parent / Guardian name and phone are no longer required on Add Athlete."] },
-      { "version": "v3.205.1", "date": "2026-12-12", "title": "College on the athlete profile", "items": ["New College field (committed or interested) on each athlete: edit it on the profile, see it as a chip in the header and in Details. Families can edit it too, and the Athletes search finds it."] },
-      { "version": "v3.205.1", "date": "2026-12-12", "title": "Sign out for athletes", "items": ["Athletes and parents now have a Sign out button in the menu. It clears their info from that device and returns to the sign-in screen. Nothing is deleted"] },
+      { "version": "v3.206.1", "date": "2026-12-12", "title": "Simpler athlete page header", "items": ["Removed the Text, Book, Write note and Get paid buttons and the Remember line from the athlete page. Coach notes are still on the Profile tab.", "Sessions, Homework, Profile and Settings are now icon tabs with a small label under each."] },
+      { "version": "v3.206.0", "date": "2026-12-12", "title": "Desktop booking gives the calendar the room", "items": ["On desktop, once you pick a lesson the big lesson cards are replaced by a slim lesson list on the left, so the calendar and times fill the screen.", "Choose multiple lessons, Full and waitlist, and Next work the same. Phones are unchanged."] },
+      { "version": "v3.206.1", "date": "2026-12-12", "title": "Parent info optional when adding an athlete", "items": ["Parent / Guardian name and phone are no longer required on Add Athlete."] },
+      { "version": "v3.206.1", "date": "2026-12-12", "title": "College on the athlete profile", "items": ["New College field (committed or interested) on each athlete: edit it on the profile, see it as a chip in the header and in Details. Families can edit it too, and the Athletes search finds it."] },
+      { "version": "v3.206.1", "date": "2026-12-12", "title": "Sign out for athletes", "items": ["Athletes and parents now have a Sign out button in the menu. It clears their info from that device and returns to the sign-in screen. Nothing is deleted"] },
       { "version": "v3.204.3", "date": "2026-12-12", "title": "Athlete sign-in is the default", "items": ["The sign-in screen opens on Athlete sign in. Coaches and admin tap \"Coach or admin? Sign in here\" at the bottom."] },
       { "version": "v3.204.2", "date": "2026-12-12", "title": "Waitlist settings", "items": ["Settings > Notifications > Waitlist shows who is waiting, with the waitlist text switch.", "Gina can add any athlete to a general waitlist (any lesson or one lesson, any opening) and remove entries."] },
       { "version": "v3.204.1", "date": "2026-12-12", "title": "Booked-up days no longer gray out", "items": ["A day where every lesson is booked now stays tappable in Book Sessions and lists each time as Full, with the waitlist option, instead of looking unavailable"] },
