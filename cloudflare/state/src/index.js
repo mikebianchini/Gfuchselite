@@ -221,8 +221,8 @@ const escH = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
 function page(title, inner, status = 200) {
   return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>${escH(title)}</title>
 <meta name="robots" content="noindex"><style>
-body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#eef1f4;color:#010101;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
-.c{background:#fff;border-radius:24px;max-width:420px;width:100%;padding:24px;box-shadow:0 10px 30px rgba(0,0,0,.08)}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#eef1f4;color:#010101;display:block;min-height:100vh;padding:20px;box-sizing:border-box}
+.c{background:#fff;border-radius:24px;max-width:420px;width:100%;margin:0 auto;padding:24px;box-sizing:border-box;box-shadow:0 10px 30px rgba(0,0,0,.08)}
 h1{font-size:22px;margin:0 0 4px}p{color:#4b5563;margin:6px 0 0;line-height:1.45}.b{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#6b7280}
 .r{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #eef0f2;font-weight:600}.r em{display:block;font-style:normal;color:#6b7280;font-size:13px;font-weight:500}
 .t{display:flex;justify-content:space-between;margin-top:12px;font-size:20px;font-weight:800}
