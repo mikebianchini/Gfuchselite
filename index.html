@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.207.6' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.208.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -8322,8 +8322,8 @@
       const a = calFormatTime(t), b = calFormatTime(end);
       return a.slice(-2) === b.slice(-2) ? `${a.slice(0, -3)} – ${b}` : `${a} – ${b}`;
     }
-    function calPriceRow(l) {
-      const cash = getCashPrice(l), card = getCardPrice(l);
+    function calPriceRow(l, iso) {
+      const cash = getCashPrice(l, iso), card = getCardPrice(l, iso);
       return cash === card ? `<div class="bk-price"><span><b>$${cash}</b></span></div>` : `<div class="bk-price"><span><b>$${cash}</b> cash</span><span><b>$${card}</b> card</span></div>`;
     }
 
@@ -8364,7 +8364,7 @@
           const cap = lessonCapacity(l);
           const left = (cap > 1 || slotSpotsLeft(l, iso, t) <= 0) ? slotSpotsLeft(l, iso, t) : null;
           const _len = Number(calSlotLenFor(iso, l.id, t)) || Number(l.duration) || 45;
-          const h = `<div class="bk-blk-h"><span class="bk-blk-title">${showHead ? `<i class="bk-dot" style="background:${bkColor(l.id)}"></i>` : ''}${escTag(l.title)}</span>${left !== null ? spotsPill(l, left) : ''}</div>${showHead ? `<div class="bk-blk-when">${calTimeRange(t, _len)}</div>` : ''}${l.desc ? `<div class="bk-blk-desc">${escTag(l.desc)}</div>` : ''}${calPriceRow(l)}`;
+          const h = `<div class="bk-blk-h"><span class="bk-blk-title">${showHead ? `<i class="bk-dot" style="background:${bkColor(l.id)}"></i>` : ''}${escTag(l.title)}</span>${left !== null ? spotsPill(l, left) : ''}</div>${showHead ? `<div class="bk-blk-when">${calTimeRange(t, _len)}</div>` : ''}${l.desc ? `<div class="bk-blk-desc">${escTag(l.desc)}</div>` : ''}${calPriceRow(l, iso)}`;
           const wrap = x => showHead ? `<div class="bk-opt">${x}</div>` : `<div class="bk-blk">${x}</div>`;
           if (inCart) return wrap(`${h}<div class="mt-2 flex items-center justify-between text-[13px] font-extrabold"><span>${inCart.evt.id === l.id ? '✓ In your cart' : '✓ Time already in cart'}</span><button onclick="calRemoveFromCart('${inCart.id}')" class="underline cursor-pointer">Remove</button></div>`);
           if (cap > 1 && me && slotHasAthlete(l, iso, t, me.id)) return wrap(`${h}<div class="mt-2 text-[13px] font-extrabold" style="color:#16a34a">✓ ${escTag(me.name.split(' ')[0])} is booked</div>`);
@@ -8442,29 +8442,41 @@
     // One standard lesson price (Mike, Dec 13 2026): new lessons start at $70.
     const DEFAULT_LESSON_PRICE = 70;
 
-    function getCashPrice(evt) {
-      return Number(evt?.cashPrice ?? evt?.price ?? 0);
+    // Pricing by year (Mike, Dec 13 2026): a lesson's base price (cashPrice/cardPrice) is its 2026 price. Later years live in
+    // evt.yearPrices = { "2027": { cash, card } }. A date uses the latest year entry at or before its year, else the base price.
+    // Prices already recorded on sessions and payments (s.price, pay.amount) are never touched; only new bookings read these.
+    function priceYearOf(iso) { const y = parseInt(String(iso || getTodayIsoEst()).slice(0, 4), 10); return Number.isFinite(y) ? y : 2026; }
+    function lessonYearPrice(evt, iso) {
+      const yp = evt && evt.yearPrices, y = priceYearOf(iso);
+      if (yp && typeof yp === 'object') {
+        const k = Object.keys(yp).map(Number).filter(n => Number.isFinite(n) && n <= y && yp[n] && yp[n].cash !== undefined && yp[n].cash !== '').sort((a, b) => b - a)[0];
+        if (k !== undefined) { const e = yp[k], cash = Number(e.cash) || 0; return { cash, card: e.card !== undefined && e.card !== '' ? Number(e.card) : cash }; }
+      }
+      return { cash: Number(evt?.cashPrice ?? evt?.price ?? 0), card: Number(evt?.cardPrice ?? evt?.price ?? 0) };
+    }
+    function getCashPrice(evt, iso) {
+      return lessonYearPrice(evt, iso).cash;
     }
 
     // One price per lesson (Mike, Dec 12 2026): once in-app card payments are on, a lesson has a single price. Card adds the
     // processing fee % at checkout instead of a separate card price. Stored cardPrice values are kept, just ignored while this is on.
     function onePrice() { return inAppOn(); }
-    function getCardPrice(evt) {
-      if (onePrice()) return getCashPrice(evt);
-      return Number(evt?.cardPrice ?? evt?.price ?? 0);
+    function getCardPrice(evt, iso) {
+      if (onePrice()) return getCashPrice(evt, iso);
+      return lessonYearPrice(evt, iso).card;
     }
 
-    function formatDualPrice(evt) {
-      const cash = getCashPrice(evt);
-      const card = getCardPrice(evt);
+    function formatDualPrice(evt, iso) {
+      const cash = getCashPrice(evt, iso);
+      const card = getCardPrice(evt, iso);
       return cash === card ? `$${cash}` : `$${cash} Cash • $${card} Card`;
     }
 
     function calCartTotals() {
-      const cashTotal = state.cal.cart.reduce((sum, item) => sum + getCashPrice(item.evt), 0);
-      const cardTotal = state.cal.cart.reduce((sum, item) => sum + getCardPrice(item.evt), 0);
+      const cashTotal = state.cal.cart.reduce((sum, item) => sum + getCashPrice(item.evt, item.iso), 0);
+      const cardTotal = state.cal.cart.reduce((sum, item) => sum + getCardPrice(item.evt, item.iso), 0);
       if (inAppOn()) { // 3.7% processing fee on the lesson total, shown as its own line (half up to the cent)
-        const cashCents = state.cal.cart.reduce((n, i) => n + Math.round(getCashPrice(i.evt) * 100), 0), feeCents = cardFeeCents(cashCents);
+        const cashCents = state.cal.cart.reduce((n, i) => n + Math.round(getCashPrice(i.evt, i.iso) * 100), 0), feeCents = cardFeeCents(cashCents);
         const cardT = (cashCents + feeCents) / 100;
         return { cashTotal: cashCents / 100, cardTotal: cardT, activeTotal: state.cal.checkoutMethod === 'cash' ? cashCents / 100 : cardT, cashCents, feeCents };
       }
@@ -8565,7 +8577,7 @@
 
       let fullSkipped = 0;
       state.cal.cart.slice().forEach(item => {
-        const itemPrice = isCash ? getCashPrice(item.evt) : getCardPrice(item.evt);
+        const itemPrice = isCash ? getCashPrice(item.evt, item.iso) : getCardPrice(item.evt, item.iso);
         const _cap = lessonCapacity(item.evt);
         if (_cap > 1) {
           const _liveEvt = state.cal.eventTypes.find(x => x.id === item.evt.id) || item.evt;
@@ -8630,7 +8642,7 @@
         state.payments.unshift({
           id: 'pay-' + now + Math.random().toString(36).slice(2, 4), createdAt: now, _modifiedAt: now,
           sessionId: it.sesId, athleteId: it.athleteId || null, dateIso: it.iso, date: it.dayNice,
-          family: parentName || 'Family', item: `${it.evt.title} (${it.dayNice})`, amount: getCashPrice(it.evt), // unpaid amounts are kept at the cash price; the card price adds the lesson's card fee
+          family: parentName || 'Family', item: `${it.evt.title} (${it.dayNice})`, amount: getCashPrice(it.evt, it.iso), // unpaid amounts are kept at the cash price; the card price adds the lesson's card fee
           method: isCash ? 'Cash at Session' : 'Card', status: 'Due', paidAt: null,
           ...(isLater ? { payBy: payByMs(it.iso, it.time24) } : {})
         });
@@ -8753,12 +8765,12 @@
       if (method === 'later' && !calLaterOk()) method = state.cal.checkoutMethod = 'clover';
       if (method !== 'later' && method !== 'cash') method = state.cal.checkoutMethod = 'clover';
       const t = calCartTotals(), cart = state.cal.cart, n = cart.length, laterOk = calLaterOk();
-      const one = n === 1 ? getCashPrice(cart[0].evt) : null;
+      const one = n === 1 ? getCashPrice(cart[0].evt, cart[0].iso) : null;
       const tile = (iso) => { const d = new Date(iso + 'T12:00:00'); return `<span class="cv-tile"><i>${d.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase()}</i><b>${d.getDate()}</b></span>`; };
       const items = cart.map(item => {
         const first = String(item.athleteName || '').trim().split(' ')[0];
         const when = `${item.dayNice.replace(/^[A-Za-z]+,\s*/, '')} · ${item.timeDisplay}${first ? ' · ' + first : ''}`;
-        return `<div class="cv-row">${tile(item.iso)}<span class="cv-t"><b>${escTag(item.evt.title)}</b><em>${escTag(when)}</em></span><span class="cv-p">$${getCashPrice(item.evt)}</span>${n > 1 ? `<button type="button" class="cv-x" onclick="calRemoveFromCart('${item.id}')" aria-label="Remove ${escTag(item.evt.title)}">✕</button>` : ''}</div>`;
+        return `<div class="cv-row">${tile(item.iso)}<span class="cv-t"><b>${escTag(item.evt.title)}</b><em>${escTag(when)}</em></span><span class="cv-p">$${getCashPrice(item.evt, item.iso)}</span>${n > 1 ? `<button type="button" class="cv-x" onclick="calRemoveFromCart('${item.id}')" aria-label="Remove ${escTag(item.evt.title)}">✕</button>` : ''}</div>`;
       }).join('');
       const opt = (key, title, sub, amt, badge, disabled) => `<button type="button" role="radio" aria-checked="${method === key}" ${disabled ? 'disabled' : ''} onclick="state.cal.checkoutMethod='${key}'; render(false);" class="cv-opt${method === key ? ' on' : ''}"><span class="cv-ob"><span class="cv-ot">${title}</span><span class="cv-os">${sub}${badge ? `<span class="cv-save">${badge}</span>` : ''}</span></span><span class="cv-oa">${fmtUsd(amt * 100)}</span></button>`;
       const sorted = cart.slice().sort((a, b) => payByMs(a.iso, a.time24) - payByMs(b.iso, b.time24));
@@ -8856,7 +8868,7 @@
               <div class="co-item-sub">${escTag(who)}${who && (item.evt.durationLabel || where) ? ' · ' : ''}${escTag([item.evt.durationLabel, where].filter(Boolean).join(' · '))}</div>
             </div>
             <div class="co-item-side">
-              ${(() => { const c = getCashPrice(item.evt), k = getCardPrice(item.evt); return c === k ? `<span class="co-pr"><b>$${c}</b></span>` : `<span class="co-pr"><b>$${c}</b> cash</span><span class="co-pr"><b>$${k}</b> card</span>`; })()}
+              ${(() => { const c = getCashPrice(item.evt, item.iso), k = getCardPrice(item.evt, item.iso); return c === k ? `<span class="co-pr"><b>$${c}</b></span>` : `<span class="co-pr"><b>$${c}</b> cash</span><span class="co-pr"><b>$${k}</b> card</span>`; })()}
               <button type="button" onclick="calRemoveFromCart('${item.id}')" class="co-rm" aria-label="Remove ${escTag(item.evt.title)} from cart">Remove</button>
             </div>
           </div>`;
@@ -9073,7 +9085,7 @@
           <!-- Desktop lesson rail (hidden on phones) -->
           <div class="bk-rail" role="group" aria-label="Lessons">
             <div class="bk-rail-h">Lesson</div>
-            ${lessonsBookable().map(l => { const on = selLessons.some(x => x.id === l.id); const m = state.cal.bkMulti; return `<button type="button" onclick="${m ? `calToggleLessonChip('${l.id}')` : `calRailPick('${l.id}')`}" aria-pressed="${on}" class="bk-ri${on ? ' on' : ''}"><span class="bk-ri-main"><b>${m ? `<span class="bk-check${on ? ' on' : ''}" aria-hidden="true">${on ? '✓' : ''}</span>` : ''}${(m || selLessons.length > 1) ? `<i class="bk-dot" style="background:${bkColor(l.id)}"></i>` : ''}${escTag(l.title)}</b><small>${l.durationLabel}${lessonCapacity(l) > 1 ? ` · up to ${lessonCapacity(l)}` : ''} · ${getCashPrice(l) === getCardPrice(l) ? '$' + getCashPrice(l) : '$' + getCashPrice(l) + ' / $' + getCardPrice(l)}</small></span></button>`; }).join('')}
+            ${lessonsBookable().map(l => { const on = selLessons.some(x => x.id === l.id); const m = state.cal.bkMulti; return `<button type="button" onclick="${m ? `calToggleLessonChip('${l.id}')` : `calRailPick('${l.id}')`}" aria-pressed="${on}" class="bk-ri${on ? ' on' : ''}"><span class="bk-ri-main"><b>${m ? `<span class="bk-check${on ? ' on' : ''}" aria-hidden="true">${on ? '✓' : ''}</span>` : ''}${(m || selLessons.length > 1) ? `<i class="bk-dot" style="background:${bkColor(l.id)}"></i>` : ''}${escTag(l.title)}</b><small>${l.durationLabel}${lessonCapacity(l) > 1 ? ` · up to ${lessonCapacity(l)}` : ''} · ${getCashPrice(l, state.cal.selectedDate) === getCardPrice(l, state.cal.selectedDate) ? '$' + getCashPrice(l, state.cal.selectedDate) : '$' + getCashPrice(l, state.cal.selectedDate) + ' / $' + getCardPrice(l, state.cal.selectedDate)}</small></span></button>`; }).join('')}
             <button type="button" onclick="calRailMulti()" class="bk-ri-multi${state.cal.bkMulti ? ' on' : ''}">${state.cal.bkMulti ? 'Done choosing lessons' : '+ Choose multiple lessons'}</button>
             ${!multi && evt.desc ? `<p class="bk-rail-desc">${escTag(evt.desc)}</p>` : ''}
             ${!multi && evt.location ? `<p class="bk-rail-loc">📍 ${escTag(evt.location)}</p>` : ''}
@@ -9669,8 +9681,11 @@
       const curDur = existing?.duration || 45;
       const durList = durations.includes(curDur) ? durations : [...durations, curDur].sort((a, b) => a - b);
       const isSaved = !!(existing && !isDup);
-      const cashV = existing ? getCashPrice(existing) : DEFAULT_LESSON_PRICE;
-      const cardV = existing ? getCardPrice(existing) : (onePrice() ? DEFAULT_LESSON_PRICE : DEFAULT_LESSON_PRICE + 3);
+      const cashV = existing ? Number(existing.cashPrice ?? existing.price ?? 0) : DEFAULT_LESSON_PRICE;
+      const cardV = existing ? Number(existing.cardPrice ?? existing.price ?? 0) : (onePrice() ? DEFAULT_LESSON_PRICE : DEFAULT_LESSON_PRICE + 3);
+      const y27 = (existing && existing.yearPrices && existing.yearPrices[2027]) || null;
+      const cash27 = y27 && y27.cash !== undefined ? Number(y27.cash) : cashV;
+      const card27 = y27 && y27.card !== undefined ? Number(y27.card) : (onePrice() ? cash27 : cardV);
       const showRemove = isSaved && isGroupLessonType(existing);
       openSheetModal({
         eyebrow: 'Lesson type / class',
@@ -9712,7 +9727,7 @@
           </section>
 
           <section class="le-card">
-            <div class="le-h">Pricing</div>
+            <div class="le-h">Pricing · 2026</div>
             <div class="le-two">
               <div>
                 <label class="le-l" for="le-cash">${onePrice() ? 'Price' : 'Cash'}</label>
@@ -9723,6 +9738,18 @@
                 <div class="le-money"><span>$</span><input id="le-card" name="cardPrice" type="number" inputmode="decimal" min="0" step="1" oninput="cloverHintUpdate(this.form)" value="${cardV}" required /></div>
               </div>`}
             </div>
+            <div class="le-h" style="margin-top:14px">Pricing · 2027</div>
+            <div class="le-two">
+              <div>
+                <label class="le-l" for="le-cash27">${onePrice() ? 'Price' : 'Cash'}</label>
+                <div class="le-money"><span>$</span><input id="le-cash27" name="cashPrice2027" type="number" inputmode="decimal" min="0" step="1" value="${cash27}" required /></div>
+              </div>
+              ${onePrice() ? '' : `<div>
+                <label class="le-l" for="le-card27">Card (Clover)</label>
+                <div class="le-money"><span>$</span><input id="le-card27" name="cardPrice2027" type="number" inputmode="decimal" min="0" step="1" value="${card27}" required /></div>
+              </div>`}
+            </div>
+            <div class="le-fee">Lessons dated 2027 or later use the 2027 price. Lessons already booked keep the price they were booked at.</div>
             <div id="clover-hint" class="le-fee">${onePrice() ? `One price for everyone. Paying by card adds a ${cardFeePct()}% processing fee at checkout; cash has no fee.` : cloverHintHtml(cashV, cardV)}</div>
           </section>
 
@@ -9789,7 +9816,10 @@
       const durationLabel = `${dur} min`;
       const cashPrice = Number(f.cashPrice.value);
       const cardPrice = onePrice() ? cashPrice : Number(f.cardPrice.value);
+      const cash27 = f.cashPrice2027 ? Number(f.cashPrice2027.value) : cashPrice;
+      const card27 = onePrice() || !f.cardPrice2027 ? cash27 : Number(f.cardPrice2027.value);
       const payload = {
+        yearPrices: { ...((state.cal.eventTypes.find(t => t.id === editId) || {}).yearPrices || {}), 2027: { cash: cash27, card: card27 } },
         title: f.title.value.trim(),
         type: f.type.value,
         capacity: f.type.value === '1-on-1 Private' ? 1 : Math.max(2, Math.min(60, Math.floor(Number(f.capacity?.value)) || 6)),
@@ -10140,7 +10170,7 @@
                 <div class="ls-meta"><span>${uiIcon('clock', 'w-3.5 h-3.5')}${esc(dur)}</span>${t.location ? `<span>${uiIcon('pin', 'w-3.5 h-3.5')}${esc(t.location)}</span>` : ''}</div>
               </div>
               ${Number(getCashPrice(t)) === Number(getCardPrice(t))
-                ? `<div class="ls-price"><div class="ls-price-row"><b>$${esc(getCashPrice(t))}</b></div><div class="ls-price-note">cash or card</div></div>`
+                ? `<div class="ls-price"><div class="ls-price-row"><b>$${esc(getCashPrice(t))}</b></div><div class="ls-price-note">cash or card${(() => { const p = lessonYearPrice(t, '2027-06-01'); return p.cash !== getCashPrice(t, '2026-06-01') ? ` · $${p.cash} in 2027` : ''; })()}</div></div>`
                 : `<div class="ls-price"><div class="ls-price-row"><b>$${esc(getCashPrice(t))}</b><span>Cash</span></div><div class="ls-price-row"><b>$${esc(getCardPrice(t))}</b><span>Card</span></div></div>`}
             </div>
             ${t.desc && !/^Fastpitch training (lesson|session) with Coach Gina\.?$/i.test(t.desc) ? `<p class="ls-desc">${esc(t.desc)}</p>` : ''}
@@ -14236,7 +14266,7 @@
       const o = wlOpenings().find(x => x.key === window._wlPickKey); const a = (state.athletes || []).find(x => x.id === athId);
       if (!o || !a || o.left <= 0) { showToast('That spot is no longer open.'); return; }
       const evt = o.evt; const now = Date.now(); const dObj = new Date(o.iso + 'T12:00:00');
-      const dayNice = calDateLabel(o.iso); const timeDisplay = calFormatTime(o.time24); const price = getCashPrice(evt);
+      const dayNice = calDateLabel(o.iso); const timeDisplay = calFormatTime(o.time24); const price = getCashPrice(evt, o.iso);
       let sesId; const at = sessionsAtSlot(evt.id, o.iso, o.time24);
       if (lessonCapacity(evt) > 1 && at.length) {
         const js = at[0]; sesId = js.id;
@@ -15436,7 +15466,7 @@
       const isPaidSelected = payStatus === 'Paid';
       const isCard = isPaidSelected && /clover|card/i.test(payMethod);
       const priceOverride = f.price && f.price.value !== '' ? Math.max(0, Number(f.price.value) || 0) : null;
-      const appliedPrice = priceOverride !== null ? priceOverride : (isCard ? getCardPrice(evt) : getCashPrice(evt));
+      const appliedPrice = priceOverride !== null ? priceOverride : (isCard ? getCardPrice(evt, baseIso) : getCashPrice(evt, baseIso));
 
       // Collect all selected athletes (primary + any group multi-select)
       const allIds = [...new Set([athId, ...mergedExtraIds].filter(Boolean))];
@@ -22777,7 +22807,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       if (r && r._cash !== undefined) return { cash: r._cash, card: r._card }; // sample rows for previews
       const s = r.sessionId ? state.sessions.find(x => x.id === r.sessionId) : null;
       const les = s ? getSessionLesson(s) : null;
-      const diff = les ? Math.max(0, Number(getCardPrice(les)) - Number(getCashPrice(les))) : defaultCardFee();
+      const diff = les ? Math.max(0, Number(getCardPrice(les, r.iso)) - Number(getCashPrice(les, r.iso))) : defaultCardFee();
       const amt = Number(r.amount || 0);
       if (onePrice()) return r.paid ? { cash: amt, card: amt } : { cash: amt, card: amt + cardFeeCents(Math.round(amt * 100)) / 100 }; // one price + the card fee %
       if (r.paid && /card|clover/i.test(r.method || '')) return { cash: Math.max(0, amt - diff), card: amt };
@@ -23907,7 +23937,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         <div class="ms-seg" role="radiogroup">
           ${options.map(([v, label]) => `<label class="ms-seg-opt"><input type="radio" name="${name}" value="${esc(v)}" ${v === value ? 'checked' : ''} /><span>${label}</span></label>`).join('')}
         </div>`;
-      const price0 = Number(defaultLesson?.cashPrice || defaultLesson?.price || 0) || '';
+      const price0 = Number(getCashPrice(defaultLesson || {}, defaultDate)) || '';
 
       const bodyHtml = `
         <input type="hidden" name="athleteSelectionMode" value="group" />
@@ -24018,7 +24048,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const o = sel.selectedOptions[0];
       const f = sel.form;
       if (!o || !f) return;
-      if (o.dataset.price && f.price) f.price.value = o.dataset.price;
+      if (f.price) { const les = (state.cal.eventTypes || []).find(t => t.id === o.value); const pr = les ? getCashPrice(les, f.date && f.date.value) : 0; if (pr) f.price.value = pr; else if (o.dataset.price) f.price.value = o.dataset.price; }
       if (f.location) f.location.value = o.dataset.loc || f.location.value;
       if (o.dataset.dur && f.durationMin) {
         const radio = f.querySelector(`input[name="durationMin"][value="${o.dataset.dur}"]`);
@@ -24070,6 +24100,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const f = document.querySelector('#modal-root form');
       if (!f || !iso) return;
       if (!fromInput) f.date.value = iso;
+      if (f.eventTypeId && f.price) { const les = (state.cal.eventTypes || []).find(t => t.id === f.eventTypeId.value); if (les && priceYearOf(iso) !== priceYearOf(window._asPriceIso || '')) { const pr = getCashPrice(les, iso); if (pr) f.price.value = pr; } window._asPriceIso = iso; }
       document.querySelectorAll('#as-days .as-day').forEach(b => b.classList.toggle('is-on', b.dataset.iso === iso));
       const slots = addSessionSlots(iso, Number(f.durationMin.value) || 60);
       if (slots.length && !slots.includes(f.time.value)) f.time.value = slots[0];
@@ -24373,11 +24404,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.207.6';
+    const APP_VERSION = 'v3.208.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T00:57:16-05:00';
+    const APP_UPDATED_AT = '2026-12-13T09:30:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.207.6", "date": "2026-12-13", "title": "Gemini sign-in fix", "items": ["Gemini’s full set of return addresses is now accepted."] },
+      { "version": "v3.208.0", "date": "2026-12-13", "title": "Lesson prices by year", "items": ["Each lesson now has a 2026 price and a 2027 price (Edit lesson). Sessions dated 2027 or later use the 2027 price; anything already booked keeps its recorded price.", "Payments MCP summary adds a yearly total."] },
+      { "version": "v3.208.0", "date": "2026-12-13", "title": "Gemini sign-in fix", "items": ["Gemini’s full set of return addresses is now accepted."] },
       { "version": "v3.207.5", "date": "2026-12-13", "title": "AI sign-in troubleshooting", "items": ["If an AI app’s sign-in is refused, the server keeps a note of why."] },
       { "version": "v3.207.4", "date": "2026-12-13", "title": "Gemini can connect", "items": ["The Gemini web app can now sign in to the read-only GF Elite connection."] },
       { "version": "v3.207.3", "date": "2026-12-13", "title": "Ask AI error fix", "items": ["Ask AI retries once if the AI service rejects a setting, and shows the exact error if it still fails."] },
@@ -25109,7 +25141,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Gemini sign-in fix.';
+    const APP_RELEASE_NOTES = 'Lesson prices by year (2026 and 2027).';
 
     function reloadLatestAppVersion() {
       try {
