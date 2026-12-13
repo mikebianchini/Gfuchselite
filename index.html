@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.215.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.216.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4426,6 +4426,11 @@
     .eml-addr:focus-within { border-color: var(--text-muted); }
     .eml-addr span { padding-right: 14px; color: var(--text-muted); font-weight: 600; white-space: nowrap; }
     .eml-tag { font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; background: #D5FF5F; color: #0a0a0a; margin-left: 4px; vertical-align: middle; }
+    .eml-tb { display: flex; gap: 6px; }
+    .eml-tbb { display: inline-flex; align-items: center; gap: 5px; min-width: 40px; min-height: 36px; justify-content: center; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--ad-line); background: var(--ad-card); color: inherit; font-size: 15px; }
+    .eml-linkrow { display: flex; gap: 6px; }
+    .eml-linkrow[hidden] { display: none; }
+    .eml-linkrow input { flex: 1; min-width: 0; border: 1px solid var(--ad-line); background: var(--ad-card); border-radius: 12px; padding: 8px 12px; font-size: 16px; color: inherit; }
     .eml-chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .eml-chip { font-size: 13px; font-weight: 700; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--ad-line); background: var(--ad-card); color: inherit; }
     .eml-pv { border: 1px solid var(--ad-line); background: var(--ad-card); border-radius: 14px; padding: 14px 16px; }
@@ -7381,7 +7386,7 @@
           <div class="eml-row"><label for="rem-hour">Send at (Eastern time)</label><select id="rem-hour" name="hour" onchange="remPreview()">${hours}</select></div>
           <div class="eml-row"><label for="rem-lead">How far ahead</label><select id="rem-lead" name="leadDays" onchange="remPreview()">${leads}</select></div>
           <div class="eml-row"><label for="rem-subj">Subject</label><input id="rem-subj" name="subject" value="${esc(c.subject)}" oninput="remPreview()" /></div>
-          <div class="eml-row"><label for="rem-body">Message</label><textarea id="rem-body" name="body" rows="6" oninput="remPreview()" style="width:100%;padding:10px 12px">${esc(c.body)}</textarea></div>
+          <div class="eml-row"><label for="rem-body">Message</label>${emlToolbar('rem-body')}<textarea id="rem-body" name="body" rows="6" oninput="remPreview()" style="width:100%;padding:10px 12px">${esc(c.body)}</textarea></div>
           <p class="ntf-note">Fill-ins: <b>{athlete}</b> first name(s), <b>{verb}</b> "has a session" or "have sessions", <b>{when}</b> today / tomorrow, <b>{date}</b>, <b>{sessions}</b> one line per session (name, lesson, time, place), <b>{count}</b>. A button to the Athlete Hub is always added.</p>
           <div class="eml-sect">Preview</div>
           <div id="rem-preview" class="ntf-note" style="white-space:pre-wrap"></div>
@@ -7395,7 +7400,7 @@
     function remPreview() {
       const f = remForm(), el = document.getElementById('rem-preview'); if (!f || !el) return;
       const lead = Number(f.leadDays.value);
-      el.textContent = 'Subject: ' + fillReminderPreview(f.subject.value.trim() || REM_DEFAULTS.subject, lead) + '\n\n' + fillReminderPreview(f.body.value.trim() || REM_DEFAULTS.body, lead);
+      el.innerHTML = 'Subject: ' + ahEsc(emlPlain(fillReminderPreview(f.subject.value.trim() || REM_DEFAULTS.subject, lead))) + '\n\n' + emlInlineHtml(fillReminderPreview(f.body.value.trim() || REM_DEFAULTS.body, lead));
     }
     function remReset() { const f = remForm(); if (!f) return; f.subject.value = REM_DEFAULTS.subject; f.body.value = REM_DEFAULTS.body; remPreview(); }
     function saveReminderEmail(e) {
@@ -7448,10 +7453,37 @@
           <p class="ntf-note">Sign-in and security emails (staff sign-in, Athlete Hub links, "your email was changed") keep fixed wording on purpose.</p>`
       });
     }
+    // Text styling in email wording: **bold**, *italic*, [link text](https://address). Same rules as the worker (email.js inline()).
+    function emlInlineHtml(raw) {
+      return ahEsc(raw)
+        .replace(/\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/g, (m, t, u) => '<a href="#" onclick="return false" style="font-weight:700;text-decoration:underline;color:inherit">' + t + '</a>')
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>');
+    }
+    function emlToolbar(taId) {
+      return `<div class="eml-tb"><button type="button" class="eml-tbb" style="font-weight:900" onmousedown="event.preventDefault()" onclick="emlFmt('${taId}','**')" aria-label="Bold">B</button><button type="button" class="eml-tbb" style="font-style:italic;font-weight:700" onmousedown="event.preventDefault()" onclick="emlFmt('${taId}','*')" aria-label="Italic">I</button><button type="button" class="eml-tbb" onmousedown="event.preventDefault()" onclick="emlLinkOpen('${taId}')" aria-label="Add a link"><span>Link</span></button></div>
+        <div class="eml-linkrow" id="${taId}-link" hidden><input type="url" inputmode="url" placeholder="https://…" autocapitalize="none" autocorrect="off" spellcheck="false" /><button type="button" class="ntf-btn" onclick="emlLinkAdd('${taId}')">Add</button></div>`;
+    }
+    function emlFmt(taId, mark) {
+      const el = document.getElementById(taId); if (!el) return;
+      const a = el.selectionStart ?? el.value.length, b = el.selectionEnd ?? a, sel = el.value.slice(a, b) || 'text';
+      el.value = el.value.slice(0, a) + mark + sel + mark + el.value.slice(b);
+      el.focus(); el.setSelectionRange(a + mark.length, a + mark.length + sel.length); el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    function emlLinkOpen(taId) { const r = document.getElementById(taId + '-link'); if (!r) return; r.hidden = !r.hidden; const i = r.querySelector('input'); if (!r.hidden && i) i.focus(); }
+    function emlLinkAdd(taId) {
+      const el = document.getElementById(taId), r = document.getElementById(taId + '-link'); if (!el || !r) return;
+      const i = r.querySelector('input'); let u = String(i.value || '').trim();
+      if (u && !/^(https?:\/\/|mailto:)/i.test(u)) u = /@/.test(u) ? 'mailto:' + u : 'https://' + u;
+      if (!/^(https?:\/\/|mailto:)[^\s)]+$/i.test(u)) { showToast('Enter a web address like https://example.com'); return; }
+      const a = el.selectionStart ?? el.value.length, b = el.selectionEnd ?? a, sel = el.value.slice(a, b) || 'link text';
+      el.value = el.value.slice(0, a) + '[' + sel + '](' + u + ')' + el.value.slice(b);
+      i.value = ''; r.hidden = true; el.focus(); el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
     function emlFillPreview(k, tpl) {
       const names = new Set(k.fields.map(f => f.key)), sample = Object.fromEntries(k.fields.map(f => [f.key, f.sample]));
       return String(tpl || '').replace(/\{(\w+)\}/g, (m, n) => names.has(n) ? sample[n] : m);
     }
+    const emlPlain = (t) => String(t || '').replace(/\[([^\]]+)\]\((?:https?:\/\/|mailto:)[^\s)]+\)/g, '$1').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1');
     let _emlKind = null, _emlFocus = null;
     function openEmailKindSheet(id) {
       const k = (_emlKinds || []).find(x => x.id === id); if (!k) return;
@@ -7463,11 +7495,11 @@
         formOnsubmit: 'saveEmailKind(event)',
         bodyHtml: `
           <div class="eml-row"><label for="ek-subj">Subject and headline</label><input id="ek-subj" name="subject" value="${esc(v('subject'))}" maxlength="150" oninput="emlKindPreview()" onfocus="_emlFocus=this" /></div>
-          <div class="eml-row"><label for="ek-body">Message</label><textarea id="ek-body" name="body" rows="7" maxlength="1500" oninput="emlKindPreview()" onfocus="_emlFocus=this" style="width:100%;padding:10px 12px">${esc(v('body'))}</textarea></div>
+          <div class="eml-row"><label for="ek-body">Message</label>${emlToolbar('ek-body')}<textarea id="ek-body" name="body" rows="7" maxlength="1500" oninput="emlKindPreview()" onfocus="_emlFocus=this" style="width:100%;padding:10px 12px">${esc(v('body'))}</textarea></div>
           <div class="eml-row"><label for="ek-btn">Button</label><input id="ek-btn" name="button" value="${esc(v('button'))}" maxlength="40" oninput="emlKindPreview()" onfocus="_emlFocus=this" /></div>
           <div class="eml-sect">Fill-ins (tap to add at the cursor)</div>
           <div class="eml-chips">${k.fields.map(f => `<button type="button" class="eml-chip" onmousedown="event.preventDefault()" onclick="emlInsert('${f.key}')" title="${ahEsc(f.desc)}">{${f.key}}</button>`).join('')}</div>
-          <p class="ntf-note">${k.fields.map(f => `<b>{${f.key}}</b> ${ahEsc(f.desc)}`).join(' · ')}. A line that starts with • goes in the highlighted box.</p>
+          <p class="ntf-note">${k.fields.map(f => `<b>{${f.key}}</b> ${ahEsc(f.desc)}`).join(' · ')}. A line that starts with • goes in the highlighted box. Select text, then tap B, I or Link to style it.</p>
           <div class="eml-sect">Preview</div>
           <div id="ek-preview" class="eml-pv"></div>
           <div class="flex flex-wrap items-center gap-2"><button type="button" class="ntf-btn ghost" onclick="emlKindTest(this)">Email me a test</button><button type="button" class="ntf-btn ghost" onclick="emlKindReset()">Reset to default</button><button type="button" class="ntf-btn ghost" onclick="openEmailWordingSheet()">Back to list</button></div>
@@ -7488,9 +7520,9 @@
       const lines = body.split('\n').filter(l => l.trim());
       let html = '', box = [];
       const flush = () => { if (box.length) { html += '<div class="eml-pvbox">' + box.join('<br>') + '</div>'; box = []; } };
-      lines.forEach(l => { if (/^•\s/.test(l)) box.push(ahEsc(l.replace(/^•\s*/, ''))); else { flush(); html += '<p>' + ahEsc(l) + '</p>'; } });
+      lines.forEach(l => { if (/^•\s/.test(l)) box.push(emlInlineHtml(l.replace(/^•\s*/, ''))); else { flush(); html += '<p>' + emlInlineHtml(l) + '</p>'; } });
       flush();
-      el.innerHTML = '<div class="eml-pvsub">Subject: ' + ahEsc(emlFillPreview(k, f.subject.value.trim() || k.subject)) + '</div><h4>' + ahEsc(emlFillPreview(k, f.subject.value.trim() || k.subject)) + '</h4>' + html + '<div class="eml-pvbtn">' + ahEsc(emlFillPreview(k, f.button.value.trim() || k.button)) + '</div>';
+      el.innerHTML = '<div class="eml-pvsub">Subject: ' + ahEsc(emlPlain(emlFillPreview(k, f.subject.value.trim() || k.subject))) + '</div><h4>' + ahEsc(emlPlain(emlFillPreview(k, f.subject.value.trim() || k.subject))) + '</h4>' + html + '<div class="eml-pvbtn">' + ahEsc(emlPlain(emlFillPreview(k, f.button.value.trim() || k.button))) + '</div>';
     }
     function emlKindReset() { const f = emlForm(), k = _emlKind; if (!f || !k) return; f.subject.value = k.subject; f.body.value = k.body; f.button.value = k.button; emlKindPreview(); }
     function saveEmailKind(e) {
@@ -24758,10 +24790,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.215.0';
+    const APP_VERSION = 'v3.216.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T17:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T17:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.216.0", "date": "2026-12-13", "title": "Text styling in emails", "items": ["In Settings > Notifications > Email wording you can now make text bold or italic and add links. Select the text, then tap B, I or Link. Previews and the emails show the styling."] },
       { "version": "v3.213.1", "date": "2026-12-13", "title": "Shared open times stay current", "items": ["The shared open times page now checks bookings every time someone opens it. A time that gets booked disappears, group times recount their spots, and times that already passed today are hidden, even if your app is closed."] },
       { "version": "v3.215.0", "date": "2026-12-13", "title": "New email design and editable email wording", "items": ["Every email now has the same Gina Fuchs Elite look: logo header, big button, light and dark mode.", "Settings > Notifications > Email wording lets you change the subject, message and button of each email, with a preview and a test email to yourself.", "Every email also carries a plain-text version."] },
       { "version": "v3.215.0", "date": "2026-12-13", "title": "Portal access welcome email", "items": ["The first time an athlete is given Portal access (Give access, the bulk Access button, the Portal access switch, or approving a new athlete request), their athlete and parent emails get one welcome email with a Sign in to the Portal button.", "Sent once per athlete, never when access is turned off and on again. Switch in Settings > Email addresses > Portal access welcome (on by default)."] },
@@ -25507,7 +25540,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'The shared open times page now stays current as lessons are booked.';
+    const APP_RELEASE_NOTES = 'Bold, italic and links in email wording.';
 
     function reloadLatestAppVersion() {
       try {

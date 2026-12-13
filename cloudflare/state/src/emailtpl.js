@@ -54,6 +54,8 @@ export const KINDS = [
 const BY_ID = new Map(KINDS.map(k => [k.id, k]));
 export const kindById = (id) => BY_ID.get(id) || null;
 
+// Text styling (Settings › Email wording): **bold**, *italic* and [link text](https://address). Everything else is plain text.
+export const stripMarkup = (s) => String(s ?? '').replace(/\[([^\]]+)\]\((?:https?:\/\/|mailto:)[^\s)]+\)/g, '$1').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1');
 const clip = (v, n) => String(v ?? '').slice(0, n);
 const asList = (v) => (Array.isArray(v) ? v : String(v ?? '').split('\n')).map(x => String(x).trim()).filter(Boolean);
 const LIMIT = { subject: 150, body: 1500, button: 40 };
@@ -72,7 +74,7 @@ export function templateFor(data, id) {
 // {name} -> value for the kind's own fill-ins only; anything else is left as typed.
 export function fillKind(id, tpl, vals) {
   const k = kindById(id), names = new Set((k ? k.fields : []).map(f => f[0]));
-  return String(tpl || '').replace(/\{(\w+)\}/g, (m, n) => names.has(n) && vals && vals[n] != null ? String(vals[n]) : (names.has(n) ? '' : m));
+  return String(tpl || '').replace(/\{(\w+)\}/g, (m, n) => names.has(n) && vals && vals[n] != null ? String(vals[n]).replace(/\*/g, '').replace(/\]\(/g, '] (') : (names.has(n) ? '' : m));
 }
 // vals: plain values; list fields may be arrays or newline text and come out as "• " lines.
 export function renderKind(data, id, vals, button) {
@@ -80,7 +82,7 @@ export function renderKind(data, id, vals, button) {
   const v = {}; for (const [key, , , list] of k.fields) v[key] = list ? asList(vals && vals[key]).map(l => '• ' + l).join('\n') : (vals && vals[key] != null ? String(vals[key]) : '');
   const t = templateFor(data, id);
   const clean = (s) => s.split('\n').map(l => l.replace(/\s+$/, '')).filter(l => l.trim() && l.trim() !== '•').join('\n');
-  return { title: clip(fillKind(id, t.subject, v).trim(), 200), body: clean(fillKind(id, t.body, v)), button: clip(fillKind(id, button || t.button, v).trim(), 60), custom: t.custom };
+  return { title: clip(stripMarkup(fillKind(id, t.subject, v)).trim(), 200), body: clean(fillKind(id, t.body, v)), button: clip(stripMarkup(fillKind(id, button || t.button, v)).trim(), 60), custom: t.custom };
 }
 export function sampleVals(id) {
   const k = kindById(id); const v = {}; for (const [key, , sample] of (k ? k.fields : [])) v[key] = sample; return v;
