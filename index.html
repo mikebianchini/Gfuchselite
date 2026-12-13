@@ -4197,6 +4197,7 @@
     .ath-cards { display: flex; flex-direction: column; gap: 8px; }
     .ath-card { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px; border-radius: 18px; background: var(--glass-bg, rgba(255,255,255,0.8)); border: 1px solid var(--border-subtle); color: inherit; cursor: pointer; }
     .ath-card.is-archived { opacity: .65; }
+    .ath-card-av.is-noportal { color: #fff; }
     .ath-card-av { position: relative; overflow: hidden; width: 40px; height: 40px; border-radius: 13px; background: #010101; color: #D5FF5F; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
     .ath-card-main { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 2px; }
     .ath-card-main b { font-size: 15px; font-weight: 800; }
@@ -16064,7 +16065,7 @@
         const bits = [seen && seen.label ? `Seen ${esc(seen.label)}` : '', `${cnt} ${cnt === 1 ? 'session' : 'sessions'}`, a.gradYear ? `Grad year ${esc(a.gradYear)}` : '', nx ? `Next ${esc(nx.day)}${nx.time ? ' ' + esc(nx.time) : ''}` : ''].filter(Boolean);
         return `<button type="button" class="ath-card ${isArchived ? 'is-archived' : ''}" onclick="${state.rosterSelecting ? `toggleRosterSelected('${a.id}')` : `openCoachAthleteDetail('${a.id}')`}">
           ${state.rosterSelecting ? `<span class="rs-check ${(state.rosterSelected || []).includes(a.id) ? 'is-on' : ''}">${uiIcon('check', 'w-3.5 h-3.5')}</span>` : ''}
-          <span class="ath-card-av">${avInner(a, a.initials)}</span>
+          <span class="ath-card-av ${!isArchived && !athAccessOn(a) ? 'is-noportal' : ''}">${avInner(a, a.initials)}</span>
           <span class="ath-card-main"><b>${escTag(a.name)}</b><span>${bits.join(' · ')}</span>${athleteTags(a).length ? `<span class="rs-tags">${athleteTags(a).map(t => `<span>#${escTag(t)}</span>`).join('')}</span>` : ''}</span>
           ${unpaid.total > 0 && !isArchived ? `<span class="ath-card-due">$${unpaid.total} due</span>` : isArchived ? '<span class="ath-card-due is-muted">Archived</span>' : ''}
         </button>`;
@@ -16103,7 +16104,7 @@
                       <td class="py-3 pl-4 pr-2">
                         <div class="flex items-center gap-2.5 min-w-0">
                           ${state.rosterSelecting ? `<span class="rs-check ${(state.rosterSelected || []).includes(a.id) ? 'is-on' : ''}">${uiIcon('check', 'w-3.5 h-3.5')}</span>` : ''}
-                          <div class="relative overflow-hidden w-8 h-8 rounded-xl ${isArchived ? 'surface-soft text-[var(--text-muted)]' : 'bg-[#010101] text-[#D5FF5F]'} font-extrabold text-xs flex items-center justify-center shrink-0">
+                          <div class="relative overflow-hidden w-8 h-8 rounded-xl ${isArchived ? 'surface-soft text-[var(--text-muted)]' : `bg-[#010101] ${athAccessOn(a) ? 'text-[#D5FF5F]' : 'text-white'}`} font-extrabold text-xs flex items-center justify-center shrink-0">
                             ${avInner(a, a.initials)}
                           </div>
                           <div class="min-w-0">
@@ -24166,7 +24167,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-12T23:59:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.206.6", "date": "2026-12-12", "title": "Filter athletes by portal access", "items": ["Athletes list has a Portal row: All, No access, Has access, with counts. Select works on the filtered list so you can message them as a group."] },
+      { "version": "v3.206.6", "date": "2026-12-12", "title": "Filter athletes by portal access", "items": ["Athletes list has a Portal row: All, No access, Has access, with counts. Select works on the filtered list so you can message them as a group. Athletes without portal access have white initials (lime when they have access)."] },
       { "version": "v3.206.5", "date": "2026-12-12", "title": "Give portal access from the athlete page", "items": ["Athletes without portal access show a Give access card at the top of their page. If they have no email yet, it asks you to add one.", "Once they have access, the card goes away. Remove portal access with the Portal access switch in Settings."] },
       { "version": "v3.206.4", "date": "2026-12-12", "title": "Message a family from the athlete page", "items": ["New Message button on the athlete page. Pick Text (opens your Messages with the parent and athlete filled in), Send in app, or Email. Nothing sends until you tap."] },
       { "version": "v3.206.4", "date": "2026-12-12", "title": "Canceled lessons stay on the Schedule", "items": ["Canceled lessons show on the day and week views, marked Canceled, until you delete them. They never block a time. Home still hides them."] },
