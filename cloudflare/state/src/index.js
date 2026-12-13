@@ -221,8 +221,8 @@ const escH = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
 function page(title, inner, status = 200) {
   return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>${escH(title)}</title>
 <meta name="robots" content="noindex"><style>
-body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#eef1f4;color:#010101;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
-.c{background:#fff;border-radius:24px;max-width:420px;width:100%;padding:24px;box-shadow:0 10px 30px rgba(0,0,0,.08)}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#eef1f4;color:#010101;display:block;min-height:100vh;padding:20px;box-sizing:border-box}
+.c{background:#fff;border-radius:24px;max-width:420px;width:100%;margin:0 auto;padding:24px;box-sizing:border-box;box-shadow:0 10px 30px rgba(0,0,0,.08)}
 h1{font-size:22px;margin:0 0 4px}p{color:#4b5563;margin:6px 0 0;line-height:1.45}.b{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#6b7280}
 .r{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #eef0f2;font-weight:600}.r em{display:block;font-style:normal;color:#6b7280;font-size:13px;font-weight:500}
 .t{display:flex;justify-content:space-between;margin-top:12px;font-size:20px;font-weight:800}
@@ -449,7 +449,7 @@ function inAppPayPage(data, token, items, who, changed) {
   const sdk = c.sandbox ? 'https://checkout.sandbox.dev.clover.com/sdk.js' : 'https://checkout.clover.com/sdk.js';
   const cfg = JSON.stringify({ pk: String(c.publicKey), mid: String(c.merchantId), total }).replace(/</g, '\\u003c');
   const rows = items.map(i => `<div class="r"><span>${escH(i.title)}<em>${escH([i.date, who].filter(Boolean).join(' · '))}</em></span><span>${money(i.amountCents)}</span></div>`).join('');
-  const css = `<style>.l{display:block;margin-top:10px;font-size:12.5px;font-weight:700;color:#6b7280}.in{margin-top:4px;min-height:48px;border:1.5px solid #d6dbe1;border-radius:14px;padding:0 12px;display:flex;align-items:center;background:#fff}.in iframe{width:100%}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.sub{display:flex;justify-content:space-between;margin-top:8px;font-size:13.5px;color:#4b5563}#err{display:none;margin-top:12px;background:#fee2e2;color:#b91c1c;border-radius:12px;padding:10px 12px;font-size:13.5px;font-weight:700}button:disabled{opacity:.6}#wal:empty{display:none}#wal{margin-top:14px}</style>`;
+  const css = `<style>.l{display:block;margin-top:10px;font-size:12.5px;font-weight:700;color:#6b7280}.in{margin-top:4px;height:52px;border:1.5px solid #d6dbe1;border-radius:14px;padding:0 12px;display:block;overflow:hidden;background:#fff}.in iframe,.in>*{width:100%!important;height:52px!important;max-height:52px!important;border:0!important;margin:0!important;background:transparent!important;color-scheme:light}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.sub{display:flex;justify-content:space-between;margin-top:8px;font-size:13.5px;color:#4b5563}#err{display:none;margin-top:12px;background:#fee2e2;color:#b91c1c;border-radius:12px;padding:10px 12px;font-size:13.5px;font-weight:700}button:disabled{opacity:.6}#wal:empty{display:none}#wal{margin-top:14px;height:48px;background:#000;border-radius:14px;overflow:hidden;display:flex;align-items:center}#wal>*,#wal iframe{width:100%!important;height:44px!important;max-height:44px!important;border:0!important;background:transparent!important;color-scheme:light}</style>`;
   const html = `${brand}<div id="main"><h1>${money(total)} by card</h1><p>${who ? `For ${escH(who)}. ` : ''}Pay right here: card, Apple Pay or Google Pay.</p>
 ${changed ? '<p class="u">Updated: anything already paid has been taken off.</p>' : ''}${rows}
 <div class="sub"><span>Card processing fee (${pct}%)</span><span>+${money(fee)}</span></div>
@@ -470,7 +470,7 @@ async function charge(src,apple){curApple=!!apple;busy=true;btn.disabled=true;bt
   if(o.ok||o.error==='already_paid'){if(curApple&&cl){try{cl.updateApplePaymentStatus('success');}catch(e){}}document.getElementById('main').style.display='none';document.getElementById('ok').style.display='block';document.getElementById('okmsg').textContent='$'+((o.amountCents||C.total)/100).toFixed(2)+' was received by card.';return;}
   fail(o.error==='declined'?(o.message||'Your card was declined. Try another card.'):o.error==='relink'?'This link is out of date. Ask Coach Gina for a new one.':o.error==='in_progress'?'A payment is already in progress. Wait a moment.':'The payment did not go through. You have not been charged.');
  }catch(e){fail('Could not reach the payment server. If you were charged, Coach Gina will see it shortly.');}}
-try{cl=new Clover(C.pk,{merchantId:C.mid});var el=cl.elements(),st={input:{fontSize:'16px',color:'#0B121B'}};
+try{cl=new Clover(C.pk,{merchantId:C.mid});var el=cl.elements(),st={body:{fontSize:'16px',margin:'0',padding:'0',background:'transparent'},input:{fontSize:'16px',height:'52px',lineHeight:'52px',padding:'0',margin:'0',border:'none',background:'transparent',color:'#0B121B'}};
  function mk(t,s){var e=el.create(t,st);e.mount(s);return e;}
  mk('CARD_NUMBER','#cn');mk('CARD_DATE','#cd');mk('CARD_CVV','#cv');mk('CARD_POSTAL_CODE','#cz');
  function tok(ev){var d=(ev&&ev.detail)||ev||{};var k=d.tokenRecieved||d.tokenReceived||d.token||d.tokenData||null;var id=(k&&(k.id||k.token))||d.id||(typeof k==='string'?k:'');return id?String(id):'';}
