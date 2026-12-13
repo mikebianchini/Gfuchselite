@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.203.7' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.203.8' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4881,7 +4881,8 @@
     .cs-in { display: block; height: 52px; min-height: 0; overflow: hidden; padding: 0 12px; }
     .cs-in > *, .cs-in iframe, .cs-in [class*="clover"] { width: 100% !important; height: 52px !important; max-height: 52px !important; margin: 0 !important; border: 0 !important; background: transparent !important; box-sizing: border-box; }
     .cs-in iframe { color-scheme: light !important; }
-    .cs-wallet { max-height: 52px; overflow: hidden; border-radius: 16px; }
+    #clv-apple { min-height: 48px; margin-bottom: 8px; }
+    .cs-wallet { max-height: 120px; overflow: hidden; border-radius: 16px; }
     .cs-wallet > *, .cs-wallet iframe, .cs-wallet button { width: 100% !important; height: 52px !important; max-height: 52px !important; border-radius: 16px !important; }
     .cs-pay { width: 100%; min-height: 56px; border-radius: 18px; border: 0; cursor: pointer; background: #D5FF5F; color: #010101; font-size: 17px; font-weight: 800; }
     html.dark .cs-pay { background: #D5FF5F; color: #010101; border: 0; }
@@ -18543,6 +18544,16 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         cs.clover = clover;
         const mk = (type, sel) => { const el = els.create(type, st); el.mount(sel); return el; };
         mk('CARD_NUMBER', '#clv-num'); mk('CARD_DATE', '#clv-date'); mk('CARD_CVV', '#clv-cvv'); mk('CARD_POSTAL_CODE', '#clv-zip');
+        try { // Apple Pay: its own Clover button, only on Apple devices, and only once the domain is verified in Clover
+          if (window.ApplePaySession && typeof clover.createApplePaymentRequest === 'function') {
+            const applePaymentRequest = clover.createApplePaymentRequest({ amount: cs.total, countryCode: 'US', currencyCode: 'USD' });
+            const ap = els.create('PAYMENT_REQUEST_BUTTON_APPLE_PAY', { applePaymentRequest, sessionIdentifier: c.merchantId });
+            const w = document.getElementById('clv-wallet'); const holder = document.createElement('div'); holder.id = 'clv-apple'; w.appendChild(holder);
+            ap.mount('#clv-apple'); cs.apple = true; const o = document.getElementById('clv-or'); if (o) o.hidden = false;
+            window.addEventListener('paymentMethod', (ev) => { const d = (ev && ev.detail) || ev || {}; const t = d.id || (d.token && (d.token.id || d.token)) || (d.tokenData && d.tokenData.token); if (t && window._cardSheet === cs && !cs.done) cardSheetCharge(String(t), true); });
+            window.addEventListener('paymentMethodEnd', (ev) => { const d = (ev && ev.detail) || ev || {}; if (d.status === 'session_cancelled') cs.busy = false, cardSheetPaint(); });
+          }
+        } catch (e) {}
         try { // Apple Pay / Google Pay: shown by Clover only where the device and domain support it
           const pr = els.create('PAYMENT_REQUEST_BUTTON', { paymentReqData: { total: { label: 'Gina Fuchs Elite', amount: cs.total }, options: { button: { buttonType: 'long' } } } });
           pr.addEventListener('paymentMethod', (td) => { const t = td && (td.token || (td.tokenData && td.tokenData.token) || td.id); if (t) cardSheetCharge(String(t)); });
@@ -18560,7 +18571,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         await cardSheetCharge(r.token);
       } catch (e) { cs.busy = false; cs.error = 'Something went wrong. You have not been charged.'; cardSheetPaint(); }
     }
-    async function cardSheetCharge(source) {
+    async function cardSheetCharge(source, apple) {
       const cs = window._cardSheet; if (!cs || cs.done) return;
       cs.busy = true; cs.error = ''; cardSheetPaint();
       try {
@@ -18569,11 +18580,13 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         const out = await res.json().catch(() => ({}));
         if (out.ok || out.error === 'already_paid') {
           cs.card = out.card || null; cs.done = true; cs.busy = false; (out.keys || cs.keys).forEach(k => window._cloverPaidKeys.add(k));
+          if (apple && cs.clover) { try { cs.clover.updateApplePaymentStatus('success'); } catch (e) {} }
           gfeHaptic('success'); cardSheetPaint(); render(false);
           if (state.role === 'coach') setTimeout(() => cloverPollPayments(), 800);
           return;
         }
         cs.busy = false;
+        if (apple && cs.clover) { try { cs.clover.updateApplePaymentStatus('failed'); } catch (e) {} }
         cs.error = out.error === 'declined' ? (out.message || 'Your card was declined. Try another card.') : out.error === 'in_progress' ? 'A payment is already in progress. Wait a moment, then check your lessons.' : out.error === 'not_enabled' ? 'Online card payment isn’t switched on yet. You can pay at the lesson.' : 'The payment didn’t go through. You have not been charged.';
         cardSheetPaint();
       } catch (e) { cs.busy = false; cs.error = 'Couldn’t reach the payment server. If you were charged, you will see it as paid shortly.'; cardSheetPaint(); }
@@ -23834,10 +23847,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.203.7';
+    const APP_VERSION = 'v3.203.8';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T20:40:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T20:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.203.8", "date": "2026-12-12", "title": "Apple Pay", "items": ["The card window shows an Apple Pay button on iPhones and Macs once the app's domain is verified in Clover."] },
       { "version": "v3.203.7", "date": "2026-12-12", "title": "Pay button on upcoming sessions", "items": ["Unpaid upcoming sessions paid by card now show the amount and a Pay button right on the card.", "The until time and location now sit on their own lines on session cards, so they no longer overlap or get cut off."] },
       { "version": "v3.203.6", "date": "2026-12-12", "title": "Join waitlist on full times", "items": ["Full times in Book now have a small Join waitlist button right on the card."] },
       { "version": "v3.203.5", "date": "2026-12-12", "title": "Card fields look clean", "items": ["Card number, date, CVV and ZIP text is centered in each box with no white strip, in light and dark."] },
@@ -24540,7 +24554,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Pay button on unpaid upcoming sessions; tidier time and location lines';
+    const APP_RELEASE_NOTES = 'Apple Pay button in the card window (appears once the domain is verified in Clover)';
 
     function reloadLatestAppVersion() {
       try {
