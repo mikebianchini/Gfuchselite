@@ -65,7 +65,11 @@ const hidden = (q) => ['client_id', 'redirect_uri', 'response_type', 'code_chall
 async function register(env, req) {
   let b; try { b = JSON.parse(await req.text()); } catch (_) { return jres({ error: 'invalid_client_metadata' }, 400); }
   const uris = Array.isArray(b.redirect_uris) ? b.redirect_uris.map(String).slice(0, 5) : [];
-  if (!uris.length || !uris.every(redirectOk)) return jres({ error: 'invalid_redirect_uri', error_description: 'Redirect URI not allowed' }, 400);
+  if (!uris.length || !uris.every(redirectOk)) {
+    // Keep the last rejected registration (one object, overwritten) so we can see which return address an app asked for.
+    await putJSON(env, `${P}last-rejected.json`, { at: new Date().toISOString(), name: String(b.client_name || '').slice(0, 60), redirect_uris: (Array.isArray(b.redirect_uris) ? b.redirect_uris : []).slice(0, 10).map(u => String(u).slice(0, 300)) });
+    return jres({ error: 'invalid_redirect_uri', error_description: 'Redirect URI not allowed' }, 400);
+  }
   const day = new Date().toISOString().slice(0, 10), rl = `${P}rl/${day}`;
   const n = Number((await env.STATE.get(rl).then(o => o && o.text())) || 0);
   if (n >= 200) return jres({ error: 'temporarily_unavailable' }, 429);
