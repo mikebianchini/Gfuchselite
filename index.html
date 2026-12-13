@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.200.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.201.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -18334,15 +18334,15 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     function cloverPayLink(rows) {
       const list = (rows || []).filter(r => r && r.key && !r.paid);
       if (!cloverAuto() || !list.length) return '';
-      const items = list.map(r => ({ key: r.key, title: String(r.title || 'Session').replace(/\s*\([^)]*\)\s*$/, '').trim() || 'Session', date: payDateLabel(r.iso, true), amountCents: Math.round(payRowPrices(r).card * 100) }));
+      const items = list.map(r => ({ key: r.key, title: String(r.title || 'Session').replace(/\s*\([^)]*\)\s*$/, '').trim() || 'Session', date: payDateLabel(r.iso, true), amountCents: Math.round(payRowPrices(r)[inAppOn() ? 'cash' : 'card'] * 100) })); // in-app: lesson (cash) price; the worker adds the fee % once on the total
       const total = items.reduce((n, i) => n + i.amountCents, 0);
       if (total < 50) return '';
-      const tok = cloverTok(cloverPayKey() + '|' + items.map(i => i.key).sort().join(',') + '|' + total);
+      const tok = cloverTok(cloverPayKey() + '|' + items.map(i => i.key).sort().join(',') + '|' + total + (inAppOn() ? '|ia' : ''));
       if (!_cloverPut.has(tok)) {
         const ath = state.athletes.find(a => a.id === list[0].athleteId) || {};
         const payerName = String(ath.parentName || '').replace(/\s+family$/i, '').trim();
         const payerEmail = String(ath.parentEmail || ath.email || '').trim();
-        _cloverPut.set(tok, gfeFetch(`${STATE_WORKER_URL}/payapi/intent/${tok}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ athleteId: list[0].athleteId, athleteName: list[0].name || '', payerName, payerEmail, items }) })
+        _cloverPut.set(tok, gfeFetch(`${STATE_WORKER_URL}/payapi/intent/${tok}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...(inAppOn() ? { mode: 'inapp' } : {}), athleteId: list[0].athleteId, athleteName: list[0].name || '', payerName, payerEmail, items }) })
           .then(r => { if (!r.ok) throw new Error(r.status); }).catch(() => _cloverPut.delete(tok)));
       }
       return `${STATE_WORKER_URL}/pay/${tok}`;
@@ -23781,11 +23781,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.200.0';
+    const APP_VERSION = 'v3.201.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T19:10:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T20:00:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.200.0", "date": "2026-12-12", "title": "Waitlist texts (test mode)", "items": ["Families can join a waitlist for one time, any time that day, or any day that week, and edit or leave from My waitlists.", "Waitlist texts have their own opt-in, separate from session reminders.", "Gina sees openings that match people waiting and sends one text to everyone eligible; first to tap books it.", "Respects approved-only lessons. Texts go only to the test number until switched on."] },
+      { "version": "v3.201.0", "date": "2026-12-12", "title": "Pay links and double-charge protection (in-app payments still off)", "items": ["Emailed pay links, including the 48-hour card reminder, show the card form on the page once in-app payments are on", "Each card charge carries an idempotency key so a retry can't charge twice", "The 48-hour email shows the lesson price plus the card processing fee"] },
+      { "version": "v3.201.0", "date": "2026-12-12", "title": "Waitlist texts (test mode)", "items": ["Families can join a waitlist for one time, any time that day, or any day that week, and edit or leave from My waitlists.", "Waitlist texts have their own opt-in, separate from session reminders.", "Gina sees openings that match people waiting and sends one text to everyone eligible; first to tap books it.", "Respects approved-only lessons. Texts go only to the test number until switched on."] },
       { "version": "v3.199.0", "date": "2026-12-12", "title": "In-app card payments (not switched on yet)", "items": ["New checkout: Pay now, Pay later (48 hours before each lesson) or Cash, with a separate card processing fee line (3.7%, Gina can change it in Settings → Payments)", "Lessons get one price instead of separate cash and card prices once in-app payments are on", "Pay now opens a card form inside the app, with Apple Pay and Google Pay where supported", "Stays off until Settings → Payments → Pay inside the app is on and the Clover keys are saved"] },
       { "version": "v3.199.0", "date": "2026-12-12", "title": "Card payment due email, 48 hours out", "items": ["Card payments aren't required until 48 hours before the lesson. If a family chose to pay by card and hasn't paid by then, they get one friendly email with the amount and a Pay button.","Cash bookings, paid or waived lessons, and canceled lessons never get it. Lessons booked inside 48 hours already go to card checkout, so no extra email follows.","New switch in Settings > Email addresses > Sent automatically: Card payment due."] },
       { "version": "v3.197.0", "date": "2026-12-12", "title": "Booking calendar redesign", "items": ["Bigger month title, matching round prev/next buttons", "Open days are filled circles; closed days are faded; today has a ring", "Selected day is a solid circle; months slide when you change them"] },
@@ -24477,7 +24478,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Waitlist: join for a time, a day or a week, and Gina can text everyone waiting in a tap when a spot opens';
+    const APP_RELEASE_NOTES = 'Emailed pay links work with the in-app card form; card charges are protected against double charging';
 
     function reloadLatestAppVersion() {
       try {
