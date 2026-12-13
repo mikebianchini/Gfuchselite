@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.217.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.218.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4024,6 +4024,14 @@
     .sch-chip .sch-dots b { font-size: 9.5px; font-weight: 800; color: #3A5A7C; }
     .sch-chip.is-off { opacity: .55; }
     .sch-chip .sch-dots i.psch-open { background: #9ED11E; }
+    .psch-filt { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .psch-filt::-webkit-scrollbar { display: none; }
+    .psch-filt button { flex: 0 0 auto; height: 34px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 800; white-space: nowrap; background: var(--card-white-bg, #fff); border: 1px solid var(--border-subtle); color: var(--text-muted); cursor: pointer; }
+    .psch-filt button.is-on { background: #010101; color: #D5FF5F; border-color: #010101; }
+    html.dark .psch-filt button.is-on { background: #D5FF5F; color: #010101; border-color: #D5FF5F; }
+    .psch-lday { margin-bottom: 14px; }
+    .psch-lday-h { font-size: 13px; font-weight: 800; letter-spacing: .02em; color: var(--text-muted); margin: 4px 2px 8px; }
+    .psch-more { width: 100%; height: 44px; border-radius: 14px; border: 1px solid var(--border-subtle); background: transparent; color: var(--text-main); font-weight: 800; font-size: 13px; cursor: pointer; }
     .od-row { display: grid; grid-template-columns: 62px 1fr auto; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 10px 12px 10px 14px; margin-bottom: 6px; border-radius: 12px; border-left: 5px solid var(--ad-line); background: rgba(120,130,150,.07); color: var(--text-main); }
     button.od-row { cursor: pointer; }
     .od-row.open { border-left-color: #9ED11E; }
@@ -9487,7 +9495,10 @@
     // ---- Portal Schedule (Dec 2026): Gina's upcoming open and booked times for athletes and parents, styled like the coach Schedule ----
     // Read-only. Shows only times, lesson names, places and Open / Full / Booked. Other athletes' names, prices and notes never appear;
     // canceled lessons never appear; approved-athletes-only lessons show only for approved athletes. An open time is tappable and goes to booking.
-    let _pSch = { view: 'week', anchor: null, pick: null };
+    let _pSch = { view: 'week', anchor: null, pick: null, lesson: '', days: 28 };
+    function pSchMore() { _pSch.days += 28; render(false); }
+    function pSchSetLesson(id) { _pSch.lesson = _pSch.lesson === id ? '' : id; render(false); }
+    function pSchLessons(ath) { return (state.cal.eventTypes || []).filter(e => e && ath && lessonAllowedFor(e, ath)); }
     function pSchAnchor() { if (!_pSch.anchor) _pSch.anchor = getTodayIsoEst(); return _pSch.anchor; }
     function pSchSetView(v) { _pSch.view = v; _pSch.pick = null; render(false); }
     function pSchToday() { _pSch.anchor = getTodayIsoEst(); _pSch.pick = null; render(false); }
@@ -9500,11 +9511,11 @@
     }
     function pSchRows(iso, ath) {
       const rows = {}; const row = (t) => rows[t] || (rows[t] = { t, open: [], full: [], mine: [], booked: 0, bookedL: [] });
-      (state.cal.eventTypes || []).filter(e => e && ath && lessonAllowedFor(e, ath)).forEach(evt => {
+      (state.cal.eventTypes || []).filter(e => e && ath && lessonAllowedFor(e, ath) && (!_pSch.lesson || e.id === _pSch.lesson)).forEach(evt => {
         const cap = lessonCapacity(evt);
         calGetSlotsForDate(iso, evt, true).forEach(t => { const left = slotSpotsLeft(evt, iso, t); if (left > 0) row(t).open.push({ evt, left, cap }); else if (cap > 1) row(t).full.push({ evt }); });
       });
-      getSessionsForIso(iso).filter(x => x && x.status !== 'Canceled').forEach(x => {
+      getSessionsForIso(iso).filter(x => x && x.status !== 'Canceled' && (!_pSch.lesson || x.lessonId === _pSch.lesson)).forEach(x => {
         const t = parseTime12To24(x.time); if (!t) return;
         const r = row(t); if (ath && sessionAthletesList(x).some(a => a.id === ath.id)) r.mine.push(x); else { r.booked++; if (x.lessonId) r.bookedL.push(x.lessonId); }
       });
@@ -9526,7 +9537,7 @@
       render();
     }
     function pSchWaitlist(lid, iso, t) { closeModal(); state.cal.selectedDate = iso; calJoinWaitlist(t, lid); }
-    function pSchDayHtml(iso, ath, extraSub) {
+    function pSchDayHtml(iso, ath, extraSub, listMode) {
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const eff = getEffectiveDayAvailability(iso), dt = parseIsoLocal(iso), isToday = iso === getTodayIsoEst();
       const rows = iso < getTodayIsoEst() ? [] : pSchRows(iso, ath);
@@ -9550,6 +9561,7 @@
         const bl = (state.cal.eventTypes || []).find(e => e.id === r.bookedL[0]);
         return `<div class="od-row bk"><span class="od-t">${tm}</span><span class="od-l">Booked<small>${bl ? lessonName(bl) : 'Taken'}</small></span>${wlBtn(bl, r.t)}</div>`;
       };
+      if (listMode) return rows.length ? `<div class="psch-lday"><div class="psch-lday-h">${dt.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}${isToday ? ' <span class="sch-today-tag">Today</span>' : ''}</div>${rows.map(slot).join('')}</div>` : '';
       return `<div class="sch-day">
         <div class="sch-day-head"><div>
           <div class="sch-day-title">${dt.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}${isToday ? ' <span class="sch-today-tag">Today</span>' : ''}</div>
@@ -9568,7 +9580,11 @@
       const dt = parseIsoLocal(anchor); const yr = new Date().getFullYear();
       const info = (iso) => { const rows = iso < todayIso ? [] : pSchRows(iso, ath); return { mine: rows.some(r => r.mine.length), open: rows.some(r => !r.mine.length && r.open.length) }; };
       let label = '', body = '';
-      if (view === 'day') { label = dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', ...(dt.getFullYear() !== yr ? { year: 'numeric' } : {}) }); body = `<div class="sch-daywrap">${pSchDayHtml(anchor, ath)}</div>`; }
+      if (view === 'list') {
+        label = 'Upcoming';
+        const parts = []; for (let i = 0; i < _pSch.days; i++) { const h = pSchDayHtml(ahAddDays(todayIso, i), ath, '', true); if (h) parts.push(h); }
+        body = `<div class="sch-day psch-list">${parts.length ? parts.join('') : '<div class="sch-empty">No upcoming times' + (_pSch.lesson ? ' for this lesson' : '') + ' in the next ' + (_pSch.days / 7) + ' weeks.</div>'}<button type="button" class="psch-more" onclick="pSchMore()">Show 4 more weeks</button></div>`;
+      } else if (view === 'day') { label = dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', ...(dt.getFullYear() !== yr ? { year: 'numeric' } : {}) }); body = `<div class="sch-daywrap">${pSchDayHtml(anchor, ath)}</div>`; }
       else if (view === 'week') {
         const sun = new Date(dt); sun.setDate(dt.getDate() - dt.getDay()); const sat = new Date(sun); sat.setDate(sun.getDate() + 6);
         label = `${sun.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${sat.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(sat.getFullYear() !== yr ? { year: 'numeric' } : {}) })}`;
@@ -9590,8 +9606,9 @@
       return `<div class="max-w-3xl">
         <h1 class="pg-h1 text-2xl font-extrabold tracking-tight mb-1">${pageIconTile('calendar')}<span>Calendar</span></h1>
         <p class="text-sm text-[var(--text-muted)] mb-3">Coach Gina’s upcoming times. Book an open time or join a waitlist.</p>
-        <div class="sch-bar"><div class="sch-row"><div class="sch-nav"><button onclick="pSchStep(-1)" aria-label="Previous" class="sch-arrow">‹</button><h2 class="sch-range">${label}</h2><button onclick="pSchStep(1)" aria-label="Next" class="sch-arrow">›</button></div></div>
-        <div class="sch-row"><div class="sch-seg">${[['day', 'Day'], ['week', 'Week'], ['month', 'Month']].map(v => `<button onclick="pSchSetView('${v[0]}')" class="${view === v[0] ? 'is-on' : ''}">${v[1]}</button>`).join('')}</div><button onclick="pSchToday()" class="sch-today">Today</button></div></div>
+        <div class="sch-bar"><div class="sch-row"><div class="sch-nav">${view === 'list' ? '' : '<button onclick="pSchStep(-1)" aria-label="Previous" class="sch-arrow">‹</button>'}<h2 class="sch-range">${label}</h2>${view === 'list' ? '' : '<button onclick="pSchStep(1)" aria-label="Next" class="sch-arrow">›</button>'}</div></div>
+        <div class="sch-row"><div class="sch-seg">${[['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['list', 'List']].map(v => `<button onclick="pSchSetView('${v[0]}')" class="${view === v[0] ? 'is-on' : ''}">${v[1]}</button>`).join('')}</div><button onclick="pSchToday()" class="sch-today">Today</button></div>
+        ${(() => { const ls = pSchLessons(ath); if (ls.length < 2) return ''; return `<div class="psch-filt" role="group" aria-label="Filter by lesson"><button type="button" class="${_pSch.lesson ? '' : 'is-on'}" onclick="pSchSetLesson('')">All lessons</button>${ls.map(e => `<button type="button" class="${_pSch.lesson === e.id ? 'is-on' : ''}" onclick="pSchSetLesson('${e.id}')">${String(e.title || 'Lesson').replace(/&/g, '&amp;').replace(/</g, '&lt;')}</button>`).join('')}</div>`; })()}</div>
         ${ath ? body : ''}</div>`;
     }
 
@@ -24949,10 +24966,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.217.2';
+    const APP_VERSION = 'v3.218.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T18:15:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T18:25:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.218.0", "date": "2026-12-13", "title": "Filter the Calendar by lesson, and a List view", "items": ["The Portal Calendar has lesson chips under the Day, Week and Month buttons. Tap one to see only that lesson’s open, booked and full times. Tap All lessons to see everything.", "New List view shows every upcoming date and time in one scroll, grouped by day. It works with the lesson filter."] },
       { "version": "v3.217.2", "date": "2026-12-13", "title": "Calendar tab", "items": ["The Portal Schedule tab is now called Calendar, so it is clear it shows Coach Gina’s calendar and not your own schedule."] },
       { "version": "v3.217.1", "date": "2026-12-13", "title": "Join waitlist on the Schedule", "items": ["Booked and full times on the Portal Schedule now say Join waitlist."] },
       { "version": "v3.217.0", "date": "2026-12-13", "title": "Schedule in the Portal", "items": ["New Schedule page for athletes and parents with Day, Week and Month views, styled like Coach Gina’s Schedule. It shows her upcoming open times; tap one to book it.", "Open times have a Book button, booked and full times have Join waitlist, and your own lessons are highlighted. Other athletes’ names, prices and notes never appear, and canceled lessons are hidden."] },
@@ -25703,7 +25721,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Portal: the Schedule tab is now called Calendar.';
+    const APP_RELEASE_NOTES = 'Portal Calendar: lesson filter and List view.';
 
     function reloadLatestAppVersion() {
       try {
