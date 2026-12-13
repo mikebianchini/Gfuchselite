@@ -24826,12 +24826,13 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_UPDATED_AT = '2026-12-13T17:30:00-05:00';
     const APP_CHANGELOG = [
       { "version": "v3.216.0", "date": "2026-12-13", "title": "Text styling in emails", "items": ["In Settings > Notifications > Email wording you can make text bold, italic, highlighted or colored, add links, and make a line big, small or centered. Previews and the emails show the styling."] },
+      { "version": "v3.216.0", "date": "2026-12-13", "title": "Faster updates", "items": ["Avatar files now load from our media storage, so app updates go out faster."] },
       { "version": "v3.213.1", "date": "2026-12-13", "title": "Shared open times stay current", "items": ["The shared open times page now checks bookings every time someone opens it. A time that gets booked disappears, group times recount their spots, and times that already passed today are hidden, even if your app is closed."] },
-      { "version": "v3.215.0", "date": "2026-12-13", "title": "New email design and editable email wording", "items": ["Every email now has the same Gina Fuchs Elite look: logo header, big button, light and dark mode.", "Settings > Notifications > Email wording lets you change the subject, message and button of each email, with a preview and a test email to yourself.", "Every email also carries a plain-text version."] },
-      { "version": "v3.215.0", "date": "2026-12-13", "title": "Portal access welcome email", "items": ["The first time an athlete is given Portal access (Give access, the bulk Access button, the Portal access switch, or approving a new athlete request), their athlete and parent emails get one welcome email with a Sign in to the Portal button.", "Sent once per athlete, never when access is turned off and on again. Switch in Settings > Email addresses > Portal access welcome (on by default)."] },
-      { "version": "v3.215.0", "date": "2026-12-13", "title": "Behind-the-scenes housekeeping", "items": ["Small internal upkeep. Nothing changes for you."] },
-      { "version": "v3.215.0", "date": "2026-12-13", "title": "Share open times", "items": ["New Share open times button on the Schedule page makes one private link to your open lesson times. Anyone can see it without signing in, and tapping an open time takes them to book it in the Portal.", "It never shows athlete names, prices or notes. Booked one-on-one times are hidden, full group times say Full, and approved-athletes-only lessons are not listed.", "Copy or share the link, turn it off, or make a new link (the old one stops working)."] },
-      { "version": "v3.215.0", "date": "2026-12-13", "title": "New athlete requests on Home", "items": ["A new athlete request from an intake form now shows on Home, with a Review button that opens the same approve or decline list. It is hidden when nothing is waiting."] },
+      { "version": "v3.215.1", "date": "2026-12-13", "title": "New email design and editable email wording", "items": ["Every email now has the same Gina Fuchs Elite look: logo header, big button, light and dark mode.", "Settings > Notifications > Email wording lets you change the subject, message and button of each email, with a preview and a test email to yourself.", "Every email also carries a plain-text version."] },
+      { "version": "v3.215.1", "date": "2026-12-13", "title": "Portal access welcome email", "items": ["The first time an athlete is given Portal access (Give access, the bulk Access button, the Portal access switch, or approving a new athlete request), their athlete and parent emails get one welcome email with a Sign in to the Portal button.", "Sent once per athlete, never when access is turned off and on again. Switch in Settings > Email addresses > Portal access welcome (on by default)."] },
+      { "version": "v3.215.1", "date": "2026-12-13", "title": "Behind-the-scenes housekeeping", "items": ["Small internal upkeep. Nothing changes for you."] },
+      { "version": "v3.215.1", "date": "2026-12-13", "title": "Share open times", "items": ["New Share open times button on the Schedule page makes one private link to your open lesson times. Anyone can see it without signing in, and tapping an open time takes them to book it in the Portal.", "It never shows athlete names, prices or notes. Booked one-on-one times are hidden, full group times say Full, and approved-athletes-only lessons are not listed.", "Copy or share the link, turn it off, or make a new link (the old one stops working)."] },
+      { "version": "v3.215.1", "date": "2026-12-13", "title": "New athlete requests on Home", "items": ["A new athlete request from an intake form now shows on Home, with a Review button that opens the same approve or decline list. It is hidden when nothing is waiting."] },
       { "version": "v3.211.1", "date": "2026-12-13", "title": "Intake says Portal", "items": ["The new-athlete intake form and approval screens now say Portal instead of app."] },
       { "version": "v3.211.0", "date": "2026-12-13", "title": "Private athlete intake links", "items": ["Athletes > Invite link makes a private, one-time form for a new family. It stops working once they submit, or after 14 days.", "Submitted forms add the athlete to your roster right away. A banner lets you approve (turns on Portal access) or decline."] },
       { "version": "v3.210.0", "date": "2026-12-13", "title": "Tap a booked time slot to open the session", "items": ["On a Schedule day, tapping a booked time slot opens that session so you can edit it. Open slots still open booking.", "Time slot times are a little smaller, and the Open tag sits at the right."] },
@@ -29226,6 +29227,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     }
     // ---------- 3D avatars (Clayfaces, MIT) — files live in ./clayfaces ----------
     // Recipe JSON is stored on the athlete (ath.avatar) so it syncs with the rest of the profile.
+    // The big avatar data files (224 MB) live on R2 so they stay out of every Pages deploy. Code stays in ./clayfaces/Web.
+    const CLAYFACES_ASSETS = MEDIA_WORKER_URL + '/clayfaces/v1/';
     let _cfModule = null;
     function loadClayfaces() {
       if (!_cfModule) _cfModule = import('./clayfaces/Web/character.js').catch(e => { _cfModule = null; throw e; });
@@ -29260,7 +29263,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       document.body.appendChild(place);
       let kit;
       try {
-        kit = await createClayfaces(place, { appearance: recipe, idle: false });
+        kit = await createClayfaces(place, { appearance: recipe, idle: false, assets: CLAYFACES_ASSETS });
         await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
         const src = place.querySelector('canvas');
         const Z = 1.45, S = 176, cx = 0.5, cy = 0.52;
@@ -29332,7 +29335,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         const place = document.createElement('div');
         place.style.cssText = 'position:fixed;left:-9999px;top:0;width:200px;height:200px;pointer-events:none';
         document.body.appendChild(place); place.appendChild(wrap);
-        const kit = await createClayfaces(wrap, { appearance: ath.avatar });
+        const kit = await createClayfaces(wrap, { appearance: ath.avatar, assets: CLAYFACES_ASSETS });
         place.remove();
         _avLive = { key, kit, wrap };
         const cur = document.getElementById('app-root')?.querySelector('.av-tile[data-avatar-ath]');
@@ -29549,7 +29552,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         const stage = document.getElementById('av-stage');
         if (_avEd !== ed || !stage) return;
         stage.innerHTML = '';
-        const kit = await createClayfaces(stage, { appearance: ath.avatar || AVATAR_DEFAULT });
+        const kit = await createClayfaces(stage, { appearance: ath.avatar || AVATAR_DEFAULT, assets: CLAYFACES_ASSETS });
         if (_avEd !== ed) { kit.dispose(); return; }
         ed.kit = kit; ed.recipe = kit.getAppearance();
         const order = ['Hairstyle', 'Skin', 'Eyes', 'Brows', 'Facial Hair', 'Eyewear', 'Headwear'];
