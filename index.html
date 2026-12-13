@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.203.7' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.203.8' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -1470,6 +1470,13 @@
     html.dark .sc-cue svg { color: #D5FF5F; }
     .sc-cue-btn { cursor: pointer; }
     .sc-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border-subtle); }
+    .sc-pay { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 8px 8px 12px; border-radius: 14px; background: rgba(15,23,42,.05); width: 100%; }
+    html.dark .sc-pay { background: rgba(255,255,255,.07); }
+    .sc-pay-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+    .sc-pay-txt b { font-size: 15px; font-weight: 800; color: var(--text-main); }
+    .sc-pay-txt em { font-style: normal; font-size: 12.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sc-pay-btn { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; min-height: 40px; padding: 0 18px; border-radius: 12px; border: 0; cursor: pointer; font-weight: 800; font-size: 14px; background: #010101; color: #D5FF5F; }
+    html.dark .sc-pay-btn { background: #D5FF5F; color: #010101; }
     .sc-foot-actions { display: inline-flex; align-items: center; gap: 6px; }
     .sc-icon { width: 40px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-muted); background: var(--bg-elevated, rgba(1,1,1,0.04)); border: 1px solid var(--border-subtle); cursor: pointer; }
     .sc-icon:hover { color: var(--text-main); }
@@ -3041,6 +3048,9 @@
     html.dark .ah-sess .ah-sc .sc-foot { border-top-color: rgba(255,255,255,.1); }
     .ah-sess .ah-sc .sc-icon svg, .ah-sess .ah-sc .sc-notes svg, .ah-sess .ah-sc .sc-line-soft svg, .ah-sess .ah-sc .sc-cue svg, .ah-sc-status svg { width: 16px; height: 16px; flex-shrink: 0; }
     .ah-sess .ah-sc .sc-line-soft svg { width: 14px; height: 14px; }
+    .ah-sess .ah-sc .sc-line-soft { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 3px; overflow: visible; }
+    .ah-sess .ah-sc .sc-line-soft span { max-width: 100%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ah-sess .ah-sc .sc-line-soft span svg { flex-shrink: 0; }
     .ah-sess .ah-sc .sc-notes { text-decoration: none; }
     .bh-row { padding: 14px; border-top: 1px solid var(--ad-line, rgba(100,116,139,.2)); display: grid; gap: 6px; }
     .bh-row:first-child { border-top: 0; }
@@ -7763,6 +7773,12 @@
 
     function ahPreNote(x) { return x && x.preNote ? `<div class="ah-prenote">${uiIcon('message', 'w-4 h-4')}<span><b>Coach Gina:</b> ${ahEsc(x.preNote)}</span></div>` : ''; }
     // one place for everything: upcoming sessions (cancel, add to calendar) and previous ones (recap, calendar)
+    // Pay button on an unpaid upcoming session: in-app card sheet, or the old Clover/pay link when in-app is off
+    function ahPayUpcoming(key) {
+      if (cloverAuto()) { cloverPayNow(key); return; }
+      const r = findLedgerRows(key)[0];
+      if (r && r.payUrl) window.open(r.payUrl, '_blank', 'noopener'); else showToast('Online payment isn’t available. You can pay at the lesson.');
+    }
     function ahToggleSessAll() { state.ahSessAll = !state.ahSessAll; render(false); }
     function renderAthleteHomeSessions(ath) {
       const LIM = state.ahSessAll ? 12 : 3;
@@ -7802,11 +7818,24 @@
         const soft = [past && rangeFull ? `<span>${uiIcon('clock', 'w-3.5 h-3.5')} ${ahEsc(rangeFull)}</span>` : (endPart ? `<span>${uiIcon('clock', 'w-3.5 h-3.5')} until ${ahEsc(endPart)}</span>` : ''), x && x.location ? `<span>${uiIcon('pin', 'w-3.5 h-3.5')} ${ahEsc(x.location)}</span>` : ''].join('');
         return `<div class="sc-main"><div class="sc-who">${ahEsc(t)}</div>${sub ? `<div class="sc-line">${ahEsc(sub)}</div>` : ''}${soft ? `<div class="sc-line sc-line-soft">${soft}</div>` : ''}</div>`;
       };
+      const payRows = upcoming.length ? buildPaymentLedger() : [];
+      const payStrip = (x) => {
+        const r = payRows.find(q => q.key === `s:${x.id}:${ath.id}`);
+        if (!r || r.paid || r.state === 'paid') return '';
+        const e = r.payId ? (state.payments || []).find(p => p.id === r.payId) : null;
+        if (e && /cash/i.test(String(e.method || ''))) return ''; // cash lessons are paid at the lesson
+        if (!cloverAuto() && !r.payUrl) return '';
+        const cash = Math.round(payRowPrices(r).cash * 100), total = inAppOn() ? cash + cardFeeCents(cash) : Math.round(payRowPrices(r).card * 100);
+        if (total < 50) return '';
+        const by = e && e.payBy && e.payBy > Date.now() ? `Pay by ${payByLabel(e.payBy)}` : 'Not paid yet';
+        return `<div class="sc-pay"><span class="sc-pay-txt"><b>${fmtUsd(total)}</b><em>${ahEsc(by)}</em></span><button type="button" onclick="ahPayUpcoming('${r.key}')" class="sc-pay-btn">${uiIcon('lock', 'w-4 h-4')}Pay</button></div>`;
+      };
       let upBody, prevBody;
       upBody = upcoming.length ? `<div class="ah-sc-list">${upcoming.slice(0, LIM).map(x => swWrap(`
           <div class="sc-card card-white ah-sc${x.dateIso === today ? ' is-today' : ''}">
             <div class="sc-body">${whenBox(x, lab(x))}${mainBox(x)}</div>
             ${x.preNote ? `<div class="sc-cue">${uiIcon('message', 'w-4 h-4')}<span><b>Coach Gina:</b> ${ahEsc(x.preNote)}</span></div>` : ''}
+            ${payStrip(x)}
             <div class="sc-foot">
               <span class="sc-foot-left">${sessionAthletesList(x).length === 1 ? `<button type="button" onclick="openRescheduleSheet('${x.id}')" class="ah-sc-btn ah-sc-resched">${uiIcon('clock', 'w-4 h-4')}Reschedule</button>` : ''}<button type="button" onclick="cancelSessionParent('${x.id}')" class="ah-sc-btn ah-sc-cancel">Cancel</button></span>
               <span class="sc-foot-actions">
@@ -23818,12 +23847,13 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.203.7';
+    const APP_VERSION = 'v3.203.8';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-12T20:30:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.203.7", "date": "2026-12-12", "title": "Apple Pay", "items": ["The card window shows an Apple Pay button on iPhones and Macs once the app's domain is verified in Clover."] },
-      { "version": "v3.203.7", "date": "2026-12-12", "title": "Join waitlist on full times", "items": ["Full times in Book now have a small Join waitlist button right on the card."] },
+      { "version": "v3.203.8", "date": "2026-12-12", "title": "Apple Pay", "items": ["The card window shows an Apple Pay button on iPhones and Macs once the app's domain is verified in Clover."] },
+      { "version": "v3.203.7", "date": "2026-12-12", "title": "Pay button on upcoming sessions", "items": ["Unpaid upcoming sessions paid by card now show the amount and a Pay button right on the card.", "The until time and location now sit on their own lines on session cards, so they no longer overlap or get cut off."] },
+      { "version": "v3.203.6", "date": "2026-12-12", "title": "Join waitlist on full times", "items": ["Full times in Book now have a small Join waitlist button right on the card."] },
       { "version": "v3.203.5", "date": "2026-12-12", "title": "Card fields look clean", "items": ["Card number, date, CVV and ZIP text is centered in each box with no white strip, in light and dark."] },
       { "version": "v3.203.4", "date": "2026-12-12", "title": "Waitlist for booked private lessons", "items": ["A private (1-on-1) time that is already booked now shows as Full with a Join waitlist button, so families can join the waitlist for it."] },
       { "version": "v3.203.3", "date": "2026-12-12", "title": "Card form sizing", "items": ["Card number, date, CVV and ZIP fields and the Apple Pay / Google Pay button are the right height.", "After booking with Pay now, the card window opens right away instead of flashing the confirmation first."] },
