@@ -10,6 +10,7 @@
 //   /auth/*                -> Gina + admin sign-in with magic links (auth.js)
 //   POST   /mcp           -> read-only MCP tools for Claude/Gemini (mcp.js; Bearer MCP_TOKEN secret, off until set)
 //   GET    /health         -> { ok: true }
+//   /intake/:token         -> private athlete intake form, single use (intake.js); /intake-admin/* = staff tools
 //   /notify/*              -> email notifications + 6 PM reminders (email.js), text reminders (sms.js)
 //   POST   /sms/inbound    -> SMS provider webhook: replies + STOP/START (signature-checked; sms.js)
 //   GET    /snaps/:id      -> list of rolling snapshots (admin key)
@@ -27,6 +28,7 @@ import { mcpRoute } from './mcp.js';
 import { oauthRoute } from './mcpauth.js';
 import { familyAthletes, athleteApproved } from './family.js';
 import { smsProvider, smsSettings, sendDueTextReminders, sendTestText, smsLog, smsOptouts, smsInbound, previewTextNotice, sendTextNotice } from './sms.js';
+import { intakePublic, intakeAdmin } from './intake.js';
 import { previewWaitlistText, sendWaitlistText } from './waitlist.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -524,6 +526,9 @@ export default {
       if (onPayHost && !pp.length) return page('Gina Fuchs Elite', `${brand}<h1>Payments</h1><p>Open the payment link Coach Gina sent you.</p>`);
     }
 
+    // Private athlete intake links: the token in /intake/<token> is the key, single use (intake.js). Staff tools below the staff lock.
+    if (parts[0] === 'intake' && parts.length === 2) return intakePublic(env, req, parts[1]);
+
     // Read-only MCP endpoint for Claude / Gemini CLI. Bearer MCP_TOKEN is the key; off (404) until that secret is set.
     if (parts[0] === 'mcp' && parts.length === 1) return mcpRoute(env, req, h);
     // Sign-in for that endpoint (OAuth, staff only) so the Claude app can connect. See mcpauth.js.
@@ -567,6 +572,8 @@ export default {
       }
       if (!fam) return json({ error: 'sign in required', signin: 1 }, 401, h);
     }
+
+    if (parts[0] === 'intake-admin') return intakeAdmin(env, req, parts, h, isAdmin);
 
     // "Say it" scheduling: sentence in, proposed changes out (the app previews them). Staff only when the lock is on (checked above).
     if (parts[0] === 'ai' && parts[1] === 'schedule' && req.method === 'POST') {
