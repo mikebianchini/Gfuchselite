@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.211.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.212.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -12419,7 +12419,17 @@
       const row = (kind, list, label) => (!list.length || dis[kind] === heroSig(list)) ? '' : `<div class="hero-od hero-od-note"><button type="button" class="hod-main" onclick="openHomeNotesSheet('${kind}')"><span class="hero-od-ic">${uiIcon('note', 'w-4 h-4')}</span><span class="hero-od-text"><b>${list.length} ${label}</b></span><span class="hero-od-go">Open ${uiIcon('chevronRight', 'w-3.5 h-3.5')}</span></button><button type="button" class="hod-x" aria-label="Dismiss" onclick="heroDismiss('${kind}')">${uiIcon('x', 'w-4 h-4')}</button></div>`;
       return row('write', t.write, t.write.length === 1 ? 'session note to write' : 'session notes to write') + row('publish', t.publish, t.publish.length === 1 ? 'draft ready to publish' : 'drafts ready to publish');
     }
-    function renderHeroActions() { return renderHeroOverdue() + renderHeroNotesTodo(); }
+    function renderHeroIntake() {
+      if (state.role !== 'coach') return '';
+      setTimeout(intakeLoad, 0);
+      const n = intakePending().length; if (!n) return '';
+      return `<button type="button" onclick="openIntakeReviewSheet()" class="hero-od" aria-label="Review new athlete requests">
+        <span class="hero-od-ic">${uiIcon('users', 'w-4 h-4')}</span>
+        <span class="hero-od-text"><b>${n} new athlete request${n === 1 ? '' : 's'}</b><span>Review and approve for Portal access</span></span>
+        <span class="hero-od-go">Review ${uiIcon('chevronRight', 'w-3.5 h-3.5')}</span>
+      </button>`;
+    }
+    function renderHeroActions() { return renderHeroIntake() + renderHeroOverdue() + renderHeroNotesTodo(); }
     function homeNoteDismiss(sesId, athId, kind) {
       if (!Array.isArray(state.cal.dismissedNotes)) state.cal.dismissedNotes = [];
       const k = sesId + ':' + athId; if (!state.cal.dismissedNotes.includes(k)) state.cal.dismissedNotes.push(k);
@@ -14556,11 +14566,15 @@
         for (const it of items) {
           if (!(state.athletes || []).some(a => a.intakeId === it.id)) { state.athletes.push(intakeBuildAthlete(it.data || {}, it.id, it.at)); added++; }
         }
-        if (added) { saveLocalState(); await pushStateToSupabase(true); }
-        for (const it of items) await intakeResolve(it.id);   // the server copy is deleted once the profile is saved
-        if (added) showToast(`${added} new athlete request${added === 1 ? '' : 's'} added to your roster`);
-        I.at = Date.now(); I.busy = false;
-        if (added && state.tab === 'athletes' && state.rosterView !== 'detail') render(false);
+        I.at = Date.now();
+        if (added) {
+          saveLocalState(); const pushed = pushStateToSupabase(true);
+          showToast(`${added} new athlete request${added === 1 ? '' : 's'} added to your roster`);
+          if (state.coachTab === 'today' || (state.coachTab === 'athletes' && state.rosterView !== 'detail')) render(false);
+          try { await pushed; } catch (e) {}   // the server copy is deleted only after the profile is saved
+        }
+        for (const it of items) await intakeResolve(it.id);
+        I.busy = false;
       } catch (e) { I.at = Date.now(); I.busy = false; }
     }
     function intakePending() { return (state.athletes || []).filter(a => a.intakeStatus === 'pending' && !a.archived); }
@@ -24540,10 +24554,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.211.1';
+    const APP_VERSION = 'v3.212.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T14:50:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T15:05:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.212.0", "date": "2026-12-13", "title": "New athlete requests on Home", "items": ["A new athlete request from an intake form now shows on Home, with a Review button that opens the same approve or decline list. It is hidden when nothing is waiting."] },
       { "version": "v3.211.1", "date": "2026-12-13", "title": "Intake says Portal", "items": ["The new-athlete intake form and approval screens now say Portal instead of app."] },
       { "version": "v3.211.0", "date": "2026-12-13", "title": "Private athlete intake links", "items": ["Athletes > Invite link makes a private, one-time form for a new family. It stops working once they submit, or after 14 days.", "Submitted forms add the athlete to your roster right away. A banner lets you approve (turns on Portal access) or decline."] },
       { "version": "v3.210.0", "date": "2026-12-13", "title": "Tap a booked time slot to open the session", "items": ["On a Schedule day, tapping a booked time slot opens that session so you can edit it. Open slots still open booking.", "Time slot times are a little smaller, and the Open tag sits at the right."] },
@@ -25283,7 +25298,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Intake wording now says Portal.';
+    const APP_RELEASE_NOTES = 'New athlete requests now show on Home.';
 
     function reloadLatestAppVersion() {
       try {
