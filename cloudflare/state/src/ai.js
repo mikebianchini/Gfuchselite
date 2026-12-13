@@ -42,3 +42,44 @@ Rules:
   if (a < 0 || b < a) return { status: 200, out: { ok: false, error: 'ai_bad' } };
   try { return { status: 200, out: { ok: true, plan: JSON.parse(raw.slice(a, b + 1)) } }; } catch (_) { return { status: 200, out: { ok: false, error: 'ai_bad' } }; }
 }
+
+// "Ask AI" search on the coach Athletes list: sentence in, a small list of filters out. The app does the filtering on the phone.
+// Only the sentence, today's date, class-year map, group names and position codes are sent; no athlete or family data.
+export async function aiRoster(env, body) {
+  if (!env.ANTHROPIC_API_KEY) return { status: 200, out: { ok: false, error: 'ai_off' } };
+  const text = String((body && body.text) || '').slice(0, 300).trim();
+  if (!text) return { status: 400, out: { ok: false, error: 'empty' } };
+  const t = nyToday();
+  const cl = (body && body.classLevels) || {};
+  const levels = {};
+  ['senior', 'junior', 'sophomore', 'freshman'].forEach(k => { const y = Number(cl[k]); if (y >= 2020 && y <= 2040) levels[k] = y; });
+  const tags = (Array.isArray(body.tags) ? body.tags : []).slice(0, 60).map(x => String(x).slice(0, 40));
+  const system = `You turn a softball coach's plain-English search of her athlete list into JSON filters. Reply with JSON only, no prose.
+Today is ${t.weekday} ${t.iso} (America/New_York). Class years by grad year: ${JSON.stringify(levels)}. "Seniors" = that senior grad year. "2029 grads" = 2029.
+Group (tag) names that exist: ${JSON.stringify(tags)}
+Output: {"filters":{...},"unclear":["short reason"]}. Use only these optional keys in "filters", and omit keys that are not asked for:
+- gradYears: [integers]
+- portal: "yes" (has app/portal access) | "no" (no portal access)
+- owes: true (owes money / has a balance) | false (all paid up); owesOver: number of dollars
+- seenWithinDays: integer (came in within the last N days); notSeenDays: integer (has not come in for more than N days; includes never seen)
+- notBookedDays: integer (no lesson in the last N days AND nothing upcoming booked; use for "haven't booked in 30 days")
+- hasUpcoming: true (has a lesson booked ahead) | false (nothing booked)
+- minLessons: integer (completed lessons at least N); maxLessons: integer
+- tags: [group names from the list above, exact spelling]
+- positions: any of "P","C","1B","2B","3B","SS","OF","IF","UT"
+- bats: "L"|"R"|"S"; throws: "L"|"R"
+- contains: [{"field":"college"|"school"|"team"|"name","value":"text"}]
+- noPhone: true; noEmail: true; hasDraft: true (has unfinished draft notes)
+Rules: months are 30 days, weeks 7. Do not invent fields. If part of the request cannot be expressed with these keys (for example message history or payment method), leave it out and add a short note to "unclear". Never output anything but the JSON object.`;
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
+    body: JSON.stringify({ model: env.AI_MODEL || MODEL, max_tokens: 800, temperature: 0, system, messages: [{ role: 'user', content: text }] })
+  });
+  if (!res.ok) return { status: 200, out: { ok: false, error: 'ai_failed', code: res.status } };
+  const j = await res.json().catch(() => null);
+  const raw = j && Array.isArray(j.content) ? j.content.map(c => c.text || '').join('') : '';
+  const a = raw.indexOf('{'), b = raw.lastIndexOf('}');
+  if (a < 0 || b < a) return { status: 200, out: { ok: false, error: 'ai_bad' } };
+  try { return { status: 200, out: { ok: true, plan: JSON.parse(raw.slice(a, b + 1)) } }; } catch (_) { return { status: 200, out: { ok: false, error: 'ai_bad' } }; }
+}
