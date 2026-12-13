@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.204.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.204.3' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5019,7 +5019,7 @@
           <button id="desk-role-parent" onclick="switchRole('parent')" class="py-2 rounded-xl transition cursor-pointer">Athlete</button>
           <button id="desk-role-coach" onclick="switchRole('coach')" class="py-2 rounded-xl transition cursor-pointer">Coach Gina</button>
         </div>
-        <button type="button" id="desk-signout" onclick="staffSignOutPrompt()" class="drawer-check drawer-signout" style="display:none;margin-top:0">Sign out</button>
+        <button type="button" id="desk-signout" onclick="signOutPrompt()" class="drawer-check drawer-signout" style="display:none;margin-top:0">Sign out</button>
 
         <nav id="desktop-nav" class="space-y-1.5"></nav>
       </div>
@@ -5068,7 +5068,7 @@
           <button type="button" role="radio" data-pref="light" onclick="setThemePref('light')" aria-label="Light" title="Light"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg></button>
           <button type="button" role="radio" data-pref="dark" onclick="setThemePref('dark')" aria-label="Dark" title="Dark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z"/></svg></button>
         </div>
-        <button type="button" id="drawer-signout" onclick="closeMobileDrawer(); staffSignOutPrompt()" class="drawer-check drawer-signout" style="display:none">Sign out</button>
+        <button type="button" id="drawer-signout" onclick="closeMobileDrawer(); signOutPrompt()" class="drawer-check drawer-signout" style="display:none">Sign out</button>
         <button type="button" id="drawer-version" onclick="closeMobileDrawer(); openChangelogSheet();" class="drawer-version" aria-label="App version and what's new">
           <span class="dv-badge" id="drawer-version-num">v—</span>
           <span class="min-w-0 text-left"><span class="dv-title">What’s new</span><span class="dv-sub" id="drawer-version-sub">Updated —</span></span>
@@ -6193,7 +6193,7 @@
     // =========================================================================
     function renderChrome() {
       const isCoach = state.role === 'coach';
-      ['drawer-signout', 'desk-signout'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = (isCoach && staffSession() && !window._familyMode) ? '' : 'none'; });
+      ['drawer-signout', 'desk-signout'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = ((isCoach && staffSession() && !window._familyMode) || window._familyMode) ? '' : 'none'; });
       ['drawer-version'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = isCoach ? '' : 'none'; }); // athletes/families don't see version, What's new or Check for updates
       const activeRoleCls = 'bg-[#010101] text-[#D5FF5F] font-extrabold';
       const idleRoleCls = 'text-[var(--text-muted)] hover:text-[var(--text-main)]';
@@ -6859,6 +6859,18 @@
         <p class="text-sm text-[var(--text-muted)]">This signs you out on this device and clears Gina's data from it. Nothing is deleted. Sign back in with your email to see it again.</p>
         <div class="flex gap-2 pt-1"><button type="button" class="flex-1 py-3 rounded-2xl surface-soft font-extrabold" onclick="closeModal()">Cancel</button>
         <button type="button" class="flex-1 py-3 rounded-2xl bg-[#010101] text-[#D5FF5F] font-extrabold" onclick="closeModal(); acctSignOut()">Sign out</button></div></div>`);
+    }
+    function signOutPrompt() { if (window._familyMode) famSignOutPrompt(); else staffSignOutPrompt(); }
+    function famSignOutPrompt() {
+      openModal(`<div class="p-5 space-y-3"><h2 class="text-lg font-extrabold">Sign out?</h2>
+        <p class="text-sm text-[var(--text-muted)]">This signs you out on this device and clears your info from it. Nothing is deleted. Sign back in with your email to see it again.</p>
+        <div class="flex gap-2 pt-1"><button type="button" class="flex-1 py-3 rounded-2xl surface-soft font-extrabold" onclick="closeModal()">Cancel</button>
+        <button type="button" class="flex-1 py-3 rounded-2xl bg-[#010101] text-[#D5FF5F] font-extrabold" onclick="closeModal(); famSignOut()">Sign out</button></div></div>`);
+    }
+    async function famSignOut() {
+      try { await Promise.race([pushStateToSupabase(true), new Promise(r => setTimeout(r, 4000))]); } catch (e) {} // save any last edits first
+      try { localStorage.removeItem('gfe.family'); localStorage.removeItem('gfuchs_elite_state_v2_family'); localStorage.setItem('gfe.signedOut', '1'); } catch (e) {}
+      location.replace(location.pathname + '?athlete=1'); // reload onto the athlete/parent sign-in screen
     }
     async function acctSignOut() {
       try { await Promise.race([pushStateToSupabase(true), new Promise(r => setTimeout(r, 4000))]); } catch (e) {} // save any last edits first
@@ -24098,11 +24110,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.204.2';
+    const APP_VERSION = 'v3.204.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T22:45:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T22:15:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.204.2", "date": "2026-12-12", "title": "Waitlist settings", "items": ["Settings > Notifications > Waitlist shows who is waiting, with the waitlist text switch.", "Gina can add any athlete to a general waitlist (any lesson or one lesson, any opening) and remove entries."] },
+      { "version": "v3.204.3", "date": "2026-12-12", "title": "Sign out for athletes", "items": ["Athletes and parents now have a Sign out button in the menu. It clears their info from that device and returns to the sign-in screen. Nothing is deleted"] },
+      { "version": "v3.204.3", "date": "2026-12-12", "title": "Waitlist settings", "items": ["Settings > Notifications > Waitlist shows who is waiting, with the waitlist text switch.", "Gina can add any athlete to a general waitlist (any lesson or one lesson, any opening) and remove entries."] },
       { "version": "v3.204.1", "date": "2026-12-12", "title": "Booked-up days no longer gray out", "items": ["A day where every lesson is booked now stays tappable in Book Sessions and lists each time as Full, with the waitlist option, instead of looking unavailable"] },
       { "version": "v3.204.0", "date": "2026-12-12", "title": "Athlete groups and group messages", "items": ["Athletes list: Select now offers Add to group and Message.", "New Groups button lists each group with Message, View and Edit.", "Message a group by text from your phone, in app, or email. One message per family."] },
       { "version": "v3.204.0", "date": "2026-12-13", "title": "Waitlist openings on cancel or reschedule", "items": ["Gina gets an alert when a canceled or moved lesson has families waiting.", "Each opening offers: text everyone waiting, pick one girl and book her, or leave it open."] },
@@ -24814,7 +24827,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Waitlist settings page: Gina can add athletes to a general waitlist';
+    const APP_RELEASE_NOTES = 'Athletes and parents can now sign out from the menu';
 
     function reloadLatestAppVersion() {
       try {
