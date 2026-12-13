@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.207.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.207.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -16023,17 +16023,19 @@
       const text = (state.rosterSearch || '').trim();
       if (text.length < 3 || _rosterAiBusy) return;
       _rosterAiBusy = true; rosterAiBtnState();
-      let r = null;
+      let r = null, why = '';
       try {
         const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 12000);
         const resp = await gfeFetch(STATE_WORKER_URL + '/ai/roster', { method: 'POST', cache: 'no-store', signal: ctl.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, classLevels: rosterClassLevels(), tags: getAllAthleteTags() }) });
         clearTimeout(to);
         const j = resp.ok ? await resp.json() : null;
-        if (j && j.ok && j.plan) r = rosterAiPreds(j.plan);
-      } catch (e) {}
+        if (!resp.ok) why = 'server ' + resp.status;
+        else if (!j || !j.ok) why = (j && j.error) || 'no answer';
+        else if (j.plan) r = rosterAiPreds(j.plan);
+      } catch (e) { why = (e && e.name === 'AbortError') ? 'timed out' : (e && e.message) || 'error'; }
       _rosterAiBusy = false;
       if ((state.rosterSearch || '').trim() !== text) { rosterAiBtnState(); return; }
-      if (!r) { rosterAiBtnState(); showToast('Ask AI isn’t available right now. The normal search still works.'); return; }
+      if (!r) { rosterAiBtnState(); showToast(`Ask AI isn’t available right now (${why || 'unknown'}). The normal search still works.`); return; }
       if (!r.preds.length) { rosterAiBtnState(); showToast(r.unclear[0] ? `Couldn’t use that: ${r.unclear[0]}` : 'Couldn’t read that one. Try rewording it.'); return; }
       _rosterAi = { text, items: r.preds, unclear: r.unclear };
       updateRosterSearch(state.rosterSearch);
@@ -24368,10 +24370,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.207.0';
+    const APP_VERSION = 'v3.207.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T00:40:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T00:15:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.207.1", "date": "2026-12-13", "title": "Ask AI error detail", "items": ["When Ask AI can't answer, the message now says why."] },
       { "version": "v3.207.0", "date": "2026-12-13", "title": "Ask AI on the Athletes search", "items": ["Type a sentence like “seniors with no portal access who haven't booked in 30 days”, then tap Ask AI. It shows removable chips for what it understood and filters the list. Only the sentence is sent to the AI, never athlete info. Normal search is unchanged.", "On phones the Athletes search is tidier: one Filters button opens a sheet with Status, Portal access, Groups and Columns, and active filters show as small removable chips."] },
       { "version": "v3.206.8", "date": "2026-12-13", "title": "Portal access needs an email", "items": ["Give access is no longer offered when neither the athlete nor a parent has an email. The athlete page shows Add email instead, and the access switches are disabled with a short reason."] },
       { "version": "v3.206.7", "date": "2026-12-13", "title": "Give app access to several athletes at once", "items": ["With the No access filter on, Select shows an Access button that gives app access to the selected athletes. Athletes without an email are skipped. Nothing is sent."] },
@@ -25098,7 +25101,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Ask AI on the Athletes search: type a sentence, tap Ask AI, get removable filter chips.';
+    const APP_RELEASE_NOTES = 'Ask AI now says why it is unavailable.';
 
     function reloadLatestAppVersion() {
       try {
