@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.206.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.206.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4669,7 +4669,10 @@
 
     /* Athlete page v2 (tiles, quick actions, tabs) */
     .pr-page { max-width: 760px; margin-left: auto; margin-right: auto; }
-    .pr-page .pr-viewas { margin-top: 10px; margin-bottom: 12px; }
+    .pr-page .pr-viewas { margin-top: 0; margin-bottom: 0; }
+    .pr-pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
+    .pr-msgpill { background: #010101; color: #D5FF5F; box-shadow: none; }
+    html.dark .pr-msgpill { background: #D5FF5F; color: #010101; }
     .pr-hero.pr-hero2 { display: block; }
     .pr-chips .pr-chip { cursor: pointer; color: inherit; }
     .pr-tiles { margin-top: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
@@ -14898,10 +14901,11 @@
       if (!fams.length) { showToast('Pick at least one athlete first.'); return; }
       state._grpMsg = { ids: aths.map(a => a.id), label: groupName || `${aths.length} athlete${aths.length === 1 ? '' : 's'}` };
       const noPhone = fams.filter(a => !msgContacts(a).phone).length;
+      const single = !groupName && aths.length === 1 ? aths[0] : null;
       openSheetModal({
-        eyebrow: 'Message group',
-        title: `${escTag(state._grpMsg.label)} · ${fams.length} ${fams.length === 1 ? 'family' : 'families'}`,
-        subtitle: 'Goes to each family once, even with two athletes. Nothing sends until you tap.',
+        eyebrow: single ? 'Message' : 'Message group',
+        title: single ? `${escTag(single.firstName || String(single.name || '').split(' ')[0])}'s family` : `${escTag(state._grpMsg.label)} · ${fams.length} ${fams.length === 1 ? 'family' : 'families'}`,
+        subtitle: single ? 'Parent and athlete. Nothing sends until you tap.' : 'Goes to each family once, even with two athletes. Nothing sends until you tap.',
         formOnsubmit: 'event.preventDefault()',
         bodyHtml: `
           <textarea id="grp-msg-body" rows="4" class="w-full px-3.5 py-2.5 leading-snug" placeholder="Write your message…"></textarea>
@@ -17646,7 +17650,10 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             <button onclick="openEditAthleteModal('${sel.id}')" class="ad-edit">Edit</button>
           </div>
 
-          <button type="button" onclick="viewAsAthlete('${sel.id}')" class="pr-viewas">${uiIcon('eye', 'w-4 h-4')}<span>View as ${esc(firstName)}</span>${uiIcon('chevronRight', 'w-3.5 h-3.5')}</button>
+          <div class="pr-pills">
+            <button type="button" onclick="openGroupMessageSheet('${sel.id}')" class="pr-viewas pr-msgpill">${uiIcon('message', 'w-4 h-4')}<span>Message</span></button>
+            <button type="button" onclick="viewAsAthlete('${sel.id}')" class="pr-viewas">${uiIcon('eye', 'w-4 h-4')}<span>View as ${esc(firstName)}</span>${uiIcon('chevronRight', 'w-3.5 h-3.5')}</button>
+          </div>
 
           <section class="pr-hero pr-hero2">
             <svg class="sn-hero-mark" viewBox="14 42 168 168" fill="none" aria-hidden="true"><polygon fill="currentColor" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="currentColor" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/></svg>
@@ -24124,10 +24131,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.206.1';
+    const APP_VERSION = 'v3.206.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T23:25:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T23:40:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.206.2", "date": "2026-12-12", "title": "Message a family from the athlete page", "items": ["New Message button on the athlete page. Pick Text (opens your Messages with the parent and athlete filled in), Send in app, or Email. Nothing sends until you tap."] },
       { "version": "v3.206.1", "date": "2026-12-12", "title": "Simpler athlete page header", "items": ["Removed the Text, Book, Write note and Get paid buttons and the Remember line from the athlete page. Coach notes are still on the Profile tab.", "Sessions, Homework, Profile and Settings are now icon tabs with a small label under each."] },
       { "version": "v3.206.0", "date": "2026-12-12", "title": "Desktop booking gives the calendar the room", "items": ["On desktop, once you pick a lesson the big lesson cards are replaced by a slim lesson list on the left, so the calendar and times fill the screen.", "Choose multiple lessons, Full and waitlist, and Next work the same. Phones are unchanged."] },
       { "version": "v3.206.1", "date": "2026-12-12", "title": "Parent info optional when adding an athlete", "items": ["Parent / Guardian name and phone are no longer required on Add Athlete."] },
@@ -24846,7 +24854,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Simpler athlete page header with icon tabs';
+    const APP_RELEASE_NOTES = 'Message a family from the athlete page';
 
     function reloadLatestAppVersion() {
       try {
