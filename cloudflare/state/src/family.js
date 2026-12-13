@@ -229,6 +229,7 @@ export function applyFamilyPut(data, token, inc) {
       const t24 = to24(s.time);
       if (s.dateIso < today || !t24 || slotBusy(s.dateIso, t24, cur.id)) continue;
       freed.add(slotKey(cur));
+      cur.movedFrom = { iso: cur.dateIso, time24: to24(cur.time), at: now };
       cur.dateIso = s.dateIso; cur.day = clip(s.day, 40); cur.dayKey = clip(s.dayKey, 20); cur.time = clip(s.time, 12);
       taken.add(slotKey(cur));
       for (const p of data.payments || []) if (p.sessionId === cur.id) { p.dateIso = cur.dateIso; if (s.day) p.date = clip(String(s.day).replace(/^\w+,?\s*/, ''), 20); p._modifiedAt = now; }

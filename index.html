@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.203.13' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.203.14' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4907,6 +4907,7 @@
     .clv-fl { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 700; color: var(--text-muted); }
     .clv-fl input { height: 44px; border-radius: 12px; padding: 0 12px; border: 1.5px solid var(--ad-line, rgba(1,1,1,.18)); background: var(--card-white-bg, #fff); color: inherit; font-size: 16px; }
     .bk-wl-pill { display: inline-flex; align-items: center; min-height: 28px; padding: 0 2px; font-size: 13px; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; color: var(--ad-label, #0B121B); cursor: pointer; white-space: nowrap; }
+    .wl-op-col { flex-direction: column; align-items: stretch; } .wl-btn.wide { width: 100%; }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -11595,6 +11596,7 @@
       if (oldSlotKey) {
         state.cal.bookedSlots = (state.cal.bookedSlots || []).filter(k => k !== oldSlotKey);
       }
+      if (oldSlotKey && oldSlotKey !== `${iso}@${hm}`) { const [_oi, _ot] = oldSlotKey.split('@'); s.movedFrom = { iso: _oi, time24: _ot, at: Date.now() }; }
       const newSlotKey = `${iso}@${hm}`;
       if (!state.cal.bookedSlots.includes(newSlotKey)) state.cal.bookedSlots.push(newSlotKey);
 
@@ -13992,16 +13994,20 @@
       const today = getTodayIsoEst(); const wl = (state.waitlist || []).filter(w => w && w.iso >= today && w.status !== 'Booked');
       if (!wl.length) return [];
       const cand = new Map();
-      const add = (lessonId, iso, time24) => cand.set(`${lessonId}|${iso}|${time24}`, { lessonId, iso, time24 });
+      const add = (lessonId, iso, time24, why, who, at) => { const k = `${lessonId}|${iso}|${time24}`; const prev = cand.get(k) || {}; cand.set(k, { lessonId, iso, time24, why: why || prev.why || '', who: who || prev.who || '', at: at || prev.at || 0 }); };
       wl.forEach(w => { if (wlScopeOf(w) === 'time') add(w.lessonId, w.iso, w.time24); });
-      (state.sessions || []).forEach(s => { if (s.status === 'Canceled' && s.dateIso >= today && s.lessonId) add(s.lessonId, s.dateIso, to24h(s.time)); });
+      (state.sessions || []).forEach(s => {
+        const who = String(((s.athletes && s.athletes[0]) || s.athleteName || '')).split(' ')[0];
+        if (s.status === 'Canceled' && s.dateIso >= today && s.lessonId) add(s.lessonId, s.dateIso, to24h(s.time), 'canceled', who, s._modifiedAt);
+        if (s.status !== 'Canceled' && s.movedFrom && s.movedFrom.iso >= today && s.lessonId) add(s.lessonId, s.movedFrom.iso, s.movedFrom.time24, 'rescheduled', who, s.movedFrom.at);
+      });
       const out = [];
       cand.forEach(o => {
         const evt = state.cal.eventTypes.find(e => e.id === o.lessonId); if (!evt) return;
         const waiting = wl.filter(w => wlMatches(w, o));
         if (!waiting.length) return;
         const left = slotSpotsLeft(evt, o.iso, o.time24);
-        out.push({ ...o, key: `${o.lessonId}|${o.iso}|${o.time24}`, evt, waiting, left });
+        out.push({ ...o, key: `${o.lessonId}|${o.iso}|${o.time24}`, evt, waiting, left, nWaiting: new Set(waiting.map(w => w.athleteId)).size });
       });
       return out.sort((a, b) => (a.iso + a.time24).localeCompare(b.iso + b.time24));
     }
@@ -14014,14 +14020,79 @@
       try { const r = await gfeFetch(STATE_WORKER_URL + '/notify/sms-waitlist-audience', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lessonId: o.lessonId, iso: o.iso, time24: o.time24 }) }); d = await r.json(); } catch (e) { d = { ok: false, error: 'offline' }; }
       window._wlAud[o.key] = { at: Date.now(), d }; return d;
     }
+
+    function wlDismissMap() { try { return JSON.parse(localStorage.getItem('gfe.wldismiss') || '{}'); } catch (e) { return {}; } }
+    function wlDismiss(key) { const m = wlDismissMap(); m[key] = Date.now(); try { localStorage.setItem('gfe.wldismiss', JSON.stringify(m)); } catch (e) {} render(false); showToast('Left open. It stays on the waitlist.'); }
+    // Alert for Gina (in the app only) when a cancel or reschedule opens a spot that someone is waiting for
+    function wlAlertOpenings() {
+      try {
+        if (state.role !== 'coach') return;
+        wlOpenings().forEach(o => {
+          if (o.left <= 0 || !o.why) return;
+          const id = `ntf-wlopen-${o.lessonId}-${o.iso}-${o.time24}-${o.at || 0}`;
+          if ((state.notifications || []).some(n => n.id === id)) return;
+          const wasDel = (state.deletedIds && state.deletedIds.notifications || []).includes(id); if (wasDel) return;
+          addNotification({ id, type: 'waitlist_spot', audience: 'coach', title: `Spot opened: ${calDateLabel(o.iso)}, ${calFormatTime(o.time24)}`,
+            body: `${o.who || 'A family'} ${o.why}. ${o.nWaiting} ${o.nWaiting === 1 ? 'family is' : 'families are'} waiting. Tap to text them.`, tab: 'schedule', channels: { inapp: true, email: false, push: false, text: false } });
+        });
+      } catch (e) {}
+    }
+    function wlEligible(o) {
+      const seen = new Set(); const out = [];
+      o.waiting.slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)).forEach(w => {
+        if (seen.has(w.athleteId)) return; seen.add(w.athleteId);
+        const a = (state.athletes || []).find(x => x.id === w.athleteId); if (!a || a.archived) return;
+        if (slotHasAthlete(o.evt, o.iso, o.time24, a.id)) return;
+        if (lessonNeedsApproval(o.evt) && !athApprovedFor(a, o.evt)) return;
+        const sc = wlScopeOf(w);
+        out.push({ a, why: sc === 'time' ? 'this time' : sc === 'day' ? 'any time that day' : 'any day that week', since: w.createdAt || 0 });
+      });
+      return out;
+    }
+    function wlPick(key) {
+      const o = wlOpenings().find(x => x.key === key); if (!o || o.left <= 0) { showToast('That spot is no longer open.'); return; }
+      const list = wlEligible(o); window._wlPickKey = key; window._wlPickAth = list[0] ? list[0].a.id : '';
+      const rows = list.map(x => `<button type="button" onclick="window._wlPickAth='${x.a.id}';wlPick('${key}')" class="wl-opt ${window._wlPickAth === x.a.id ? 'sel' : ''}"><span class="wl-rad"></span><span><b>${ahEsc(x.a.name)}</b><small>${x.why}${x.since ? ' · waiting since ' + new Date(x.since).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''}</small></span></button>`).join('');
+      const sel = list.find(x => x.a.id === window._wlPickAth);
+      openSheetModal({ eyebrow: 'Waitlist', title: 'Book one girl', subtitle: `${calDateLabel(o.iso)} · ${calFormatTime(o.time24)} · ${o.evt.title}`,
+        bodyHtml: list.length ? `<div class="wl-opts">${rows}</div><p class="wl-note">Books her on the schedule and adds the payment as due (cash price). Everyone else stays on the list.</p>` : '<p class="wl-note">Nobody on the list can be booked here (already booked or not approved for this lesson).</p>',
+        footerHtml: sel ? `<button type="button" onclick="wlBookFor('${sel.a.id}')" class="w-full py-3 rounded-2xl bg-[#D5FF5F] text-[#010101] font-extrabold cursor-pointer">Book ${ahEsc(sel.a.name.split(' ')[0])}</button>` : `<button type="button" onclick="closeModal()" class="w-full py-3 rounded-2xl bg-[#D5FF5F] text-[#010101] font-extrabold cursor-pointer">Close</button>` });
+    }
+    function wlBookFor(athId) {
+      const o = wlOpenings().find(x => x.key === window._wlPickKey); const a = (state.athletes || []).find(x => x.id === athId);
+      if (!o || !a || o.left <= 0) { showToast('That spot is no longer open.'); return; }
+      const evt = o.evt; const now = Date.now(); const dObj = new Date(o.iso + 'T12:00:00');
+      const dayNice = calDateLabel(o.iso); const timeDisplay = calFormatTime(o.time24); const price = getCashPrice(evt);
+      let sesId; const at = sessionsAtSlot(evt.id, o.iso, o.time24);
+      if (lessonCapacity(evt) > 1 && at.length) {
+        const js = at[0]; sesId = js.id;
+        js.athleteIds = [...new Set([...(js.athleteIds || []), ...(js.athleteId ? [js.athleteId] : []), a.id])]; js.athleteId = js.athleteId || a.id;
+        js.athletes = [...new Set([...(js.athletes || []), a.name])]; js.spotsMax = lessonCapacity(evt); js._modifiedAt = now;
+      } else {
+        sesId = 'ses-' + now + Math.random().toString(36).slice(2, 5);
+        state.cal.bookedSlots = state.cal.bookedSlots || []; state.cal.bookedSlots.push(`${o.iso}@${o.time24}`);
+        state.sessions.unshift({ id: sesId, lessonId: evt.id, lessonTitle: evt.title, dateIso: o.iso, dayKey: dObj.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' }).replace(',', ''), day: dayNice, time: timeDisplay,
+          durationMin: Number(evt.duration) || 45, duration: String(evt.durationLabel || '').toUpperCase(), type: evt.type, location: evt.location || '', focus: evt.title, athletes: [a.name], athleteId: a.id,
+          spotsMax: lessonCapacity(evt), status: 'Confirmed', payment: `Cash Due ($${price})`, price, img: evt.img, _modifiedAt: now });
+      }
+      if (price > 0) state.payments.unshift({ id: 'pay-' + now + Math.random().toString(36).slice(2, 4), createdAt: now, _modifiedAt: now, sessionId: sesId, athleteId: a.id, dateIso: o.iso, date: dayNice,
+        family: a.parentName || a.name || 'Family', item: `${evt.title} (${dayNice})`, amount: price, method: 'Cash at Session', status: 'Due', paidAt: null });
+      (state.waitlist || []).filter(w => w.athleteId === a.id && w.lessonId === evt.id && wlMatches(w, o)).forEach(w => { state.waitlist = state.waitlist.filter(x => x.id !== w.id); recordDeletedId('waitlist', w.id); });
+      const item = { evt, iso: o.iso, time24: o.time24, dayNice, timeDisplay, athleteId: a.id, athleteName: a.name, sesId, price };
+      try { ntfNewBooking([item], a.parentName || ''); } catch (e) {}
+      try { addNotification({ type: 'waitlist_booked', audience: 'family', athleteId: a.id, athleteName: a.name, title: "You're booked", body: `Coach Gina booked ${evt.title} · ${dayNice} at ${timeDisplay} from the waitlist.`, tab: 'home' }); } catch (e) {}
+      closeModal(); saveLocalState(); pushStateToSupabase(true); render();
+      showToast(`Booked ${a.name.split(' ')[0]} for ${dayNice} at ${timeDisplay}.`);
+    }
     function wlCoachCard() {
       if (state.role !== 'coach') return '';
       const ops = wlOpenings(); const sent = wlSentMap();
       const total = (state.waitlist || []).filter(w => w.iso >= getTodayIsoEst() && w.status !== 'Booked').length;
       if (!total) return '';
-      const openNow = ops.filter(o => o.left > 0);
+      const dis = wlDismissMap();
+      const openNow = ops.filter(o => o.left > 0 && !(dis[o.key] && dis[o.key] >= (o.at || 0)));
       const filled = ops.filter(o => o.left <= 0 && sent[o.key]);
-      const rows = openNow.map(o => `<div class="wl-op"><div><span class="wl-pill ok">${o.left} spot${o.left === 1 ? '' : 's'} open</span><div class="wl-entry-t" style="margin-top:6px">${escTag(calDateLabel(o.iso))} · ${calFormatTime(o.time24)}</div><div class="wl-entry-s">${escTag(o.evt.title)} · ${o.waiting.length} waiting</div>${sent[o.key] ? `<div class="wl-entry-s">Texted ${new Date(sent[o.key].at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}: ${sent[o.key].sent} ${sent[o.key].sent === 1 ? 'family' : 'families'}</div>` : ''}</div><button type="button" class="wl-btn" onclick="wlReview('${o.key}')">${sent[o.key] ? 'Text again' : 'Review & text'}</button></div>`).join('');
+      const rows = openNow.map(o => `<div class="wl-op wl-op-col"><div><span class="wl-pill ok">${o.left} spot${o.left === 1 ? '' : 's'} open</span><div class="wl-entry-t" style="margin-top:6px">${escTag(calDateLabel(o.iso))} · ${calFormatTime(o.time24)}</div><div class="wl-entry-s">${escTag(o.evt.title)}${o.why ? ' · ' + escTag(o.who || 'A family') + ' ' + o.why : ''}</div><div class="wl-entry-s"><b>${o.nWaiting} waiting</b>${sent[o.key] ? ` · texted ${new Date(sent[o.key].at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : ''}</div></div><button type="button" class="wl-btn wide" onclick="wlReview('${o.key}')">Text everyone waiting</button><button type="button" class="wl-btn ghost wide" onclick="wlPick('${o.key}')">Pick one and book her</button><button type="button" class="wl-btn ghost wide" onclick="wlDismiss('${o.key}')">Leave it open</button></div>`).join('');
       const filledRows = filled.map(o => { const s = (state.sessions || []).find(x => x.status !== 'Canceled' && x.lessonId === o.lessonId && x.dateIso === o.iso && to24h(x.time) === o.time24); const who = s ? (s.athletes && s.athletes[s.athletes.length - 1]) || s.athleteName || 'A family' : 'A family'; return `<div class="wl-op"><div><span class="wl-pill">Filled</span><div class="wl-entry-t" style="margin-top:6px">${escTag(calDateLabel(o.iso))} · ${calFormatTime(o.time24)}</div><div class="wl-entry-s">${escTag(String(who).split(' ')[0])} booked it</div></div></div>`; }).join('');
       return `<section class="wl-coach"><div class="wl-coach-h"><b>Waitlist</b><span>${total} waiting${openNow.length ? ` · ${openNow.length} opening${openNow.length === 1 ? '' : 's'}` : ''}</span></div>${rows}${filledRows}${!rows && !filledRows ? '<div class="wl-entry-s">No openings yet. When a spot opens that someone is waiting for, it shows up here.</div>' : ''}</section>`;
     }
@@ -23114,6 +23185,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       if (!s || !iso || !time) return;
       if (!(window._rsDays || []).some(d => d.iso === iso && d.times.includes(time))) { showToast('That time was just taken. Pick another.'); return; }
       const old = { iso: s.dateIso, time: s.time, day: s.day };
+      if (s.dateIso && (s.dateIso !== iso || parseTime12To24(s.time) !== time)) s.movedFrom = { iso: s.dateIso, time24: parseTime12To24(s.time), at: Date.now() };
       const oldKey = s.dateIso ? `${s.dateIso}@${parseTime12To24(s.time)}` : null;
       state.cal.bookedSlots = (state.cal.bookedSlots || []).filter(k => k !== oldKey);
       state.cal.bookedSlots.push(`${iso}@${time}`);
@@ -23857,10 +23929,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.203.13';
+    const APP_VERSION = 'v3.203.14';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T21:20:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T09:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.203.14", "date": "2026-12-13", "title": "Waitlist openings on cancel or reschedule", "items": ["Gina gets an alert when a canceled or moved lesson has families waiting.", "Each opening offers: text everyone waiting, pick one girl and book her, or leave it open."] },
       { "version": "v3.203.13", "date": "2026-12-12", "title": "Apple Pay button shape", "items": ["The Apple Pay button now fills its rounded black box, with no cut-off bottom edge."] },
       { "version": "v3.203.12", "date": "2026-12-12", "title": "Apple Pay logo size", "items": ["The Apple Pay logo is larger inside its button."] },
       { "version": "v3.203.11", "date": "2026-12-12", "title": "Right wallet button", "items": ["Apple devices show only Apple Pay; Android and other devices show only Google Pay.", "Apple Pay button is full height."] },
@@ -24569,7 +24642,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Apple Pay button fills its box (no flat bottom edge)';
+    const APP_RELEASE_NOTES = 'Waitlist: cancel/reschedule alerts and three choices for Gina';
 
     function reloadLatestAppVersion() {
       try {
@@ -28189,7 +28262,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     function normalizeAthleteStats() {
       clearAllMessagesOnce();
       dataFixDec2026();
-      if (state.role === 'coach') waitlistCheckOpenings();
+      if (state.role === 'coach') { waitlistCheckOpenings(); wlAlertOpenings(); }
       try { purgeDeletedSessionLeftovers(); } catch (e) {}
       try { if (state.role === 'coach' && !(typeof _sbHydrating !== 'undefined' && _sbHydrating)) migratePayStatuses(); } catch (e) {}
       ensureVirtualLocation();
