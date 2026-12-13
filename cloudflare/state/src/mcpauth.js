@@ -27,9 +27,12 @@ const page = (title, body, status = 200) => new Response(`<!doctype html><html l
 const GEMINI_ID = 'user_bound_custom-mcp-b8ac8408104bb977988ef013';
 const GEMINI_REDIRECTS = ['oauth-redirect', 'oauth-redirect-sandbox', 'oauth-redirect-test'].flatMap(h => ['r', 'a'].map(k => `https://${h}.googleusercontent.com/${k}/${GEMINI_ID}`));
 
+// Meta's Muse app callback: exact match only.
+const MUSE_REDIRECT = 'https://agent.meta.ai/api/hatch/oauth/callback';
+
 // Redirect URIs a client may register: Claude's hosted callback, the Gemini callbacks above, or a loopback address (Claude Code, Gemini CLI). Nothing else.
 export function redirectOk(u) {
-  if (GEMINI_REDIRECTS.includes(u)) return true;
+  if (GEMINI_REDIRECTS.includes(u) || u === MUSE_REDIRECT) return true;
   let x; try { x = new URL(u); } catch (_) { return false; }
   if (x.hash || x.username || x.password) return false;
   if (x.protocol === 'https:' && x.hostname === 'oauth-redirect.googleusercontent.com') return x.pathname.startsWith('/r/');   // Gemini app custom connectors (per-account /r/user_bound_custom-mcp-<id>)
