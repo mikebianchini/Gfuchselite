@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.208.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.209.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4085,6 +4085,9 @@
     .sch-slot span { font-weight: 600; color: var(--text-muted); min-width: 0; }
     .sch-slot em { font-style: normal; font-weight: 800; font-size: 11.5px; padding: 3px 9px; border-radius: 999px; background: rgba(213,255,95,0.55); color: #010101; }
     .sch-slot:not(.is-taken) { border-style: dashed; }
+    .sch-open-slot { margin-bottom: 6px; }
+    .sch-open-slot .sch-open-les { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
+    .sch-open-slot .ho-open-add { flex-shrink: 0; }
     .sch-slot.is-taken em { background: rgba(120,130,145,0.25); color: var(--text-main); }
     .sch-empty { padding: 18px 10px; text-align: center; font-size: 13px; font-weight: 600; color: var(--text-muted); border-radius: 16px; border: 1px dashed var(--border-subtle); }
     .sch-add { display: flex; align-items: center; justify-content: center; gap: 6px; height: 44px; border-radius: 14px; font-size: 14px; font-weight: 800; color: var(--text-main); border: 1.5px dashed var(--border-subtle); cursor: pointer; }
@@ -23910,7 +23913,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       el.textContent = [rep, pay, hasNotes ? 'Notes added' : null, notify].filter(Boolean).join(' • ');
     }
 
-    function openAddSessionModal(presetDate = null, presetLessonId = null) {
+    function openAddSessionModal(presetDate = null, presetLessonId = null, presetTime = null) {
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const defaultDate = presetDate || getTodayIsoEst();
       const evts = state.cal.eventTypes || [];
@@ -23919,7 +23922,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const durations = [15, 30, 45, 60, 75, 90, 120, 180];
       if (!durations.includes(defaultDur)) { durations.push(defaultDur); durations.sort((a, b) => a - b); }
       const hasAthletes = state.athletes.some(a => !a.archived);
-      const firstSlot = addSessionSlots(defaultDate, defaultDur)[0] || '16:00';
+      const firstSlot = (/^\d{2}:\d{2}$/.test(presetTime || '') ? presetTime : '') || addSessionSlots(defaultDate, defaultDur)[0] || '16:00';
       const today = getTodayIsoEst();
       const dayChips = Array.from({ length: 7 }, (_, i) => {
         const d = new Date(today + 'T12:00:00'); d.setDate(d.getDate() + i);
@@ -24398,13 +24401,14 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.208.1';
+    const APP_VERSION = 'v3.209.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T09:20:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T10:30:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.208.1", "date": "2026-12-13", "title": "One price in 2027", "items": ["2027 lesson prices are a single price. Paying by card adds the processing fee at checkout; cash has no fee."] },
-      { "version": "v3.208.1", "date": "2026-12-13", "title": "Lesson prices by year", "items": ["Each lesson now has a 2026 price and a 2027 price (Edit lesson). Sessions dated 2027 or later use the 2027 price; anything already booked keeps its recorded price.", "Payments MCP summary adds a yearly total."] },
-      { "version": "v3.208.1", "date": "2026-12-13", "title": "Gemini sign-in fix", "items": ["Gemini’s full set of return addresses is now accepted."] },
+      { "version": "v3.209.0", "date": "2026-12-13", "title": "Book from an open time slot", "items": ["Each open time under Time slots on a Schedule day now has a + Book button. Tap it and the Book a session sheet opens with that date, time and lesson filled in; pick the athlete and book."] },
+      { "version": "v3.209.0", "date": "2026-12-13", "title": "One price in 2027", "items": ["2027 lesson prices are a single price. Paying by card adds the processing fee at checkout; cash has no fee."] },
+      { "version": "v3.209.0", "date": "2026-12-13", "title": "Lesson prices by year", "items": ["Each lesson now has a 2026 price and a 2027 price (Edit lesson). Sessions dated 2027 or later use the 2027 price; anything already booked keeps its recorded price.", "Payments MCP summary adds a yearly total."] },
+      { "version": "v3.209.0", "date": "2026-12-13", "title": "Gemini sign-in fix", "items": ["Gemini’s full set of return addresses is now accepted."] },
       { "version": "v3.207.5", "date": "2026-12-13", "title": "AI sign-in troubleshooting", "items": ["If an AI app’s sign-in is refused, the server keeps a note of why."] },
       { "version": "v3.207.4", "date": "2026-12-13", "title": "Gemini can connect", "items": ["The Gemini web app can now sign in to the read-only GF Elite connection."] },
       { "version": "v3.207.3", "date": "2026-12-13", "title": "Ask AI error fix", "items": ["Ask AI retries once if the AI service rejects a setting, and shows the exact error if it still fails."] },
@@ -25136,7 +25140,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = '2027 lessons have one price (card fee paid by family).';
+    const APP_RELEASE_NOTES = 'Book button on each open time slot on the Schedule day.';
 
     function reloadLatestAppVersion() {
       try {
@@ -28379,9 +28383,24 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         else other.forEach(e => out.push(esc2(e.title)));
         return out.join(' · ');
       };
+      // The lesson a Book tap pre-fills: a group lesson added to this time, else the first individual lesson
+      const bookLesson = (evts) => {
+        const named = evts.filter(e => (isGroupLessonType(e) || isFieldingLesson(e)) && addedIds.has(e.id));
+        return (named[0] || evts.find(e => !isGroupLessonType(e) && !isFieldingLesson(e)) || evts[0] || {}).id || '';
+      };
       return `<div class="sch-slots"><div class="sch-slots-h">Time slots</div>${list.map(r => {
         const taken = r.booked.length;
-        return `<div class="sch-slot ${taken ? 'is-taken' : ''}"><b>${fmt24To12Short(r.t)}</b><span>${taken ? 'Booked · ' + r.booked.map(x => esc2(sessionAthletesList(x)[0]?.name || x.lessonTitle || 'Session')).join(', ') : label(r.open)}</span><em>${taken ? 'Booked' : 'Open'}</em></div>`;
+        if (!taken) {
+          const lid = bookLesson(r.open), les = r.open.find(e => e.id === lid) || r.open[0] || {};
+          const len = Number(les.duration) || 60, [hh, mm] = r.t.split(':').map(Number), st = hh * 60 + mm;
+          return `<button type="button" class="ho-open sch-open-slot" onclick="openAddSessionModal('${iso}', '${esc2(lid)}', '${r.t}')" aria-label="Book ${fmt24To12Short(r.t)}, ${esc2(label(r.open))}">
+            <span class="ho-open-t">${homeRangeHtml(st, st + len)}</span>
+            <span class="ho-open-tag">Open</span>
+            <span class="ho-open-dur">${homeDurText(len)}</span>${label(r.open) !== 'Individual' ? `<span class="ho-open-dur sch-open-les">${label(r.open)}</span>` : ''}
+            <span class="ho-open-add">${uiIcon('plus', 'w-4 h-4')} Book</span>
+          </button>`;
+        }
+        return `<div class="sch-slot is-taken"><b>${fmt24To12Short(r.t)}</b><span>Booked · ${r.booked.map(x => esc2(sessionAthletesList(x)[0]?.name || x.lessonTitle || 'Session')).join(', ')}</span><em>Booked</em></div>`;
       }).join('')}</div>`;
     }
     function schedDayCardHtml(iso, extraSub = '') {
