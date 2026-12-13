@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.206.6' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.206.7' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2542,6 +2542,7 @@
     .rsb button { white-space: nowrap; flex-shrink: 0; }
     .rsb { gap: 6px; }
     @media (max-width: 470px) { .rsb-sel { display: none; } .rsb button { padding: 0 11px; } }
+    @media (max-width: 470px) { .rsb.has-acc .rsb-tag { padding: 0 13px; } .rsb.has-acc .rsb-tag:not(.is-acc) .rsb-lbl { display: none; } }
     .rsb-tag.is-msg { background: rgba(255,255,255,0.14); color: #fff; }
     .gv-card { display: grid; gap: 10px; padding: 14px; border-radius: 20px; background: var(--ad-card, rgba(1,1,1,0.03)); box-shadow: 0 0 0 1px var(--ad-line, rgba(1,1,1,0.12)); }
     .gv-head { display: flex; align-items: baseline; gap: 8px; }
@@ -14826,11 +14827,12 @@
       const n = (state.rosterSelected || []).length;
       const vis = getFilteredRosterAthletes().map(a => a.id);
       const allOn = vis.length && vis.every(id => (state.rosterSelected || []).includes(id));
-      return `<div id="roster-selbar" class="rsb">
+      return `<div id="roster-selbar" class="rsb ${state.rosterPortal === 'no' ? 'has-acc' : ''}">
         <button type="button" class="rsb-all" onclick="selectAllRosterVisible()">${allOn ? 'Clear' : 'All'}</button>
         <span class="rsb-count">${n}<span class="rsb-sel"> selected</span></span>
-        <button type="button" class="rsb-tag" ${n ? '' : 'disabled'} onclick="openBulkTagSheet()">${uiIcon('users', 'w-4 h-4')} Group</button>
-        <button type="button" class="rsb-tag is-msg" ${n ? '' : 'disabled'} onclick="openGroupMessageSheet()">${uiIcon('message', 'w-4 h-4')} Message</button>
+        <button type="button" class="rsb-tag" ${n ? '' : 'disabled'} onclick="openBulkTagSheet()" aria-label="Add selected to a group">${uiIcon('users', 'w-4 h-4')}<span class="rsb-lbl">Group</span></button>
+        <button type="button" class="rsb-tag is-msg" ${n ? '' : 'disabled'} onclick="openGroupMessageSheet()" aria-label="Message selected">${uiIcon('message', 'w-4 h-4')}<span class="rsb-lbl">Message</span></button>
+        ${state.rosterPortal === 'no' ? `<button type="button" class="rsb-tag is-msg is-acc" ${n ? '' : 'disabled'} onclick="openBulkAccessSheet()" aria-label="Give app access to selected">${uiIcon('key', 'w-4 h-4')}<span class="rsb-lbl">Access</span></button>` : ''}
         <button type="button" class="rsb-done" onclick="toggleRosterSelecting(false)">Done</button>
       </div>`;
     }
@@ -16284,6 +16286,26 @@
       if (nl) nl.innerHTML = renderRosterNlChips();
     }
 
+    function openBulkAccessSheet() {
+      const sel = (state.rosterSelected || []).map(id => state.athletes.find(a => a.id === id)).filter(a => a && !a.archived && !athAccessOn(a));
+      if (!sel.length) { showToast('Select athletes without access first'); return; }
+      const ok = sel.filter(athHasEmail), noEmail = sel.filter(a => !athHasEmail(a));
+      const names = (l) => l.map(a => ahEsc(a.name)).join(', ');
+      openSheetModal({ eyebrow: `${sel.length} selected`, title: `Give app access to ${ok.length} athlete${ok.length === 1 ? '' : 's'}?`,
+        subtitle: ok.length ? names(ok) : 'None of the selected athletes has an email on file.',
+        bodyHtml: `${noEmail.length ? `<p class="ntf-note">No email on file, so skipped: ${names(noEmail)}. Add an email on their profile first.</p>` : ''}
+          <p class="ntf-note">This lets them sign in with the email on file. Nothing is sent to them.</p>
+          <div class="flex gap-2"><button type="button" class="ntf-btn" ${ok.length ? '' : 'disabled'} onclick="applyBulkAccess()">Give access</button><button type="button" class="ntf-btn ghost" onclick="closeModal()">Cancel</button></div>` });
+    }
+    function applyBulkAccess() {
+      const list = (state.rosterSelected || []).map(id => state.athletes.find(a => a.id === id)).filter(a => a && !a.archived && !athAccessOn(a) && athHasEmail(a));
+      list.forEach(a => { a.appAccess = true; a._modifiedAt = Date.now(); });
+      saveLocalState(); pushStateToSupabase(true);
+      closeModal();
+      state.rosterSelected = (state.rosterSelected || []).filter(id => !list.some(a => a.id === id));
+      render(false);
+      showToast(`${list.length} athlete${list.length === 1 ? ' can' : 's can'} sign in to the app`);
+    }
     function setRosterPortal(v) {
       state.rosterPortal = v === 'no' || v === 'yes' ? v : 'all';
       const vis = new Set(getFilteredRosterAthletes().map(a => a.id));
@@ -24164,10 +24186,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.206.6';
+    const APP_VERSION = 'v3.206.7';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T23:59:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T00:10:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.206.7", "date": "2026-12-13", "title": "Give app access to several athletes at once", "items": ["With the No access filter on, Select shows an Access button that gives app access to the selected athletes. Athletes without an email are skipped. Nothing is sent."] },
       { "version": "v3.206.6", "date": "2026-12-12", "title": "Filter athletes by portal access", "items": ["Athletes list has a Portal row: All, No access, Has access, with counts. Select works on the filtered list so you can message them as a group. Athletes without portal access show a dashed outline with plain initials (lime tile when they have access)."] },
       { "version": "v3.206.5", "date": "2026-12-12", "title": "Give portal access from the athlete page", "items": ["Athletes without portal access show a Give access card at the top of their page. If they have no email yet, it asks you to add one.", "Once they have access, the card goes away. Remove portal access with the Portal access switch in Settings."] },
       { "version": "v3.206.4", "date": "2026-12-12", "title": "Message a family from the athlete page", "items": ["New Message button on the athlete page. Pick Text (opens your Messages with the parent and athlete filled in), Send in app, or Email. Nothing sends until you tap."] },
@@ -24891,7 +24914,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Filter the Athletes list by portal access';
+    const APP_RELEASE_NOTES = 'Give app access to several athletes at once';
 
     function reloadLatestAppVersion() {
       try {
