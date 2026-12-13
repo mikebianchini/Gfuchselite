@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.204.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.204.3' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -12974,7 +12974,7 @@
 
       const rawDayFilter = state.homeDayFilter || 'all7';
       const activeDayFilter = rawDayFilter !== 'all7' && !days.some(d => d.iso === rawDayFilter) ? 'all7' : rawDayFilter;
-      const dayHasRows = (d) => d.sessions.length > 0 || (() => { try { return homeOpenGaps(d.iso, d.sessions).length > 0; } catch (e) { return false; } })();
+      const dayHasRows = (d) => d.sessions.some(x => x.status !== 'Canceled') || (() => { try { return homeOpenGaps(d.iso, d.sessions).length > 0; } catch (e) { return false; } })();
       const filtered7Days = activeDayFilter === 'all7'
         ? next7DaysWithSessions.filter(dayHasRows)
         : next7DaysWithSessions.filter(d => d.iso === activeDayFilter);
@@ -13117,7 +13117,7 @@
                   <div class="space-y-2.5">
                     <div class="flex items-center justify-between px-1">
                       <span class="text-xs font-extrabold uppercase tracking-wider text-[#4E6075] dark:text-[#9AC0D6]">${d.isTomorrow ? `Tomorrow • ${d.shortLabel}` : d.shortLabel}</span>
-                      <span class="text-[13px] font-bold text-[var(--text-muted)]">${d.sessions.length ? `${d.sessions.length} session${d.sessions.length === 1 ? '' : 's'}` : 'Nothing booked'}</span>
+                      <span class="text-[13px] font-bold text-[var(--text-muted)]">${d.sessions.filter(x => x.status !== 'Canceled').length ? `${d.sessions.filter(x => x.status !== 'Canceled').length} session${d.sessions.filter(x => x.status !== 'Canceled').length === 1 ? '' : 's'}` : 'Nothing booked'}</span>
                     </div>
                     ${homeDayRowsHtml(d)}
                   </div>
@@ -24098,11 +24098,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.204.2';
+    const APP_VERSION = 'v3.204.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T22:45:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T22:30:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.204.2", "date": "2026-12-12", "title": "Waitlist settings", "items": ["Settings > Notifications > Waitlist shows who is waiting, with the waitlist text switch.", "Gina can add any athlete to a general waitlist (any lesson or one lesson, any opening) and remove entries."] },
+      { "version": "v3.204.3", "date": "2026-12-12", "title": "Canceled lessons hidden", "items": ["Canceled lessons no longer show on the Schedule or Home. The time reopens right away."] },
+      { "version": "v3.204.3", "date": "2026-12-12", "title": "Waitlist settings", "items": ["Settings > Notifications > Waitlist shows who is waiting, with the waitlist text switch.", "Gina can add any athlete to a general waitlist (any lesson or one lesson, any opening) and remove entries."] },
       { "version": "v3.204.1", "date": "2026-12-12", "title": "Booked-up days no longer gray out", "items": ["A day where every lesson is booked now stays tappable in Book Sessions and lists each time as Full, with the waitlist option, instead of looking unavailable"] },
       { "version": "v3.204.0", "date": "2026-12-12", "title": "Athlete groups and group messages", "items": ["Athletes list: Select now offers Add to group and Message.", "New Groups button lists each group with Message, View and Edit.", "Message a group by text from your phone, in app, or email. One message per family."] },
       { "version": "v3.204.0", "date": "2026-12-13", "title": "Waitlist openings on cancel or reschedule", "items": ["Gina gets an alert when a canceled or moved lesson has families waiting.", "Each opening offers: text everyone waiting, pick one girl and book her, or leave it open."] },
@@ -24814,7 +24815,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Waitlist settings page: Gina can add athletes to a general waitlist';
+    const APP_RELEASE_NOTES = 'Canceled lessons no longer show on the Schedule or Home';
 
     function reloadLatestAppVersion() {
       try {
@@ -27895,7 +27896,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     }
     // Lessons for one day with Open rows slotted in between. rowFn draws a lesson; compact = narrow week-grid columns.
     function homeDayRowsHtml(d, rowFn = (s) => renderCoachSessionRow(s, false), compact = false, noGaps = false) {
-      const list = d.sessions || [];
+      const list = (d.sessions || []).filter(x => x && x.status !== 'Canceled');   // canceled lessons are hidden; the slot reopens
       let gaps = [];
       try { gaps = noGaps ? [] : homeOpenGaps(d.iso, list); } catch (e) { gaps = []; }
       const toMin = (x) => { const t = parseTime12To24(x.time || '23:59') || '23:59'; const [h, m] = t.split(':').map(Number); return h * 60 + (m || 0); };
@@ -28084,7 +28085,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <button type="button" onclick="openEventSheet(null, '${iso}')" class="sch-open">${uiIcon('plus', 'w-4 h-4')} Add lesson availability<small>One lesson at a set time</small></button>
         </div>
         <div class="sch-list">
-          ${sessions.length ? homeDayRowsHtml({ iso, sessions }, (x) => renderScheduleTile(x, iso, true), false, true) : `<div class="sch-empty">${eff.off && !(eff.events || []).length ? 'Closed. Families cannot book this day.' : 'No lessons booked yet.'}</div>`}
+          ${live.length ? homeDayRowsHtml({ iso, sessions: live }, (x) => renderScheduleTile(x, iso, true), false, true) : `<div class="sch-empty">${eff.off && !(eff.events || []).length ? 'Closed. Families cannot book this day.' : 'No lessons booked yet.'}</div>`}
         </div>
         <div class="sch-foot">
           <button type="button" onclick="openDuplicateDaySheet('${iso}')" class="sch-weekly">${uiIcon('copy', 'w-4 h-4')} Duplicate this day</button>
@@ -28178,7 +28179,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
                   ${dayEventsHtml(d.iso, true)}
 
                   <div class="space-y-1.5">
-                    ${d.sessions.length || homeOpenGaps(d.iso, d.sessions).length ? homeDayRowsHtml(d, (s) => renderScheduleTile(s, d.iso, true), true) : `<div class="text-[13px] text-[var(--text-muted)] py-2 text-center opacity-70">No lessons</div>`}
+                    ${d.sessions.filter(x => x.status !== 'Canceled').length || homeOpenGaps(d.iso, d.sessions).length ? homeDayRowsHtml(d, (s) => renderScheduleTile(s, d.iso, true), true) : `<div class="text-[13px] text-[var(--text-muted)] py-2 text-center opacity-70">No lessons</div>`}
                   </div>
                 </div>
 
