@@ -4024,18 +4024,20 @@
     .sch-chip .sch-dots b { font-size: 9.5px; font-weight: 800; color: #3A5A7C; }
     .sch-chip.is-off { opacity: .55; }
     .sch-chip .sch-dots i.psch-open { background: #9ED11E; }
-    .psch-mine { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 10px; padding: 11px 12px; border-radius: 14px; margin-bottom: 6px; background: #D5FF5F; color: #010101; box-shadow: 0 0 0 2px #010101 inset; }
-    .psch-mine-t { font-weight: 800; font-size: 15px; } .psch-mine-t small, .psch-mine-t span { color: inherit; }
-    .psch-mine-l { font-size: 12.5px; font-weight: 700; min-width: 0; opacity: .8; }
-    .psch-mine em { font-style: normal; font-weight: 800; font-size: 11.5px; padding: 4px 10px; border-radius: 999px; background: #010101; color: #D5FF5F; }
-    html.dark .psch-mine { box-shadow: none; }
-    .psch-cell-mine { background: #D5FF5F !important; color: #010101 !important; }
-    .sch-chip.psch-chip-mine:not(.is-sel) { background: #D5FF5F; border-color: #010101; color: #010101; }
-    .sch-chip.psch-chip-mine:not(.is-sel) .sch-dow, .sch-chip.psch-chip-mine:not(.is-sel) .sch-num { color: #010101; }
-    .psch-book { background: #010101 !important; color: #D5FF5F !important; padding: 6px 14px; }
-    html.dark .psch-book { background: #D5FF5F !important; color: #010101 !important; }
-    .psch-wl { display: inline-flex; align-items: center; font-style: normal; font-weight: 800; font-size: 11.5px; padding: 6px 11px; border-radius: 999px; background: transparent; border: 1.5px solid currentColor; color: var(--text-main); cursor: pointer; white-space: nowrap; }
-    .psch-wl.is-on { border-style: dashed; opacity: .75; cursor: default; }
+    .od-row { display: grid; grid-template-columns: 62px 1fr auto; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 10px 12px 10px 14px; margin-bottom: 6px; border-radius: 12px; border-left: 5px solid var(--ad-line); background: rgba(120,130,150,.07); color: var(--text-main); }
+    button.od-row { cursor: pointer; }
+    .od-row.open { border-left-color: #9ED11E; }
+    .od-row.mine { border-left-color: #010101; background: #D5FF5F; color: #010101; }
+    html.dark .od-row.mine { border-left-color: #D5FF5F; }
+    .od-t { font-weight: 800; font-size: 14px; }
+    .od-l { font-weight: 800; font-size: 14px; min-width: 0; }
+    .od-l small { display: block; font-weight: 600; font-size: 11.5px; opacity: .7; }
+    .od-btn { display: inline-flex; font-style: normal; font-weight: 800; font-size: 12px; padding: 7px 14px; border-radius: 999px; background: #010101; color: #D5FF5F; white-space: nowrap; cursor: pointer; }
+    html.dark .od-btn { background: #D5FF5F; color: #010101; }
+    .od-btn.ghost { background: transparent; border: 1.5px solid currentColor; color: var(--text-main); }
+    html.dark .od-btn.ghost { background: transparent; color: var(--text-main); }
+    .od-btn.is-on { border-style: dashed; opacity: .75; cursor: default; }
+    .od-check { font-weight: 800; font-size: 16px; }
     .sch-chip.is-today { border-color: #010101; }
     :root[data-theme="dark"] .sch-chip.is-today, .dark .sch-chip.is-today { border-color: #D5FF5F; }
     .sch-chip.is-sel { background: #010101; color: #D5FF5F; border-color: #010101; opacity: 1; }
@@ -9532,22 +9534,21 @@
       const sub = rows.some(r => r.mine.length) ? 'You have a lesson' : nOpen ? `${nOpen} open time${nOpen === 1 ? '' : 's'}` : rows.length ? 'Fully booked' : 'No open times';
       const wlBtn = (evt, t) => {
         if (!evt || !ath || !lessonAllowedFor(evt, ath)) return '';
-        if (waitlistEntryFor(evt, iso, t, ath.id)) return `<span class="psch-wl is-on">On waitlist</span>`;
-        return `<span role="button" tabindex="0" class="psch-wl" onclick="event.stopPropagation(); pSchWaitlist('${esc(evt.id)}','${iso}','${t}')">Join waitlist</span>`;
+        if (waitlistEntryFor(evt, iso, t, ath.id)) return `<span class="od-btn ghost is-on">On waitlist</span>`;
+        return `<span role="button" tabindex="0" class="od-btn ghost" onclick="event.stopPropagation(); pSchWaitlist('${esc(evt.id)}','${iso}','${t}')">Waitlist</span>`;
       };
       const slot = (r) => {
-        const [hh, mm] = r.t.split(':').map(Number), st = hh * 60 + mm;
-        if (r.mine.length) { const x = r.mine[0], len = Number(x.durationMin) || sessionDurationMinutes(x.duration) || Number(((state.cal.eventTypes || []).find(e => e.id === x.lessonId) || {}).duration) || 0;
-          return `<div class="psch-mine"><span class="psch-mine-t">${len ? homeRangeHtml(st, st + len) : fmt24To12Short(r.t)}</span><span class="psch-mine-l">${esc(x.lessonTitle || 'Your lesson')}${x.location ? ' · ' + esc(x.location) : ''}</span><em>Your lesson</em></div>`; }
+        const [hh, mm] = r.t.split(':').map(Number), st = hh * 60 + mm, tm = fmt24To12Short(r.t);
+        const lessonName = (e) => esc((e && e.title) || 'Lesson');
+        if (r.mine.length) { const x = r.mine[0];
+          return `<div class="od-row mine"><span class="od-t">${tm}</span><span class="od-l">Your lesson<small>${esc(x.lessonTitle || 'Lesson')}${x.location ? ' · ' + esc(x.location) : ''}</small></span><span class="od-check">✓</span></div>`; }
         if (r.open.length) { const o = r.open[0], len = Number(o.evt.duration) || 30;
           const extra = o.cap > 1 ? ` · ${o.left} spot${o.left === 1 ? '' : 's'} left` : '';
-          return `<button type="button" class="ho-open sch-open-slot" onclick="pSchBook('${esc(o.evt.id)}','${iso}','${r.t}')" aria-label="Book ${fmt24To12Short(r.t)}, ${esc(o.evt.title || 'Lesson')}">
-            <span class="ho-open-t">${homeRangeHtml(st, st + len)}</span><span class="ho-open-dur">${homeDurText(len)}</span><span class="ho-open-dur sch-open-les">${esc(o.evt.title || 'Lesson')}${extra}</span>
-            <span class="ho-open-tag sch-open-tag-r psch-book">Book</span></button>`; }
+          return `<button type="button" class="od-row open" onclick="pSchBook('${esc(o.evt.id)}','${iso}','${r.t}')" aria-label="Book ${tm}, ${lessonName(o.evt)}"><span class="od-t">${tm}</span><span class="od-l">Open<small>${lessonName(o.evt)} · ${homeDurText(len)}${extra}</small></span><span class="od-btn">Book</span></button>`; }
         if (r.full.length) { const o = r.full[0];
-          return `<div class="sch-slot is-taken"><b>${fmt24To12Short(r.t)}</b><span>${esc(o.evt.title || 'Lesson')} · Full</span>${wlBtn(o.evt, r.t) || '<em>Full</em>'}</div>`; }
+          return `<div class="od-row bk"><span class="od-t">${tm}</span><span class="od-l">Full<small>${lessonName(o.evt)}</small></span>${wlBtn(o.evt, r.t) || ''}</div>`; }
         const bl = (state.cal.eventTypes || []).find(e => e.id === r.bookedL[0]);
-        return `<div class="sch-slot is-taken"><b>${fmt24To12Short(r.t)}</b><span>${bl ? esc(bl.title || 'Lesson') + ' · ' : ''}Booked</span>${wlBtn(bl, r.t)}</div>`;
+        return `<div class="od-row bk"><span class="od-t">${tm}</span><span class="od-l">Booked<small>${bl ? lessonName(bl) : 'Taken'}</small></span>${wlBtn(bl, r.t)}</div>`;
       };
       return `<div class="sch-day">
         <div class="sch-day-head"><div>
