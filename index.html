@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.206.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.206.4' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -13022,7 +13022,7 @@
 
       const rawDayFilter = state.homeDayFilter || 'all7';
       const activeDayFilter = rawDayFilter !== 'all7' && !days.some(d => d.iso === rawDayFilter) ? 'all7' : rawDayFilter;
-      const dayHasRows = (d) => d.sessions.length > 0 || (() => { try { return homeOpenGaps(d.iso, d.sessions).length > 0; } catch (e) { return false; } })();
+      const dayHasRows = (d) => d.sessions.some(x => x.status !== 'Canceled') || (() => { try { return homeOpenGaps(d.iso, d.sessions).length > 0; } catch (e) { return false; } })();
       const filtered7Days = activeDayFilter === 'all7'
         ? next7DaysWithSessions.filter(dayHasRows)
         : next7DaysWithSessions.filter(d => d.iso === activeDayFilter);
@@ -13109,7 +13109,7 @@
 
             ${todaySessions.length ? `
               <div class="space-y-3">
-                ${homeDayRowsHtml({ iso: today.iso, sessions: todaySessions })}
+                ${homeDayRowsHtml({ iso: today.iso, sessions: todaySessions.filter(x => x.status !== 'Canceled') })}
               </div>
             ` : `
               <div class="card-white rounded-[22px] p-4 flex items-center justify-between gap-3">
@@ -13165,9 +13165,9 @@
                   <div class="space-y-2.5">
                     <div class="flex items-center justify-between px-1">
                       <span class="text-xs font-extrabold uppercase tracking-wider text-[#4E6075] dark:text-[#9AC0D6]">${d.isTomorrow ? `Tomorrow • ${d.shortLabel}` : d.shortLabel}</span>
-                      <span class="text-[13px] font-bold text-[var(--text-muted)]">${d.sessions.length ? `${d.sessions.length} session${d.sessions.length === 1 ? '' : 's'}` : 'Nothing booked'}</span>
+                      <span class="text-[13px] font-bold text-[var(--text-muted)]">${d.sessions.filter(x => x.status !== 'Canceled').length ? `${d.sessions.filter(x => x.status !== 'Canceled').length} session${d.sessions.filter(x => x.status !== 'Canceled').length === 1 ? '' : 's'}` : 'Nothing booked'}</span>
                     </div>
-                    ${homeDayRowsHtml(d)}
+                    ${homeDayRowsHtml({ ...d, sessions: d.sessions.filter(x => x.status !== 'Canceled') })}
                   </div>
                 `).join('<hr class="section-divider opacity-70" aria-hidden="true" />')}
               </div>
@@ -24131,11 +24131,13 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.206.2';
+    const APP_VERSION = 'v3.206.4';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T23:40:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T23:30:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.206.2", "date": "2026-12-12", "title": "Message a family from the athlete page", "items": ["New Message button on the athlete page. Pick Text (opens your Messages with the parent and athlete filled in), Send in app, or Email. Nothing sends until you tap."] },
+      { "version": "v3.206.4", "date": "2026-12-12", "title": "Message a family from the athlete page", "items": ["New Message button on the athlete page. Pick Text (opens your Messages with the parent and athlete filled in), Send in app, or Email. Nothing sends until you tap."] },
+      { "version": "v3.206.4", "date": "2026-12-12", "title": "Canceled lessons stay on the Schedule", "items": ["Canceled lessons show on the day and week views, marked Canceled, until you delete them. They never block a time. Home still hides them."] },
+      { "version": "v3.206.2", "date": "2026-12-12", "title": "Canceled lessons hidden", "items": ["Canceled lessons no longer show on the Schedule day and week views or Home, and show as a red outline on the month view. The time reopens right away."] },
       { "version": "v3.206.1", "date": "2026-12-12", "title": "Simpler athlete page header", "items": ["Removed the Text, Book, Write note and Get paid buttons and the Remember line from the athlete page. Coach notes are still on the Profile tab.", "Sessions, Homework, Profile and Settings are now icon tabs with a small label under each."] },
       { "version": "v3.206.0", "date": "2026-12-12", "title": "Desktop booking gives the calendar the room", "items": ["On desktop, once you pick a lesson the big lesson cards are replaced by a slim lesson list on the left, so the calendar and times fill the screen.", "Choose multiple lessons, Full and waitlist, and Next work the same. Phones are unchanged."] },
       { "version": "v3.206.1", "date": "2026-12-12", "title": "Parent info optional when adding an athlete", "items": ["Parent / Guardian name and phone are no longer required on Add Athlete."] },
@@ -27935,7 +27937,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     }
     // Lessons for one day with Open rows slotted in between. rowFn draws a lesson; compact = narrow week-grid columns.
     function homeDayRowsHtml(d, rowFn = (s) => renderCoachSessionRow(s, false), compact = false, noGaps = false) {
-      const list = d.sessions || [];
+      const list = (d.sessions || []).filter(x => x);
       let gaps = [];
       try { gaps = noGaps ? [] : homeOpenGaps(d.iso, list); } catch (e) { gaps = []; }
       const toMin = (x) => { const t = parseTime12To24(x.time || '23:59') || '23:59'; const [h, m] = t.split(':').map(Number); return h * 60 + (m || 0); };
@@ -28243,7 +28245,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
             isToday: iso === todayIso,
             isSelected: iso === anchorIso,
             eff: getEffectiveDayAvailability(iso),
-            sessions: getSessionsForIso(iso)
+            sessions: getSessionsForIso(iso).slice().sort((a, b) => (a.status === 'Canceled') - (b.status === 'Canceled'))   // canceled chips go last, outlined in red
           });
         }
         const selEff = getEffectiveDayAvailability(anchorIso);
@@ -28271,7 +28273,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
                     </div>
                     <div class="space-y-0.5 w-full overflow-hidden">
                       ${c.sessions.slice(0, 2).map(s => `
-                        <div class="truncate text-[10px] sm:text-[11px] font-extrabold px-1 sm:px-1.5 py-0.5 rounded-md ${c.isSelected ? 'bg-[#D5FF5F] text-[#010101]' : 'bg-[#010101] text-[#D5FF5F]'}">
+                        <div class="truncate text-[10px] sm:text-[11px] font-extrabold px-1 sm:px-1.5 py-0.5 rounded-md ${s.status === 'Canceled' ? 'line-through' : c.isSelected ? 'bg-[#D5FF5F] text-[#010101]' : 'bg-[#010101] text-[#D5FF5F]'}" ${s.status === 'Canceled' ? 'title="Canceled" style="background:transparent;color:#E5484D;box-shadow:inset 0 0 0 1.5px #E5484D"' : ''}>
                           ${s.time.replace(':00 ', '')} ${String(s.athletes?.[0] || s.lessonTitle || s.focus || 'Session').split(' ')[0]}
                         </div>
                       `).join('')}
@@ -28303,7 +28305,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
               for (let i = 0; i < firstDow; i++) miniCells.push('');
               for (let d = 1; d <= dim; d++) {
                 const iso = toIsoDate(y, mi, d);
-                const cnt = getSessionsForIso(iso).length;
+                const cnt = getSessionsForIso(iso).filter(x => x.status !== 'Canceled').length;
                 monthSessionCount += cnt;
                 const isTod = iso === todayIso;
                 miniCells.push(`
