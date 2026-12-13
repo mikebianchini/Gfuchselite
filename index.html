@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.211.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.211.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -14566,7 +14566,7 @@
     function intakePending() { return (state.athletes || []).filter(a => a.intakeStatus === 'pending' && !a.archived); }
     function intakeBanner() {
       const n = intakePending().length; if (!n) return '';
-      return `<button type="button" onclick="openIntakeReviewSheet()" class="ik-banner"><span class="ik-dot">${n}</span><span class="ik-t"><b>${n} new athlete request${n === 1 ? '' : 's'}</b><small>Review and approve to give portal access</small></span><span class="ik-go">Review</span></button>`;
+      return `<button type="button" onclick="openIntakeReviewSheet()" class="ik-banner"><span class="ik-dot">${n}</span><span class="ik-t"><b>${n} new athlete request${n === 1 ? '' : 's'}</b><small>Review and approve to give Portal access</small></span><span class="ik-go">Review</span></button>`;
     }
     function openIntakeLinkSheet() {
       openSheetModal({ eyebrow: 'New athletes', title: 'Send an intake link', subtitle: 'A private form for one family. It works once, then expires.',
@@ -14597,14 +14597,14 @@
     function openIntakeReviewSheet() {
       const items = intakePending();
       if (!items.length) { closeModal(); showToast('No requests waiting'); return; }
-      openSheetModal({ eyebrow: 'New athletes', title: `${items.length} request${items.length === 1 ? '' : 's'} to review`, subtitle: 'They are already on your roster. Approve to turn on app access.',
+      openSheetModal({ eyebrow: 'New athletes', title: `${items.length} request${items.length === 1 ? '' : 's'} to review`, subtitle: 'They are already on your roster. Approve to turn on Portal access.',
         bodyHtml: `<div class="ik-list">${items.map(a => `<button type="button" class="ik-row" onclick="openIntakeItem('${a.id}')"><span class="ik-av">${ahEsc(a.initials)}</span><span class="ik-t"><b>${ahEsc(a.name)}</b><small>Grad year ${ahEsc(a.gradYear)}${a.intakeAt ? ' · ' + new Date(a.intakeAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''}</small></span><span class="ik-go">Open</span></button>`).join('')}</div>` });
     }
     function openIntakeItem(id) {
       const d = intakePending().find(a => a.id === id); if (!d) return openIntakeReviewSheet();
       const f = (name, label, val, type = 'text') => `<label class="block"><span class="block text-[13px] font-bold text-[var(--text-muted)] mb-1">${label}</span><input name="${name}" type="${type}" value="${ahEsc(val || '')}" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold"></label>`;
       const said = ((d.notes || [])[0] || {}).text || ''; const they = said.includes('They wrote: ') ? said.split('They wrote: ')[1] : '';
-      openSheetModal({ eyebrow: 'Athlete request', title: ahEsc(d.name), subtitle: 'Fix anything first. Approving turns on app access.',
+      openSheetModal({ eyebrow: 'Athlete request', title: ahEsc(d.name), subtitle: 'Fix anything first. Approving turns on Portal access.',
         formOnsubmit: `approveIntake(event,'${id}')`,
         bodyHtml: `<div class="space-y-2.5 text-[13px]">
           <div class="grid grid-cols-2 gap-2.5">${f('firstName', 'First name', d.firstName)}${f('lastName', 'Last name', d.lastName)}</div>
@@ -14615,7 +14615,7 @@
           <div class="grid grid-cols-2 gap-2.5">${f('parentName', 'Parent name', d.parentName)}${f('parentPhone', 'Parent phone', d.parentPhone, 'tel')}</div>
           ${f('parentEmail', 'Parent email', d.parentEmail, 'email')}
           ${they ? `<div class="ik-notes"><b>They wrote</b><span>${ahEsc(they)}</span></div>` : ''}
-          <div class="flex gap-2 pt-1"><button type="submit" class="ntf-btn" id="ik-ok">Approve and give access</button><button type="button" class="ntf-btn ghost" onclick="declineIntake('${id}')">Decline</button></div>
+          <div class="flex gap-2 pt-1"><button type="submit" class="ntf-btn" id="ik-ok">Approve and give Portal access</button><button type="button" class="ntf-btn ghost" onclick="declineIntake('${id}')">Decline</button></div>
           <p class="ntf-note">Approving does not send them anything. Use Family link on their page when you want to send it. Decline removes the profile.</p></div>`
       });
     }
@@ -14636,7 +14636,7 @@
       a.appAccess = true; a.intakeStatus = 'approved'; a._modifiedAt = Date.now();
       ensureFamToken(a); saveLocalState(); pushStateToSupabase(true);
       closeModal(); render(false);
-      showToast(`${a.firstName} approved with app access`);
+      showToast(`${a.firstName} approved with Portal access`);
     }
     function declineIntake(id) {
       const a = intakePending().find(x => x.id === id); if (!a) return;
@@ -24540,11 +24540,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.211.0';
+    const APP_VERSION = 'v3.211.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T15:25:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T14:50:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.211.0", "date": "2026-12-13", "title": "Private athlete intake links", "items": ["Athletes > Invite link makes a private, one-time form for a new family. It stops working once they submit, or after 14 days.", "Submitted forms add the athlete to your roster right away. A banner lets you approve (turns on app access) or decline."] },
+      { "version": "v3.211.1", "date": "2026-12-13", "title": "Intake says Portal", "items": ["The new-athlete intake form and approval screens now say Portal instead of app."] },
+      { "version": "v3.211.0", "date": "2026-12-13", "title": "Private athlete intake links", "items": ["Athletes > Invite link makes a private, one-time form for a new family. It stops working once they submit, or after 14 days.", "Submitted forms add the athlete to your roster right away. A banner lets you approve (turns on Portal access) or decline."] },
       { "version": "v3.210.0", "date": "2026-12-13", "title": "Tap a booked time slot to open the session", "items": ["On a Schedule day, tapping a booked time slot opens that session so you can edit it. Open slots still open booking.", "Time slot times are a little smaller, and the Open tag sits at the right."] },
       { "version": "v3.209.1", "date": "2026-12-13", "title": "Open tag first on time slots", "items": ["On a Schedule day, the lime Open tag now sits at the left of each open time slot, before the time."] },
       { "version": "v3.210.0", "date": "2026-12-13", "title": "Book from an open time slot", "items": ["Tap any open time under Time slots on a Schedule day and the Book a session sheet opens with that date, time and lesson filled in; pick the athlete and book."] },
@@ -25282,7 +25283,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Private intake links: families fill in a one-time form and land on your roster for approval.';
+    const APP_RELEASE_NOTES = 'Intake wording now says Portal.';
 
     function reloadLatestAppVersion() {
       try {

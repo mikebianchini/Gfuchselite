@@ -61,7 +61,7 @@ function formPage(link) {
   const yr = new Date().getFullYear();
   const years = Array.from({ length: 14 }, (_, i) => yr + i);
   const hi = link.label ? `<p class="lead">For ${esc(link.label)}</p>` : '';
-  return SHELL('Athlete information', `<h1>Tell Coach Gina about your athlete</h1>${hi}<p class="lead">Fill this in once. Coach Gina reviews it and, when approved, sets up the athlete's access to the app.</p>
+  return SHELL('Athlete information', `<h1>Tell Coach Gina about your athlete</h1>${hi}<p class="lead">Fill this in once. Coach Gina reviews it and, when approved, sets up the athlete's access to the Portal.</p>
 <form id="f" autocomplete="on" novalidate>
 <h2>Athlete</h2>
 <div class="two"><label>First name *<input name="firstName" maxlength="40" autocomplete="given-name" required></label><label>Last name *<input name="lastName" maxlength="40" autocomplete="family-name" required></label></div>
@@ -75,7 +75,7 @@ function formPage(link) {
 <label>Name <i>(optional)</i><input name="parentName" maxlength="80" autocomplete="name"></label>
 <label>Email *<input name="parentEmail" type="email" inputmode="email" maxlength="120" required></label>
 <label>Phone <i>(optional)</i><input name="parentPhone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel"></label>
-<p style="font-size:12.5px">The app signs people in by email, so we need an email for the athlete or a parent.</p>
+<p style="font-size:12.5px">The Portal signs people in by email, so we need an email for the athlete or a parent.</p>
 <h2>Anything else?</h2>
 <label>Goals, injuries or questions <i>(optional)</i><textarea name="notes" maxlength="600"></textarea></label>
 <div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
@@ -140,7 +140,7 @@ async function submit(env, req, token) {
     if (to && !(data.cal && data.cal.coachEmailAlerts === false)) {
       const title = 'New athlete request';
       const body = `${c.d.firstName} ${c.d.lastName[0]}. (Grad year ${c.d.gradYear}) filled in their information. Open Athletes to review and approve.`;
-      await sendEmail(env, data, { to: [to], subject: title, html: layout(title, para(body), { label: 'Open the app', url: APP(env) }), text: `${title}\n\n${body}\n\n${APP(env)}`, key: `intake-${id}`, type: 'booking' });
+      await sendEmail(env, data, { to: [to], subject: title, html: layout(title, para(body), { label: 'Open the Portal', url: APP(env) }), text: `${title}\n\n${body}\n\n${APP(env)}`, key: `intake-${id}`, type: 'booking' });
     }
   } catch (_) {}
   return Response.json({ ok: true });
