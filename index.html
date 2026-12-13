@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.204.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.204.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4810,6 +4810,9 @@
     .bk-dow { text-align: center; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); padding: 6px 0 2px; }
     .bk-cal-grid { row-gap: 6px; column-gap: 4px; }
     .bk-d { aspect-ratio: 1 / 1; min-height: 44px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; position: relative; }
+    .bk-d-full { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ad-line, rgba(15,23,42,.18)); color: var(--text-muted); }
+    .bk-d-full.bk-day-on { box-shadow: 0 6px 16px rgba(1,1,1,.28); color: #D5FF5F; }
+    .bk-pip-full { background: transparent !important; box-shadow: inset 0 0 0 1.5px currentColor; }
     .bk-d-off { color: var(--text-muted); opacity: .4; font-weight: 500; }
     .bk-d-on { background: rgba(78,96,117,.12); color: var(--text-main); cursor: pointer; transition: transform .15s, background .15s; -webkit-tap-highlight-color: transparent; }
     .bk-d-on:active { transform: scale(.92); }
@@ -8319,7 +8322,7 @@
       const [ty, tm] = today.split('-').map(Number);
       if (state.cal.year < ty || (state.cal.year === ty && state.cal.month < tm - 1)) { state.cal.year = ty; state.cal.month = tm - 1; }
       const sel = state.cal.selectedDate;
-      if (!sel || sel < today || !calSlotEntries(sel).length) {
+      if (!sel || sel < today || !calSlotEntries(sel, true).length) {
         // no day is preselected: the athlete taps one. Just open the calendar on the first month that has openings.
         state.cal.selectedDate = null; state.cal.selectedTime = null;
         if (state.cal._jump) {
@@ -8950,6 +8953,13 @@
         const slots = calSlotEntries(iso);
         const hasSlots = slots.length > 0;
         const isToday = iso === getTodayIsoEst();
+        // a day whose lessons are all booked stays tappable (shows each time as Full / waitlist) instead of graying out
+        const _allBooked = !hasSlots && calSlotEntries(iso, true).length > 0;
+        if (_allBooked) {
+          const _sel = iso === state.cal.selectedDate;
+          _cells.push(`<button onclick="calSelectDate('${iso}')" aria-pressed="${_sel}" aria-label="${calDateLabel(iso)}, fully booked" class="bk-d bk-d-on bk-d-full${isToday ? ' bk-today' : ''} ${_sel ? 'bk-day-on' : ''}"><span>${day}</span><span class="bk-pip bk-pip-full"></span></button>`);
+          continue;
+        }
         if (!hasSlots) { _cells.push(`<div class="bk-d bk-d-off${isToday ? ' bk-today' : ''}" aria-hidden="true"><span>${day}</span></div>`); continue; }
         const isSelected = iso === state.cal.selectedDate;
         const hasCartOnDay = state.cal.cart.some(i => i.iso === iso);
@@ -24088,11 +24098,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.204.1';
+    const APP_VERSION = 'v3.204.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T22:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T22:45:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.204.1", "date": "2026-12-12", "title": "Waitlist settings", "items": ["Settings > Notifications > Waitlist shows who is waiting, with the waitlist text switch.", "Gina can add any athlete to a general waitlist (any lesson or one lesson, any opening) and remove entries."] },
+      { "version": "v3.204.2", "date": "2026-12-12", "title": "Waitlist settings", "items": ["Settings > Notifications > Waitlist shows who is waiting, with the waitlist text switch.", "Gina can add any athlete to a general waitlist (any lesson or one lesson, any opening) and remove entries."] },
+      { "version": "v3.204.1", "date": "2026-12-12", "title": "Booked-up days no longer gray out", "items": ["A day where every lesson is booked now stays tappable in Book Sessions and lists each time as Full, with the waitlist option, instead of looking unavailable"] },
       { "version": "v3.204.0", "date": "2026-12-12", "title": "Athlete groups and group messages", "items": ["Athletes list: Select now offers Add to group and Message.", "New Groups button lists each group with Message, View and Edit.", "Message a group by text from your phone, in app, or email. One message per family."] },
       { "version": "v3.204.0", "date": "2026-12-13", "title": "Waitlist openings on cancel or reschedule", "items": ["Gina gets an alert when a canceled or moved lesson has families waiting.", "Each opening offers: text everyone waiting, pick one girl and book her, or leave it open."] },
       { "version": "v3.203.13", "date": "2026-12-12", "title": "Apple Pay button shape", "items": ["The Apple Pay button now fills its rounded black box, with no cut-off bottom edge."] },
