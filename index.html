@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.203.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.203.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -7300,7 +7300,7 @@
     // Off until (1) the worker has a text provider, (2) Gina turns on Settings › Notifications › Text reminders,
     // (3) the family turns on Text on their Hub (with the consent wording below). STOP replies are honored by the worker.
     // =========================================================================
-    function getSmsSettings() { const s = state.cal.smsSettings || {}; return { enabled: s.enabled === true, reminders: s.reminders !== false, toAthlete: s.toAthlete === true, template: s.template || '', testPhone: s.testPhone || '' }; }
+    function getSmsSettings() { const s = state.cal.smsSettings || {}; return { enabled: s.enabled === true, reminders: s.reminders !== false, toAthlete: s.toAthlete === true, waitlistLive: s.waitlistLive === true, template: s.template || '', testPhone: s.testPhone || '' }; }
     function smsOn() { return getSmsSettings().enabled; }
     let _smsStatusP = null;
     function smsStatus() {
@@ -7474,6 +7474,7 @@
                 <input type="checkbox" class="nsw" ${st.enabled ? 'checked' : ''} ${!ready && !st.enabled ? 'disabled' : ''} onchange="setSmsEnabled(this.checked)">
               </label>
               ${st.enabled || ready ? `<label class="ntf-sw-row"><span><b>Also text the athlete's own phone</b><small>Off: parent's phone only (athlete's phone if there's no parent phone)</small></span><input type="checkbox" class="nsw" ${st.toAthlete ? 'checked' : ''} onchange="setSmsSetting('toAthlete', this.checked)"></label>` : ''}
+              ${ready ? `<label class="ntf-sw-row"><span><b>Send waitlist texts to families</b><small>${(st.waitlistLive && st.enabled) ? 'On: when you tap Send on a waitlist opening, families who opted in get the text.' : st.enabled ? 'Off (test mode): waitlist texts go only to the test number below.' : 'Turn on Text session reminders first.'}</small></span><input type="checkbox" class="nsw" ${st.waitlistLive ? 'checked' : ''} ${st.enabled ? '' : 'disabled'} onchange="setSmsWaitlistLive(this.checked)"></label>` : ''}
               ${ready ? `<label class="ntf-sw-row" style="display:block"><span><b>Test number</b><small>Where "Send a test text" goes. Blank: the Business phone.</small></span><input type="tel" inputmode="tel" autocomplete="off" placeholder="412-555-0144" value="${ahEsc(fmtPhone(st.testPhone))}" class="w-full px-3 py-2 rounded-2xl surface-soft mt-2" style="border:1px solid var(--ad-line)" onchange="setSmsTestPhone(this.value)"></label>` : ''}
               ${ready ? `<div class="flex flex-wrap items-center gap-2"><button type="button" class="ntf-btn ghost" onclick="smsTest(this)">Send a test text</button>${st.enabled ? `<button type="button" class="ntf-btn ghost" onclick="openTextFamiliesSheet('${getTodayIsoEst()}')">Text families about a session</button>` : ''}</div>` : ''}
               <p class="ntf-note">Families turn on Text themselves on their Hub (Profile › Notifications) and agree to get texts. Anyone who replies STOP gets no more texts. Texts aren't sent before 8 AM or after 9 PM.</p>`;
@@ -7487,6 +7488,10 @@
       if (d && d.length !== 10) { showToast('Enter a 10-digit US number'); return; }
       setSmsSetting('testPhone', d);
       showToast(d ? 'Test number saved. Tap Send a test text.' : 'Test number cleared. Tests go to the Business phone.');
+    }
+    function setSmsWaitlistLive(on) {
+      setSmsSetting('waitlistLive', !!on);
+      showToast(on ? 'Waitlist texts are live. Nothing sends until you tap Send on an opening.' : 'Waitlist texts back in test mode (test number only).');
     }
     async function setSmsEnabled(on) {
       if (on) { const s = await smsStatus(); if (!s.configured) { showToast('Text isn’t set up on the server yet'); render(false); return; } }
@@ -23791,10 +23796,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.203.1';
+    const APP_VERSION = 'v3.203.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T19:50:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T19:55:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.203.2", "date": "2026-12-12", "title": "Waitlist texts switch", "items": ["Settings > Text reminders has a new switch, Send waitlist texts to families. Off keeps waitlist texts going only to the test number."] },
       { "version": "v3.203.1", "date": "2026-12-12", "title": "View as booking: no confirmation popup", "items": ["Booking a session while viewing as an athlete no longer asks Continue first."] },
       { "version": "v3.203.0", "date": "2026-12-12", "title": "Default lesson price: $70", "items": ["New lessons start at $70 (it was $75), and the built-in starter lessons are $70. Lessons you already have keep their prices."] },
       { "version": "v3.202.0", "date": "2026-12-12", "title": "Card pay sheet design", "items": ["The pay sheet now matches the approved design: title and total on top, wallet button, one card field with MM/YY, CVV and ZIP below, lime Pay button", "The paid screen shows the receipt summary, the card processing fee and the card used"] },
@@ -24491,7 +24497,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Booking in View as mode goes straight through';
+    const APP_RELEASE_NOTES = 'New switch to turn waitlist texts on for real families (off by default)';
 
     function reloadLatestAppVersion() {
       try {
