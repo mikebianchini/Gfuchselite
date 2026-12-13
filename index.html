@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.206.7' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.206.8' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -7707,7 +7707,8 @@
           </div>
           <p class="ntf-note">Nothing sends by itself. Copy or share it when you’re ready. Anyone with the link can open this athlete’s Hub, so send it only to the family. “New link” turns the old one off.</p>
           <label class="ntf-sw-row"><span><b>Allowed to use the app</b><small>On: ${ahEsc(first)} can sign in at app.gfuchselite.com with the email on their profile. Off: they're told to contact you. This link works either way.</small></span>
-            <input type="checkbox" class="nsw" ${athAccessOn(ath) ? 'checked' : ''} onchange="setAthAccess('${ath.id}', this.checked, 'sheet')"></label>`
+            <input type="checkbox" class="nsw" ${athAccessOn(ath) ? 'checked' : ''} ${athHasEmail(ath) || athAccessOn(ath) ? '' : 'disabled'} onchange="setAthAccess('${ath.id}', this.checked, 'sheet')"></label>
+          ${athHasEmail(ath) ? '' : `<p class="ntf-note">Add an athlete or parent email on their profile to allow app access.</p>`}`
       });
     }
     function copyFamilyLink(athId) {
@@ -17748,7 +17749,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           <div class="pr-portal">
             <span class="pr-portal-ic">${uiIcon('key', 'w-5 h-5')}</span>
             <span class="pr-portal-t"><b>No portal access</b><span>${athHasEmail(sel) ? `${esc(firstName)} can't sign in to the app yet.` : `Add an email so ${esc(firstName)} can sign in.`}</span></span>
-            <button type="button" onclick="setAthAccess('${sel.id}', true)" class="pr-portal-btn">Give access</button>
+            ${athHasEmail(sel)
+              ? `<button type="button" onclick="setAthAccess('${sel.id}', true)" class="pr-portal-btn">Give access</button>`
+              : `<button type="button" onclick="openEditAthleteModal('${sel.id}')" class="pr-portal-btn">Add email</button>`}
           </div>` : ''}
 
           <div class="pr-tabs" role="tablist">
@@ -17868,7 +17871,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               ${adHead('lock', 'Access & links', esc(accSummary), '')}
               <div class="ad-group">
                 ${btnRow('link', 'Family link', 'Private link to share with the family', `openFamilyLinkSheet('${sel.id}')`)}
-                ${window._familyMode ? '' : swRow('key', 'Portal access', accessOn ? 'On. Can sign in with their email. Turn off to remove portal access.' : 'Off. Family link still works.', accessOn, `setAthAccess('${sel.id}', this.checked)`, 'Portal access')}
+                ${window._familyMode ? '' : swRow('key', 'Portal access', accessOn ? 'On. Can sign in with their email. Turn off to remove portal access.' : athHasEmail(sel) ? 'Off. Family link still works.' : 'Add an athlete or parent email first. Family link still works.', accessOn, `setAthAccess('${sel.id}', this.checked)`, 'Portal access').replace('<input type="checkbox"', athHasEmail(sel) || accessOn ? '<input type="checkbox"' : '<input type="checkbox" disabled')}
               </div>
               ${window._familyMode ? '' : (() => {
                 const need = (state.cal.eventTypes || []).filter(lessonNeedsApproval);
@@ -24186,10 +24189,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.206.7';
+    const APP_VERSION = 'v3.206.8';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T00:10:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T00:35:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.206.8", "date": "2026-12-13", "title": "Portal access needs an email", "items": ["Give access is no longer offered when neither the athlete nor a parent has an email. The athlete page shows Add email instead, and the access switches are disabled with a short reason."] },
       { "version": "v3.206.7", "date": "2026-12-13", "title": "Give app access to several athletes at once", "items": ["With the No access filter on, Select shows an Access button that gives app access to the selected athletes. Athletes without an email are skipped. Nothing is sent."] },
       { "version": "v3.206.6", "date": "2026-12-12", "title": "Filter athletes by portal access", "items": ["Athletes list has a Portal row: All, No access, Has access, with counts. Select works on the filtered list so you can message them as a group. Athletes without portal access show a dashed outline with plain initials (lime tile when they have access)."] },
       { "version": "v3.206.5", "date": "2026-12-12", "title": "Give portal access from the athlete page", "items": ["Athletes without portal access show a Give access card at the top of their page. If they have no email yet, it asks you to add one.", "Once they have access, the card goes away. Remove portal access with the Portal access switch in Settings."] },
@@ -24914,7 +24918,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Give app access to several athletes at once';
+    const APP_RELEASE_NOTES = 'Portal access needs an email on file';
 
     function reloadLatestAppVersion() {
       try {
