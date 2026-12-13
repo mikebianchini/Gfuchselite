@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.203.14' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.204.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2539,6 +2539,20 @@
     .rsb-count { flex: 1; font-size: 13.5px; font-weight: 700; padding: 0 4px; white-space: nowrap; }
     .rsb-tag { display: inline-flex; align-items: center; gap: 6px; background: #D5FF5F; color: #010101; }
     .rsb-tag:disabled { opacity: .4; cursor: default; }
+    .rsb button { white-space: nowrap; flex-shrink: 0; }
+    .rsb { gap: 6px; }
+    @media (max-width: 470px) { .rsb-sel { display: none; } .rsb button { padding: 0 11px; } }
+    .rsb-tag.is-msg { background: rgba(255,255,255,0.14); color: #fff; }
+    .gv-card { display: grid; gap: 10px; padding: 14px; border-radius: 20px; background: var(--ad-card, rgba(1,1,1,0.03)); box-shadow: 0 0 0 1px var(--ad-line, rgba(1,1,1,0.12)); }
+    .gv-head { display: flex; align-items: baseline; gap: 8px; }
+    .gv-name { font-size: 17px; font-weight: 800; flex: 1; min-width: 0; }
+    .gv-count { font-size: 12.5px; font-weight: 700; color: var(--text-muted); }
+    .gv-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+    .gv-pill { padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 800; background: var(--ad-card, rgba(1,1,1,0.06)); }
+    .gv-acts { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+    .gv-acts button { height: 40px; border-radius: 14px; font-size: 13px; font-weight: 800; cursor: pointer; box-shadow: 0 0 0 1px var(--ad-line, rgba(1,1,1,0.12)); }
+    .gv-acts button.is-main { background: #010101; color: #D5FF5F; box-shadow: none; }
+    .dark .gv-acts button.is-main { background: #D5FF5F; color: #010101; }
     .rsb-done { color: #D5FF5F; }
     .nl-actions { margin-left: auto; display: inline-flex; gap: 6px; }
     .nl-actions .nl-save { margin-left: 0; }
@@ -14669,9 +14683,10 @@
       const vis = getFilteredRosterAthletes().map(a => a.id);
       const allOn = vis.length && vis.every(id => (state.rosterSelected || []).includes(id));
       return `<div id="roster-selbar" class="rsb">
-        <button type="button" class="rsb-all" onclick="selectAllRosterVisible()">${allOn ? 'Clear' : 'Select all'}</button>
-        <span class="rsb-count">${n} selected</span>
-        <button type="button" class="rsb-tag" ${n ? '' : 'disabled'} onclick="openBulkTagSheet()">${uiIcon('tag', 'w-4 h-4')} Tag</button>
+        <button type="button" class="rsb-all" onclick="selectAllRosterVisible()">${allOn ? 'Clear' : 'All'}</button>
+        <span class="rsb-count">${n}<span class="rsb-sel"> selected</span></span>
+        <button type="button" class="rsb-tag" ${n ? '' : 'disabled'} onclick="openBulkTagSheet()">${uiIcon('users', 'w-4 h-4')} Group</button>
+        <button type="button" class="rsb-tag is-msg" ${n ? '' : 'disabled'} onclick="openGroupMessageSheet()">${uiIcon('message', 'w-4 h-4')} Message</button>
         <button type="button" class="rsb-done" onclick="toggleRosterSelecting(false)">Done</button>
       </div>`;
     }
@@ -14684,17 +14699,17 @@
       const onAll = (t) => aths.every(a => athleteTags(a).some(x => x.toLowerCase() === t.toLowerCase()));
       const onSome = (t) => aths.some(a => athleteTags(a).some(x => x.toLowerCase() === t.toLowerCase()));
       openSheetModal({
-        eyebrow: 'Tag athletes',
+        eyebrow: 'Add to group',
         title: `${aths.length} athlete${aths.length === 1 ? '' : 's'}`,
         subtitle: escTag(aths.map(a => a.firstName || a.name.split(' ')[0]).join(', ')),
         formOnsubmit: 'event.preventDefault(); const i=this.querySelector(".tg-input"); applyBulkTag(i.value, true)',
         bodyHtml: `
           <div class="tg-add">
-            <input type="text" class="tg-input" maxlength="24" placeholder="New tag — e.g. Winter clinic" autocomplete="off" />
+            <input type="text" class="tg-input" maxlength="24" placeholder="New group — e.g. Spring Travel" autocomplete="off" />
             <button type="submit" class="tg-add-btn">Add</button>
           </div>
           ${all.length ? `<div>
-            <div class="text-[13px] font-bold mb-2 flex items-center justify-between gap-2"><span>Existing tags <span class="font-semibold text-[var(--text-muted)]">tap to add or remove</span></span><button type="button" onclick="openManageTagsSheet()" class="ad-caption-link">Rename / delete</button></div>
+            <div class="text-[13px] font-bold mb-2 flex items-center justify-between gap-2"><span>Groups <span class="font-semibold text-[var(--text-muted)]">tap to add or remove</span></span><button type="button" onclick="openManageTagsSheet()" class="ad-caption-link">Rename / delete</button></div>
             <div class="tg-chips">${all.map(t => `<button type="button" class="tg-chip ${onAll(t) ? 'is-on' : onSome(t) ? 'is-some' : ''}" onclick="applyBulkTag(decodeURIComponent('${encodeURIComponent(t)}'), ${onAll(t) ? 'false' : 'true'})">${onAll(t) ? uiIcon('check', 'w-3 h-3') : onSome(t) ? '–' : '+'} ${escTag(t)}</button>`).join('')}</div>
           </div>` : ''}`,
         footerHtml: `<button type="button" onclick="closeModal()" class="w-full h-[48px] rounded-2xl surface-soft text-[15px] font-extrabold cursor-pointer">Done</button>`
@@ -14719,6 +14734,66 @@
       render(false);
       openBulkTagSheet(ids.join(','));
       showToast(add ? `Tagged ${n} athlete${n === 1 ? '' : 's'} “${t}”` : `Removed “${t}” from ${n} athlete${n === 1 ? '' : 's'}`);
+    }
+
+    // ---- Groups (= athlete tags, shown to Gina as "Groups") + messaging a group ----
+    function groupAthletes(tag) { const k = String(tag).toLowerCase(); return state.athletes.filter(a => !a.archived && athleteTags(a).some(t => t.toLowerCase() === k)); }
+    function groupFamilies(aths) {
+      const seen = new Set(); const out = [];
+      aths.forEach(a => { const k = (a.parentName || a.name || '').toLowerCase(); if (seen.has(k)) return; seen.add(k); out.push(a); });
+      return out;
+    }
+    function openGroupsSheet() {
+      const tags = getAllAthleteTags().filter(t => tagCount(t));
+      openSheetModal({
+        eyebrow: 'Groups',
+        title: tags.length ? `${tags.length} group${tags.length === 1 ? '' : 's'}` : 'No groups yet',
+        subtitle: 'Select athletes on the list, then tap Add to group.',
+        bodyHtml: tags.length ? `<div class="grid gap-3">${tags.map(t => {
+          const aths = groupAthletes(t); const enc = encodeURIComponent(t);
+          return `<div class="gv-card"><div class="gv-head"><span class="gv-name">${escTag(t)}</span><span class="gv-count">${aths.length} athlete${aths.length === 1 ? '' : 's'}</span></div>
+            <div class="gv-pills">${aths.slice(0, 4).map(a => `<span class="gv-pill">${escTag(a.firstName || a.name.split(' ')[0])}</span>`).join('')}${aths.length > 4 ? `<span class="gv-pill">+${aths.length - 4}</span>` : ''}</div>
+            <div class="gv-acts"><button type="button" class="is-main" onclick="openGroupMessageSheet(null, decodeURIComponent('${enc}'))">Message</button><button type="button" onclick="closeModal(); setRosterFilter('tag:${enc}')">View</button><button type="button" onclick="openManageTagsSheet()">Edit</button></div></div>`;
+        }).join('')}</div>` : '<p class="text-sm text-[var(--text-muted)]">Tap Select on the Athletes list, pick athletes, then Add to group.</p>',
+        footerHtml: `<button type="button" onclick="closeModal()" class="w-full h-[48px] rounded-2xl surface-soft text-[15px] font-extrabold cursor-pointer">Done</button>`
+      });
+    }
+    function openGroupMessageSheet(idsCsv, groupName) {
+      let aths;
+      if (groupName) aths = groupAthletes(groupName);
+      else { const ids = idsCsv ? String(idsCsv).split(',').filter(Boolean) : (state.rosterSelected || []); aths = state.athletes.filter(a => ids.includes(a.id)); }
+      const fams = groupFamilies(aths);
+      if (!fams.length) { showToast('Pick at least one athlete first.'); return; }
+      state._grpMsg = { ids: aths.map(a => a.id), label: groupName || `${aths.length} athlete${aths.length === 1 ? '' : 's'}` };
+      const noPhone = fams.filter(a => !msgContacts(a).phone).length;
+      openSheetModal({
+        eyebrow: 'Message group',
+        title: `${escTag(state._grpMsg.label)} · ${fams.length} ${fams.length === 1 ? 'family' : 'families'}`,
+        subtitle: 'Goes to each family once, even with two athletes. Nothing sends until you tap.',
+        formOnsubmit: 'event.preventDefault()',
+        bodyHtml: `
+          <textarea id="grp-msg-body" rows="4" class="w-full px-3.5 py-2.5 leading-snug" placeholder="Write your message…"></textarea>
+          ${noPhone ? `<p class="text-[12.5px] font-semibold text-[var(--text-muted)]">${noPhone} ${noPhone === 1 ? 'family has' : 'families have'} no phone number, so the text skips them. In app still reaches them.</p>` : ''}
+          <p class="text-[12.5px] font-semibold text-[var(--text-muted)]">Text and Email open your own Messages or Mail with everyone filled in. Nothing is sent automatically.</p>`,
+        footerHtml: `<div class="grid gap-2"><button type="button" onclick="msgHandoff('sms','group')" class="w-full h-12 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer inline-flex items-center justify-center gap-2">${uiIcon('message', 'w-4 h-4')} Text from my phone</button>
+          <div class="flex gap-2"><button type="button" onclick="groupMessageInApp()" class="flex-1 h-12 rounded-2xl surface-soft text-sm font-extrabold cursor-pointer">Send in app</button><button type="button" onclick="msgHandoff('email','group')" class="flex-1 h-12 rounded-2xl surface-soft text-sm font-extrabold cursor-pointer inline-flex items-center justify-center gap-2">${uiIcon('send', 'w-4 h-4')} Email</button></div></div>`
+      });
+    }
+    function groupMessageInApp() {
+      const text = ((document.getElementById('grp-msg-body') || {}).value || '').trim();
+      if (!text) { showToast('Write a message first.'); return; }
+      const g = state._grpMsg || { ids: [] };
+      const fams = groupFamilies(state.athletes.filter(a => g.ids.includes(a.id)));
+      const nowTime = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+      fams.forEach((ath, idx) => {
+        const parentKey = ath.parentName || ath.name;
+        let thread = state.threads.find(t => t.parent === parentKey);
+        if (!thread) { thread = { id: 'msg-' + (Date.now() + idx), parent: parentKey, athletes: ath.name, unread: 0, messages: [], _modifiedAt: Date.now() }; state.threads.unshift(thread); }
+        thread.messages.push({ at: Date.now(), from: 'coach', time: nowTime, text });
+        thread._modifiedAt = Date.now();
+      });
+      closeModal(); render();
+      showToast(`Sent in app to ${fams.length} ${fams.length === 1 ? 'family' : 'families'}`);
     }
     function openEditAthleteModal(athId, draft = null) {
       const ath = state.athletes.find(a => a.id === athId);
@@ -17287,7 +17362,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                       return `<option value="${opt.val}" ${cur === opt.val ? 'selected' : ''}>${opt.label}</option>`;
                     }).join('')}
                   </select>
-                  <button type="button" onclick="toggleRosterSelecting()" aria-label="Select athletes to tag" class="rs-select-btn ${state.rosterSelecting ? 'is-on' : ''}">${uiIcon(state.rosterSelecting ? 'x' : 'tag', 'w-4 h-4')}<span class="hidden sm:inline">${state.rosterSelecting ? 'Cancel' : 'Select'}</span></button>
+                  <button type="button" onclick="openGroupsSheet()" aria-label="Groups" class="rs-select-btn">${uiIcon('users', 'w-4 h-4')}<span class="hidden sm:inline">Groups</span></button>
+                  <button type="button" onclick="toggleRosterSelecting()" aria-label="Select athletes to group or message" class="rs-select-btn ${state.rosterSelecting ? 'is-on' : ''}">${uiIcon(state.rosterSelecting ? 'x' : 'check', 'w-4 h-4')}<span class="hidden sm:inline">${state.rosterSelecting ? 'Cancel' : 'Select'}</span></button>
                   <button type="button" onclick="openRosterColumnsModal()" aria-label="Choose roster columns" class="shrink-0 inline-flex items-center gap-1.5 px-3 py-2.5 rounded-2xl card-white text-sm font-extrabold cursor-pointer">
                     ${uiIcon('sliders', 'w-4 h-4')}<span class="hidden sm:inline">Columns</span><span id="roster-columns-count" class="px-1.5 py-0.5 rounded-full bg-[#010101] text-[#D5FF5F] text-[11px] font-extrabold leading-none">${getRosterColumns().length + 1}</span>
                   </button>
@@ -22839,6 +22915,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         const c = msgContacts(a); if (c.phone) phones = [c.phone]; emails = c.emails;
         if (kind === 'sms' && !phones.length) { showToast(`No phone number for ${a.name}. Add one on their profile.`); return; }
         if (kind === 'email' && !emails.length) { showToast(`No email for ${a.name}. Add one on their profile.`); return; }
+      } else if (mode === 'group') {
+        text = ((document.getElementById('grp-msg-body') || {}).value || '').trim();
+        const fams = groupFamilies(state.athletes.filter(a => ((state._grpMsg || {}).ids || []).includes(a.id)));
+        fams.forEach(a => { const c = msgContacts(a); if (c.phone) phones.push(c.phone); c.emails.forEach(e => emails.push(e)); });
+        if (kind === 'sms' && !phones.length) { showToast('No phone numbers for these families.'); return; }
+        if (kind === 'email' && !emails.length) { showToast('No emails for these families.'); return; }
       } else {
         const sel = document.querySelector('#modal-root select[name="audience"]');
         text = ((document.getElementById('broadcast-body') || {}).value || '').trim();
@@ -23929,11 +24011,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.203.14';
+    const APP_VERSION = 'v3.204.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T09:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T21:45:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.203.14", "date": "2026-12-13", "title": "Waitlist openings on cancel or reschedule", "items": ["Gina gets an alert when a canceled or moved lesson has families waiting.", "Each opening offers: text everyone waiting, pick one girl and book her, or leave it open."] },
+      { "version": "v3.204.0", "date": "2026-12-12", "title": "Athlete groups and group messages", "items": ["Athletes list: Select now offers Add to group and Message.", "New Groups button lists each group with Message, View and Edit.", "Message a group by text from your phone, in app, or email. One message per family."] },
+      { "version": "v3.204.0", "date": "2026-12-13", "title": "Waitlist openings on cancel or reschedule", "items": ["Gina gets an alert when a canceled or moved lesson has families waiting.", "Each opening offers: text everyone waiting, pick one girl and book her, or leave it open."] },
       { "version": "v3.203.13", "date": "2026-12-12", "title": "Apple Pay button shape", "items": ["The Apple Pay button now fills its rounded black box, with no cut-off bottom edge."] },
       { "version": "v3.203.12", "date": "2026-12-12", "title": "Apple Pay logo size", "items": ["The Apple Pay logo is larger inside its button."] },
       { "version": "v3.203.11", "date": "2026-12-12", "title": "Right wallet button", "items": ["Apple devices show only Apple Pay; Android and other devices show only Google Pay.", "Apple Pay button is full height."] },
@@ -24642,7 +24725,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Waitlist: cancel/reschedule alerts and three choices for Gina';
+    const APP_RELEASE_NOTES = 'Athlete groups: select athletes, add to a group, message the group';
 
     function reloadLatestAppVersion() {
       try {
