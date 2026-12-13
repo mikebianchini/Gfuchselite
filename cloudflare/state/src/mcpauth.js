@@ -31,6 +31,7 @@ export function redirectOk(u) {
   if (u === GEMINI_REDIRECT) return true;
   let x; try { x = new URL(u); } catch (_) { return false; }
   if (x.hash || x.username || x.password) return false;
+  if (x.protocol === 'https:' && x.hostname === 'oauth-redirect.googleusercontent.com') return x.pathname.startsWith('/r/');   // Gemini app custom connectors (per-account /r/user_bound_custom-mcp-<id>)
   if (x.protocol === 'https:') return ['claude.ai', 'www.claude.ai', 'claude.com', 'www.claude.com'].includes(x.hostname);
   return x.protocol === 'http:' && (x.hostname === 'localhost' || x.hostname === '127.0.0.1');
 }
@@ -76,7 +77,11 @@ async function register(env, req) {
   await env.STATE.put(rl, String(n + 1));
   const id = rand(16);
   await putJSON(env, `${P}clients/${id}.json`, { redirect_uris: uris, name: String(b.client_name || 'An AI app').slice(0, 60), created: Date.now() });
-  return jres({ client_id: id, client_name: String(b.client_name || 'An AI app').slice(0, 60), redirect_uris: uris, grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none' }, 201);
+  // Some clients (Gemini) insist on a secret-style client. We hand one back, but the token step never relies on it: PKCE + the one-use code are the protection.
+  const am = ['client_secret_post', 'client_secret_basic'].includes(b.token_endpoint_auth_method) ? b.token_endpoint_auth_method : 'none';
+  const out = { client_id: id, client_name: String(b.client_name || 'An AI app').slice(0, 60), redirect_uris: uris, grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: am };
+  if (am !== 'none') { out.client_secret = rand(24); out.client_secret_expires_at = 0; }
+  return jres(out, 201);
 }
 
 async function authorize(env, req, url) {
@@ -156,7 +161,7 @@ export async function oauthRoute(env, req, url, parts) {
   const o = url.origin;
   if (parts[0] === '.well-known' && req.method === 'GET') {
     if (parts[1] === 'oauth-protected-resource') return jres({ resource: `${o}/mcp`, authorization_servers: [o], bearer_methods_supported: ['header'], scopes_supported: ['mcp'], resource_name: 'GF Elite (read-only)' });
-    if (parts[1] === 'oauth-authorization-server') return jres({ issuer: o, authorization_endpoint: `${o}/oauth/authorize`, token_endpoint: `${o}/oauth/token`, registration_endpoint: `${o}/oauth/register`, response_types_supported: ['code'], grant_types_supported: ['authorization_code', 'refresh_token'], code_challenge_methods_supported: ['S256'], token_endpoint_auth_methods_supported: ['none'], scopes_supported: ['mcp'] });
+    if (parts[1] === 'oauth-authorization-server') return jres({ issuer: o, authorization_endpoint: `${o}/oauth/authorize`, token_endpoint: `${o}/oauth/token`, registration_endpoint: `${o}/oauth/register`, response_types_supported: ['code'], grant_types_supported: ['authorization_code', 'refresh_token'], code_challenge_methods_supported: ['S256'], token_endpoint_auth_methods_supported: ['none', 'client_secret_post', 'client_secret_basic'], scopes_supported: ['mcp'] });
     return new Response('Not found', { status: 404 });
   }
   const p = parts[1] || '';
