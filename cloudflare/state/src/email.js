@@ -54,7 +54,7 @@ function business(data) { return (data.cal && data.cal.business) || {}; }
 // Settings › Email in the app (state.cal.emailSettings): which @gfuchselite.com address sends each kind of email,
 // where Gina's alerts go, and where family replies go. Senders must be on the verified domain (EMAIL_DOMAIN).
 const SENDER_DEFAULTS = { reminder: 'notifications', recap: 'notifications', schedule: 'notifications', alert: 'notifications', confirmation: 'confirmation', receipt: 'receipt' };
-const TYPE_KIND = { reminder: 'reminder', recap: 'recap', moved: 'schedule', canceled: 'schedule', booking: 'alert', athlete_cancel: 'alert', athlete_reschedule: 'alert', homework_video: 'alert', confirmation: 'confirmation', receipt: 'receipt', payment_due: 'receipt', test: 'alert' };
+const TYPE_KIND = { reminder: 'reminder', recap: 'recap', moved: 'schedule', canceled: 'schedule', booking: 'alert', athlete_cancel: 'alert', athlete_reschedule: 'alert', homework_video: 'alert', confirmation: 'confirmation', portal_access: 'confirmation', receipt: 'receipt', payment_due: 'receipt', test: 'alert' };
 export function emailSettings(data) { return (data && data.cal && data.cal.emailSettings) || {}; }
 export function senderFor(env, data, type) {
   const domain = String(env.EMAIL_DOMAIN || 'gfuchselite.com').toLowerCase();
@@ -168,7 +168,9 @@ export async function emailForNotification(env, n) {
     // A receipt Gina sends by tapping Email goes out even if the family's Email switch is off.
     const tapped = n.manual === true && n.type === 'receipt';
     if (!ath || (!tapped && !wantsEmail(data, ath))) return { ok: true, sent: 0 };
-    to = athleteEmails(ath); cta = { label: n.type === 'recap' ? 'See the recap' : 'Open the Athlete Hub', url: famLink(env, ath) };
+    // Portal welcome: only for an athlete who really has Portal access, and only once ever (the id mark above plus this check).
+    if (n.type === 'portal_access' && (ath.appAccess !== true || ath.archived || emailSettings(data).autoPortal === false)) return { ok: true, sent: 0 };
+    to = athleteEmails(ath); cta = n.type === 'portal_access' ? { label: 'Sign in to the Portal', url: String(env.APP_URL || 'https://app.gfuchselite.com/').replace(/\/?$/, '/') + '?athlete=1' } : { label: n.type === 'recap' ? 'See the recap' : 'Open the Athlete Hub', url: famLink(env, ath) };
   }
   if (!to.length) return { ok: true, sent: 0 };
   let title = clip(n.title || 'Update from Coach Gina', 120), body = clip(n.body, 4000);

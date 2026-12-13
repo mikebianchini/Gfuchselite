@@ -60,8 +60,11 @@ export default {
       if (!canWrite) return json({ error: 'forbidden' }, 403, h);
       const type = req.headers.get('Content-Type') || 'application/octet-stream';
       const isShare = key.startsWith('share/');
+      // 3D avatar files (clayfaces/v1/...): admin-only uploads, any type, so they stay out of the Pages deploy.
+      const isAvatar = key.startsWith('clayfaces/');
+      if (isAvatar && !isAdmin) return json({ error: 'forbidden' }, 403, h);
       if (isShare && (!SHARE_RE.test(key) || !/^application\/json/.test(type))) return json({ error: 'bad share' }, 400, h);
-      if (!isShare && !TYPE_OK.test(type)) return json({ error: 'unsupported type' }, 415, h);
+      if (!isShare && !isAvatar && !TYPE_OK.test(type)) return json({ error: 'unsupported type' }, 415, h);
       if (isShare && Number(req.headers.get('Content-Length') || 0) > 256 * 1024) return json({ error: 'note too large' }, 413, h);
       const max = Number(env.MAX_UPLOAD_MB || 95) * 1024 * 1024;
       const len = Number(req.headers.get('Content-Length') || 0);
@@ -85,7 +88,7 @@ export default {
       obj.writeHttpMetadata(headers);
       headers.set('ETag', obj.httpEtag);
       headers.set('Accept-Ranges', 'bytes');
-      headers.set('Cache-Control', key.startsWith('share/') ? 'no-store' : 'public, max-age=3600');
+      headers.set('Cache-Control', key.startsWith('share/') ? 'no-store' : key.startsWith('clayfaces/') ? 'public, max-age=31536000, immutable' : 'public, max-age=3600');
       if (!obj.body) return new Response(null, { status: 304, headers });
       let status = 200;
       if (wantsRange && obj.range) {
