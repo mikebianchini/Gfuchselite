@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.206.4' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.206.5' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4685,6 +4685,13 @@
     .pr-tile.is-ok b { color: #D5FF5F; }
     .pr-tile.is-due, .pr-tile.is-warn { border-color: rgba(251,191,36,0.5); background: rgba(251,191,36,0.12); }
     .pr-tile.is-due b, .pr-tile.is-warn b { color: #FDE68A; }
+    .pr-portal { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 12px 12px 14px; border-radius: 18px; background: var(--ad-card); box-shadow: 0 0 0 1px var(--ad-line); }
+    .pr-portal-ic { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: #010101; color: #D5FF5F; }
+    html.dark .pr-portal-ic { background: #D5FF5F; color: #010101; }
+    .pr-portal-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+    .pr-portal-t b { font-size: 15px; font-weight: 800; color: var(--ad-label); }
+    .pr-portal-btn { flex: none; min-height: 44px; padding: 0 16px; border-radius: 9999px; background: #D5FF5F; color: #010101; font-size: 14px; font-weight: 800; cursor: pointer; }
+    .pr-portal-btn:active { opacity: .8; }
     .pr-tabs { position: sticky; top: 8px; z-index: 5; margin-top: 16px; margin-bottom: 16px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 5px; border-radius: 22px; background: var(--ad-card); box-shadow: 0 0 0 1px var(--ad-line), 0 4px 14px rgba(15,23,42,0.06); }
     .pr-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 58px; padding: 6px 4px; border-radius: 17px; font-size: 11.5px; line-height: 1.1; font-weight: 700; color: var(--text-muted); cursor: pointer; transition: background .15s, color .15s, transform .12s; }
     .pr-tab:active { transform: scale(.96); }
@@ -17696,6 +17703,13 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             </div>
           </section>
 
+          ${!window._familyMode && !sel.archived && !athAccessOn(sel) ? `
+          <div class="pr-portal">
+            <span class="pr-portal-ic">${uiIcon('key', 'w-5 h-5')}</span>
+            <span class="pr-portal-t"><b>No portal access</b><span>${athHasEmail(sel) ? `${esc(firstName)} can't sign in to the app yet.` : `Add an email so ${esc(firstName)} can sign in.`}</span></span>
+            <button type="button" onclick="setAthAccess('${sel.id}', true)" class="pr-portal-btn">Give access</button>
+          </div>` : ''}
+
           <div class="pr-tabs" role="tablist">
             ${tabBtn('sessions', 'Sessions', 'calendar')}
             ${tabBtn('homework', 'Homework', 'clipboard', hwTodoCount || '')}
@@ -17808,12 +17822,12 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             const btnRow = (icon, title, desc, onclick) => `<button type="button" onclick="${onclick}" class="ad-row ad-row-tall ad-row-btn"><span class="ad-row-icon">${uiIcon(icon, 'w-4 h-4')}</span><span class="ad-row-value"><span class="block font-bold text-[15px]">${title}</span><span class="block text-[13px] font-normal text-[var(--text-muted)]">${desc}</span></span><span class="ad-chev">${uiIcon('chevronRight', 'w-4 h-4')}</span></button>`;
             const needAppr = (state.cal.eventTypes || []).filter(lessonNeedsApproval);
             const apprOn = needAppr.filter(l => athApprovedFor(sel, l)).length;
-            const accSummary = window._familyMode ? 'Family link' : ['App access ' + (accessOn ? 'on' : 'off'), needAppr.length ? apprOn + ' of ' + needAppr.length + ' approved' : ''].filter(Boolean).join(' · ');
+            const accSummary = window._familyMode ? 'Family link' : ['Portal access ' + (accessOn ? 'on' : 'off'), needAppr.length ? apprOn + ' of ' + needAppr.length + ' approved' : ''].filter(Boolean).join(' · ');
             return `<section class="pr-access-sec">
               ${adHead('lock', 'Access & links', esc(accSummary), '')}
               <div class="ad-group">
                 ${btnRow('link', 'Family link', 'Private link to share with the family', `openFamilyLinkSheet('${sel.id}')`)}
-                ${window._familyMode ? '' : swRow('key', 'App access', accessOn ? 'On. Can sign in with their email.' : 'Off. Family link still works.', accessOn, `setAthAccess('${sel.id}', this.checked)`, 'Allowed to use the app')}
+                ${window._familyMode ? '' : swRow('key', 'Portal access', accessOn ? 'On. Can sign in with their email. Turn off to remove portal access.' : 'Off. Family link still works.', accessOn, `setAthAccess('${sel.id}', this.checked)`, 'Portal access')}
               </div>
               ${window._familyMode ? '' : (() => {
                 const need = (state.cal.eventTypes || []).filter(lessonNeedsApproval);
@@ -24131,10 +24145,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.206.4';
+    const APP_VERSION = 'v3.206.5';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T23:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T23:50:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.206.5", "date": "2026-12-12", "title": "Give portal access from the athlete page", "items": ["Athletes without portal access show a Give access card at the top of their page. If they have no email yet, it asks you to add one.", "Once they have access, the card goes away. Remove portal access with the Portal access switch in Settings."] },
       { "version": "v3.206.4", "date": "2026-12-12", "title": "Message a family from the athlete page", "items": ["New Message button on the athlete page. Pick Text (opens your Messages with the parent and athlete filled in), Send in app, or Email. Nothing sends until you tap."] },
       { "version": "v3.206.4", "date": "2026-12-12", "title": "Canceled lessons stay on the Schedule", "items": ["Canceled lessons show on the day and week views, marked Canceled, until you delete them. They never block a time. Home still hides them."] },
       { "version": "v3.206.2", "date": "2026-12-12", "title": "Canceled lessons hidden", "items": ["Canceled lessons no longer show on the Schedule day and week views or Home, and show as a red outline on the month view. The time reopens right away."] },
@@ -24856,7 +24871,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Message a family from the athlete page';
+    const APP_RELEASE_NOTES = 'Give portal access from the athlete page';
 
     function reloadLatestAppVersion() {
       try {
