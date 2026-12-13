@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.212.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.213.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4011,6 +4011,9 @@
     .sch-seg { display: flex; flex: 1; padding: 3px; border-radius: 14px; background: var(--card-white-bg, #fff); border: 1px solid var(--border-subtle); }
     .sch-seg button { flex: 1; height: 32px; border-radius: 11px; font-size: 13px; font-weight: 800; color: var(--text-muted); cursor: pointer; }
     .sch-seg button.is-on { background: #010101; color: #D5FF5F; }
+    .shr-row { margin: 0 0 10px; }
+    .shr-btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 12px; font-size: 13px; font-weight: 800; background: var(--card-white-bg, #fff); border: 1px solid var(--border-subtle); color: var(--text-main); cursor: pointer; }
+    .shr-btn em { font-style: normal; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #D5FF5F; color: #010101; }
     .sch-today, .sch-sec { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 12px; font-size: 13px; font-weight: 800; background: var(--card-white-bg, #fff); border: 1px solid var(--border-subtle); color: var(--text-main); cursor: pointer; flex: none; }
     .sch-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
     .sch-chip { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 6px; border-radius: 16px; background: var(--card-white-bg, #fff); border: 1px solid var(--border-subtle); color: var(--text-main); cursor: pointer; min-width: 0; }
@@ -14151,6 +14154,85 @@
       const [y, m] = iso.split('-').map(Number); state.cal.year = y; state.cal.month = m - 1;
       state.parentTab = 'book';
       calAddToCart(time24, false, lessonId);
+      render();
+    }
+
+    // ---- Share open times (Dec 2026): one private, read-only link of Gina's open lesson times, no sign-in ----
+    // The app builds the list (it knows hours, lesson rules and bookings) and publishes it to the data worker (/sched-share/<token>).
+    // The page (/schedule/<token>) shows only date, time, lesson, place and Open / spots left / Full. No names, prices, notes or contact info.
+    // Tapping an open time opens the Portal booking flow for that time (?book=<lessonId>~<date>~<time24>), after sign-in if needed.
+    const SHARE_DAYS = 28;
+    function shareCfg() { const c = state.cal.shareSchedule; return c && typeof c === 'object' ? c : { on: false, token: '', at: 0 }; }
+    function shareUrl() { return STATE_WORKER_URL + '/schedule/' + shareCfg().token; }
+    function shareNewToken() { const a = new Uint8Array(28); crypto.getRandomValues(a); return Array.from(a, b => (b % 36).toString(36)).join(''); }
+    function shareSave(patch) { state.cal.shareSchedule = Object.assign({}, shareCfg(), patch, { at: Date.now() }); saveLocalState(); pushStateToSupabase(true); }
+    function shareBuildItems() {
+      const out = [], today = getTodayIsoEst();
+      const lessons = lessonsOrdered().filter(e => e && !lessonNeedsApproval(e)); // approved-athletes-only lessons are never listed
+      for (let i = 0; i < SHARE_DAYS; i++) {
+        const iso = ahAddDays(today, i);
+        lessons.forEach(evt => {
+          const cap = lessonCapacity(evt);
+          calGetSlotsForDate(iso, evt, true).forEach(t => {
+            const left = slotSpotsLeft(evt, iso, t);
+            if (cap <= 1 && left <= 0) return; // a booked one-on-one is simply not listed
+            out.push({ d: iso, t, len: Number(evt.duration) || 0, lesson: evt.title || 'Lesson', lid: evt.id, place: evt.location || '', left: cap > 1 ? left : null });
+          });
+        });
+      }
+      return out;
+    }
+    let _sharePubTimer = null, _sharePubSig = '';
+    function shareQueuePublish(now) {
+      const c = shareCfg(); if (!c.on || !c.token || state.role !== 'coach') return;
+      clearTimeout(_sharePubTimer);
+      _sharePubTimer = setTimeout(() => {
+        try {
+          const items = shareBuildItems(); const sig = c.token + JSON.stringify(items);
+          if (sig === _sharePubSig) return;
+          gfeFetch(`${STATE_WORKER_URL}/sched-share/${c.token}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) })
+            .then(r => { if (r.ok) _sharePubSig = sig; }).catch(() => {});
+        } catch (e) {}
+      }, now ? 0 : 4000);
+    }
+    function shareUnpublish(token) { if (token) gfeFetch(`${STATE_WORKER_URL}/sched-share/${token}`, { method: 'DELETE' }).catch(() => {}); _sharePubSig = ''; }
+    function shareSheetBody() {
+      const c = shareCfg();
+      if (!c.on) return `<p class="ntf-note" style="margin-top:0">Make one private link to your open times. Anyone with the link can see which times are open and tap one to book it in the Portal. They never see athlete names, prices or notes. Nothing sends by itself: you copy or share the link.</p>
+        <div class="flex gap-2 mt-3"><button type="button" class="ntf-btn" onclick="shareTurnOn()">Turn on link</button></div>`;
+      return `<input readonly class="ntf-url" value="${ahEsc(shareUrl())}" onclick="this.select()">
+        <div class="flex gap-2 mt-2"><button type="button" class="ntf-btn" onclick="shareCopy()">${uiIcon('copy', 'w-3.5 h-3.5')} Copy link</button>${navigator.share ? `<button type="button" class="ntf-btn ghost" onclick="shareSend()">${uiIcon('shareUp', 'w-3.5 h-3.5')} Share</button>` : ''}<a class="ntf-btn ghost" href="${ahEsc(shareUrl())}" target="_blank" rel="noopener">Preview</a></div>
+        <p class="ntf-note">Shows the next ${SHARE_DAYS / 7} weeks of open times and updates by itself as you book lessons. Booked one-on-one times are hidden, full group times say Full, and approved-athletes-only lessons are never listed.</p>
+        <div class="flex gap-2 mt-3"><button type="button" class="ntf-btn ghost" onclick="shareNewLink()">Make a new link</button><button type="button" class="ntf-btn ghost" onclick="shareTurnOff()">Turn off</button></div>`;
+    }
+    function openShareScheduleSheet() { openSheetModal({ eyebrow: 'Schedule', title: 'Share open times', subtitle: 'A link for athletes who are not signed in to the Portal.', bodyHtml: `<div id="shr-body">${shareSheetBody()}</div>` }); }
+    function shareRefreshSheet() { const b = document.getElementById('shr-body'); if (b) b.innerHTML = shareSheetBody(); }
+    function shareTurnOn() { shareSave({ on: true, token: shareCfg().token || shareNewToken() }); shareQueuePublish(true); shareRefreshSheet(); showToast('Link is on'); }
+    function shareTurnOff() { const t = shareCfg().token; shareSave({ on: false }); shareUnpublish(t); shareRefreshSheet(); showToast('Link turned off. It no longer works.'); }
+    function shareNewLink() { const old = shareCfg().token; shareSave({ on: true, token: shareNewToken() }); shareUnpublish(old); shareQueuePublish(true); shareRefreshSheet(); showToast('New link made. The old one no longer works.'); }
+    function shareCopy() { try { navigator.clipboard.writeText(shareUrl()); showToast('Link copied'); } catch (e) { showToast('Press and hold the link to copy'); } }
+    function shareSend() { try { navigator.share({ title: 'Gina Fuchs Elite', text: 'Open lesson times with Coach Gina:', url: shareUrl() }); } catch (e) {} }
+    function shareBtnHtml() { return `<div class="shr-row"><button type="button" class="shr-btn" onclick="openShareScheduleSheet()">${uiIcon('shareUp', 'w-4 h-4')}<span>Share open times</span>${shareCfg().on ? '<em>On</em>' : ''}</button></div>`; }
+
+    // The family follows an open time from that page: ?book=<lessonId>~<iso>~<time24>. It waits (3 days) until they are signed in to the Portal.
+    function bkCaptureIntent() { try { const u = new URL(location.href); const c = u.searchParams.get('book'); if (c) { localStorage.setItem('gfe.bookIntent', JSON.stringify({ v: c, at: Date.now() })); u.searchParams.delete('book'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } } catch (e) {} }
+    function bkApplyIntent() {
+      let o = null; try { o = JSON.parse(localStorage.getItem('gfe.bookIntent') || 'null'); } catch (e) {}
+      if (!o) return;
+      if (Date.now() - Number(o.at || 0) > 3 * 86400000) { localStorage.removeItem('gfe.bookIntent'); return; }
+      if (!getActiveAthlete()) return; // not signed in yet: keep waiting
+      localStorage.removeItem('gfe.bookIntent');
+      const [lid, iso, t] = String(o.v).split('~');
+      const evt = (state.cal.eventTypes || []).find(e => e.id === lid);
+      if (!evt || !iso || !t) { showToast('That time is no longer available.'); return; }
+      if (iso < getTodayIsoEst()) { showToast('That time has passed.'); return; }
+      if (!lessonAllowedFor(evt, getActiveAthlete())) { showToast('That lesson needs Coach Gina’s approval first.'); return; }
+      if (!calGetSlotsForDate(iso, evt, true).includes(t) || slotSpotsLeft(evt, iso, t) <= 0) { showToast('Sorry, that time was just taken.'); return; }
+      state.cal.bkMulti = false; state.cal.eventTypeId = lid; state.cal.eventTypeIds = []; state.cal.selectedDate = iso;
+      state.cal.step = 'calendar'; state.cal.bkStep = 'when';
+      const [y, m] = iso.split('-').map(Number); state.cal.year = y; state.cal.month = m - 1;
+      state.parentTab = 'book';
+      calAddToCart(t, false, lid);
       render();
     }
 
@@ -24554,11 +24636,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.212.0';
+    const APP_VERSION = 'v3.213.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T15:05:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T15:30:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.212.0", "date": "2026-12-13", "title": "New athlete requests on Home", "items": ["A new athlete request from an intake form now shows on Home, with a Review button that opens the same approve or decline list. It is hidden when nothing is waiting."] },
+      { "version": "v3.213.0", "date": "2026-12-13", "title": "Share open times", "items": ["New Share open times button on the Schedule page makes one private link to your open lesson times. Anyone can see it without signing in, and tapping an open time takes them to book it in the Portal.", "It never shows athlete names, prices or notes. Booked one-on-one times are hidden, full group times say Full, and approved-athletes-only lessons are not listed.", "Copy or share the link, turn it off, or make a new link (the old one stops working)."] },
+      { "version": "v3.213.0", "date": "2026-12-13", "title": "New athlete requests on Home", "items": ["A new athlete request from an intake form now shows on Home, with a Review button that opens the same approve or decline list. It is hidden when nothing is waiting."] },
       { "version": "v3.211.1", "date": "2026-12-13", "title": "Intake says Portal", "items": ["The new-athlete intake form and approval screens now say Portal instead of app."] },
       { "version": "v3.211.0", "date": "2026-12-13", "title": "Private athlete intake links", "items": ["Athletes > Invite link makes a private, one-time form for a new family. It stops working once they submit, or after 14 days.", "Submitted forms add the athlete to your roster right away. A banner lets you approve (turns on Portal access) or decline."] },
       { "version": "v3.210.0", "date": "2026-12-13", "title": "Tap a booked time slot to open the session", "items": ["On a Schedule day, tapping a booked time slot opens that session so you can edit it. Open slots still open booking.", "Time slot times are a little smaller, and the Open tag sits at the right."] },
@@ -25298,7 +25381,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'New athlete requests now show on Home.';
+    const APP_RELEASE_NOTES = 'Share your open times with a private link.';
 
     function reloadLatestAppVersion() {
       try {
@@ -25989,6 +26072,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           notesView: state.cal.notesView || null,
           dismissedNotes: Array.isArray(state.cal.dismissedNotes) ? state.cal.dismissedNotes : [],
           notifDefaults: state.cal.notifDefaults || null,
+          shareSchedule: state.cal.shareSchedule || null,
           coachNotifSeenAt: Number(state.cal.coachNotifSeenAt) || 0,
           coachEmailAlerts: state.cal.coachEmailAlerts === false ? false : true,
           emailSettings: state.cal.emailSettings || null,
@@ -26062,6 +26146,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         if (data.cal.calendarSync) state.cal.calendarSync = { ...state.cal.calendarSync, ...data.cal.calendarSync };
         if (Array.isArray(data.cal.homeSectionOrder) && data.cal.homeSectionOrder.length) state.cal.homeSectionOrder = data.cal.homeSectionOrder;
         if (Array.isArray(data.cal.rosterFilters)) state.cal.rosterFilters = data.cal.rosterFilters;
+        if (data.cal.shareSchedule && typeof data.cal.shareSchedule === 'object') state.cal.shareSchedule = data.cal.shareSchedule;
         if (Array.isArray(data.cal.groupNames)) state.cal.groupNames = data.cal.groupNames;
         if (data.cal.customCues && typeof data.cal.customCues === 'object') state.cal.customCues = data.cal.customCues;
         if (Array.isArray(data.cal.eventTypes) && data.cal.eventTypes.length) state.cal.eventTypes = data.cal.eventTypes;
@@ -26253,6 +26338,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         if (cloudData.cal.smsSettings && typeof cloudData.cal.smsSettings === 'object' && (preferCloud || !state.cal.smsSettings || (Number(cloudData.cal.smsSettings._modifiedAt) || 0) > (Number(state.cal.smsSettings._modifiedAt) || 0))) state.cal.smsSettings = cloudData.cal.smsSettings;
         if (typeof cloudData.cal.coachEmailAlerts === 'boolean' && (preferCloud || state.cal.coachEmailAlerts === undefined)) state.cal.coachEmailAlerts = cloudData.cal.coachEmailAlerts;
         if (cloudData.cal.notifDefaults && typeof cloudData.cal.notifDefaults === 'object' && (preferCloud || !state.cal.notifDefaults)) state.cal.notifDefaults = cloudData.cal.notifDefaults;
+        if (cloudData.cal.shareSchedule && typeof cloudData.cal.shareSchedule === 'object' && (preferCloud || !state.cal.shareSchedule || (Number(cloudData.cal.shareSchedule.at) || 0) > (Number(state.cal.shareSchedule.at) || 0))) state.cal.shareSchedule = cloudData.cal.shareSchedule;
         if (cloudData.cal.sessionMode && typeof cloudData.cal.sessionMode === 'object' && (preferCloud || !state.cal.sessionMode)) state.cal.sessionMode = cloudData.cal.sessionMode;
         if (Array.isArray(cloudData.cal.dismissedNotes)) state.cal.dismissedNotes = Array.from(new Set([...(Array.isArray(state.cal.dismissedNotes) ? state.cal.dismissedNotes : []), ...cloudData.cal.dismissedNotes]));
         if (cloudData.cal.notesView && typeof cloudData.cal.notesView === 'object' && (preferCloud || !state.cal.notesView)) state.cal.notesView = cloudData.cal.notesView;
@@ -28811,6 +28897,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           </div>
         </div>
 
+        ${shareBtnHtml()}
         ${nlsBarHtml()}
         ${(view === 'week' || view === 'month') ? (state.schedule.multi ? schedMultiBarHtml(view) : `<div class="sch-selrow ${view === 'week' ? 'sch-phoneonly' : ''}"><button type="button" onclick="scheduleToggleMulti()" class="sch-selbtn">${uiIcon('check', 'w-4 h-4')} Select days</button></div>`) : ''}
         ${bodyHtml}
@@ -29679,6 +29766,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const root = document.getElementById('app-root');
       if (window._firstSyncPending && root) { root.innerHTML = firstSyncSkeletonHtml(); return; }
       if (window._wlClaimPending && state.role !== 'coach') setTimeout(wlApplyPendingClaim, 0);
+      if (state.role !== 'coach' && !window._staffGate) setTimeout(bkApplyIntent, 0);
       const _inBook = state.role !== 'coach' && state.parentTab === 'book';
       const _bkPrev = window._slidePrev;
       const _bkPush = !!(_inBook && root && _bkPrev && _bkPrev.role !== 'coach' && _bkPrev.tab === 'book' && _bkPrev.depth !== bookingDepth() && !bkReduced());
@@ -29710,6 +29798,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       }
       _wasWideLayout = layoutBucket();
       if (state.role === 'coach' && typeof cloverQueuePublish === 'function') cloverQueuePublish();
+      if (state.role === 'coach') shareQueuePublish();
       { const pop = document.getElementById('sch-day-pop'); if (pop && state.schedule && state.schedule.popIso) pop.innerHTML = schedDayCardHtml(state.schedule.popIso); }
       const dvn = document.getElementById('drawer-version-num'); if (dvn) dvn.textContent = APP_VERSION;
       const dvs = document.getElementById('drawer-version-sub'); if (dvs) { const ud = new Date(APP_UPDATED_AT); dvs.textContent = Number.isNaN(ud.getTime()) ? `Updated ${APP_BUILD_DATE}` : `Updated ${ud.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${ud.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`; }
@@ -29763,6 +29852,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     captureSignInLink();
     captureFamilyLink();
     wlCaptureClaim();
+    bkCaptureIntent();
     loadLocalState();
     calRestoreLastBooking();
     window._firstSyncPending = !_hasLocalCache && location.protocol !== 'file:';
