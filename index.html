@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.213.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.214.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -6675,6 +6675,19 @@
       } catch (e) {}
       ntfBookingConfirm(items);
     }
+    // Portal access welcome (Mike, Dec 13 2026): one email to the athlete/parent the first time Portal access is turned on.
+    // Never repeats for the same athlete (portalWelcomeAt), so turning access off and on again sends nothing. Switch: Settings > Email addresses.
+    function ntfPortalAccess(ath) {
+      try {
+        if (!ath || ath.archived || ath.portalWelcomeAt || ath.appAccess !== true || !athHasEmail(ath)) return;
+        if (getEmailSettings().autoPortal === false) return;
+        const first = String(ath.name || '').split(' ')[0] || 'Your athlete';
+        addNotification({ id: 'ntf-portal-' + ath.id, type: 'portal_access', audience: 'family', athleteId: ath.id, title: `${first} now has Portal access`,
+          body: `Coach Gina gave ${first} access to the Gina Fuchs Elite Portal.\nTo sign in, tap the button below, enter the email address this message came to, and we'll email you a private sign-in link.\nInside you can see ${first}'s schedule, recaps and homework, and book lessons from the Book tab: pick a lesson, a day and a time.\nQuestions? Just reply to this email.`,
+          tab: 'home', channels: { inapp: false, email: true, push: false } });
+        ath.portalWelcomeAt = Date.now(); ath._modifiedAt = Date.now();
+      } catch (e) {}
+    }
     // Family booking confirmation (approved Dec 2026): one per athlete, sent from the "confirmation" address.
     function ntfBookingConfirm(items) {
       try {
@@ -7226,7 +7239,7 @@
     async function emailSend(rec) {
       if (!(await emailStatus())) return null;
       // New bookings and payments: save to the cloud first so the server sees the athlete's latest email.
-      if (rec.type === 'confirmation' || rec.type === 'receipt') { try { await pushStateToSupabase(true); } catch (e) {} }
+      if (rec.type === 'confirmation' || rec.type === 'receipt' || rec.type === 'portal_access') { try { await pushStateToSupabase(true); } catch (e) {} }
       try {
         const r = await gfeFetch(STATE_WORKER_URL + '/notify/email', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true,
           body: JSON.stringify({ id: rec.id, audience: rec.audience, athleteId: rec.athleteId, type: rec.type, title: rec.title, body: rec.body, manual: !!rec.manual }) });
@@ -7288,7 +7301,7 @@
       const es = state.cal.emailSettings || {};
       const senders = {};
       EMAIL_KINDS.forEach(k => { senders[k.key] = String((es.senders || {})[k.key] || k.def); });
-      return { fromName: es.fromName || 'Coach Gina', senders, alertsTo: es.alertsTo || '', replyTo: es.replyTo || '', autoConfirm: es.autoConfirm !== false, autoReceipts: es.autoReceipts !== false, autoCardDue: es.autoCardDue !== false };
+      return { fromName: es.fromName || 'Coach Gina', senders, alertsTo: es.alertsTo || '', replyTo: es.replyTo || '', autoConfirm: es.autoConfirm !== false, autoReceipts: es.autoReceipts !== false, autoCardDue: es.autoCardDue !== false, autoPortal: es.autoPortal !== false };
     }
     function emailAlertsTo() { return getEmailSettings().alertsTo || getBusinessInfo().email; }
     function openEmailSettingsSheet() {
@@ -7306,6 +7319,7 @@
           <div class="eml-sect">Sent automatically</div>
           <label class="ntf-sw-row"><span><b>Booking confirmations</b><small>When a family books a session</small></span><input type="checkbox" class="nsw" name="autoConfirm" ${es.autoConfirm ? 'checked' : ''}></label>
           <label class="ntf-sw-row"><span><b>Receipts</b><small>When a payment is first marked paid (or paid online)</small></span><input type="checkbox" class="nsw" name="autoReceipts" ${es.autoReceipts ? 'checked' : ''}></label>
+          <label class="ntf-sw-row"><span><b>Portal access welcome</b><small>One email the first time an athlete is given Portal access, with their sign-in link</small></span><input type="checkbox" class="nsw" name="autoPortal" ${es.autoPortal ? 'checked' : ''}></label>
           <label class="ntf-sw-row"><span><b>Card payment due</b><small>One email 48 hours before a lesson, if the family chose card and hasn't paid</small></span><input type="checkbox" class="nsw" name="autoCardDue" ${es.autoCardDue ? 'checked' : ''}></label>
           <div class="eml-sect">Delivered to</div>
           <div class="eml-row"><label for="eml-to">Send my alerts to</label><input id="eml-to" name="alertsTo" type="email" value="${esc(es.alertsTo)}" placeholder="${esc(biz)}" autocapitalize="none" autocorrect="off" /></div>
@@ -7321,7 +7335,7 @@
       const mail = (v, label) => { const x = String(v || '').trim(); if (x && !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(x)) { bad.push(label); return ''; } return x; };
       const senders = {};
       EMAIL_KINDS.forEach(k => { senders[k.key] = local(f['s_' + k.key] && f['s_' + k.key].value, k.def); });
-      state.cal.emailSettings = { fromName: String(f.fromName.value || '').replace(/["<>]/g, '').trim().slice(0, 60) || 'Coach Gina', senders, alertsTo: mail(f.alertsTo.value, 'alerts address'), replyTo: mail(f.replyTo.value, 'reply address'), autoConfirm: !!f.autoConfirm.checked, autoReceipts: !!f.autoReceipts.checked, autoCardDue: !!f.autoCardDue.checked, reminder: (state.cal.emailSettings || {}).reminder || undefined, _modifiedAt: Date.now() };
+      state.cal.emailSettings = { fromName: String(f.fromName.value || '').replace(/["<>]/g, '').trim().slice(0, 60) || 'Coach Gina', senders, alertsTo: mail(f.alertsTo.value, 'alerts address'), replyTo: mail(f.replyTo.value, 'reply address'), autoConfirm: !!f.autoConfirm.checked, autoReceipts: !!f.autoReceipts.checked, autoCardDue: !!f.autoCardDue.checked, autoPortal: !!f.autoPortal.checked, reminder: (state.cal.emailSettings || {}).reminder || undefined, _modifiedAt: Date.now() };
       saveLocalState(); pushStateToSupabase(true);
       closeModal(); render(false);
       showToast(bad.length ? `Saved. Kept the default for: ${bad.join(', ')}` : 'Email addresses saved');
@@ -7718,6 +7732,7 @@
         return;
       }
       ath.appAccess = !!on; ath._modifiedAt = Date.now();
+      if (on) ntfPortalAccess(ath);
       saveLocalState(); pushStateToSupabase(true);
       const first = String(ath.name || '').split(' ')[0];
       showToast(on ? `${first} can sign in to the app` : `${first} can't sign in to the app. Their family link still works.`);
@@ -14730,7 +14745,7 @@
       a.name = `${a.firstName} ${a.lastName}`; a.initials = (a.firstName[0] + a.lastName[0]).toUpperCase();
       a.emergencyContact = [a.parentName, a.parentPhone].filter(Boolean).join(' — ');
       a.appAccess = true; a.intakeStatus = 'approved'; a._modifiedAt = Date.now();
-      ensureFamToken(a); saveLocalState(); pushStateToSupabase(true);
+      ensureFamToken(a); ntfPortalAccess(a); saveLocalState(); pushStateToSupabase(true);
       closeModal(); render(false);
       showToast(`${a.firstName} approved with Portal access`);
     }
@@ -16739,7 +16754,7 @@
     }
     function applyBulkAccess() {
       const list = (state.rosterSelected || []).map(id => state.athletes.find(a => a.id === id)).filter(a => a && !a.archived && !athAccessOn(a) && athHasEmail(a));
-      list.forEach(a => { a.appAccess = true; a._modifiedAt = Date.now(); });
+      list.forEach(a => { a.appAccess = true; a._modifiedAt = Date.now(); ntfPortalAccess(a); });
       saveLocalState(); pushStateToSupabase(true);
       closeModal();
       state.rosterSelected = (state.rosterSelected || []).filter(id => !list.some(a => a.id === id));
@@ -24636,13 +24651,14 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.213.1';
+    const APP_VERSION = 'v3.214.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T15:35:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T16:00:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.213.1", "date": "2026-12-13", "title": "Behind-the-scenes housekeeping", "items": ["Small internal upkeep. Nothing changes for you."] },
-      { "version": "v3.213.1", "date": "2026-12-13", "title": "Share open times", "items": ["New Share open times button on the Schedule page makes one private link to your open lesson times. Anyone can see it without signing in, and tapping an open time takes them to book it in the Portal.", "It never shows athlete names, prices or notes. Booked one-on-one times are hidden, full group times say Full, and approved-athletes-only lessons are not listed.", "Copy or share the link, turn it off, or make a new link (the old one stops working)."] },
-      { "version": "v3.213.1", "date": "2026-12-13", "title": "New athlete requests on Home", "items": ["A new athlete request from an intake form now shows on Home, with a Review button that opens the same approve or decline list. It is hidden when nothing is waiting."] },
+      { "version": "v3.214.0", "date": "2026-12-13", "title": "Portal access welcome email", "items": ["The first time an athlete is given Portal access (Give access, the bulk Access button, the Portal access switch, or approving a new athlete request), their athlete and parent emails get one welcome email with a Sign in to the Portal button.", "Sent once per athlete, never when access is turned off and on again. Switch in Settings > Email addresses > Portal access welcome (on by default)."] },
+      { "version": "v3.214.0", "date": "2026-12-13", "title": "Behind-the-scenes housekeeping", "items": ["Small internal upkeep. Nothing changes for you."] },
+      { "version": "v3.214.0", "date": "2026-12-13", "title": "Share open times", "items": ["New Share open times button on the Schedule page makes one private link to your open lesson times. Anyone can see it without signing in, and tapping an open time takes them to book it in the Portal.", "It never shows athlete names, prices or notes. Booked one-on-one times are hidden, full group times say Full, and approved-athletes-only lessons are not listed.", "Copy or share the link, turn it off, or make a new link (the old one stops working)."] },
+      { "version": "v3.214.0", "date": "2026-12-13", "title": "New athlete requests on Home", "items": ["A new athlete request from an intake form now shows on Home, with a Review button that opens the same approve or decline list. It is hidden when nothing is waiting."] },
       { "version": "v3.211.1", "date": "2026-12-13", "title": "Intake says Portal", "items": ["The new-athlete intake form and approval screens now say Portal instead of app."] },
       { "version": "v3.211.0", "date": "2026-12-13", "title": "Private athlete intake links", "items": ["Athletes > Invite link makes a private, one-time form for a new family. It stops working once they submit, or after 14 days.", "Submitted forms add the athlete to your roster right away. A banner lets you approve (turns on Portal access) or decline."] },
       { "version": "v3.210.0", "date": "2026-12-13", "title": "Tap a booked time slot to open the session", "items": ["On a Schedule day, tapping a booked time slot opens that session so you can edit it. Open slots still open booking.", "Time slot times are a little smaller, and the Open tag sits at the right."] },
@@ -25382,7 +25398,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Behind-the-scenes housekeeping.';
+    const APP_RELEASE_NOTES = 'Athletes now get a welcome email when Portal access is turned on.';
 
     function reloadLatestAppVersion() {
       try {
