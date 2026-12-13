@@ -4,6 +4,7 @@
 // Privacy: tools return only an allowlist of fields. Athletes appear as first name + last initial. Never returned:
 // phone numbers, emails, addresses, birthdays, medical/emergency info, notes, family link tokens, anything from Clover or card data.
 // Stateless Streamable HTTP (JSON replies, no sessions), hand-rolled so the Worker needs no extra packages.
+import { oauthAccessEmail, resourceMetaUrl } from './mcpauth.js';
 const ROW = 'rows/main_v2.json';
 const PROTOCOL = '2025-03-26';
 const todayIso = (ms = Date.now()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(ms));
@@ -118,19 +119,21 @@ const TOOLS = {
   }
 };
 
-const tokenOk = async (env, req) => {
+// Who is calling? 'token' (the static MCP_TOKEN, e.g. Claude Code), an OAuth staff email (Claude app), or '' (refused).
+const callerOf = async (env, req) => {
   const got = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   const want = String(env.MCP_TOKEN || '');
-  if (want.length < 20 || !got) return false;
+  if (want.length < 20 || !got) return '';
   const enc = new TextEncoder(), [a, b] = await Promise.all([crypto.subtle.digest('SHA-256', enc.encode(got)), crypto.subtle.digest('SHA-256', enc.encode(want))]);
   const x = new Uint8Array(a), y = new Uint8Array(b); let d = 0; for (let i = 0; i < x.length; i++) d |= x[i] ^ y[i];
-  return d === 0;
+  if (d === 0) return 'token';
+  return await oauthAccessEmail(env, got);
 };
 
 const reply = (id, result) => ({ jsonrpc: '2.0', id, result });
 const fail = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
 
-async function handleOne(env, msg) {
+async function handleOne(env, msg, who) {
   if (!msg || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') return fail(msg && msg.id != null ? msg.id : null, -32600, 'Invalid request');
   const id = msg.id;
   if (id === undefined) return null;                                  // notification: no reply
@@ -144,7 +147,7 @@ async function handleOne(env, msg) {
       const args = (msg.params && msg.params.arguments && typeof msg.params.arguments === 'object') ? msg.params.arguments : {};
       const o = await env.STATE.get(ROW); if (!o) return reply(id, { isError: true, content: [{ type: 'text', text: 'No data yet.' }] });
       let out; try { out = tool.run(await o.json(), args); } catch (e) { return reply(id, { isError: true, content: [{ type: 'text', text: 'Tool failed.' }] }); }
-      try { await env.STATE.put(`mcp/log/${String(Date.now()).padStart(13, '0')}-${Math.random().toString(36).slice(2, 6)}.json`, JSON.stringify({ at: Date.now(), tool: name, args: JSON.stringify(args).slice(0, 200) })); } catch (_) {}
+      try { await env.STATE.put(`mcp/log/${String(Date.now()).padStart(13, '0')}-${Math.random().toString(36).slice(2, 6)}.json`, JSON.stringify({ at: Date.now(), who, tool: name, args: JSON.stringify(args).slice(0, 200) })); } catch (_) {}
       return reply(id, { content: [{ type: 'text', text: JSON.stringify(out, null, 1) }] });
     }
     default: return fail(id, -32601, 'Method not found');
@@ -152,16 +155,18 @@ async function handleOne(env, msg) {
 }
 
 export async function mcpRoute(env, req, h) {
+  const url = new URL(req.url);
   const J = (obj, status = 200) => new Response(obj === null ? null : JSON.stringify(obj), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
   if (!env.MCP_TOKEN) return new Response('Not found', { status: 404 });
-  if (!(await tokenOk(env, req))) return new Response('{"error":"unauthorized"}', { status: 401, headers: { 'content-type': 'application/json', 'WWW-Authenticate': 'Bearer' } });
+  const who = await callerOf(env, req);
+  if (!who) return new Response('{"error":"unauthorized"}', { status: 401, headers: { 'content-type': 'application/json', 'WWW-Authenticate': `Bearer resource_metadata="${resourceMetaUrl(url)}"` } });
   if (req.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
   let body; try { body = JSON.parse(await req.text()); } catch (_) { return J(fail(null, -32700, 'Parse error'), 400); }
   if (Array.isArray(body)) {
-    const outs = (await Promise.all(body.slice(0, 20).map(m => handleOne(env, m)))).filter(Boolean);
+    const outs = (await Promise.all(body.slice(0, 20).map(m => handleOne(env, m, who)))).filter(Boolean);
     return outs.length ? J(outs) : new Response(null, { status: 202 });
   }
-  const out = await handleOne(env, body);
+  const out = await handleOne(env, body, who);
   return out ? J(out) : new Response(null, { status: 202 });
 }
 export const _tools = TOOLS;

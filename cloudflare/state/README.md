@@ -184,3 +184,10 @@ Lets an AI assistant ask questions about the app's data. Read only: nothing is w
 - Each call is logged (time, tool, arguments) in R2 under `mcp/log/`.
 - Claude Code: `claude mcp add --transport http gfe https://data.gfuchselite.com/mcp --header "Authorization: Bearer <your token>"`
 - Gemini CLI: add to `~/.gemini/settings.json`: `{ "mcpServers": { "gfe": { "httpUrl": "https://data.gfuchselite.com/mcp", "headers": { "Authorization": "Bearer <your token>" } } } }`
+
+### Sign-in for the Claude app (OAuth, `src/mcpauth.js`)
+So the Claude app / Claude Duet can connect without a pasted token. Same read-only tools. On whenever `MCP_TOKEN` is set (nothing else to configure).
+- In Claude: Customize → Connectors → Add custom connector → URL `https://data.gfuchselite.com/mcp`, leave the OAuth/advanced settings alone. Click Connect: enter your staff email, open the emailed link, tap Allow.
+- Only emails on the staff list (Gina, admin, coaches) can approve. Removing someone from staff cuts their access at their next call.
+- Endpoints: `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `/oauth/register|authorize|confirm|token`. Tokens: access 1 h, refresh 30 days (rotating), stored hashed in R2 `mcp/oauth/`. Redirects are limited to claude.ai / claude.com / loopback.
+- The static `MCP_TOKEN` header path for Claude Code keeps working.
