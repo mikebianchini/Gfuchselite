@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.204.4' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.205.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5156,6 +5156,7 @@
       saveDraft: '<path stroke-linecap="round" stroke-linejoin="round" d="M5 4h11l3 3v12a1 1 0 01-1 1H6a1 1 0 01-1-1V4z"/><path stroke-linecap="round" stroke-linejoin="round" d="M8 4v5h7V4M8 20v-6h8v6"/>',
       shareUp: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 15V3m0 0L8 7m4-4l4 4"/><path stroke-linecap="round" stroke-linejoin="round" d="M7 10H6a2 2 0 00-2 2v7a2 2 0 002 2h12a2 2 0 002-2v-7a2 2 0 00-2-2h-1"/>',
       history: '<path stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 103-6.7L3 8m0-5v5h5M12 7v5l3 2"/>',
+      cap: '<path stroke-linecap="round" stroke-linejoin="round" d="M2 9l10-5 10 5-10 5L2 9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M6 11.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-4.5M22 9v6"/>',
       lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path stroke-linecap="round" d="M8 11V7a4 4 0 018 0v4"/>'
     };
     // Hairline Icons (MIT, hairlineui.com): thin outline icons, with a solid version for selected states.
@@ -9276,6 +9277,7 @@
             <div><label class="block text-[var(--text-muted)] font-bold mb-1">Grad Year</label><input name="gradYear" type="number" value="${esc(ath.gradYear || '')}" class="w-full px-3 py-2 rounded-2xl surface-soft font-semibold" /></div>
             <div><label class="block text-[var(--text-muted)] font-bold mb-1">Bats / Throws</label><input name="batsThrows" value="${esc(ath.batsThrows || '')}" class="w-full px-3 py-2 rounded-2xl surface-soft font-semibold" /></div>
           </div>
+          <div><label class="block text-[var(--text-muted)] font-bold mb-1">College (committed or interested)</label><input name="college" value="${esc(ath.college || '')}" placeholder="e.g. Penn State" class="w-full px-3 py-2 rounded-2xl surface-soft font-semibold" /></div>
           <div><label class="block text-[var(--text-muted)] font-bold mb-1">Primary / Secondary Position</label><input name="position" value="${esc(ath.position || '')}" class="w-full px-3 py-2 rounded-2xl surface-soft font-semibold" /></div>
 
           <div class="pt-1 border-t border-[var(--border-subtle)] space-y-2">
@@ -9393,6 +9395,7 @@
       const ath = state.athletes.find(a => a.id === athId);
       const f = e.target;
       ath.team = f.team.value.trim();
+      if (f.college) ath.college = f.college.value.trim();
       ath.gradYear = f.gradYear.value ? Number(f.gradYear.value) : '';
       if (f.height) ath.height = f.height.value.trim();
       ath.batsThrows = f.batsThrows.value.trim();
@@ -9457,6 +9460,7 @@
               <div class="pf-list">
                 ${pfRow(ath.id, 'Team', ath.team)}
                 ${pfRow(ath.id, 'Grad year', ath.gradYear ? String(ath.gradYear) : '')}
+                ${pfRow(ath.id, 'College', ath.college)}
                 ${pfRow(ath.id, 'Position', ath.position)}
                 ${pfRow(ath.id, 'Bats / throws', ath.batsThrows)}
                 ${pfRow(ath.id, 'Birthday', ath.birthday ? formatAthleteBirthday(ath.birthday) : '')}
@@ -13620,7 +13624,7 @@
           ${uiIcon('chevronRight', 'w-4 h-4 qf-chev')}
         </button>`;
       }).join('');
-      const aths = state.athletes.filter(a => !a.archived && `${a.name} ${a.parentName || ''} ${a.team || ''} ${a.ageGroup || ''} ${a.school || ''} ${athleteTags(a).join(' ')}`.toLowerCase().includes(qt || q)).slice(0, 6);
+      const aths = state.athletes.filter(a => !a.archived && `${a.name} ${a.parentName || ''} ${a.team || ''} ${a.ageGroup || ''} ${a.school || ''} ${a.college || ''} ${athleteTags(a).join(' ')}`.toLowerCase().includes(qt || q)).slice(0, 6);
       const notes = (state.sessionRecaps || []).filter(r => {
         const hay = `${r.focus || ''} ${r.sessionNotes || ''} ${r.warmup || ''} ${r.tee || ''} ${r.ft || ''} ${r.machine || ''} ${r.homework || ''} ${r.sessionTitle || ''}`.toLowerCase();
         return hay.includes(q);
@@ -14953,6 +14957,7 @@
           ${row('Grad year', input('gradYear', ath.gradYear || '', 'type="number" inputmode="numeric" min="2024" max="2040" placeholder="2030" oninput="apLiveUpdate(this.form)"'))}
           ${row('Travel team', input('team', ath.team || '', 'placeholder="e.g. Pittsburgh Passion 14U" autocomplete="off" oninput="apLiveUpdate(this.form)"'))}
           ${row('School', input('school', ath.school || '', 'placeholder="e.g. Upper St. Clair HS" autocomplete="off" autocapitalize="words" oninput="apLiveUpdate(this.form)"'))}
+          ${row('College', input('college', ath.college || '', 'placeholder="Committed or interested, e.g. Penn State" autocomplete="off" autocapitalize="words" oninput="apLiveUpdate(this.form)"'))}
         </div>
 
         <div class="ap-caption">Tags <span class="font-semibold normal-case tracking-normal">for quick filtering on Athletes</span></div>
@@ -15084,6 +15089,7 @@
       ath.batsThrows = f.batsThrows.value;
       ath.team = f.team.value.trim();
       if (f.school) ath.school = f.school.value.trim();
+      if (f.college) ath.college = f.college.value.trim();
       if (f.tags) {
         const pending = normTag(f.querySelector('.tg-input')?.value || '');
         const list = String(f.tags.value || '').split('|').map(normTag).filter(Boolean);
@@ -15199,7 +15205,7 @@
         list.sort((a, b) => score(b) - score(a)); list.slice(1).forEach(r => { recordDeletedId('sessionRecaps', r.id); state.sessionRecaps = state.sessionRecaps.filter(x => x.id !== r.id); });
       });
       // fill blanks on the kept athlete from the duplicate
-      ['parentName', 'email', 'phone', 'parentPhone', 'gradYear', 'position', 'photoUrl', 'avatar', 'bats', 'throws', 'school', 'team', 'notes', 'familyId', 'birthday'].forEach(f => { if ((into[f] === undefined || into[f] === null || into[f] === '') && from[f]) into[f] = from[f]; });
+      ['parentName', 'email', 'phone', 'parentPhone', 'gradYear', 'position', 'photoUrl', 'avatar', 'bats', 'throws', 'school', 'college', 'team', 'notes', 'familyId', 'birthday'].forEach(f => { if ((into[f] === undefined || into[f] === null || into[f] === '') && from[f]) into[f] = from[f]; });
       if (Array.isArray(from.tags) && from.tags.length) into.tags = Array.from(new Set([...(into.tags || []), ...from.tags]));
       if (Array.isArray(from.drills) && from.drills.length) into.drills = [...(into.drills || []), ...from.drills.filter(d => !(into.drills || []).some(x => x.id === d.id))];
       if (typeof from.credits === 'number' && from.credits) into.credits = (Number(into.credits) || 0) + from.credits;
@@ -15578,7 +15584,7 @@
       if (Array.isArray(r.athleteIds) && !r.athleteIds.includes(a.id)) return false;
       if (r.text) {
         const q = String(r.text).trim().toLowerCase();
-        const hay = `${a.name} ${a.firstName || ''} ${a.lastName || ''} ${a.parentName || ''} ${a.position || ''} ${a.ageGroup || ''} ${a.gradYear || ''} ${a.team || ''} ${a.school || ''} ${athleteTags(a).join(' ')}`.toLowerCase();
+        const hay = `${a.name} ${a.firstName || ''} ${a.lastName || ''} ${a.parentName || ''} ${a.position || ''} ${a.ageGroup || ''} ${a.gradYear || ''} ${a.team || ''} ${a.school || ''} ${a.college || ''} ${athleteTags(a).join(' ')}`.toLowerCase();
         if (q && !hay.includes(q) && !parseRosterQuery(q).every(p => p.test(a))) return false;
       }
       return true;
@@ -15830,7 +15836,7 @@
       if (words.length) {
         const label = `“${words.join(' ')}”`;
         add(label, a => {
-          const hay = `${a.name} ${a.firstName || ''} ${a.lastName || ''} ${a.parentName || ''} ${a.position || ''} ${a.gradYear || ''} ${a.team || ''} ${a.school || ''} ${a.batsThrows || ''} ${athleteTags(a).join(' ')}`.toLowerCase();
+          const hay = `${a.name} ${a.firstName || ''} ${a.lastName || ''} ${a.parentName || ''} ${a.position || ''} ${a.gradYear || ''} ${a.team || ''} ${a.school || ''} ${a.college || ''} ${a.batsThrows || ''} ${athleteTags(a).join(' ')}`.toLowerCase();
           return words.every(w => hay.includes(w));
         });
         preds[preds.length - 1].isText = true;
@@ -15925,7 +15931,7 @@
             if (['10U', '12U', '14U', '16U', '18U'].includes(f) && a.ageGroup !== f) return false;
           }
           if (q) {
-            const hay = `${a.name} ${a.firstName || ''} ${a.lastName || ''} ${a.parentName || ''} ${a.position || ''} ${a.ageGroup || ''} ${a.gradYear || ''} ${a.team || ''} ${a.school || ''} ${athleteTags(a).join(' ')}`.toLowerCase();
+            const hay = `${a.name} ${a.firstName || ''} ${a.lastName || ''} ${a.parentName || ''} ${a.position || ''} ${a.ageGroup || ''} ${a.gradYear || ''} ${a.team || ''} ${a.school || ''} ${a.college || ''} ${athleteTags(a).join(' ')}`.toLowerCase();
             if (!hay.includes(q) && !nlPreds.every(p => p.test(a))) return false;
           }
           return true;
@@ -17637,11 +17643,12 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                 sel.position ? ['target', sel.position] : null,
                 batsThrowsLabel(sel.batsThrows) ? ['softball', batsThrowsLabel(sel.batsThrows)] : null,
                 sel.school ? ['book', sel.school] : null,
+                sel.college ? ['cap', sel.college] : null,
                 sel.team ? ['users', sel.team] : null
               ].filter(Boolean);
               return chips.length
                 ? `<div class="pr-chips">${chips.map(([ic, t]) => `<button type="button" onclick="openEditAthleteModal('${sel.id}')" class="pr-chip">${uiIcon(ic, 'w-3.5 h-3.5')}${esc(t)}</button>`).join('')}</div>`
-                : `<div class="pr-chips"><button type="button" onclick="openEditAthleteModal('${sel.id}')" class="pr-chip pr-chip-add">${uiIcon('plus', 'w-3.5 h-3.5')} Add position, school & team</button></div>`;
+                : `<div class="pr-chips"><button type="button" onclick="openEditAthleteModal('${sel.id}')" class="pr-chip pr-chip-add">${uiIcon('plus', 'w-3.5 h-3.5')} Add position, school, college & team</button></div>`;
             })()}
             <div class="pr-tiles">
               <button type="button" onclick="${nxS ? `openManageSessionModal('${nxS.session.id}')` : `openAddSessionForAthleteModal('${sel.id}')`}" class="pr-tile ${nxS && nxS.soon ? 'is-ok' : ''}">
@@ -24110,11 +24117,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.204.4';
+    const APP_VERSION = 'v3.205.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T23:20:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T22:30:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.204.4", "date": "2026-12-12", "title": "Sign out for athletes", "items": ["Athletes and parents now have a Sign out button in the menu. It clears their info from that device and returns to the sign-in screen. Nothing is deleted"] },
+      { "version": "v3.205.0", "date": "2026-12-12", "title": "College on the athlete profile", "items": ["New College field (committed or interested) on each athlete: edit it on the profile, see it as a chip in the header and in Details. Families can edit it too, and the Athletes search finds it."] },
+      { "version": "v3.205.0", "date": "2026-12-12", "title": "Sign out for athletes", "items": ["Athletes and parents now have a Sign out button in the menu. It clears their info from that device and returns to the sign-in screen. Nothing is deleted"] },
       { "version": "v3.204.3", "date": "2026-12-12", "title": "Athlete sign-in is the default", "items": ["The sign-in screen opens on Athlete sign in. Coaches and admin tap \"Coach or admin? Sign in here\" at the bottom."] },
       { "version": "v3.204.2", "date": "2026-12-12", "title": "Waitlist settings", "items": ["Settings > Notifications > Waitlist shows who is waiting, with the waitlist text switch.", "Gina can add any athlete to a general waitlist (any lesson or one lesson, any opening) and remove entries."] },
       { "version": "v3.204.1", "date": "2026-12-12", "title": "Booked-up days no longer gray out", "items": ["A day where every lesson is booked now stays tappable in Book Sessions and lists each time as Full, with the waitlist option, instead of looking unavailable"] },
@@ -24828,7 +24836,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Athletes and parents can now sign out from the menu';
+    const APP_RELEASE_NOTES = 'College field on the athlete profile';
 
     function reloadLatestAppVersion() {
       try {
