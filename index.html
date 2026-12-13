@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.204.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.204.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4925,7 +4925,23 @@
     .clv-fl input { height: 44px; border-radius: 12px; padding: 0 12px; border: 1.5px solid var(--ad-line, rgba(1,1,1,.18)); background: var(--card-white-bg, #fff); color: inherit; font-size: 16px; }
     .bk-wl-pill { display: inline-flex; align-items: center; min-height: 28px; padding: 0 2px; font-size: 13px; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; color: var(--ad-label, #0B121B); cursor: pointer; white-space: nowrap; }
     .wl-op-col { flex-direction: column; align-items: stretch; } .wl-btn.wide { width: 100%; }
-</style>
+
+    .wl-add { width:100%; margin:12px 0; padding:14px; border-radius:18px; background:#000; color:#D5FF5F; font-weight:800; cursor:pointer; }
+    .wl-grp { border:1px solid var(--ad-line, rgba(60,60,67,.14)); border-radius:20px; padding:6px 14px 4px; margin-bottom:12px; background: var(--ad-card, #fff); }
+    .wl-grp-h { display:flex; justify-content:space-between; align-items:baseline; padding:8px 0; border-bottom:1px solid var(--ad-line, rgba(60,60,67,.14)); }
+    .wl-grp-h span { font-size:13px; color: var(--text-muted, #4B5868); }
+    .wl-row { display:flex; gap:12px; align-items:flex-start; padding:12px 0; border-bottom:1px solid var(--ad-line, rgba(60,60,67,.14)); }
+    .wl-row:last-child { border-bottom:0; }
+    .wl-av { width:38px; height:38px; border-radius:50%; background: rgba(120,130,150,.18); display:inline-flex; align-items:center; justify-content:center; font-weight:800; flex:none; }
+    .wl-row-t { flex:1; display:flex; flex-direction:column; gap:4px; }
+    .wl-row-t small { color: var(--text-muted, #4B5868); font-size:13px; }
+    .wl-chip { align-self:flex-start; font-size:12px; font-weight:700; padding:3px 9px; border-radius:999px; }
+    .wl-chip.ok { background:#DDF5E4; color:#1E7A3C; } .wl-chip.off { background: rgba(120,130,150,.18); }
+    .wl-x { width:44px; height:44px; font-size:16px; color: var(--text-muted, #4B5868); cursor:pointer; }
+    .wl-q { width:100%; padding:12px 14px; border-radius:14px; border:1px solid var(--ad-line, rgba(60,60,67,.2)); background: transparent; color:inherit; margin-bottom:10px; font-size:16px; }
+    .wl-pk { display:flex; gap:12px; align-items:center; width:100%; text-align:left; padding:10px 6px; border-bottom:1px solid var(--ad-line, rgba(60,60,67,.14)); cursor:pointer; }
+    .wl-pk small { display:block; color: var(--text-muted, #4B5868); font-size:13px; }
+    </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
 </head>
@@ -7027,6 +7043,7 @@
                 <input type="checkbox" class="nsw" ${state.cal.coachEmailAlerts !== false ? 'checked' : ''} onchange="setCoachEmailAlerts(this.checked)">
               </label>
               <button type="button" class="ntf-set" onclick="openEmailSettingsSheet()">${uiIcon('mail', 'w-4 h-4')}<span>Email addresses <small class="eml-sub">From ${ahEsc(getEmailSettings().senders.reminder)}@${EMAIL_DOMAIN}</small></span>${uiIcon('chevronRight', 'w-4 h-4')}</button>
+              <button type="button" class="ntf-set" onclick="wlSettingsSheet()">${uiIcon('clock', 'w-4 h-4')}<span>Waitlist <small class="eml-sub">${wlSettingsSummary()}</small></span>${uiIcon('chevronRight', 'w-4 h-4')}</button>
               <button type="button" class="ntf-set" onclick="openReminderEmailSheet()">${uiIcon('mail', 'w-4 h-4')}<span>Session reminder email <small class="eml-sub">${ahEsc(reminderEmailSummary())}</small></span>${uiIcon('chevronRight', 'w-4 h-4')}</button>
               <div class="flex flex-wrap items-center gap-2"><button type="button" class="ntf-btn ghost" onclick="emailTest(this)">Send a test email</button></div>
               <p class="ntf-note">Families with Email on and an email on their profile get the session reminder email (6 PM the day before unless you change it in Session reminder email), booking confirmations, receipts, new recaps and moved or canceled sessions. Replies go to the reply address in Email addresses. Families without an email on file get nothing by email.</p>
@@ -13887,17 +13904,20 @@
     const WL_CONSENT = 'Text me when a spot opens. Gina Fuchs Elite will text only about waitlist openings and my sessions. Message frequency varies. Msg & data rates may apply. Reply STOP to opt out or HELP for help. Consent is not a condition of booking.';
     function wlMonday(iso) { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; }
     function wlWeekLabel(iso) { const a = wlMonday(iso), b = new Date(a); b.setDate(a.getDate() + 6); const f = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); return f(a) + ' to ' + f(b); }
-    function wlScopeOf(w) { return w && (w.scope === 'day' || w.scope === 'week') ? w.scope : 'time'; }
+    function wlScopeOf(w) { return w && (w.scope === 'day' || w.scope === 'week' || w.scope === 'any') ? w.scope : 'time'; }
     function wlEntryTitle(w) {
       const s = wlScopeOf(w);
+      if (s === 'any') return 'Any time, any day';
       if (s === 'day') return 'Any time on ' + (w.dayNice || w.iso);
       if (s === 'week') return 'Any day this week';
       return (w.dayNice || w.iso) + ' at ' + (w.timeDisplay || w.time24);
     }
-    function wlEntrySub(w) { return escTag(w.lessonTitle || 'Lesson') + (wlScopeOf(w) === 'week' ? ' · ' + wlWeekLabel(w.iso) : ''); }
+    function wlEntrySub(w) { if (wlScopeOf(w) === 'any') return w.lessonId ? escTag(w.lessonTitle || 'Lesson') : 'Any lesson (added by Gina)'; return escTag(w.lessonTitle || 'Lesson') + (wlScopeOf(w) === 'week' ? ' · ' + wlWeekLabel(w.iso) : ''); }
     function wlMatches(w, o) {
-      if (!w || w.lessonId !== o.lessonId || w.status === 'Booked') return false;
+      if (!w || w.status === 'Booked') return false;
       const s = wlScopeOf(w);
+      if (s === 'any') return !w.lessonId || w.lessonId === o.lessonId;
+      if (w.lessonId !== o.lessonId) return false;
       if (s === 'time') return w.iso === o.iso && w.time24 === o.time24;
       if (s === 'day') return w.iso === o.iso;
       return wlMonday(w.iso).getTime() === wlMonday(o.iso).getTime();
@@ -13978,6 +13998,7 @@
     function wlLeave(id) { calLeaveWaitlist(id); wlOpenMine(); if (!wlMine().length) closeModal(); }
     function wlEdit(id) {
       const w = (state.waitlist || []).find(x => x.id === id); if (!w) return;
+      if (wlScopeOf(w) === 'any') { showToast('Ask Gina to change this one.'); return; }
       window._wlDraft = { evtId: w.lessonId, iso: w.iso, time24: w.time24, scope: wlScopeOf(w), text: false, editId: id, createdAt: w.createdAt };
       const evt = state.cal.eventTypes.find(x => x.id === w.lessonId) || { title: w.lessonTitle };
       const d = window._wlDraft, day = calDateLabel(d.iso), tm = calFormatTime(d.time24);
@@ -14045,6 +14066,62 @@
       window._wlAud[o.key] = { at: Date.now(), d }; return d;
     }
 
+    // ---- Settings > Notifications > Waitlist: who is waiting, the text switch, and Gina adding registered athletes ----
+    function wlSettingsSummary() { const n = (state.waitlist || []).filter(w => w && w.iso >= getTodayIsoEst() && w.status !== 'Booked').length; return n ? `${n} waiting` : 'Nobody waiting'; }
+    function wlSettingsSheet() {
+      const st = getSmsSettings(); const today = getTodayIsoEst();
+      const list = (state.waitlist || []).filter(w => w && w.iso >= today && w.status !== 'Booked').sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      const groups = new Map();
+      list.forEach(w => { const k = w.lessonId || ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(w); });
+      const evTitle = (k) => k ? ((state.cal.eventTypes.find(e => e.id === k) || {}).title || 'Lesson') : 'Any lesson';
+      const chip = (a) => !a ? '<span class="wl-chip off">Not in athletes</span>' : (a.notifPrefs && a.notifPrefs.waitlistText === true) ? '<span class="wl-chip ok">Texts on</span>' : '<span class="wl-chip off">No text consent</span>';
+      const body = [...groups.entries()].map(([k, ws]) => `<div class="wl-grp"><div class="wl-grp-h"><b>${escTag(evTitle(k))}</b><span>${ws.length} waiting</span></div>${ws.map(w => {
+        const a = (state.athletes || []).find(x => x.id === w.athleteId);
+        return `<div class="wl-row"><span class="wl-av">${escTag(String(w.athleteName || '?').charAt(0).toUpperCase())}</span><span class="wl-row-t"><b>${escTag(w.athleteName || 'Athlete')}</b><small>${escTag(wlEntryTitle(w))}</small>${chip(a)}</span><button type="button" class="wl-x" aria-label="Remove" onclick="wlSettingsRemove('${w.id}')">✕</button></div>`;
+      }).join('')}</div>`).join('');
+      openSheetModal({ eyebrow: 'Settings', title: 'Waitlist', subtitle: 'Who is waiting, and how families get texted when a spot opens.',
+        bodyHtml: `<label class="ntf-sw-row"><span><b>Send waitlist texts to families</b><small>${(st.waitlistLive && st.enabled) ? 'On: families who opted in get the text when you tap Send.' : st.enabled ? 'Off: texts go only to your test number.' : 'Turn on Text session reminders first (Settings > Notifications).'}</small></span><input type="checkbox" class="nsw" ${(st.waitlistLive && st.enabled) ? 'checked' : ''} ${st.enabled ? '' : 'disabled'} onchange="setSmsWaitlistLive(this.checked);wlSettingsSheet()"></label>
+          <button type="button" class="wl-add" onclick="wlAddSheet()">+ Add to waitlist</button>
+          ${body || '<p class="wl-note">Nobody is on a waitlist yet.</p>'}` });
+    }
+    function wlSettingsRemove(id) {
+      state.waitlist = (state.waitlist || []).filter(x => x.id !== id); recordDeletedId('waitlist', id);
+      saveLocalState(); pushStateToSupabase(true); render(false); wlSettingsSheet(); showToast('Removed from the waitlist.');
+    }
+    function wlAddSheet() {
+      window._wlAdd = null;
+      const aths = (state.athletes || []).filter(a => a && !a.archived).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+      const rows = aths.map(a => `<button type="button" class="wl-pk" data-n="${escTag(String(a.name).toLowerCase())}" onclick="wlAddPick('${a.id}')"><span class="wl-av">${escTag(String(a.name).charAt(0).toUpperCase())}</span><span><b>${escTag(a.name)}</b><small>${a.gradYear ? 'Grad year ' + escTag(String(a.gradYear)) : 'Athlete'}</small></span></button>`).join('');
+      openSheetModal({ eyebrow: 'Waitlist', title: 'Add to waitlist', subtitle: 'Pick an athlete from your list.',
+        bodyHtml: `<input type="search" class="wl-q" placeholder="Search athletes" oninput="const q=this.value.trim().toLowerCase();document.querySelectorAll('.wl-pk').forEach(b=>b.style.display=!q||b.dataset.n.includes(q)?'':'none')">
+          <div class="wl-pks">${rows || '<p class="wl-note">No athletes yet.</p>'}</div>
+          <p class="wl-note">Not here? Add her as an athlete first, then come back.</p>` });
+    }
+    function wlAddPick(athId) {
+      const a = (state.athletes || []).find(x => x.id === athId); if (!a) return;
+      const cur = window._wlAdd && window._wlAdd.athId === athId ? window._wlAdd : { athId, lessonId: '', text: !!(a.notifPrefs && a.notifPrefs.waitlistText === true) };
+      window._wlAdd = cur;
+      const nums = smsNumbersFor(a); const already = a.notifPrefs && a.notifPrefs.waitlistText === true;
+      const opts = [{ id: '', title: 'Any lesson', sub: 'Any opening, any day or time' }].concat((state.cal.eventTypes || []).filter(e => e && e.id && e.title).map(e => ({ id: e.id, title: e.title, sub: 'Any opening of this lesson' })));
+      const rows = opts.map(o => `<button type="button" onclick="window._wlAdd.lessonId='${o.id}';wlAddPick('${athId}')" class="wl-opt ${cur.lessonId === o.id ? 'sel' : ''}"><span class="wl-rad"></span><span><b>${escTag(o.title)}</b><small>${o.sub}</small></span></button>`).join('');
+      openSheetModal({ eyebrow: 'Waitlist', title: escTag(a.name), subtitle: 'What is she waiting for? Her usual lesson rules still apply (approvals, group size).',
+        bodyHtml: `<div class="wl-opts">${rows}</div>
+          ${already ? `<p class="wl-note">Waitlist texts are already on for her.</p>` : `<label class="wl-cons ${nums.length ? '' : 'off'}"><input type="checkbox" ${cur.text ? 'checked' : ''} ${nums.length ? '' : 'disabled'} onchange="window._wlAdd.text=this.checked"><span>${nums.length ? 'Her family agreed to get waitlist texts. I confirm it.' : 'No phone number on her profile, so no texts.'}</span></label>`}`,
+        footerHtml: `<button type="button" onclick="wlAddConfirm()" class="w-full py-3 rounded-2xl bg-[#D5FF5F] text-[#010101] font-extrabold cursor-pointer">Add to waitlist</button>` });
+    }
+    function wlAddConfirm() {
+      const d = window._wlAdd; if (!d) return; const a = (state.athletes || []).find(x => x.id === d.athId); if (!a) return;
+      if ((state.waitlist || []).some(w => w.athleteId === a.id && wlScopeOf(w) === 'any' && (w.lessonId || '') === d.lessonId && w.status !== 'Booked')) { showToast('She is already on that waitlist.'); return; }
+      const evt = d.lessonId ? state.cal.eventTypes.find(e => e.id === d.lessonId) : null; const now = Date.now();
+      if (!Array.isArray(state.waitlist)) state.waitlist = [];
+      state.waitlist.push({ id: 'wl-' + now + Math.random().toString(36).slice(2, 5), lessonId: d.lessonId || '', lessonTitle: evt ? evt.title : 'Any lesson', iso: '2099-12-31', time24: '00:00', timeDisplay: '', dayNice: '',
+        scope: 'any', athleteId: a.id, athleteName: a.name, status: 'Waiting', createdAt: now, _modifiedAt: now });
+      if (d.text && !(a.notifPrefs && a.notifPrefs.waitlistText === true)) {
+        a.notifPrefs = Object.assign({}, a.notifPrefs || {}, { waitlistText: true, waitlistTextAt: now, waitlistTextBy: 'coach', waitlistTextConsent: WL_CONSENT, waitlistTextTo: smsNumbersFor(a) }); a._modifiedAt = now;
+      }
+      window._wlAdd = null; saveLocalState(); pushStateToSupabase(true); render(false); wlSettingsSheet(); showToast(`${a.name.split(' ')[0]} is on the waitlist.`);
+    }
+
     function wlDismissMap() { try { return JSON.parse(localStorage.getItem('gfe.wldismiss') || '{}'); } catch (e) { return {}; } }
     function wlDismiss(key) { const m = wlDismissMap(); m[key] = Date.now(); try { localStorage.setItem('gfe.wldismiss', JSON.stringify(m)); } catch (e) {} render(false); showToast('Left open. It stays on the waitlist.'); }
     // Alert for Gina (in the app only) when a cancel or reschedule opens a spot that someone is waiting for
@@ -14069,7 +14146,7 @@
         if (slotHasAthlete(o.evt, o.iso, o.time24, a.id)) return;
         if (lessonNeedsApproval(o.evt) && !athApprovedFor(a, o.evt)) return;
         const sc = wlScopeOf(w);
-        out.push({ a, why: sc === 'time' ? 'this time' : sc === 'day' ? 'any time that day' : 'any day that week', since: w.createdAt || 0 });
+        out.push({ a, why: sc === 'time' ? 'this time' : sc === 'day' ? 'any time that day' : sc === 'any' ? 'any opening' : 'any day that week', since: w.createdAt || 0 });
       });
       return out;
     }
@@ -14125,7 +14202,7 @@
       openSheetModal({ eyebrow: 'Waitlist', title: 'Text the waitlist', subtitle: `${calDateLabel(o.iso)} · ${calFormatTime(o.time24)} · ${o.evt.title}`, bodyHtml: '<p class="wl-note">Checking who can be texted…</p>' });
       const d = await wlFetchAudience(o);
       if (!d || !d.ok) { openSheetModal({ eyebrow: 'Waitlist', title: 'Text the waitlist', bodyHtml: `<p class="wl-note">${ahEsc((d && d.error) || 'Could not check the list.')}</p>` }); return; }
-      const rows = d.will.map(x => `<div class="wl-who"><span class="wl-chk">✓</span><span><b>${ahEsc(x.first)}</b><small>${x.scope === 'time' ? 'this time' : x.scope === 'day' ? 'any time that day' : 'any day that week'}</small></span></div>`).join('');
+      const rows = d.will.map(x => `<div class="wl-who"><span class="wl-chk">✓</span><span><b>${ahEsc(x.first)}</b><small>${x.scope === 'time' ? 'this time' : x.scope === 'day' ? 'any time that day' : x.scope === 'any' ? 'any opening' : 'any day that week'}</small></span></div>`).join('');
       const skip = d.skipped.length ? `<p class="wl-note warn">Not texted: ${d.skipped.map(s => ahEsc(s.first) + ' (' + ahEsc(s.why) + ')').join(', ')}</p>` : '';
       const msg = `GF Elite: A spot opened ${calDateLabel(o.iso)} at ${calFormatTime(o.time24)} (${o.evt.title}). Book it before it's gone: gfuchselite.com/… Reply STOP to opt out.`;
       const mode = d.live ? '' : '<p class="wl-note warn">Test mode: texts go only to your test number, one per family.</p>';
@@ -14158,7 +14235,7 @@
         const todayIso = getTodayIsoEst();
         const groups = {};
         state.waitlist.slice().forEach(w => {
-          if (!w || !w.iso) return;
+          if (!w || !w.iso || wlScopeOf(w) === 'any') return;
           if (w.iso < todayIso) { state.waitlist = state.waitlist.filter(x => x.id !== w.id); recordDeletedId('waitlist', w.id); return; }
           const k = `${w.lessonId}|${w.iso}|${w.time24}`;
           (groups[k] = groups[k] || []).push(w);
@@ -24021,10 +24098,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.204.1';
+    const APP_VERSION = 'v3.204.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T22:15:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T22:45:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.204.2", "date": "2026-12-12", "title": "Waitlist settings", "items": ["Settings > Notifications > Waitlist shows who is waiting, with the waitlist text switch.", "Gina can add any athlete to a general waitlist (any lesson or one lesson, any opening) and remove entries."] },
       { "version": "v3.204.1", "date": "2026-12-12", "title": "Booked-up days no longer gray out", "items": ["A day where every lesson is booked now stays tappable in Book Sessions and lists each time as Full, with the waitlist option, instead of looking unavailable"] },
       { "version": "v3.204.0", "date": "2026-12-12", "title": "Athlete groups and group messages", "items": ["Athletes list: Select now offers Add to group and Message.", "New Groups button lists each group with Message, View and Edit.", "Message a group by text from your phone, in app, or email. One message per family."] },
       { "version": "v3.204.0", "date": "2026-12-13", "title": "Waitlist openings on cancel or reschedule", "items": ["Gina gets an alert when a canceled or moved lesson has families waiting.", "Each opening offers: text everyone waiting, pick one girl and book her, or leave it open."] },
@@ -24736,7 +24814,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Fully booked days stay tappable in Book Sessions instead of graying out';
+    const APP_RELEASE_NOTES = 'Waitlist settings page: Gina can add athletes to a general waitlist';
 
     function reloadLatestAppVersion() {
       try {
