@@ -1,7 +1,7 @@
 // ---- Sign-in for the read-only MCP endpoint (OAuth 2.1, so the Claude app / Claude Duet can connect) ----
 // Only STAFF (the same list as the app's sign-in: Gina, the admin, coaches) can approve a connection. Flow:
 //   Claude app -> GET /.well-known/oauth-protected-resource + oauth-authorization-server (discovery)
-//              -> POST /oauth/register (dynamic client registration; redirect URIs limited to claude.ai / claude.com / loopback)
+//              -> POST /oauth/register (dynamic client registration; redirect URIs limited to claude.ai / claude.com / one Gemini callback / loopback)
 //              -> GET /oauth/authorize (page asks for the staff email) -> POST: emails a one-use link (15 min) if the address is staff
 //              -> link opens GET /oauth/confirm (page with an Allow button; the click is a POST so mail scanners can't approve)
 //              -> redirect back with a one-use code -> POST /oauth/token (PKCE S256) -> access token (1 h) + rotating refresh token (30 days)
@@ -23,8 +23,12 @@ const JH = { 'content-type': 'application/json', 'cache-control': 'no-store', 'a
 const jres = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: JH });
 const page = (title, body, status = 200) => new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>${esc(title)}</title><style>body{margin:0;background:#f4f4f2;font:16px -apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#111}.w{max-width:440px;margin:0 auto;padding:24px 16px}.h{background:#0a0a0a;color:#D5FF5F;font-weight:800;letter-spacing:.04em;font-size:13px;padding:14px 20px;border-radius:16px 16px 0 0}.c{background:#fff;padding:22px 20px;border-radius:0 0 16px 16px}h1{font-size:20px;margin:0 0 12px}p{line-height:1.45;margin:0 0 12px}input[type=email]{width:100%;box-sizing:border-box;font-size:16px;padding:12px;border:1px solid #ccc;border-radius:10px;margin-bottom:12px}button{font-size:16px;font-weight:700;padding:12px 18px;border-radius:12px;border:0;background:#0a0a0a;color:#D5FF5F;margin-right:8px}button.s{background:#e8e8e4;color:#111}</style></head><body><div class="w"><div class="h">GINA FUCHS ELITE</div><div class="c"><h1>${esc(title)}</h1>${body}</div></div></body></html>`, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' } });
 
-// Redirect URIs a client may register: Claude's hosted callback or a loopback address (Claude Code, Gemini CLI). Nothing else.
+// Gemini web app's callback for this server. Matched in full: the host is shared by many Google projects, so never allow the whole host.
+const GEMINI_REDIRECT = 'https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-b8ac8408104bb977988ef013';
+
+// Redirect URIs a client may register: Claude's hosted callback, the Gemini callback above, or a loopback address (Claude Code, Gemini CLI). Nothing else.
 export function redirectOk(u) {
+  if (u === GEMINI_REDIRECT) return true;
   let x; try { x = new URL(u); } catch (_) { return false; }
   if (x.hash || x.username || x.password) return false;
   if (x.protocol === 'https:') return ['claude.ai', 'www.claude.ai', 'claude.com', 'www.claude.com'].includes(x.hostname);
