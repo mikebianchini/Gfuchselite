@@ -2499,6 +2499,16 @@
     .nl-chip { font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #010101; color: #D5FF5F; }
     .nl-chip.is-text { background: var(--ad-card); color: var(--ad-label); box-shadow: 0 0 0 1px var(--ad-line); }
     #roster-nl:empty { display: none; }
+    .rs-phone { display: none !important; }
+    .rs-desk-only { }
+    @media (max-width: 639px) { .rs-desk { display: none !important; } .rs-phone { display: inline-flex !important; } .rs-phone-block { display: block !important; } }
+    .rs-phone-block { display: none; }
+    .rs-filters-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 42px; padding: 0 14px; border-radius: 16px; font-size: 14px; font-weight: 800; cursor: pointer; background: #010101; color: #D5FF5F; flex: 1; }
+    .rs-filters-btn.is-off { background: var(--card-white-bg, #fff); color: inherit; box-shadow: 0 0 0 1px var(--ad-line, rgba(1,1,1,0.1)); }
+    .rfs-h { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--ad-label); margin: 2px 0 8px; }
+    .rfs-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+    .rfs-pill { padding: 9px 14px; border-radius: 999px; font-size: 14px; font-weight: 800; cursor: pointer; background: var(--card-white-bg, #fff); box-shadow: 0 0 0 1px var(--ad-line, rgba(1,1,1,0.1)); }
+    .rfs-pill.is-on { background: #010101; color: #D5FF5F; box-shadow: none; }
     .ai-ask-btn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 4px; padding: 6px 11px; border-radius: 999px; background: #D5FF5F; color: #010101; font-size: 13px; font-weight: 800; cursor: pointer; }
     .ai-ask-btn:disabled { opacity: .6; }
     .nl-chip .nl-x { margin-left: 6px; font-size: 15px; line-height: 1; font-weight: 800; color: inherit; opacity: .75; cursor: pointer; padding: 0 2px; }
@@ -15892,6 +15902,53 @@
       }
       return preds;
     }
+    // ---- Phone layout: one Filters button + sheet (Status, Portal, Groups, Columns) ----
+    function rosterFilterCount() { return ((state.rosterFilter || 'all') !== 'all' ? 1 : 0) + ((state.rosterPortal || 'all') !== 'all' ? 1 : 0); }
+    function rosterFilterLabel(id) {
+      if (id === 'today') return 'Today';
+      if (id === 'archived') return 'Archived';
+      if (String(id).startsWith('tag:')) return '# ' + decodeURIComponent(String(id).slice(4));
+      const sf = getRosterSavedFilters().find(x => x.id === id);
+      return sf ? sf.name : '';
+    }
+    function rosterActiveFilterChips() {
+      const f = state.rosterFilter || 'all', pt = state.rosterPortal || 'all';
+      const chips = [];
+      if (f !== 'all') chips.push(`<span class="nl-chip">${escRosterFilterName(rosterFilterLabel(f))}<button type="button" aria-label="Clear filter" onclick="setRosterFilter('all')" class="nl-x">×</button></span>`);
+      if (pt !== 'all') chips.push(`<span class="nl-chip">${pt === 'no' ? 'No portal access' : 'Has portal access'}<button type="button" aria-label="Clear portal filter" onclick="setRosterPortal('all')" class="nl-x">×</button></span>`);
+      return chips.length ? `<div class="rs-phone-block"><div class="nl-chips">${chips.join('')}</div></div>` : '';
+    }
+    function rosterFiltersSheetBody() {
+      const act = state.athletes.filter(a => !a.archived);
+      const noN = act.filter(a => !athAccessOn(a)).length;
+      const f = state.rosterFilter || 'all', pt = state.rosterPortal || 'all';
+      const archivedN = state.athletes.filter(a => a.archived).length;
+      const todayIso = getTodayIsoEst();
+      const todayN = new Set(state.sessions.filter(x => x.dateIso === todayIso).map(x => x.athleteId).filter(Boolean)).size;
+      const pill = (on, label, click) => `<button type="button" onclick="${click}" class="rfs-pill ${on ? 'is-on' : ''}">${label}</button>`;
+      const status = [
+        pill(f === 'all', `Active (${act.length})`, "rfsPick('f','all')"),
+        pill(f === 'today', `Today (${todayN})`, "rfsPick('f','today')"),
+        ...getRosterSavedFilters().map(sf => pill(f === sf.id, `${escRosterFilterName(sf.name)} (${countRosterFilter(sf.id)})`, `rfsPick('f','${sf.id}')`)),
+        ...getAllAthleteTags().filter(t => state.athletes.some(a => !a.archived && athleteTags(a).includes(t))).map(t => pill(f === 'tag:' + encodeURIComponent(t), `# ${escRosterFilterName(t)}`, `rfsPick('f','tag:${encodeURIComponent(t)}')`)),
+        pill(f === 'archived', `Archived (${archivedN})`, "rfsPick('f','archived')")
+      ].join('');
+      return `
+        <div><div class="rfs-h">Status</div><div class="rfs-pills">${status}</div></div>
+        <div><div class="rfs-h">Portal access</div><div class="rfs-pills">${pill(pt === 'all', 'All', "rfsPick('p','all')")}${pill(pt === 'no', `No access (${noN})`, "rfsPick('p','no')")}${pill(pt === 'yes', `Has access (${act.length - noN})`, "rfsPick('p','yes')")}</div></div>
+        <div><div class="rfs-h">More</div><div class="rfs-pills"><button type="button" onclick="closeModal();openGroupsSheet()" class="rfs-pill">${uiIcon('users', 'w-4 h-4')} Groups</button><button type="button" onclick="closeModal();openRosterColumnsModal()" class="rfs-pill">${uiIcon('sliders', 'w-4 h-4')} Columns</button><button type="button" onclick="closeModal();openRosterFilterBuilder()" class="rfs-pill">+ Save filter</button></div></div>`;
+    }
+    function rfsDoneLabel() { const n = getFilteredRosterAthletes().length; return `Show ${n} athlete${n === 1 ? '' : 's'}`; }
+    function openRosterFiltersSheet() {
+      openSheetModal({ eyebrow: 'Athletes', title: 'Filters', bodyHtml: rosterFiltersSheetBody(), footerHtml: `<button type="button" id="rfs-done" onclick="closeModal()" class="ap-save">${rfsDoneLabel()}</button>`, detent: 'medium' });
+    }
+    function rfsPick(kind, v) {
+      if (kind === 'f') { state.rosterFilter = v; render(false); }
+      else setRosterPortal(v);
+      const body = document.querySelector('#modal-root .modal-scroll-body');
+      if (body) body.innerHTML = rosterFiltersSheetBody();
+      const done = document.getElementById('rfs-done'); if (done) done.textContent = rfsDoneLabel();
+    }
     // ---- "Ask AI" athlete search: the AI only turns the sentence into filters; the phone does the filtering and never changes data ----
     let _rosterAi = null, _rosterAiBusy = false;
     function rosterClassLevels() {
@@ -17668,15 +17725,17 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                       return `<option value="${opt.val}" ${cur === opt.val ? 'selected' : ''}>${opt.label}</option>`;
                     }).join('')}
                   </select>
-                  <button type="button" onclick="openGroupsSheet()" aria-label="Groups" class="rs-select-btn">${uiIcon('users', 'w-4 h-4')}<span class="hidden sm:inline">Groups</span></button>
+                  <button type="button" onclick="openRosterFiltersSheet()" aria-label="Filters" id="roster-filters-btn" class="rs-filters-btn rs-phone ${rosterFilterCount() ? '' : 'is-off'}">${uiIcon('sliders', 'w-4 h-4')}<span>Filters${rosterFilterCount() ? ' · ' + rosterFilterCount() : ''}</span></button>
+                  <button type="button" onclick="openGroupsSheet()" aria-label="Groups" class="rs-select-btn rs-desk">${uiIcon('users', 'w-4 h-4')}<span class="hidden sm:inline">Groups</span></button>
                   <button type="button" onclick="toggleRosterSelecting()" aria-label="Select athletes to group or message" class="rs-select-btn ${state.rosterSelecting ? 'is-on' : ''}">${uiIcon(state.rosterSelecting ? 'x' : 'check', 'w-4 h-4')}<span class="hidden sm:inline">${state.rosterSelecting ? 'Cancel' : 'Select'}</span></button>
-                  <button type="button" onclick="openRosterColumnsModal()" aria-label="Choose roster columns" class="shrink-0 inline-flex items-center gap-1.5 px-3 py-2.5 rounded-2xl card-white text-sm font-extrabold cursor-pointer">
+                  <button type="button" onclick="openRosterColumnsModal()" aria-label="Choose roster columns" class="rs-desk shrink-0 inline-flex items-center gap-1.5 px-3 py-2.5 rounded-2xl card-white text-sm font-extrabold cursor-pointer">
                     ${uiIcon('sliders', 'w-4 h-4')}<span class="hidden sm:inline">Columns</span><span id="roster-columns-count" class="px-1.5 py-0.5 rounded-full bg-[#010101] text-[#D5FF5F] text-[11px] font-extrabold leading-none">${getRosterColumns().length + 1}</span>
                   </button>
                 </div>
               </div>
               <div id="roster-nl">${renderRosterNlChips()}</div>
-              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              ${rosterActiveFilterChips()}
+              <div class="rs-desk flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                 ${filters.map(f => {
                   const on = state.rosterFilter === f.id;
                   const click = f.saved && on ? `openRosterFilterBuilder('${f.id}')` : `setRosterFilter('${f.id}')`;
@@ -17684,7 +17743,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                 }).join('')}
                 <button onclick="openRosterFilterBuilder()" class="tap-ext px-3 py-1.5 rounded-full text-[13px] font-extrabold whitespace-nowrap shrink-0 cursor-pointer border border-dashed border-[var(--border-subtle)] text-[#2E4A66] dark:text-[#D5FF5F]">+ Save Filter</button>
               </div>
-              ${renderRosterPortalChips()}
+              <div class="rs-desk">${renderRosterPortalChips()}</div>
             </div>
 
             <!-- Sortable Roster Table -->
@@ -24313,7 +24372,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-13T00:40:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.207.0", "date": "2026-12-13", "title": "Ask AI on the Athletes search", "items": ["Type a sentence like “seniors with no portal access who haven't booked in 30 days”, then tap Ask AI. It shows removable chips for what it understood and filters the list. Only the sentence is sent to the AI, never athlete info. Normal search is unchanged."] },
+      { "version": "v3.207.0", "date": "2026-12-13", "title": "Ask AI on the Athletes search", "items": ["Type a sentence like “seniors with no portal access who haven't booked in 30 days”, then tap Ask AI. It shows removable chips for what it understood and filters the list. Only the sentence is sent to the AI, never athlete info. Normal search is unchanged.", "On phones the Athletes search is tidier: one Filters button opens a sheet with Status, Portal access, Groups and Columns, and active filters show as small removable chips."] },
       { "version": "v3.206.8", "date": "2026-12-13", "title": "Portal access needs an email", "items": ["Give access is no longer offered when neither the athlete nor a parent has an email. The athlete page shows Add email instead, and the access switches are disabled with a short reason."] },
       { "version": "v3.206.7", "date": "2026-12-13", "title": "Give app access to several athletes at once", "items": ["With the No access filter on, Select shows an Access button that gives app access to the selected athletes. Athletes without an email are skipped. Nothing is sent."] },
       { "version": "v3.206.6", "date": "2026-12-12", "title": "Filter athletes by portal access", "items": ["Athletes list has a Portal row: All, No access, Has access, with counts. Select works on the filtered list so you can message them as a group. Athletes without portal access show a dashed outline with plain initials (lime tile when they have access)."] },
