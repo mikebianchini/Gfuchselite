@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.213.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.215.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4425,6 +4425,15 @@
     .eml-addr input, .eml-addr input:focus { flex: 1; min-width: 0; border: 0 !important; background: transparent !important; box-shadow: none !important; border-radius: 0 !important; padding: 10px 2px 10px 14px !important; font-size: 16px; color: inherit; outline: none; }
     .eml-addr:focus-within { border-color: var(--text-muted); }
     .eml-addr span { padding-right: 14px; color: var(--text-muted); font-weight: 600; white-space: nowrap; }
+    .eml-tag { font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; background: #D5FF5F; color: #0a0a0a; margin-left: 4px; vertical-align: middle; }
+    .eml-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .eml-chip { font-size: 13px; font-weight: 700; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--ad-line); background: var(--ad-card); color: inherit; }
+    .eml-pv { border: 1px solid var(--ad-line); background: var(--ad-card); border-radius: 14px; padding: 14px 16px; }
+    .eml-pv h4 { font-size: 20px; font-weight: 800; line-height: 1.15; margin: 0 0 10px; }
+    .eml-pv p { font-size: 15px; line-height: 1.45; margin: 0 0 8px; }
+    .eml-pvsub { font-size: 12px; color: var(--text-muted); margin-bottom: 10px; }
+    .eml-pvbox { border-left: 4px solid #D5FF5F; background: rgba(213,255,95,.14); border-radius: 8px; padding: 10px 12px; margin: 0 0 10px; font-size: 15px; line-height: 1.45; }
+    .eml-pvbtn { margin-top: 12px; text-align: center; font-weight: 800; font-size: 15px; padding: 12px; border-radius: 12px; background: #D5FF5F; color: #0a0a0a; }
     .eml-sub { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); }
     .sb-badge{display:inline-flex;align-items:center;gap:6px;margin-left:10px;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;border:1px solid var(--ad-line);background:var(--ad-card);color:var(--ad-label);cursor:pointer;line-height:1.4;vertical-align:middle}
     .sb-badge i{width:7px;height:7px;border-radius:50%;background:#9ED11E;display:inline-block}
@@ -6636,7 +6645,7 @@
         id: n.id || ('ntf-' + now + Math.random().toString(36).slice(2, 5)),
         at: now, type: n.type, audience: n.audience || 'family', ...(n.manual ? { manual: true } : {}),
         athleteId: n.athleteId || '', athleteName: ath ? ath.name : (n.athleteName || ''),
-        title: n.title, body: n.body || '', tab: n.tab || 'home',
+        title: n.title, body: n.body || '', tab: n.tab || 'home', ...(n.vals ? { vals: n.vals } : {}),
         channels: n.channels || { inapp: !!(prefs.inapp || prefs.push), email: !!prefs.email, push: !!prefs.push },
         _modifiedAt: now
       });
@@ -6656,22 +6665,22 @@
         if (s.dateIso && s.dateIso < getTodayIsoEst()) return;
         ntfSessionAthletes(s).forEach(a => {
           const first = String(a.name || '').split(' ')[0];
-          if (kind === 'canceled') addNotification({ type: 'canceled', audience: 'family', athleteId: a.id, title: 'Session canceled', body: `Coach Gina canceled ${ntfSessionLine(s)}.`, tab: 'home' });
-          else addNotification({ type: 'moved', audience: 'family', athleteId: a.id, title: 'Session moved', body: `${first}'s session moved from ${old.day} at ${old.time} to ${s.day} at ${s.time}.`, tab: 'home' });
+          if (kind === 'canceled') addNotification({ type: 'canceled', audience: 'family', athleteId: a.id, title: 'Session canceled', body: `Coach Gina canceled ${ntfSessionLine(s)}.`, tab: 'home', vals: { session: ntfSessionLine(s) } });
+          else addNotification({ type: 'moved', audience: 'family', athleteId: a.id, title: 'Session moved', body: `${first}'s session moved from ${old.day} at ${old.time} to ${s.day} at ${s.time}.`, tab: 'home', vals: { athlete: first, oldDay: old.day, oldTime: old.time, newDay: s.day, newTime: s.time } });
         });
       } catch (e) {}
     }
     function ntfAthleteCanceled(s) {
       try {
         const names = ntfSessionAthletes(s).map(a => a.name).join(', ') || (s.athletes || []).join(', ') || 'An athlete';
-        addNotification({ type: 'athlete_cancel', audience: 'coach', athleteId: s.athleteId || '', athleteName: names, title: `${names} canceled a session`, body: ntfSessionLine(s) });
+        addNotification({ type: 'athlete_cancel', audience: 'coach', athleteId: s.athleteId || '', athleteName: names, title: `${names} canceled a session`, body: ntfSessionLine(s), vals: { names, session: ntfSessionLine(s) } });
       } catch (e) {}
     }
     function ntfNewBooking(items, parentName) {
       try {
         const names = [...new Set(items.map(i => i.athleteName).filter(Boolean))].join(', ') || parentName || 'A family';
         const lines = items.map(i => `${i.evt.title} · ${i.dayNice} at ${i.timeDisplay}`).join('\n');
-        addNotification({ type: 'booking', audience: 'coach', athleteId: items[0] && items[0].athleteId || '', athleteName: names, title: `New booking: ${names}`, body: lines });
+        addNotification({ type: 'booking', audience: 'coach', athleteId: items[0] && items[0].athleteId || '', athleteName: names, title: `New booking: ${names}`, body: lines, vals: { names, details: lines } });
       } catch (e) {}
       ntfBookingConfirm(items);
     }
@@ -6685,7 +6694,7 @@
           const a = state.athletes.find(x => x.id === athId);
           const first = String((a && a.name) || list[0].athleteName || '').split(' ')[0] || 'Your athlete';
           const lines = list.map(i => `${i.evt.title} · ${i.dayNice} at ${i.timeDisplay}${i.evt.location ? ' (' + i.evt.location + ')' : ''}`);
-          addNotification({ type: 'confirmation', audience: 'family', athleteId: athId, athleteName: list[0].athleteName || '', title: `Booking confirmed for ${first}`, body: [`You're booked with Coach Gina:`, ...lines, 'Need to change it? Use the Athlete Hub or reply to this email.'].join('\n'), tab: 'home' });
+          addNotification({ type: 'confirmation', audience: 'family', athleteId: athId, athleteName: list[0].athleteName || '', title: `Booking confirmed for ${first}`, body: [`You're booked with Coach Gina:`, ...lines, 'Need to change it? Use the Athlete Hub or reply to this email.'].join('\n'), tab: 'home', vals: { athlete: first, details: lines } });
         });
       } catch (e) {}
     }
@@ -6694,7 +6703,7 @@
       try { if (ath) addNotification({ type: 'message', audience: 'family', athleteId: ath.id, title: 'New message from Coach Gina', body: String(text || '').slice(0, 120), tab: 'messages' }); } catch (e) {}
     }
     function ntfRecapPublished(ath) {
-      try { addNotification({ type: 'recap', audience: 'family', athleteId: ath.id, title: 'New session recap', body: `Coach Gina posted ${String(ath.name || '').split(' ')[0]}'s recap.`, tab: 'video' }); } catch (e) {}
+      try { addNotification({ type: 'recap', audience: 'family', athleteId: ath.id, title: 'New session recap', body: `Coach Gina posted ${String(ath.name || '').split(' ')[0]}'s recap.`, tab: 'video', vals: { athlete: String(ath.name || '').split(' ')[0] } }); } catch (e) {}
     }
     function ntfForAthlete(ath) {
       return (state.notifications || []).filter(n => n.audience === 'family' && n.athleteId === ath.id && n.channels && n.channels.inapp).sort((a, b) => (b.at || 0) - (a.at || 0));
@@ -7118,6 +7127,7 @@
               <button type="button" class="ntf-set" onclick="openEmailSettingsSheet()">${uiIcon('mail', 'w-4 h-4')}<span>Email addresses <small class="eml-sub">From ${ahEsc(getEmailSettings().senders.reminder)}@${EMAIL_DOMAIN}</small></span>${uiIcon('chevronRight', 'w-4 h-4')}</button>
               <button type="button" class="ntf-set" onclick="wlSettingsSheet()">${uiIcon('clock', 'w-4 h-4')}<span>Waitlist <small class="eml-sub">${wlSettingsSummary()}</small></span>${uiIcon('chevronRight', 'w-4 h-4')}</button>
               <button type="button" class="ntf-set" onclick="openReminderEmailSheet()">${uiIcon('mail', 'w-4 h-4')}<span>Session reminder email <small class="eml-sub">${ahEsc(reminderEmailSummary())}</small></span>${uiIcon('chevronRight', 'w-4 h-4')}</button>
+              <button type="button" class="ntf-set" onclick="openEmailWordingSheet()">${uiIcon('mail', 'w-4 h-4')}<span>Email wording <small class="eml-sub">${emailWordingSummary()}</small></span>${uiIcon('chevronRight', 'w-4 h-4')}</button>
               <div class="flex flex-wrap items-center gap-2"><button type="button" class="ntf-btn ghost" onclick="emailTest(this)">Send a test email</button></div>
               <p class="ntf-note">Families with Email on and an email on their profile get the session reminder email (6 PM the day before unless you change it in Session reminder email), booking confirmations, receipts, new recaps and moved or canceled sessions. Replies go to the reply address in Email addresses. Families without an email on file get nothing by email.</p>
               ${renderSmsSettingsBlock()}
@@ -7229,7 +7239,7 @@
       if (rec.type === 'confirmation' || rec.type === 'receipt') { try { await pushStateToSupabase(true); } catch (e) {} }
       try {
         const r = await gfeFetch(STATE_WORKER_URL + '/notify/email', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true,
-          body: JSON.stringify({ id: rec.id, audience: rec.audience, athleteId: rec.athleteId, type: rec.type, title: rec.title, body: rec.body, manual: !!rec.manual }) });
+          body: JSON.stringify({ id: rec.id, audience: rec.audience, athleteId: rec.athleteId, type: rec.type, title: rec.title, body: rec.body, ...(rec.vals ? { vals: rec.vals } : {}), manual: !!rec.manual }) });
         const j = r.ok ? await r.json() : null;
         if (j && j.ok && !j.dup) { rec.emailSent = j.sent || 0; rec._modifiedAt = Date.now(); saveLocalState(); pushStateToSupabase(); }
         return j;
@@ -7247,7 +7257,7 @@
         const d = receiptData(list);
         const key = list.map(e => e.id).sort().join('_').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60);
         addNotification({ id: manual ? undefined : 'ntf-rcpt-' + key, manual: !!manual, type: 'receipt', audience: 'family', athleteId: athId,
-          title: `Receipt #${d.no}: ${money(d.total)} paid`, body: receiptText(d), tab: 'home',
+          title: `Receipt #${d.no}: ${money(d.total)} paid`, body: receiptText(d), tab: 'home', vals: { receiptNo: d.no, total: money(d.total), details: receiptText(d) },
           channels: manual ? { inapp: false, email: true, push: false } : undefined });
         recs.push(state.notifications[0]);
       });
@@ -7321,7 +7331,7 @@
       const mail = (v, label) => { const x = String(v || '').trim(); if (x && !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(x)) { bad.push(label); return ''; } return x; };
       const senders = {};
       EMAIL_KINDS.forEach(k => { senders[k.key] = local(f['s_' + k.key] && f['s_' + k.key].value, k.def); });
-      state.cal.emailSettings = { fromName: String(f.fromName.value || '').replace(/["<>]/g, '').trim().slice(0, 60) || 'Coach Gina', senders, alertsTo: mail(f.alertsTo.value, 'alerts address'), replyTo: mail(f.replyTo.value, 'reply address'), autoConfirm: !!f.autoConfirm.checked, autoReceipts: !!f.autoReceipts.checked, autoCardDue: !!f.autoCardDue.checked, reminder: (state.cal.emailSettings || {}).reminder || undefined, _modifiedAt: Date.now() };
+      state.cal.emailSettings = { fromName: String(f.fromName.value || '').replace(/["<>]/g, '').trim().slice(0, 60) || 'Coach Gina', senders, alertsTo: mail(f.alertsTo.value, 'alerts address'), replyTo: mail(f.replyTo.value, 'reply address'), autoConfirm: !!f.autoConfirm.checked, autoReceipts: !!f.autoReceipts.checked, autoCardDue: !!f.autoCardDue.checked, reminder: (state.cal.emailSettings || {}).reminder || undefined, templates: (state.cal.emailSettings || {}).templates || undefined, _modifiedAt: Date.now() };
       saveLocalState(); pushStateToSupabase(true);
       closeModal(); render(false);
       showToast(bad.length ? `Saved. Kept the default for: ${bad.join(', ')}` : 'Email addresses saved');
@@ -7391,6 +7401,103 @@
       btn.disabled = true; const old = btn.textContent; btn.textContent = 'Sending…';
       try {
         const r = await gfeFetch(STATE_WORKER_URL + '/notify/reminder-test', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ subject: f.subject.value, body: f.body.value, leadDays: Number(f.leadDays.value) }) });
+        const j = await r.json().catch(() => ({}));
+        showToast(j && j.ok ? 'Test sent to ' + j.to : 'Test not sent: ' + ((j && j.error) || r.status));
+      } catch (err) { showToast('Test not sent: no connection'); }
+      btn.disabled = false; btn.textContent = old;
+    }
+
+    // ---- Settings › Email wording: edit the subject, message and button of each email (state.cal.emailSettings.templates[kind]) ----
+    // The list of emails, their default wording and fill-ins come from the state worker (GET /notify/templates), so defaults live in one place.
+    let _emlKinds = null;
+    async function emlLoadKinds() {
+      if (_emlKinds) return _emlKinds;
+      try { const r = await gfeFetch(STATE_WORKER_URL + '/notify/templates', { cache: 'no-store' }); const j = r.ok ? await r.json() : null; if (j && Array.isArray(j.kinds)) _emlKinds = j.kinds; } catch (e) {}
+      return _emlKinds;
+    }
+    function emlSaved(id) { return ((state.cal.emailSettings || {}).templates || {})[id] || {}; }
+    function emlEdited(k) { const o = emlSaved(k.id); return ['subject', 'body', 'button'].some(f => String(o[f] || '').trim() && String(o[f]).trim() !== k[f]); }
+    function emailWordingSummary() { const t = (state.cal.emailSettings || {}).templates || {}; const n = Object.keys(t).filter(id => ['subject', 'body', 'button'].some(f => String((t[id] || {})[f] || '').trim())).length; return n ? n + ' edited' : 'Subject, message and button of each email'; }
+    async function openEmailWordingSheet() {
+      const kinds = await emlLoadKinds();
+      if (!kinds) { showToast('Could not load the email list. Check your connection.'); return; }
+      const row = (k) => `<button type="button" class="ntf-set" onclick="openEmailKindSheet('${k.id}')"><span>${ahEsc(k.label)}${emlEdited(k) ? ' <em class="eml-tag">Edited</em>' : ''} <small class="eml-sub">${ahEsc(k.when)}</small></span>${uiIcon('chevronRight', 'w-4 h-4')}</button>`;
+      const rem = getReminderEmailCfg();
+      openSheetModal({
+        eyebrow: 'Email', title: 'Email wording', subtitle: 'Tap an email to change its subject, message and button. Every email uses the same Gina Fuchs Elite look.',
+        bodyHtml: `
+          <div class="eml-sect">Families get</div>
+          <button type="button" class="ntf-set" onclick="openReminderEmailSheet()"><span>Session reminder${(rem.subject !== REM_DEFAULTS.subject || rem.body !== REM_DEFAULTS.body) ? ' <em class="eml-tag">Edited</em>' : ''} <small class="eml-sub">Before each session. Also sets when it sends.</small></span>${uiIcon('chevronRight', 'w-4 h-4')}</button>
+          ${kinds.filter(k => k.who === 'family').map(row).join('')}
+          <div class="eml-sect">You get</div>
+          ${kinds.filter(k => k.who === 'coach').map(row).join('')}
+          <p class="ntf-note">Sign-in and security emails (staff sign-in, Athlete Hub links, "your email was changed") keep fixed wording on purpose.</p>`
+      });
+    }
+    function emlFillPreview(k, tpl) {
+      const names = new Set(k.fields.map(f => f.key)), sample = Object.fromEntries(k.fields.map(f => [f.key, f.sample]));
+      return String(tpl || '').replace(/\{(\w+)\}/g, (m, n) => names.has(n) ? sample[n] : m);
+    }
+    let _emlKind = null, _emlFocus = null;
+    function openEmailKindSheet(id) {
+      const k = (_emlKinds || []).find(x => x.id === id); if (!k) return;
+      _emlKind = k; _emlFocus = null;
+      const o = emlSaved(id), v = (f) => String(o[f] || '').trim() || k[f];
+      const esc = (x) => String(x ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      openSheetModal({
+        eyebrow: k.who === 'coach' ? 'Email to you' : 'Email to families', title: k.label, subtitle: k.when,
+        formOnsubmit: 'saveEmailKind(event)',
+        bodyHtml: `
+          <div class="eml-row"><label for="ek-subj">Subject and headline</label><input id="ek-subj" name="subject" value="${esc(v('subject'))}" maxlength="150" oninput="emlKindPreview()" onfocus="_emlFocus=this" /></div>
+          <div class="eml-row"><label for="ek-body">Message</label><textarea id="ek-body" name="body" rows="7" maxlength="1500" oninput="emlKindPreview()" onfocus="_emlFocus=this" style="width:100%;padding:10px 12px">${esc(v('body'))}</textarea></div>
+          <div class="eml-row"><label for="ek-btn">Button</label><input id="ek-btn" name="button" value="${esc(v('button'))}" maxlength="40" oninput="emlKindPreview()" onfocus="_emlFocus=this" /></div>
+          <div class="eml-sect">Fill-ins (tap to add at the cursor)</div>
+          <div class="eml-chips">${k.fields.map(f => `<button type="button" class="eml-chip" onmousedown="event.preventDefault()" onclick="emlInsert('${f.key}')" title="${ahEsc(f.desc)}">{${f.key}}</button>`).join('')}</div>
+          <p class="ntf-note">${k.fields.map(f => `<b>{${f.key}}</b> ${ahEsc(f.desc)}`).join(' · ')}. A line that starts with • goes in the highlighted box.</p>
+          <div class="eml-sect">Preview</div>
+          <div id="ek-preview" class="eml-pv"></div>
+          <div class="flex flex-wrap items-center gap-2"><button type="button" class="ntf-btn ghost" onclick="emlKindTest(this)">Email me a test</button><button type="button" class="ntf-btn ghost" onclick="emlKindReset()">Reset to default</button><button type="button" class="ntf-btn ghost" onclick="openEmailWordingSheet()">Back to list</button></div>
+          <p class="ntf-note">The test goes only to the email you are signed in with, never to families, using sample names.</p>`,
+        footerHtml: `<button type="submit" class="ap-save">Save</button>`
+      });
+      emlKindPreview();
+    }
+    function emlForm() { const f = document.querySelector('form [name="subject"]'); return f ? f.form.elements : null; }
+    function emlInsert(key) {
+      const el = _emlFocus || document.getElementById('ek-body'); if (!el) return;
+      const t = '{' + key + '}', a = el.selectionStart ?? el.value.length, b = el.selectionEnd ?? a;
+      el.value = el.value.slice(0, a) + t + el.value.slice(b); el.focus(); el.setSelectionRange(a + t.length, a + t.length); emlKindPreview();
+    }
+    function emlKindPreview() {
+      const f = emlForm(), el = document.getElementById('ek-preview'), k = _emlKind; if (!f || !el || !k) return;
+      const body = emlFillPreview(k, f.body.value.trim() || k.body);
+      const lines = body.split('\n').filter(l => l.trim());
+      let html = '', box = [];
+      const flush = () => { if (box.length) { html += '<div class="eml-pvbox">' + box.join('<br>') + '</div>'; box = []; } };
+      lines.forEach(l => { if (/^•\s/.test(l)) box.push(ahEsc(l.replace(/^•\s*/, ''))); else { flush(); html += '<p>' + ahEsc(l) + '</p>'; } });
+      flush();
+      el.innerHTML = '<div class="eml-pvsub">Subject: ' + ahEsc(emlFillPreview(k, f.subject.value.trim() || k.subject)) + '</div><h4>' + ahEsc(emlFillPreview(k, f.subject.value.trim() || k.subject)) + '</h4>' + html + '<div class="eml-pvbtn">' + ahEsc(emlFillPreview(k, f.button.value.trim() || k.button)) + '</div>';
+    }
+    function emlKindReset() { const f = emlForm(), k = _emlKind; if (!f || !k) return; f.subject.value = k.subject; f.body.value = k.body; f.button.value = k.button; emlKindPreview(); }
+    function saveEmailKind(e) {
+      e.preventDefault();
+      const f = e.target.elements, k = _emlKind; if (!k) return;
+      const part = (name, max) => { const t = String(f[name].value || '').trim(); return t === k[name] ? '' : t.slice(0, max); };
+      const cur = Object.assign({}, state.cal.emailSettings || {});
+      const tpls = Object.assign({}, cur.templates || {});
+      const rec = { subject: part('subject', 150), body: part('body', 1500), button: part('button', 40) };
+      if (rec.subject || rec.body || rec.button) tpls[k.id] = rec; else delete tpls[k.id];
+      cur.templates = tpls; cur._modifiedAt = Date.now();
+      state.cal.emailSettings = cur;
+      saveLocalState(); pushStateToSupabase(true);
+      showToast(k.label + ' saved');
+      openEmailWordingSheet(); render(false);
+    }
+    async function emlKindTest(btn) {
+      const f = emlForm(), k = _emlKind; if (!f || !k) return;
+      btn.disabled = true; const old = btn.textContent; btn.textContent = 'Sending…';
+      try {
+        const r = await gfeFetch(STATE_WORKER_URL + '/notify/template-test', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: k.id, subject: f.subject.value, body: f.body.value, button: f.button.value }) });
         const j = await r.json().catch(() => ({}));
         showToast(j && j.ok ? 'Test sent to ' + j.to : 'Test not sent: ' + ((j && j.error) || r.status));
       } catch (err) { showToast('Test not sent: no connection'); }
@@ -14385,7 +14492,7 @@
       (state.waitlist || []).filter(w => w.athleteId === a.id && w.lessonId === evt.id && wlMatches(w, o)).forEach(w => { state.waitlist = state.waitlist.filter(x => x.id !== w.id); recordDeletedId('waitlist', w.id); });
       const item = { evt, iso: o.iso, time24: o.time24, dayNice, timeDisplay, athleteId: a.id, athleteName: a.name, sesId, price };
       try { ntfNewBooking([item], a.parentName || ''); } catch (e) {}
-      try { addNotification({ type: 'waitlist_booked', audience: 'family', athleteId: a.id, athleteName: a.name, title: "You're booked", body: `Coach Gina booked ${evt.title} · ${dayNice} at ${timeDisplay} from the waitlist.`, tab: 'home' }); } catch (e) {}
+      try { addNotification({ type: 'waitlist_booked', audience: 'family', athleteId: a.id, athleteName: a.name, title: "You're booked", body: `Coach Gina booked ${evt.title} · ${dayNice} at ${timeDisplay} from the waitlist.`, tab: 'home', vals: { lesson: evt.title, day: dayNice, time: timeDisplay } }); } catch (e) {}
       closeModal(); saveLocalState(); pushStateToSupabase(true); render();
       showToast(`Booked ${a.name.split(' ')[0]} for ${dayNice} at ${timeDisplay}.`);
     }
@@ -14457,7 +14564,7 @@
             open--;
             w.status = 'Notified'; w.notifiedAt = Date.now(); w._modifiedAt = Date.now();
             changed = true;
-            addNotification({ type: 'waitlist_open', audience: 'family', athleteId: w.athleteId, athleteName: w.athleteName, title: 'A spot opened up', body: `${evt.title} · ${w.dayNice || w.iso} at ${w.timeDisplay || w.time24} has an opening. Book it before someone else does.`, tab: 'book' });
+            addNotification({ type: 'waitlist_open', audience: 'family', athleteId: w.athleteId, athleteName: w.athleteName, title: 'A spot opened up', body: `${evt.title} · ${w.dayNice || w.iso} at ${w.timeDisplay || w.time24} has an opening. Book it before someone else does.`, tab: 'book', vals: { lesson: evt.title, when: `${w.dayNice || w.iso} at ${w.timeDisplay || w.time24}` } });
           });
         });
         void changed;
@@ -20217,7 +20324,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         try {
           const ath = (state.athletes || []).find(a => a.id === e.athleteId), rec = (state.sessionRecaps || []).find(r => r.id === e.recapId);
           const nm = ath ? ath.name : 'An athlete';
-          addNotification({ type: 'homework_video', audience: 'coach', athleteId: e.athleteId, athleteName: nm, title: `${nm} sent a homework video`, body: `${(rec && (rec.sessionTitle || 'Lesson')) || 'Lesson'}${rec && (sessionNoteDmy(rec) || rec.date) ? ' · ' + (sessionNoteDmy(rec) || rec.date) : ''}. Open Notes to watch it.` });
+          addNotification({ type: 'homework_video', audience: 'coach', athleteId: e.athleteId, athleteName: nm, title: `${nm} sent a homework video`, body: `${(rec && (rec.sessionTitle || 'Lesson')) || 'Lesson'}${rec && (sessionNoteDmy(rec) || rec.date) ? ' · ' + (sessionNoteDmy(rec) || rec.date) : ''}. Open Notes to watch it.`, vals: { athlete: nm, detail: `${(rec && (rec.sessionTitle || 'Lesson')) || 'Lesson'}${rec && (sessionNoteDmy(rec) || rec.date) ? ' · ' + (sessionNoteDmy(rec) || rec.date) : ''}` } });
         } catch (err) {}
       }
       saveLocalState();
@@ -23908,7 +24015,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       s._modifiedAt = Date.now();
       try {
         const names = sessionAthletesList(s).map(a => a.name).join(', ') || 'An athlete';
-        addNotification({ type: 'athlete_reschedule', audience: 'coach', athleteId: ids[0] || '', athleteName: names, title: `${names} rescheduled a session`, body: `${s.lessonTitle || s.focus || 'Session'}: ${old.day} at ${old.time} → ${s.day} at ${s.time}` });
+        addNotification({ type: 'athlete_reschedule', audience: 'coach', athleteId: ids[0] || '', athleteName: names, title: `${names} rescheduled a session`, body: `${s.lessonTitle || s.focus || 'Session'}: ${old.day} at ${old.time} → ${s.day} at ${s.time}`, vals: { names, lesson: s.lessonTitle || s.focus || 'Session', oldDay: old.day, oldTime: old.time, newDay: s.day, newTime: s.time } });
       } catch (e) {}
       closeModal();
       render();
@@ -24636,10 +24743,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.213.1';
+    const APP_VERSION = 'v3.215.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T15:35:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T17:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.215.0", "date": "2026-12-13", "title": "New email design and editable email wording", "items": ["Every email now has the same Gina Fuchs Elite look: logo header, big button, light and dark mode.", "Settings > Notifications > Email wording lets you change the subject, message and button of each email, with a preview and a test email to yourself.", "Every email also carries a plain-text version."] },
       { "version": "v3.213.1", "date": "2026-12-13", "title": "Behind-the-scenes housekeeping", "items": ["Small internal upkeep. Nothing changes for you."] },
       { "version": "v3.213.1", "date": "2026-12-13", "title": "Share open times", "items": ["New Share open times button on the Schedule page makes one private link to your open lesson times. Anyone can see it without signing in, and tapping an open time takes them to book it in the Portal.", "It never shows athlete names, prices or notes. Booked one-on-one times are hidden, full group times say Full, and approved-athletes-only lessons are not listed.", "Copy or share the link, turn it off, or make a new link (the old one stops working)."] },
       { "version": "v3.213.1", "date": "2026-12-13", "title": "New athlete requests on Home", "items": ["A new athlete request from an intake form now shows on Home, with a Review button that opens the same approve or decline list. It is hidden when nothing is waiting."] },
@@ -25382,7 +25490,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Behind-the-scenes housekeeping.';
+    const APP_RELEASE_NOTES = 'New email design, and you can edit the wording of each email.';
 
     function reloadLatestAppVersion() {
       try {

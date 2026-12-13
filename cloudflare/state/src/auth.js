@@ -80,7 +80,7 @@ async function startSignIn(env, body, req) {
   const link = `${base}?signin=${token}`;
   const title = 'Sign in to the GF Elite app';
   const body1 = `Tap the button to sign in. It works once and expires in ${LINK_MIN} minutes.\nUsing the app from your Home Screen? Type this code there instead: ${code}\nDidn't ask to sign in? Ignore this email.`;
-  const r = await sendEmail(env, {}, { to: email, subject: title, html: layout(title, para(body1), { label: 'Sign in', url: link }), text: `${title}\n\n${link}\n\nCode: ${code}\n\nExpires in ${LINK_MIN} minutes.`, type: 'alert' });
+  const r = await sendEmail(env, {}, { to: email, subject: title, html: layout(title, para(body1), { label: 'Sign in', url: link }, { footer: 'This is a security email. If you did not expect it, you can ignore it or reply to let us know.' }), text: `${title}\n\n${link}\n\nCode: ${code}\n\nExpires in ${LINK_MIN} minutes.`, type: 'alert' });
   await logEvent(env, { kind: 'link_sent', email, ok: !!r.ok, ua: String(req.headers.get('user-agent') || '').slice(0, 160) });
   return { ok: true };
 }

@@ -14,6 +14,9 @@
 //   POST /notify/test    { to?: 'coach' }  -> sends a test email to Gina
 //   GET  /notify/log?since=<ms> -> reminder emails the cron sent (the app adds them to its sent log)
 
+import { LOGO_B64, LOGO_W, LOGO_H } from './logo.js';
+import { renderKind, kindById, sampleVals } from './emailtpl.js';
+
 const ROW = 'rows/main_v2.json';
 const TZ = 'America/New_York';
 export const SKIP_STATUS = new Set(['Canceled', 'Completed', 'No-Show', 'Late Cancel']);
@@ -71,19 +74,62 @@ export function famLink(env, ath) {
   return ath && ath.famToken ? `${base}?f=${encodeURIComponent(ath.famToken)}` : base;
 }
 
-export function layout(title, bodyHtml, cta) {
-  return `<!doctype html><html><body style="margin:0;background:#f4f4f2;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#111">
-<div style="max-width:520px;margin:0 auto;padding:24px 16px">
-<div style="background:#0a0a0a;color:#D5FF5F;font-weight:800;letter-spacing:.04em;font-size:13px;padding:14px 20px;border-radius:16px 16px 0 0">GINA FUCHS ELITE</div>
-<div style="background:#fff;padding:22px 20px;border-radius:0 0 16px 16px">
-<h1 style="font-size:20px;margin:0 0 12px">${esc(title)}</h1>
-${bodyHtml}
-${cta ? `<p style="margin:22px 0 4px"><a href="${esc(cta.url)}" style="display:inline-block;background:#D5FF5F;color:#0a0a0a;font-weight:800;text-decoration:none;padding:12px 18px;border-radius:12px">${esc(cta.label)}</a></p>` : ''}
-</div>
-<p style="font-size:12px;color:#777;margin:14px 4px">You get these because you train with Coach Gina. To stop emails, open the Athlete Hub, tap the bell, then Notification settings, or just reply to this email.</p>
-</div></body></html>`;
+// ---- The one shared email design (Dec 2026 redesign, direction A "black header, with depth") ----
+// Every email goes through layout(). Table-based and inline-styled so Gmail, Apple Mail and Outlook all render it.
+// Gradients always sit on a solid bgcolor, so a client that drops gradients shows plain black / flat volt.
+// The logo is an inline attachment (cid:gfe-logo) added by sendEmail, so it never depends on a hosted image.
+// Dark mode: prefers-color-scheme (Apple Mail, iOS Mail, Outlook.com, Gmail app on most phones).
+const BRAND = { volt: '#D5FF5F', voltTop: '#E4FF8C', voltEdge: '#B9E03F', black: '#0a0a0a', slate: '#2a3340' };
+const LOGO_CID = 'gfe-logo';
+const EMAIL_FOOTER = 'You get these because you train with Coach Gina. To change which emails you get, open the Portal, tap the bell, then Notification settings, or just reply to this email.';
+export const COACH_FOOTER = 'This is an alert for Coach Gina. You can turn these off in the Portal under Settings, then Notifications.';
+const CSS = `
+:root{color-scheme:light dark;supported-color-schemes:light dark}
+@media only screen and (max-width:600px){.gfe-pad{padding:24px 18px !important}.gfe-h1{font-size:24px !important}.gfe-wrap{padding:12px 8px !important}}
+@media (prefers-color-scheme:dark){
+.gfe-bg{background:#000000 !important}
+.gfe-card{background:#19202A !important;color:#F8FAFC !important}
+.gfe-h1,.gfe-p{color:#F8FAFC !important}
+.gfe-box{background:#232c38 !important;color:#F8FAFC !important;box-shadow:none !important}
+.gfe-hd{background-image:linear-gradient(160deg,#2c3644 0%,#010101 62%) !important}
+.gfe-foot{color:#94A3B8 !important}
+.gfe-shadow{box-shadow:0 0 0 1px #232c38 !important}
+}`;
+
+export function layout(title, bodyHtml, cta, opts = {}) {
+  const foot = esc(opts.footer || EMAIL_FOOTER);
+  const pre = esc(clip(opts.preheader || '', 120));
+  const btn = cta && cta.url ? `
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 4px"><tr><td align="center" bgcolor="${BRAND.volt}" style="border-radius:14px;background-color:${BRAND.volt};background-image:linear-gradient(${BRAND.voltTop},${BRAND.volt});border-bottom:3px solid ${BRAND.voltEdge};box-shadow:0 4px 12px rgba(150,190,20,.35)">
+<a href="${esc(cta.url)}" target="_blank" style="display:block;padding:17px 20px;font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:17px;font-weight:800;line-height:1.2;color:${BRAND.black};text-decoration:none;border-radius:14px">${esc(cta.label)}</a>
+</td></tr></table>` : '';
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${esc(title)}</title><style>${CSS}</style></head>
+<body style="margin:0;padding:0;background:#e6e9ec;font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;color:#111">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;mso-hide:all">${pre}&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" class="gfe-bg" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e6e9ec" style="background:#e6e9ec"><tr><td align="center" class="gfe-wrap" style="padding:24px 12px">
+<table role="presentation" class="gfe-shadow" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;border-radius:18px;overflow:hidden;box-shadow:0 8px 28px rgba(10,20,30,.16),0 1px 3px rgba(10,20,30,.10)">
+<tr><td class="gfe-hd" align="center" bgcolor="${BRAND.black}" style="background-color:${BRAND.black};background-image:linear-gradient(160deg,${BRAND.slate} 0%,${BRAND.black} 62%);padding:30px 20px 26px;border-bottom:4px solid ${BRAND.volt}">
+<img src="cid:${LOGO_CID}" width="${Math.round(LOGO_W * 64 / LOGO_H)}" height="64" alt="Gina Fuchs Elite Fastpitch" style="display:block;margin:0 auto;border:0;height:64px;width:auto;color:${BRAND.volt};font-weight:800;font-size:14px">
+</td></tr>
+<tr><td class="gfe-card gfe-pad" bgcolor="#ffffff" style="background-color:#ffffff;padding:28px 24px;color:#111">
+<h1 class="gfe-h1" style="margin:0 0 16px;font-size:26px;line-height:1.15;letter-spacing:-.02em;font-weight:800;color:#111">${esc(title)}</h1>
+${bodyHtml}${btn}
+</td></tr></table>
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px"><tr><td class="gfe-foot" style="padding:16px 8px;font-size:12px;line-height:1.5;color:#777">${foot}</td></tr></table>
+</td></tr></table></body></html>`;
 }
-export const para = (t) => String(t || '').split('\n').filter(Boolean).map(l => `<p style="margin:0 0 8px;font-size:15px;line-height:1.45">${esc(l)}</p>`).join('');
+// Body text -> HTML. Lines starting with "• " go in one highlighted box (session lists); the rest are paragraphs.
+export const para = (t) => {
+  const out = []; let box = [];
+  const flush = () => { if (box.length) { out.push(`<div class="gfe-box" style="background-color:#f4f6f0;background-image:linear-gradient(#fafcf5,#f1f4ea);border-left:4px solid ${BRAND.volt};border-radius:8px;padding:12px 16px;margin:0 0 16px;box-shadow:0 1px 2px rgba(10,20,30,.08);font-size:16px;line-height:1.5;color:#111">${box.join('<br>')}</div>`); box = []; } };
+  for (const l of String(t || '').split('\n').filter(Boolean)) {
+    if (/^•\s/.test(l)) { box.push(esc(l.replace(/^•\s*/, ''))); continue; }
+    flush(); out.push(`<p class="gfe-p" style="margin:0 0 14px;font-size:16px;line-height:1.5;color:#111">${esc(l)}</p>`);
+  }
+  flush(); return out.join('');
+};
+// Plain-text twin of a layout() email (the "text" part every email carries).
+export const plainText = (title, bodyText, cta, opts = {}) => [title, '', String(bodyText || '').replace(/^•\s/gm, '- '), ...(cta && cta.url ? ['', `${cta.label}: ${cta.url}`] : []), '', '--', opts.footer || EMAIL_FOOTER].join('\n');
 
 export async function sendEmail(env, data, { to, subject, html, text, key, type }) {
   if (!env.RESEND_API_KEY) return { ok: false, error: 'email not configured' };
@@ -93,7 +139,8 @@ export async function sendEmail(env, data, { to, subject, html, text, key, type 
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json', ...(key ? { 'Idempotency-Key': clip(key, 250) } : {}) },
-    body: JSON.stringify({ from: senderFor(env, data, type), to: list, subject: clip(subject, 200), html, text, ...(EMAIL_RE.test(replyTo) ? { reply_to: replyTo } : {}) })
+    body: JSON.stringify({ from: senderFor(env, data, type), to: list, subject: clip(subject, 200), html, text,
+      ...(String(html).includes('cid:' + LOGO_CID) ? { attachments: [{ filename: 'logo.png', content: LOGO_B64, content_type: 'image/png', content_id: LOGO_CID }] } : {}), ...(EMAIL_RE.test(replyTo) ? { reply_to: replyTo } : {}) })
   });
   if (!res.ok) {
     const err = clip(await res.text().catch(() => ''), 500);
@@ -115,7 +162,7 @@ export async function emailForNotification(env, n) {
   if (n.audience === 'coach') {
     const c = coachEmail(env, data);
     if (!c || (data.cal && data.cal.coachEmailAlerts === false)) return { ok: true, sent: 0 };
-    to = [c]; cta = { label: 'Open the app', url: String(env.APP_URL || 'https://app.gfuchselite.com/') };
+    to = [c]; cta = { label: 'Open the Portal', url: String(env.APP_URL || 'https://app.gfuchselite.com/') };
   } else {
     const ath = (data.athletes || []).find(a => a && a.id === n.athleteId);
     // A receipt Gina sends by tapping Email goes out even if the family's Email switch is off.
@@ -124,8 +171,12 @@ export async function emailForNotification(env, n) {
     to = athleteEmails(ath); cta = { label: n.type === 'recap' ? 'See the recap' : 'Open the Athlete Hub', url: famLink(env, ath) };
   }
   if (!to.length) return { ok: true, sent: 0 };
-  const title = clip(n.title || 'Update from Coach Gina', 120), body = clip(n.body, 4000);
-  const r = await sendEmail(env, data, { to, subject: title, html: layout(title, para(body), cta), text: `${title}\n\n${body}\n\n${cta.url}`, key: `ntf-${id}`, type: n.audience === 'coach' ? 'booking' : n.type });
+  let title = clip(n.title || 'Update from Coach Gina', 120), body = clip(n.body, 4000);
+  // Editable wording (Settings › Email wording): when the app sent fill-in values, the saved or default template decides the words.
+  const rk = n.vals && typeof n.vals === 'object' && kindById(n.type) ? renderKind(data, n.type, n.vals) : null;
+  if (rk && rk.title && rk.body) { title = rk.title; body = rk.body; if (rk.button) cta = { ...cta, label: rk.button }; }
+  const opts = n.audience === 'coach' ? { footer: COACH_FOOTER, preheader: body.split('\n')[0] } : { preheader: body.split('\n')[0] };
+  const r = await sendEmail(env, data, { to, subject: title, html: layout(title, para(body), cta, opts), text: plainText(title, body, cta, opts), key: `ntf-${id}`, type: n.audience === 'coach' ? 'booking' : n.type });
   if (r.ok) await putJSON(env, mark, { at: Date.now(), to: to.length });
   return r.ok ? { ok: true, sent: to.length } : r;
 }
@@ -190,11 +241,11 @@ export async function sendTomorrowReminders(env, { force = false } = {}) {
     const firsts = [...g.aths.values()].map(a => String(a.name || '').split(' ')[0]).filter(Boolean);
     const lines = g.items.sort((a, b) => minutesOf(a.s.time) - minutesOf(b.s.time)).map(({ ath, s }) =>
       `${String(ath.name || '').split(' ')[0]}: ${s.lessonTitle || s.focus || 'Session'} at ${s.time || 'the scheduled time'}${s.location ? ` (${s.location})` : ''}`);
-    const vals = reminderVals({ firsts, lines, day, leadDays: cfg.leadDays });
+    const vals = reminderVals({ firsts, lines: lines.map(l => '• ' + l), day, leadDays: cfg.leadDays });
     const title = fillReminder(cfg.subject, vals), bodyText = fillReminder(cfg.body, vals);
     const firstAth = [...g.aths.values()][0];
     const cta = { label: 'Open the Athlete Hub', url: famLink(env, firstAth) };
-    const r = await sendEmail(env, data, { to: addr, subject: title, html: layout(title, para(bodyText), cta), text: [title, '', bodyText, cta.url].join('\n'), key: `rem-${day}-${addr}`, type: 'reminder' });
+    const r = await sendEmail(env, data, { to: addr, subject: title, html: layout(title, para(bodyText), cta, { preheader: bodyText.split('\n')[0] }), text: plainText(title, bodyText, cta), key: `rem-${day}-${addr}`, type: 'reminder' });
     if (r.ok) {
       for (const m of g.marks) await env.STATE.put(m, '1');
       for (const [aid, ath] of g.aths) log.push({ athleteId: aid, athleteName: ath.name || '', title: `Reminder: ${String(ath.name || '').split(' ')[0]} has a session ${whenWord(cfg.leadDays)}`, body: g.items.filter(x => x.ath.id === aid).map(({ s }) => `${s.lessonTitle || s.focus || 'Session'} · ${s.time || ''}`).join('\n') });
@@ -224,7 +275,7 @@ export async function sendTestReminder(env, draft = {}, to = '') {
   const vals = reminderVals({ firsts: ['Ava'], lines: ['Ava: Private Hitting Lesson at 4:30 PM (GFE Training Center)'], day, leadDays: lead });
   const title = 'TEST: ' + fillReminder(subject, vals), text = fillReminder(body, vals);
   const cta = { label: 'Open the Athlete Hub', url: String(env.APP_URL || 'https://app.gfuchselite.com/') };
-  const r = await sendEmail(env, data, { to, subject: title, html: layout(title, para(text), cta), text: [title, '', text, cta.url].join('\n'), type: 'reminder' });
+  const r = await sendEmail(env, data, { to, subject: title, html: layout(title, para(text), cta), text: plainText(title, text, cta), type: 'reminder' });
   return r.ok ? { ok: true, to } : r;
 }
 
@@ -242,4 +293,21 @@ export async function reminderLog(env, since) {
   const out = [];
   for (const o of l.objects) { const e = await getJSON(env, o.key); if (e) out.push(e); }
   return out;
+}
+
+// "Email me a test" from Settings › Email wording: renders the typed (unsaved) wording with sample values and sends it only to the signed-in staff member.
+export async function sendTestTemplate(env, draft = {}, to = '') {
+  if (!env.RESEND_API_KEY) return { ok: false, error: 'email not configured' };
+  const id = String(draft.kind || ''); const k = kindById(id);
+  if (!k) return { ok: false, error: 'unknown email' };
+  to = String(to || '').trim();
+  if (!EMAIL_RE.test(to)) return { ok: false, error: 'no signed-in email to send the test to' };
+  const data = (await getJSON(env, ROW)) || {};
+  const fake = { ...data, cal: { ...(data.cal || {}), emailSettings: { ...emailSettings(data), templates: { ...(emailSettings(data).templates || {}), [id]: { subject: clip(draft.subject, 150), body: clip(draft.body, 1500), button: clip(draft.button, 40) } } } } };
+  const rk = renderKind(fake, id, sampleVals(id));
+  const title = 'TEST: ' + rk.title, coach = k.who === 'coach';
+  const cta = { label: rk.button || 'Open the Portal', url: String(env.APP_URL || 'https://app.gfuchselite.com/') };
+  const opts = coach ? { footer: COACH_FOOTER, preheader: rk.body.split('\n')[0] } : { preheader: rk.body.split('\n')[0] };
+  const r = await sendEmail(env, data, { to, subject: title, html: layout(title, para(rk.body), cta, opts), text: plainText(title, rk.body, cta, opts), type: coach ? 'booking' : id === 'receipt' ? 'receipt' : 'confirmation' });
+  return r.ok ? { ok: true, to } : r;
 }

@@ -6,7 +6,8 @@
 //
 // R2 keys: intake/links/<token>.json, intake/used/<token> (created only if absent = single use), intake/subs/<id>.json,
 // intake/rl/<hash>-<hour> (rate-limit counters).
-import { sendEmail, layout, para, coachEmail } from './email.js';
+import { sendEmail, layout, para, plainText, coachEmail, COACH_FOOTER } from './email.js';
+import { renderKind } from './emailtpl.js';
 import { staffFromReq } from './auth.js';
 
 const TOK = /^[a-z0-9]{32}$/;
@@ -138,9 +139,9 @@ async function submit(env, req, token) {
     const data = await getJSON(env, ROW);
     const to = data && coachEmail(env, data);
     if (to && !(data.cal && data.cal.coachEmailAlerts === false)) {
-      const title = 'New athlete request';
-      const body = `${c.d.firstName} ${c.d.lastName[0]}. (Grad year ${c.d.gradYear}) filled in their information. Open Athletes to review and approve.`;
-      await sendEmail(env, data, { to: [to], subject: title, html: layout(title, para(body), { label: 'Open the Portal', url: APP(env) }), text: `${title}\n\n${body}\n\n${APP(env)}`, key: `intake-${id}`, type: 'booking' });
+      const rk = renderKind(data, 'intake_alert', { athlete: `${c.d.firstName} ${c.d.lastName[0]}.`, gradYear: c.d.gradYear });
+      const title = rk.title, body = rk.body, cta = { label: rk.button, url: APP(env) }, opts = { footer: COACH_FOOTER, preheader: body };
+      await sendEmail(env, data, { to: [to], subject: title, html: layout(title, para(body), cta, opts), text: plainText(title, body, cta, opts), key: `intake-${id}`, type: 'booking' });
     }
   } catch (_) {}
   return Response.json({ ok: true });

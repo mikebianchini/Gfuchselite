@@ -5,7 +5,8 @@
 // Booked inside 48 h = card payment was due at booking (checkout sent them to Clover), so no reminder follows.
 // A payment gets at most one of these, ever (marker carddue/sent/<payId>), so a reschedule can't cause a repeat.
 // Runs from the */15 cron. Email only (the approved text scope is session reminders only). Switch: emailSettings.autoCardDue.
-import { sendEmail, layout, para, athleteEmails, famLink, wantsEmail, emailSettings, SKIP_STATUS } from './email.js';
+import { renderKind } from './emailtpl.js';
+import { sendEmail, layout, para, plainText, athleteEmails, famLink, wantsEmail, emailSettings, SKIP_STATUS } from './email.js';
 import { etToMs, minutesOf, etMinutesOf } from './sms.js';
 import { inAppReady, feePct, feeCentsFor } from './inappcfg.js';
 
@@ -49,20 +50,15 @@ function cardFeeFor(data, s) {
 }
 
 // feeInfo { cents, pct } (in-app payments): lines show lesson prices, then one processing fee line on the total, so the email matches the charge.
-export function buildCardDueText(items, feeInfo) {
+export function buildCardDueText(items, feeInfo, data) {
   const firsts = [...new Set(items.map(i => i.first))];
   const total = items.reduce((n, i) => n + i.cents, 0) + (feeInfo ? feeInfo.cents : 0);
   const one = items.length === 1;
-  const title = one ? `Payment due: ${items[0].first}'s ${items[0].lesson}` : `Payment due for ${items.length} upcoming lessons`;
-  const lines = items.map(i => `${i.first}: ${i.lesson}, ${i.when} - ${money(i.cents)}`);
-  const body = one
-    ? [`Hi! ${items[0].first}'s ${items[0].lesson} is coming up on ${items[0].when}, and your card payment of ${money(total)}${feeInfo ? ` (${money(items[0].cents)} + ${money(feeInfo.cents)} card processing fee)` : ''} is now due.`,
-       `You can pay online in under a minute: card, Apple Pay and Google Pay all work.`,
-       `Questions? Just reply to this email. See you soon!`]
-    : [`Hi! Card payment is now due for ${firsts.length > 1 ? 'these upcoming lessons' : `${firsts[0]}'s upcoming lessons`}:`, ...lines, ...(feeInfo ? [`Card processing fee (${feeInfo.pct}%): ${money(feeInfo.cents)}`] : []), `Total: ${money(total)}`,
-       `You can pay it all online in one go: card, Apple Pay and Google Pay all work.`,
-       `Questions? Just reply to this email. See you soon!`];
-  return { title, body: body.join('\n'), cta: `Pay ${money(total)} now` };
+  // Wording comes from emailtpl.js (Gina can edit it in Settings › Email wording); defaults match the old text.
+  const r = one
+    ? renderKind(data, 'card_due_one', { athlete: items[0].first, lesson: items[0].lesson, when: items[0].when, total: money(total), feeNote: feeInfo ? ` (${money(items[0].cents)} + ${money(feeInfo.cents)} card processing fee)` : '' })
+    : renderKind(data, 'card_due_many', { count: items.length, lessonsOf: firsts.length > 1 ? 'these upcoming lessons' : `${firsts[0]}'s upcoming lessons`, details: items.map(i => `${i.first}: ${i.lesson}, ${i.when} - ${money(i.cents)}`), feeLine: feeInfo ? `Card processing fee (${feeInfo.pct}%): ${money(feeInfo.cents)}` : '', total: money(total) });
+  return { title: r.title, body: r.body, cta: r.button };
 }
 
 export async function sendCardDueNotices(env, { now = Date.now(), dryRun = false } = {}) {
@@ -103,7 +99,7 @@ export async function sendCardDueNotices(env, { now = Date.now(), dryRun = false
   }
   const iaOn = inAppReady(env, data), pct = feePct(data);
   const feeFor = (its) => iaOn ? { pct, cents: feeCentsFor(its.reduce((n, i) => n + i.cents, 0), pct) } : null;
-  const plan = [...byAddr].map(([addr, g]) => ({ addr, g, items: g.items.sort((a, b) => a.startMs - b.startMs), text: buildCardDueText(g.items.slice().sort((a, b) => a.startMs - b.startMs), feeFor(g.items)) }));
+  const plan = [...byAddr].map(([addr, g]) => ({ addr, g, items: g.items.sort((a, b) => a.startMs - b.startMs), text: buildCardDueText(g.items.slice().sort((a, b) => a.startMs - b.startMs), feeFor(g.items), data) }));
   if (dryRun) return { ok: true, dryRun: true, skipped, would: plan.map(({ addr, items, text }) => ({ to: addr.replace(/^(.).*(@.*)$/, '$1…$2'), subject: text.title, body: text.body, button: text.cta, pays: items.map(i => i.pay) })) };
   let sent = 0;
   const logged = new Set();
@@ -117,7 +113,7 @@ export async function sendCardDueNotices(env, { now = Date.now(), dryRun = false
       items: items.map(i => ({ key: i.key, title: String(i.lesson).slice(0, 80), date: i.date, amountCents: i.cents })), totalCents: iaOn ? total - feeFor(items).cents : total, paidKeys: [], created: Date.now(), updated: Date.now()
     });
     const payUrl = `https://data.gfuchselite.com/pay/${token}`;
-    const r = await sendEmail(env, data, { to: addr, subject: text.title, html: layout(text.title, para(text.body), { label: text.cta, url: payUrl }), text: [text.title, '', text.body, '', payUrl].join('\n'), key: `carddue-${items.map(i => i.pay).sort().join('-')}`.slice(0, 200), type: 'payment_due' });
+    const r = await sendEmail(env, data, { to: addr, subject: text.title, html: layout(text.title, para(text.body), { label: text.cta, url: payUrl }, { preheader: text.body.split('\n')[0] }), text: plainText(text.title, text.body, { label: text.cta, url: payUrl }), key: `carddue-${items.map(i => i.pay).sort().join('-')}`.slice(0, 200), type: 'payment_due' });
     if (!r.ok) { await env.STATE.delete(`pay/intents/${token}.json`); continue; }
     sent++;
     for (const i of items) {

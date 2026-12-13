@@ -106,7 +106,7 @@ async function authorize(env, req, url) {
   await putJSON(env, `${P}pending/${await sha(token)}.json`, { client_id: q.client_id, redirect_uri: q.redirect_uri, challenge: q.code_challenge, state: q.state || '', email, exp: Date.now() + LINK_MS });
   const link = `${url.origin}/oauth/confirm?t=${token}`;
   const title = 'Approve an AI app for GF Elite data';
-  await sendEmail(env, {}, { to: email, subject: title, html: layout(title, para(`${v.client.name} asked to read the GF Elite schedule, balances and waitlist (read-only). Tap the button only if you started this. The link works once and expires in 15 minutes.`), { label: 'Review request', url: link }), text: `${title}\n\n${link}\n\nOnly if you started this. Expires in 15 minutes.`, type: 'alert' });
+  await sendEmail(env, {}, { to: email, subject: title, html: layout(title, para(`${v.client.name} asked to read the GF Elite schedule, balances and waitlist (read-only). Tap the button only if you started this. The link works once and expires in 15 minutes.`), { label: 'Review request', url: link }, { footer: 'This is a security email. If you did not expect it, you can ignore it or reply to let us know.' }), text: `${title}\n\n${link}\n\nOnly if you started this. Expires in 15 minutes.`, type: 'alert' });
   return done();
 }
 

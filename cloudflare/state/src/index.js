@@ -20,7 +20,8 @@
 import { APPLE_DOMAIN_FILE } from './applepay.js';
 import { sendCardDueNotices } from './carddue.js';
 import { feePct, feeCentsFor, inAppReady, clv, idempotencyKey } from './inappcfg.js';
-import { emailForNotification, sendTomorrowReminders, sendTestEmail, sendTestReminder, reminderLog, sendEmail, layout, para, coachEmail, athleteEmails, famLink } from './email.js';
+import { publicKinds } from './emailtpl.js';
+import { sendTestTemplate, emailForNotification, sendTomorrowReminders, sendTestEmail, sendTestReminder, reminderLog, sendEmail, layout, para, COACH_FOOTER, coachEmail, athleteEmails, famLink } from './email.js';
 import { FAM_TOKEN_RE, buildFamilySlice, applyFamilyPut } from './family.js';
 import { authRoute, staffFromReq, lockOn } from './auth.js';
 import { aiSchedule, aiRoster } from './ai.js';
@@ -187,12 +188,12 @@ async function emailChangeNotices(env, data, changes) {
     if (staff.length) {
       const t = `${name} changed their ${LABEL[c.field] || 'email'}`;
       const b = `${name}'s ${LABEL[c.field] || 'email'} was changed from the family link.\nOld: ${c.from || '(none)'}\nNew: ${c.to || '(removed)'}`;
-      await sendEmail(env, data, { to: staff, subject: t, html: layout(t, para(b)), text: b, key: `emchg-staff-${c.athlete.id}-${c.field}-${stamp}`, type: 'booking' }).catch(() => {});
+      await sendEmail(env, data, { to: staff, subject: t, html: layout(t, para(b), null, { footer: COACH_FOOTER }), text: b, key: `emchg-staff-${c.athlete.id}-${c.field}-${stamp}`, type: 'booking' }).catch(() => {});
     }
     if (EMAIL_RE.test(c.from)) {
       const t = `The email on ${first}'s account was changed`;
       const b = `The ${LABEL[c.field] || 'email'} on ${first}'s Gina Fuchs Elite account was changed from ${c.from} to ${c.to || '(removed)'}.\nIf you made this change, you don't need to do anything. If you didn't, reply to this email and Coach Gina will fix it.`;
-      await sendEmail(env, data, { to: c.from, subject: t, html: layout(t, para(b)), text: b, key: `emchg-old-${c.athlete.id}-${c.field}-${stamp}`, type: 'schedule' }).catch(() => {});
+      await sendEmail(env, data, { to: c.from, subject: t, html: layout(t, para(b), null, { footer: 'This is a security email. If you did not expect it, you can ignore it or reply to let us know.' }), text: b, key: `emchg-old-${c.athlete.id}-${c.field}-${stamp}`, type: 'schedule' }).catch(() => {});
     }
   }
   // log it in the app's notifications so Gina sees it on her bell too
@@ -686,6 +687,13 @@ export default {
         if (!me) return json({ ok: false, error: 'sign in as staff to send a test', signin: 1 }, 401, h);
         const b = await req.json().catch(() => ({}));
         return json(await sendTestReminder(env, b || {}, me.email), 200, h);
+      }
+      if (parts[1] === 'templates' && req.method === 'GET') return json({ ok: true, kinds: publicKinds() }, 200, h);
+      if (parts[1] === 'template-test' && req.method === 'POST') {
+        const me = await staffFromReq(env, req);
+        if (!me) return json({ ok: false, error: 'sign in as staff to send a test', signin: 1 }, 401, h);
+        const b = await req.json().catch(() => ({}));
+        return json(await sendTestTemplate(env, b || {}, me.email), 200, h);
       }
       if (parts[1] === 'log' && req.method === 'GET') return json(await reminderLog(env, Number(url.searchParams.get('since') || 0)), 200, h);
       // Text data and sends are staff-only whatever the staff-lock switch says (a family phone must never reach them).
