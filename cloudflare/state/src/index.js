@@ -15,6 +15,7 @@
 //   GET    /snap/:id/:name -> one snapshot (admin key)
 //
 // Keys are only ever `rows/<id>.json` and `snaps/<id>/<name>.json`; ids are [A-Za-z0-9_-].
+import { APPLE_DOMAIN_FILE } from './applepay.js';
 import { sendCardDueNotices } from './carddue.js';
 import { feePct, feeCentsFor, inAppReady, clv, idempotencyKey } from './inappcfg.js';
 import { emailForNotification, sendTomorrowReminders, sendTestEmail, sendTestReminder, reminderLog, sendEmail, layout, para, coachEmail, athleteEmails, famLink } from './email.js';
@@ -461,19 +462,24 @@ ${changed ? '<p class="u">Updated: anything already paid has been taken off.</p>
 <button type="button" id="pay">Pay ${money(total)}</button><div class="n">Your card goes straight to Clover, not this site.</div></div>
 <div id="ok" style="display:none"><div style="width:56px;height:56px;border-radius:50%;background:#D5FF5F;color:#010101;font-size:28px;font-weight:800;display:flex;align-items:center;justify-content:center;margin:0 0 12px">✓</div><h1>Paid, thank you!</h1><p id="okmsg"></p><a class="done" href="https://app.gfuchselite.com/?paid=1">Done</a></div>
 ${css}<script src="${sdk}"></script><script>
-(function(){var C=${cfg};var err=document.getElementById('err'),btn=document.getElementById('pay'),busy=false;
+(function(){var C=${cfg};var err=document.getElementById('err'),btn=document.getElementById('pay'),busy=false,curApple=false,cl=null;
 function show(m){err.textContent=m||'';err.style.display=m?'block':'none';}
-function fail(m){busy=false;btn.disabled=false;btn.textContent='Pay $'+(C.total/100).toFixed(2);show(m);}
-async function charge(src){busy=true;btn.disabled=true;btn.textContent='Processing…';show('');
+function fail(m){if(curApple&&cl){try{cl.updateApplePaymentStatus('failed');}catch(e){}curApple=false;}busy=false;btn.disabled=false;btn.textContent='Pay $'+(C.total/100).toFixed(2);show(m);}
+async function charge(src,apple){curApple=!!apple;busy=true;btn.disabled=true;btn.textContent='Processing…';show('');
  try{var r=await fetch(location.pathname.replace(/\\/$/,'')+'/charge',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({source:src})});var o=await r.json().catch(function(){return{}});
-  if(o.ok||o.error==='already_paid'){document.getElementById('main').style.display='none';document.getElementById('ok').style.display='block';document.getElementById('okmsg').textContent='$'+((o.amountCents||C.total)/100).toFixed(2)+' was received by card.';return;}
+  if(o.ok||o.error==='already_paid'){if(curApple&&cl){try{cl.updateApplePaymentStatus('success');}catch(e){}}document.getElementById('main').style.display='none';document.getElementById('ok').style.display='block';document.getElementById('okmsg').textContent='$'+((o.amountCents||C.total)/100).toFixed(2)+' was received by card.';return;}
   fail(o.error==='declined'?(o.message||'Your card was declined. Try another card.'):o.error==='relink'?'This link is out of date. Ask Coach Gina for a new one.':o.error==='in_progress'?'A payment is already in progress. Wait a moment.':'The payment did not go through. You have not been charged.');
  }catch(e){fail('Could not reach the payment server. If you were charged, Coach Gina will see it shortly.');}}
-try{var cl=new Clover(C.pk,{merchantId:C.mid}),el=cl.elements(),st={input:{fontSize:'16px',color:'#0B121B'}};
+try{cl=new Clover(C.pk,{merchantId:C.mid});var el=cl.elements(),st={input:{fontSize:'16px',color:'#0B121B'}};
  function mk(t,s){var e=el.create(t,st);e.mount(s);return e;}
  mk('CARD_NUMBER','#cn');mk('CARD_DATE','#cd');mk('CARD_CVV','#cv');mk('CARD_POSTAL_CODE','#cz');
- try{var pr=el.create('PAYMENT_REQUEST_BUTTON',{paymentReqData:{total:{label:'Gina Fuchs Elite',amount:C.total},options:{button:{buttonType:'long'}}}});
-  pr.addEventListener('paymentMethod',function(td){var t=td&&(td.token||(td.tokenData&&td.tokenData.token)||td.id);if(t)charge(String(t));});pr.mount('#wal');}catch(e){}
+ function tok(ev){var d=(ev&&ev.detail)||ev||{};var k=d.tokenRecieved||d.tokenReceived||d.token||d.tokenData||null;var id=(k&&(k.id||k.token))||d.id||(typeof k==='string'?k:'');return id?String(id):'';}
+ var ios=!!window.ApplePaySession||/iPhone|iPad|iPod/.test(navigator.userAgent);
+ if(window.ApplePaySession&&cl.createApplePaymentRequest){try{var apr=cl.createApplePaymentRequest({amount:C.total,countryCode:'US',currencyCode:'USD'});var ap=el.create('PAYMENT_REQUEST_BUTTON_APPLE_PAY',{applePaymentRequest:apr,sessionIdentifier:C.mid});ap.mount('#wal');
+  window.addEventListener('paymentMethod',function(ev){var t=tok(ev);if(t&&!busy)charge(t,true);});
+  window.addEventListener('paymentMethodEnd',function(ev){var d=(ev&&ev.detail)||ev||{};if(d.status==='session_cancelled'){busy=false;}});}catch(e){}}
+ else if(!ios){try{var pr=el.create('PAYMENT_REQUEST_BUTTON',{paymentReqData:{total:{label:'Gina Fuchs Elite',amount:C.total},options:{button:{buttonType:'short'}}}});
+  pr.addEventListener('paymentMethod',function(td){var t=tok(td);if(t&&!busy)charge(t);});pr.mount('#wal');}catch(e){}}
  btn.onclick=function(){if(busy)return;busy=true;btn.disabled=true;btn.textContent='Processing…';show('');
   cl.createToken().then(function(r){if(r&&r.errors){fail(Object.values(r.errors).filter(Boolean)[0]||'Check your card details.');return;}charge(r.token);}).catch(function(){fail('Something went wrong. You have not been charged.');});};
 }catch(e){show('The card form could not load. Check your connection and reload.');btn.disabled=true;}
@@ -496,6 +502,7 @@ export default {
     const { h, originOk } = cors(env, req);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
     const url = new URL(req.url);
+    if (url.pathname === '/.well-known/apple-developer-merchantid-domain-association' && req.method === 'GET') return new Response(APPLE_DOMAIN_FILE, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=300' } });
     const isAdmin = !!env.ADMIN_KEY && req.headers.get('x-admin-key') === env.ADMIN_KEY;
     // App key: when the APP_KEY secret is set, requests must also carry it (x-gfe-key). Unset = origin-only (old behavior).
     const keyOk = !env.APP_KEY || req.headers.get('x-gfe-key') === env.APP_KEY;

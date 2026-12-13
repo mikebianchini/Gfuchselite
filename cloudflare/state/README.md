@@ -171,3 +171,8 @@ Not done yet: the 48-hour card-due email (carddue.js) still links to the redirec
 - Every `POST /v1/charges` sends an `idempotency-key` header (a v4 UUID derived from the pay token, the one-time card token and the amount), so retrying the same attempt after a network error can't charge twice. A new card entry gets a new key. Clover's docs say to reuse the key on retry; what a replay returns is not documented [UNVERIFIED], so test it in the sandbox.
 - When in-app payments are ready (`CLOVER_INAPP=1`, the private key, and the app switch + public key + merchant ID saved), `/pay/<token>` (emailed links, the 48-hour card-due email, recap and text links) shows the card form on the page and charges through the same endpoint. Hosted Checkout is only used while in-app payments are off, because an iframe-type token can't call it.
 - Links made before the switch only carry the old card prices, so they show "out of date" and Gina needs to resend them. Links made after use lesson prices; the server adds the fee % once on the total.
+
+
+### Apple Pay on pay links
+
+`data.gfuchselite.com` serves Clover's Apple Pay domain file at `/.well-known/apple-developer-merchantid-domain-association` (`src/applepay.js`). Add the domain in Clover (Ecommerce payments > Apple Pay > iFrame integration) and click Verify. The pay-link page then shows Apple Pay on Apple devices and Google Pay elsewhere.
