@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.203.10' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.203.11' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4884,7 +4884,9 @@
     .cs-wallet { display: flex; flex-direction: column; gap: 8px; overflow: visible; }
     .cs-wallet > * { width: 100% !important; height: 48px !important; max-height: 48px !important; overflow: hidden; border-radius: 14px; margin: 0 !important; }
     .cs-wallet iframe, .cs-wallet button, .cs-wallet > * > * { width: 100% !important; height: 48px !important; max-height: 48px !important; border-radius: 14px !important; }
-    #clv-apple > div, #clv-apple button { background-size: 100% 100% !important; border-radius: 14px !important; }
+    #clv-apple, #clv-apple * { height: 48px !important; max-height: 48px !important; min-height: 0 !important; box-sizing: border-box; }
+    #clv-apple, #clv-apple > div, #clv-apple button { border-radius: 14px !important; overflow: hidden; }
+    #clv-apple > div, #clv-apple button { background-size: auto 40% !important; }
     .cs-pay { width: 100%; min-height: 56px; border-radius: 18px; border: 0; cursor: pointer; background: #D5FF5F; color: #010101; font-size: 17px; font-weight: 800; }
     html.dark .cs-pay { background: #D5FF5F; color: #010101; border: 0; }
     .cs-pay:disabled { opacity: .6; cursor: default; }
@@ -18562,7 +18564,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             window.addEventListener('paymentMethodEnd', (ev) => { const d = (ev && ev.detail) || ev || {}; if (d.status === 'session_cancelled') cs.busy = false, cardSheetPaint(); });
           }
         } catch (e) {}
-        try { // Apple Pay / Google Pay: shown by Clover only where the device and domain support it
+        try { // Google Pay: skipped on Apple devices (they get Apple Pay instead); Apple Pay is only built where Safari supports it
+          if (window.ApplePaySession || /iPhone|iPad|iPod/.test(navigator.userAgent)) throw new Error('apple-device');
           const pr = els.create('PAYMENT_REQUEST_BUTTON', { paymentReqData: { total: { label: 'Gina Fuchs Elite', amount: cs.total }, options: { button: { buttonType: 'short' } } } });
           pr.addEventListener('paymentMethod', (td) => { const t = clvWalletToken(td); if (t && !cs.busy && !cs.done) cardSheetCharge(t); });
           pr.mount('#clv-wallet'); const o = document.getElementById('clv-or'); if (o) o.hidden = false;
@@ -23855,10 +23858,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.203.10';
+    const APP_VERSION = 'v3.203.11';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-12T20:45:00-05:00';
+    const APP_UPDATED_AT = '2026-12-12T20:55:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.203.11", "date": "2026-12-12", "title": "Right wallet button", "items": ["Apple devices show only Apple Pay; Android and other devices show only Google Pay.", "Apple Pay button is full height."] },
       { "version": "v3.203.10", "date": "2026-12-12", "title": "Apple Pay fix", "items": ["Apple Pay and Google Pay now pick up the payment token from Clover correctly, so the charge can go through."] },
       { "version": "v3.203.9", "date": "2026-12-12", "title": "Wallet buttons", "items": ["Apple Pay and Google Pay buttons are now the same height with a gap between them."] },
       { "version": "v3.203.8", "date": "2026-12-12", "title": "Apple Pay", "items": ["The card window shows an Apple Pay button on iPhones and Macs once the app's domain is verified in Clover."] },
@@ -24564,7 +24568,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Apple Pay and Google Pay: read the wallet token the way Clover sends it';
+    const APP_RELEASE_NOTES = 'Only the right wallet button shows (Apple Pay on Apple devices, Google Pay elsewhere); Apple Pay button full height';
 
     function reloadLatestAppVersion() {
       try {
