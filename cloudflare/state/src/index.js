@@ -24,6 +24,7 @@ import { FAM_TOKEN_RE, buildFamilySlice, applyFamilyPut } from './family.js';
 import { authRoute, staffFromReq, lockOn } from './auth.js';
 import { aiSchedule, aiRoster } from './ai.js';
 import { mcpRoute } from './mcp.js';
+import { oauthRoute } from './mcpauth.js';
 import { familyAthletes, athleteApproved } from './family.js';
 import { smsProvider, smsSettings, sendDueTextReminders, sendTestText, smsLog, smsOptouts, smsInbound, previewTextNotice, sendTextNotice } from './sms.js';
 import { previewWaitlistText, sendWaitlistText } from './waitlist.js';
@@ -525,6 +526,8 @@ export default {
 
     // Read-only MCP endpoint for Claude / Gemini CLI. Bearer MCP_TOKEN is the key; off (404) until that secret is set.
     if (parts[0] === 'mcp' && parts.length === 1) return mcpRoute(env, req, h);
+    // Sign-in for that endpoint (OAuth, staff only) so the Claude app can connect. See mcpauth.js.
+    if (parts[0] === 'oauth' || (parts[0] === '.well-known' && /^oauth-(protected-resource|authorization-server)$/.test(parts[1] || ''))) return oauthRoute(env, req, url, parts);
 
     // SMS provider webhook (replies, STOP/START). No origin: the provider's signature is the check.
     if (parts[0] === 'sms' && parts[1] === 'inbound' && parts.length === 2 && req.method === 'POST') return smsInbound(env, req);

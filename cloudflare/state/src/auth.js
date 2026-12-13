@@ -39,7 +39,7 @@ export async function staffList(env) {
   list = list.filter(s => !owners.includes(s.email));
   return [...new Set(owners)].map(email => ({ email, role: 'admin', owner: true })).concat(list);
 }
-const roleOf = async (env, email) => ((await staffList(env)).find(s => s.email === norm(email)) || {}).role || '';
+export const roleOf = async (env, email) => ((await staffList(env)).find(s => s.email === norm(email)) || {}).role || '';
 
 // Who is calling? { email, role, id } for a valid staff session, else null. Used by every staff-only route.
 export async function staffFromReq(env, req) {
