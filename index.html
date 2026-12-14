@@ -3095,9 +3095,11 @@
     .bh-on { font-size: 13px; font-weight: 600; color: var(--text-muted); }
     .bh-rc { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--ad-line, rgba(100,116,139,.3)); background: rgba(15,23,42,.05); color: var(--text-main); font-size: 13.5px; font-weight: 800; cursor: pointer; text-decoration: none; }
     html.dark .bh-rc { background: rgba(255,255,255,.07); }
-    .bh-rc.is-pay { background: #D5FF5F; color: #010101; border-color: #D5FF5F; }
+    .bh-rc.is-pay, html.dark .bh-rc.is-pay { background: #D5FF5F; color: #010101; border-color: #D5FF5F; }
     .bh-rc svg { width: 16px; height: 16px; flex-shrink: 0; }
     .bh-note { margin: 0 4px; font-size: 13.5px; line-height: 1.4; color: var(--text-muted); }
+    .bh-payall { display: flex; width: 100%; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border-radius: 18px; border: 0; background: #010101; color: #D5FF5F; font-size: 15px; font-weight: 800; cursor: pointer; }
+    html.dark .bh-payall { background: #D5FF5F; color: #010101; }
     .bh-note b { color: var(--text-main); }
     .bh-note.is-ok { display: flex; gap: 8px; align-items: center; padding: 12px 14px; border-radius: 18px; background: var(--card-white-bg, #fff); border: 1px solid var(--ad-line, rgba(0,0,0,.1)); color: var(--text-main); font-weight: 700; margin: 0; }
     .pf-meta b { color: #D97706; font-weight: 800; }
@@ -9647,14 +9649,15 @@
       const lessonWhen = (r) => { const d = /^\d{4}-\d{2}-\d{2}$/.test(r.iso || '') ? new Date(r.iso + 'T12:00:00') : null; if (!d || isNaN(d)) return ''; const o = { weekday: 'short', month: 'short', day: 'numeric' }; if (d.getFullYear() !== new Date().getFullYear()) o.year = 'numeric'; return d.toLocaleDateString('en-US', o) + (r.time ? ' · ' + r.time : ''); };
       const paidOnIso = (r) => { const e = r.payId ? state.payments.find(p => p.id === r.payId) : null; if (!e || !e.paidAt) return ''; try { return payPaidIsoEst({ paidAt: e.paidAt }) || ''; } catch (x) { return ''; } };
       const paidOn = (r) => { const e = r.payId ? state.payments.find(p => p.id === r.payId) : null; if (!e || !e.paidAt) return ''; let iso = ''; try { iso = payPaidIsoEst({ paidAt: e.paidAt }); } catch (x) {} const d = /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? new Date(iso + 'T12:00:00') : null; return d && !isNaN(d) ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }) : ''; };
+      const canPayOnline = (r) => !r.paid && (inAppOn() || cloverAuto() || !!rowPayUrl(r));
       const histRow = (r) => {
         const rec = r.paid && r.payId ? `<button type="button" onclick="openReceiptSheet('${r.payId}')" class="bh-rc">${uiIcon('receipt', 'w-4 h-4')} View receipt</button>` : '';
         const status = r.paid ? `<span class="pay-pill is-paid">${uiIcon('check', 'w-3.5 h-3.5')} Paid${r.method ? ' · ' + esc(r.method) : ''}</span>${paidOn(r) ? `<span class="bh-on">on ${esc(paidOn(r))}</span>` : ''}`
-          : r.state === 'due' ? `<span class="pay-pill is-due">Due</span>${rowPayUrl(r) ? `<a href="${esc(rowPayUrl(r))}" target="_blank" rel="noopener noreferrer" class="bh-rc is-pay">Pay online</a>` : ''}`
-          : `<span class="pay-pill is-up">Upcoming · pay at session</span>${rowPayUrl(r) ? `<a href="${esc(rowPayUrl(r))}" target="_blank" rel="noopener noreferrer" class="bh-rc is-pay">Pay online</a>` : ''}`;
+          : r.state === 'due' ? `<span class="pay-pill is-due">Due</span>${canPayOnline(r) ? `<button type="button" onclick="cloverPayNow('${r.key}')" class="bh-rc is-pay">Pay online</button>` : ''}`
+          : `<span class="pay-pill is-up">Upcoming · pay at session</span>${canPayOnline(r) ? `<button type="button" onclick="cloverPayNow('${r.key}')" class="bh-rc is-pay">Pay online</button>` : ''}`;
         return `<div class="bh-row"><div class="bh-top"><div class="bh-t">${esc(lessonName(r))}</div><div class="bh-amt">$${Number(r.amount || 0).toLocaleString()}</div></div><div class="bh-line">${uiIcon('calendar', 'w-4 h-4')}<span>${esc(lessonWhen(r) || 'Date not set')}</span></div><div class="bh-foot"><span class="bh-st">${status}</span>${rec}</div></div>`;
       };
-      const sectionHtml = (label, list, rightText, note) => list.length ? `<section class="space-y-2"><div class="pay-month-head" style="border:0;padding:0 4px"><span>${label}</span><span>${rightText}</span></div>${note ? `<p class="bh-note">${note}</p>` : ''}<div class="pay-month">${list.map(histRow).join('')}</div></section>` : '';
+      const sectionHtml = (label, list, rightText, note) => list.length ? `<section class="space-y-2"><div class="pay-month-head" style="border:0;padding:0 4px"><span>${label}</span><span>${rightText}</span></div>${note ? `<p class="bh-note">${note}</p>` : ''}${list.filter(canPayOnline).length > 1 ? `<button type="button" onclick="cloverPayNow('${list.filter(canPayOnline).map(r => r.key).join(',')}')" class="bh-payall">${uiIcon('card', 'w-[18px] h-[18px]')} Pay all online</button>` : ''}<div class="pay-month">${list.map(histRow).join('')}</div></section>` : '';
       const histHtml = paid.length ? byMonth(paid, r => paidOnIso(r) || r.iso).map(([k, list]) => sectionHtml(esc(monthName(k + '-15')), list, '$' + sum(list).toLocaleString() + ' paid')).join('') : '';
       return `
         ${renderSiblingBar()}
@@ -9675,7 +9678,7 @@
           </div>
         </section>
         ${sectionHtml('Owed', due, '$' + sum(due).toLocaleString(), `For ${due.length} past ${due.length === 1 ? 'session' : 'sessions'}. Pay Coach Gina in cash at your next lesson, or pay online (card adds a small fee).`)}
-        ${sectionHtml('Coming up', up, '$' + sum(up).toLocaleString(), `Not paid yet. Pay online now, or in cash at the session. Card adds a small fee.`)}
+        ${sectionHtml('Coming up', up, '$' + sum(up).toLocaleString(), `Not paid yet. Pay online now, even if you plan to pay cash at the session. Card adds a small fee.`)}
         ${paid.length ? `<div class="bh-hist-h">History &amp; receipts</div>${histHtml}` : ''}
         ${!rows.length ? '<div class="pay-empty"><p>No sessions yet. Book one to get started.</p></div>' : ''}
       `;
