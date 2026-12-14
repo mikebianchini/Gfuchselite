@@ -5074,6 +5074,19 @@
     .psch-lc.is-on .psch-lc-ck { background: #D5FF5F; border-color: #D5FF5F; color: #010101; }
     .psch-lfoot { display: flex; gap: 10px; } .psch-lfoot button { height: 50px; border-radius: 16px; font-weight: 800; font-size: 15px; cursor: pointer; }
     .psch-lclear { flex: 0 0 auto; padding: 0 18px; background: var(--ad-line, #e3e6ea); color: var(--text-main); } .psch-lgo { flex: 1; background: #010101; color: #fff; } :root[data-theme="dark"] .psch-lgo, .dark .psch-lgo { background: #D5FF5F; color: #010101; }
+    @media (max-width: 767px) {
+      .bk-h1 { display: none; }
+      .psch-emb .sch-bar { display: flex; flex-direction: column; gap: 8px; }
+      .psch-emb .sch-row-seg { order: 1; } .psch-emb .psch-lbar { order: 2; } .psch-emb .sch-bar > .sch-row:first-child { order: 3; }
+      .psch-emb .sch-today { height: 32px; padding: 0 14px; }
+      .psch-emb .psch-lbar { min-height: 44px; padding: 6px 8px 6px 14px; border-radius: 14px; }
+      .psch-emb .psch-lbar-t { flex-direction: row; align-items: baseline; gap: 8px; } .psch-emb .psch-lbar-t small { font-size: 12px; letter-spacing: 0; text-transform: none; } .psch-emb .psch-lbar-t b { font-size: 14px; }
+      .psch-emb .psch-lbar-c { padding: 5px 10px; }
+      .bk-cartbar { margin-top: 6px; }
+    }
+    .bk-cartspace { height: 84px; }
+    .bk-cartbar { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 100px); z-index: 40; width: auto; max-width: none; margin: 0; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+    @media (min-width: 768px) { .bk-cartbar { left: auto; right: 28px; bottom: 28px; width: 380px; } .bk-cartspace { height: 70px; } }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -9334,11 +9347,11 @@
         return `
         ${renderSiblingBar()}
         <div class="max-w-3xl">
-          <h1 class="pg-h1 text-2xl font-extrabold tracking-tight mb-1">${pageIconTile('calendar')}<span>Book your Sessions</span></h1>
+          <h1 class="pg-h1 bk-h1 text-2xl font-extrabold tracking-tight mb-1">${pageIconTile('calendar')}<span>Book your Sessions</span></h1>
           <p class="hidden sm:block text-sm text-[var(--text-muted)] mb-3">Tap an open time to add it to your cart. Join the waitlist on full times.</p>
-          ${_n ? `<button type="button" onclick="state.cal.step='details'; render();" class="bk-cartbar"><span>${uiIcon('cart')} Cart · ${_n} ${_n === 1 ? 'session' : 'sessions'}</span><b>Checkout</b></button>` : ''}
         </div>
-        ${renderParentSchedule(true)}`;
+        ${renderParentSchedule(true)}
+        ${_n ? `<div class="bk-cartspace"></div><button type="button" onclick="state.cal.step='details'; render();" class="bk-cartbar"><span>${uiIcon('cart')} Cart · ${_n} ${_n === 1 ? 'session' : 'sessions'}</span><b>Checkout</b></button>` : ''}`;
       }
       return `
         ${renderSiblingBar()}
@@ -9681,8 +9694,8 @@
       return `<div class="max-w-3xl${embedded ? ' psch-emb' : ''}">
         ${embedded ? '' : `<h1 class="pg-h1 text-2xl font-extrabold tracking-tight mb-1">${pageIconTile('calendar')}<span>Calendar</span></h1>
         <p class="text-sm text-[var(--text-muted)] mb-3">Coach Gina’s upcoming times. Book an open time or join a waitlist.</p>`}
-        <div class="sch-bar"><div class="sch-row"><div class="sch-nav">${view === 'list' ? '' : '<button onclick="pSchStep(-1)" aria-label="Previous" class="sch-arrow">‹</button>'}<h2 class="sch-range">${label}</h2>${view === 'list' ? '' : '<button onclick="pSchStep(1)" aria-label="Next" class="sch-arrow">›</button>'}</div></div>
-        <div class="sch-row"><div class="sch-seg">${[['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['list', 'List']].map(v => `<button onclick="pSchSetView('${v[0]}')" class="${view === v[0] ? 'is-on' : ''}">${v[1]}</button>`).join('')}</div><button onclick="pSchToday()" class="sch-today">Today</button></div>
+        <div class="sch-bar"><div class="sch-row"><div class="sch-nav">${view === 'list' ? '' : '<button onclick="pSchStep(-1)" aria-label="Previous" class="sch-arrow">‹</button>'}<h2 class="sch-range">${label}</h2>${view === 'list' ? '' : '<button onclick="pSchStep(1)" aria-label="Next" class="sch-arrow">›</button>'}</div><button onclick="pSchToday()" class="sch-today">Today</button></div>
+        <div class="sch-row sch-row-seg"><div class="sch-seg">${[['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['list', 'List']].map(v => `<button onclick="pSchSetView('${v[0]}')" class="${view === v[0] ? 'is-on' : ''}">${v[1]}</button>`).join('')}</div></div>
         ${(() => { const ls = pSchLessons(ath); if (ls.length < 2) return ''; const sel = _pSch.lessons.length ? ls.filter(e => _pSch.lessons.includes(e.id)) : []; const nm = (e) => String(e.title || 'Lesson').replace(/&/g, '&amp;').replace(/</g, '&lt;'); return `<button type="button" class="psch-lbar" onclick="pSchOpenLessons()" aria-label="Choose lessons"><span class="psch-lbar-t"><small>Lessons</small><b>${!sel.length ? 'All lessons' : sel.length === 1 ? nm(sel[0]) : sel.length <= 2 ? sel.map(nm).join(' + ') : sel.length + ' lessons'}</b></span><span class="psch-lbar-c">Change ▾</span></button>`; })()}</div>
         ${ath ? body : ''}</div>`;
     }
@@ -30230,6 +30243,10 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const freshBar = root && root.querySelector('#home-compact-bar');
       if (freshBar) { freshBar.id = 'hcb-live'; document.body.appendChild(freshBar); }
       if (typeof syncHomeCompactBar === 'function') setTimeout(syncHomeCompactBar, 0);
+      // Cart bar must live outside #app-root too (its view animation uses transform, which breaks position: fixed)
+      document.getElementById('bk-cart-live')?.remove();
+      const freshCart = root && root.querySelector('.bk-cartbar');
+      if (freshCart) { freshCart.id = 'bk-cart-live'; document.body.appendChild(freshCart); }
       if (root) {
         const wideView = isWideLayout() && state.role === 'coach' && (state.coachTab === 'today' || (state.coachTab === 'athletes' && (state.rosterView === 'detail' || state.rosterView === 'note')));
         root.classList.toggle('root-wide', wideView);
