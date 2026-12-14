@@ -3,7 +3,7 @@
 // OFF by default. A text goes out only when ALL of these are true:
 //   1. a provider is configured on the Worker (SMS_PROVIDER + that provider's secrets, see below)
 //   2. Gina turned on Settings › Notifications › Text messages (data.cal.smsSettings.enabled === true)
-//   3. the family opted in on their Hub (athlete.notifPrefs.text === true; no default ever turns this on)
+//   3. the family hasn't turned texts off (athlete.notifPrefs.text !== false; on by default since Dec 14 2026)
 //   4. the number hasn't replied STOP (sms/optout/<number> in R2)
 // Like email, the app never names a recipient: the Worker reads numbers from the stored app data.
 //
@@ -68,7 +68,8 @@ export function athletePhones(ath, settings) {
   if (!out.length && other) out.push(other);
   return [...new Set(out)];
 }
-export const wantsText = (ath) => !!(ath && ath.notifPrefs && ath.notifPrefs.text === true);
+// Default ON (Mike, Dec 14 2026): only an explicit text:false turns a family off. STOP replies are still honoured per number.
+export const wantsText = (ath) => !!ath && !(ath.notifPrefs && ath.notifPrefs.text === false);
 const optKey = (num) => `sms/optout/${num.replace('+', '')}`;
 export async function isOptedOut(env, num) { return !!(await env.STATE.head(optKey(num))); }
 
