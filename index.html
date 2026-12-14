@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.228.5' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.229.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5268,8 +5268,41 @@
     .st-card .pf-ntf .ntf-sw-row { padding: 13px 16px; }
     .st-profile { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border-radius: 22px; border: 1.5px solid #D5FF5F; background: var(--ad-card, var(--card-white-bg)); color: inherit; text-align: left; cursor: pointer; }
     .st-profile > span:not(.st-av) { flex: 1; } .st-profile b { display: block; font-size: 16px; font-weight: 800; } .st-profile small { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); }
-    .portal-contact-foot{margin:22px 16px 8px;text-align:center;font-size:14px;font-weight:700;line-height:1.5;color:var(--ad-label);opacity:1}
+    .portal-contact-foot{margin:22px 16px 8px;text-align:center;font-size:14px;font-weight:600;line-height:1.7;color:var(--ad-label);opacity:1}
+    html:not(.dark) .portal-contact-foot{color:#3A4757}
+    .portal-contact-foot>div{display:flex;align-items:center;justify-content:center;gap:7px}
     .portal-contact-foot a{color:inherit;text-decoration:underline}
+    /* notifications list: compact rows, sort chips, bulk buttons, desktop delete (v3.229.0) */
+    .ntf-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .ntf-chips { display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: rgba(15,23,42,.06); min-width: 0; }
+    html.dark .ntf-chips { background: rgba(255,255,255,.08); }
+    .ntf-chip { border: 0; background: transparent; color: var(--text-muted); font-size: 13px; font-weight: 800; padding: 6px 10px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+    .ntf-chip.is-on { background: var(--ad-card, #fff); color: var(--text-main); box-shadow: 0 1px 2px rgba(15,23,42,.15); }
+    html.dark .ntf-chip.is-on { background: rgba(255,255,255,.16); }
+    .ntf-bulk { display: flex; gap: 6px; flex-shrink: 0; }
+    .ntf-ib { width: 34px; height: 34px; border-radius: 50%; border: 0; display: inline-flex; align-items: center; justify-content: center; background: rgba(15,23,42,.06); color: var(--text-main); cursor: pointer; }
+    html.dark .ntf-ib { background: rgba(255,255,255,.1); }
+    .ntf-ib.is-danger { color: #b91c1c; }
+    html.dark .ntf-ib.is-danger { color: #fca5a5; }
+    .ntf-compact { gap: 6px; grid-template-columns: minmax(0, 1fr); }
+    .ntf-item { position: relative; min-width: 0; }
+    .ntf-item .sw-wrap, .ntf-item .sw-front { min-width: 0; }
+    .ntf-item .ntf-row { min-width: 0; overflow: hidden; }
+    .ntf-item .sw-wrap { border-radius: 14px; }
+    .ntf-item .sw-act { min-width: 62px; border-radius: 12px; gap: 2px; font-size: 13px; }
+    .ntf-item .ntf-row { padding: 8px 10px; border-radius: 14px; gap: 8px; align-items: center; }
+    .ntf-item .ntf-dot { margin-top: 0; width: 8px; height: 8px; }
+    .ntf-item .ntf-row > .min-w-0 { flex: 1; }
+    .ntf-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .ntf-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+    .ntf-top em { margin: 0; white-space: nowrap; font-size: 13px; flex-shrink: 0; }
+    .ntf-item .ntf-row small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ntf-x { display: none; }
+    @media (hover: hover) and (pointer: fine) {
+      .ntf-x { display: inline-flex; position: absolute; right: 8px; bottom: 6px; width: 26px; height: 26px; border-radius: 50%; border: 0; align-items: center; justify-content: center; background: transparent; color: var(--text-muted); cursor: pointer; opacity: 0; z-index: 2; transition: opacity .15s, background-color .15s; }
+      .ntf-item:hover .ntf-x, .ntf-x:focus-visible { opacity: 1; }
+      .ntf-x:hover { background: rgba(185,28,28,.12); color: #b91c1c; }
+    }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -7058,12 +7091,44 @@
         if (f && f.parentNode.classList.contains('is-open')) { e.preventDefault(); e.stopPropagation(); closeAll(null); }
       }, true);
     })();
-    function ntfSwipeRead(id) {
+    // ---- notification list: sort, swipe actions, remove with Undo (shared by the Portal bell and Gina's alerts) ----
+    function ntfSortMode() { try { const m = localStorage.getItem('gfe.ntfSort'); return ['new', 'old', 'unread'].includes(m) ? m : 'new'; } catch (e) { return 'new'; } }
+    function ntfSetSort(m) { try { localStorage.setItem('gfe.ntfSort', m); } catch (e) {} ntfRefresh(true); }
+    function ntfListFor(who) { return who === 'coach' ? ntfForCoach() : ntfForAthlete(state.athletes.find(a => a.id === who) || { id: '' }); }
+    function ntfIsNew(n, who) { const seen = who === 'coach' ? (Number(state.cal.coachNotifSeenAt) || 0) : (Number((state.athletes.find(a => a.id === who) || {}).notifSeenAt) || 0); return !n.read && n.at > seen; }
+    function ntfSorted(list, who) {
+      const m = ntfSortMode(), a = list.slice(0, 100);
+      if (m === 'old') return a.sort((x, y) => (x.at || 0) - (y.at || 0));
+      if (m === 'unread') return a.sort((x, y) => (ntfIsNew(y, who) - ntfIsNew(x, who)) || ((y.at || 0) - (x.at || 0)));
+      return a.sort((x, y) => (y.at || 0) - (x.at || 0));
+    }
+    function ntfBodyHtml(who) {
+      const all = ntfListFor(who), list = ntfSorted(all, who), mode = ntfSortMode();
+      const unread = list.filter(n => ntfIsNew(n, who)).length;
+      const chip = (k, label) => `<button type="button" class="ntf-chip${mode === k ? ' is-on' : ''}" onclick="ntfSetSort('${k}')" aria-pressed="${mode === k}">${label}</button>`;
+      const tools = list.length ? `<div class="ntf-tools"><div class="ntf-chips" role="group" aria-label="Sort notifications">${chip('new', 'Newest')}${chip('old', 'Oldest')}${chip('unread', 'Unread first')}</div>
+        <div class="ntf-bulk">${unread ? `<button type="button" class="ntf-ib" onclick="ntfMarkAll('${who}')" aria-label="Mark all as read">${uiIcon('check', 'w-4 h-4')}</button>` : ''}<button type="button" class="ntf-ib is-danger" onclick="ntfClearAll('${who}')" aria-label="Clear all">${uiIcon('trash', 'w-4 h-4')}</button></div></div>` : '';
+      const rows = list.length ? list.map(n => {
+        const isNew = ntfIsNew(n, who);
+        const acts = `<button type="button" class="sw-act sw-read" onclick="ntfToggleRead('${n.id}')">${uiIcon('check', 'w-4 h-4')}${isNew ? 'Read' : 'Unread'}</button><button type="button" class="sw-act sw-cancel" onclick="ntfDelete(['${n.id}'])">${uiIcon('trash', 'w-4 h-4')}Delete</button>`;
+        return `<div class="ntf-item">${swWrap(`
+        <button type="button" class="ntf-row${isNew ? ' is-new' : ''}" onclick="ntfOpen('${n.id}','${who}')">
+          <span class="ntf-dot"></span>
+          <span class="min-w-0"><span class="ntf-top"><b>${ahEsc(n.title)}</b><em>${ntfAgo(n.at)}</em></span><small>${ahEsc(n.body)}</small></span>
+        </button>`, acts)}<button type="button" class="ntf-x" onclick="ntfDelete(['${n.id}'])" aria-label="Delete notification">${uiIcon('x', 'w-4 h-4')}</button></div>`;
+      }).join('') : `<div class="ntf-empty">${all.length ? 'All cleared.' : who === 'coach' ? 'Nothing yet. Bookings, cancellations and reschedules from families show up here.' : 'Nothing yet. Recaps and schedule changes from Coach Gina show up here.'}</div>`;
+      return `${tools}<div class="ntf-list ntf-compact">${rows}</div>${who === 'coach' ? '' : `<button type="button" class="ntf-set" onclick="ntfGoSettings()">${uiIcon('sliders', 'w-4 h-4')}<span>Notification settings</span>${uiIcon('chevronRight', 'w-4 h-4')}</button>`}`;
+    }
+    function ntfRefresh(quiet) {
+      const el = document.getElementById('ntf-body');
+      if (el) { const sc = el.closest('.modal-scroll-body') || el.parentNode; const top = sc ? sc.scrollTop : 0; el.innerHTML = ntfBodyHtml(el.dataset.who); if (sc) sc.scrollTop = top; }
+      if (!quiet) { try { render(false); } catch (e) {} }
+    }
+    function ntfOpen(id, who) {
+      const n = (state.notifications || []).find(x => x.id === id); if (!n) return;
       ntfRead(id);
-      const b = document.querySelector(`.sw-wrap [onclick*="${id}"]`);
-      const w = b && b.closest('.sw-wrap');
-      if (w) { const row = w.querySelector('.ntf-row'); if (row) row.classList.remove('is-new'); w.replaceWith(...w.querySelector('.sw-front').childNodes); }
-      render(false);
+      if (who === 'coach') { closeModal(); setTab(n.type === 'booking' || n.type === 'athlete_cancel' || n.type === 'athlete_reschedule' ? 'schedule' : n.type === 'homework_video' ? 'notes' : 'today'); }
+      else ntfGo(n.tab || 'home');
     }
     function ntfRead(id) {
       const n = (state.notifications || []).find(x => x.id === id);
@@ -7071,23 +7136,38 @@
       n.read = true; n._modifiedAt = Date.now();
       saveLocalState(); pushStateToSupabase();
     }
+    function ntfToggleRead(id) {
+      const n = (state.notifications || []).find(x => x.id === id); if (!n) return;
+      n.read = !n.read; n._modifiedAt = Date.now();
+      if (!n.read && n.audience === 'family') { const a = state.athletes.find(x => x.id === n.athleteId); if (a && (Number(a.notifSeenAt) || 0) >= n.at) { a.notifSeenAt = 0; a._modifiedAt = Date.now(); } }
+      saveLocalState(); pushStateToSupabase(); ntfRefresh();
+    }
     function ntfMarkAll(who) {
-      const list = who === 'coach' ? ntfForCoach() : ntfForAthlete(state.athletes.find(a => a.id === who) || { id: '' });
-      list.forEach(n => { if (!n.read) { n.read = true; n._modifiedAt = Date.now(); } });
-      saveLocalState(); pushStateToSupabase();
-      closeModal(); who === 'coach' ? openCoachNotifSheet() : openNotifSheet(who);
+      ntfListFor(who).forEach(n => { if (!n.read) { n.read = true; n._modifiedAt = Date.now(); } });
+      saveLocalState(); pushStateToSupabase(); ntfRefresh();
+    }
+    function ntfClearAll(who) { ntfDelete(ntfListFor(who).map(n => n.id)); }
+    // Delete keeps a copy for Undo. Undo restores it under a new id, because the old id is already on the deleted list and could be re-deleted by sync.
+    function ntfDelete(ids) {
+      const gone = (state.notifications || []).filter(n => ids.includes(n.id));
+      if (!gone.length) return;
+      window._ntfUndo = gone.map(n => JSON.parse(JSON.stringify(n)));
+      state.notifications = state.notifications.filter(n => !ids.includes(n.id));
+      gone.forEach(n => recordDeletedId('notifications', n.id));
+      saveLocalState(); pushStateToSupabase(); ntfRefresh();
+      showToast(gone.length === 1 ? 'Notification deleted.' : `${gone.length} notifications deleted.`, { label: 'Undo', js: 'ntfUndo()' });
+    }
+    function ntfUndo() {
+      const u = window._ntfUndo; window._ntfUndo = null; if (!u || !u.length) return;
+      u.forEach((n, i) => { n.id = 'ntf-r' + Date.now().toString(36) + i + Math.random().toString(36).slice(2, 4); n._modifiedAt = Date.now(); state.notifications.push(n); });
+      state.notifications.sort((a, b) => (b.at || 0) - (a.at || 0));
+      saveLocalState(); pushStateToSupabase(); ntfRefresh();
+      const t = document.getElementById('toast'); if (t) t.classList.add('hidden');
     }
     function ntfForCoach() { return (state.notifications || []).filter(n => n.audience === 'coach').sort((a, b) => (b.at || 0) - (a.at || 0)); }
     function ntfCoachUnread() { const seen = Number(state.cal.coachNotifSeenAt) || 0; return ntfForCoach().filter(n => !n.read && n.at > seen).length; }
     function openCoachNotifSheet() {
-      const seen = Number(state.cal.coachNotifSeenAt) || 0;
-      const list = ntfForCoach().slice(0, 100);
-      const rows = list.length ? list.map(n => swWrap(`
-        <button type="button" class="ntf-row${!n.read && n.at > seen ? ' is-new' : ''}" onclick="ntfRead('${n.id}'); closeModal(); setTab('${n.type === 'booking' || n.type === 'athlete_cancel' || n.type === 'athlete_reschedule' ? 'schedule' : n.type === 'homework_video' ? 'notes' : 'today'}')">
-          <span class="ntf-dot"></span>
-          <span class="min-w-0"><b>${ahEsc(n.title)}</b><small>${ahEsc(n.body)}</small><em>${ntfAgo(n.at)}</em></span>
-        </button>`, (!n.read && n.at > seen) ? `<button type="button" class="sw-act sw-read" onclick="ntfSwipeRead('${n.id}')">${uiIcon('check', 'w-4 h-4')}Read</button>` : '')).join('') : `<div class="ntf-empty">Nothing yet. Bookings, cancellations and reschedules from families show up here.</div>`;
-      openSheetModal({ eyebrow: 'Coach', title: 'Notifications', bodyHtml: `<div class="ntf-list">${rows}</div>${ntfCoachUnread() ? `<button type="button" class="ntf-set" onclick="ntfMarkAll('coach')"><span>Mark all as read</span></button>` : ''}` });
+      openSheetModal({ eyebrow: 'Coach', title: 'Notifications', bodyHtml: `<div id="ntf-body" data-who="coach">${ntfBodyHtml('coach')}</div>` });
     }
     function ntfBellHtml(ath) {
       const n = ntfUnread(ath);
@@ -7113,20 +7193,7 @@
     }
     function openNotifSheet(athId) {
       const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
-      const seen = Number(ath.notifSeenAt) || 0;
-      const list = ntfForAthlete(ath).slice(0, 100);
-      const rows = list.length ? list.map(n => swWrap(`
-        <button type="button" class="ntf-row${!n.read && n.at > seen ? ' is-new' : ''}" onclick="ntfRead('${n.id}'); ntfGo('${n.tab || 'home'}')">
-          <span class="ntf-dot"></span>
-          <span class="min-w-0"><b>${ahEsc(n.title)}</b><small>${ahEsc(n.body)}</small><em>${ntfAgo(n.at)}</em></span>
-        </button>`, (!n.read && n.at > seen) ? `<button type="button" class="sw-act sw-read" onclick="ntfSwipeRead('${n.id}')">${uiIcon('check', 'w-4 h-4')}Read</button>` : '')).join('') : `<div class="ntf-empty">Nothing yet. Recaps and schedule changes from Coach Gina show up here.</div>`;
-      openSheetModal({
-        eyebrow: ahEsc(String(ath.name || '').split(' ')[0]), title: 'Notifications',
-        bodyHtml: `
-          <div class="ntf-list">${rows}</div>
-          ${ntfUnread(ath) ? `<button type="button" class="ntf-set" onclick="ntfMarkAll('${ath.id}')"><span>Mark all as read</span></button>` : ''}
-          <button type="button" class="ntf-set" onclick="ntfGoSettings()">${uiIcon('sliders', 'w-4 h-4')}<span>Notification settings</span>${uiIcon('chevronRight', 'w-4 h-4')}</button>`
-      });
+      openSheetModal({ eyebrow: ahEsc(String(ath.name || '').split(' ')[0]), title: 'Notifications', bodyHtml: `<div id="ntf-body" data-who="${ath.id}">${ntfBodyHtml(ath.id)}</div>` });
     }
     function ntfGoSettings() {
       closeModal(); setTab('settings');
@@ -10336,7 +10403,7 @@
     }
     function portalContactFootHtml() {
       const ph = String(getBusinessInfo().phone || '').trim(), tel = ph.replace(/[^\d+]/g, '');
-      return `<div class="portal-contact-foot">Questions? ${ph ? `Text/Call Gina - <a href="sms:${tel}">${ph}</a> · ` : ''}<a href="mailto:gina@gfuchselite.com">gina@gfuchselite.com</a></div>`;
+      return `<div class="portal-contact-foot">${ph ? `<div><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;display:inline-block;margin:0"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><a href="sms:${tel}">Text/Call Gina - ${ph}</a></div>` : ''}<div><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;display:inline-block;margin:0"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><a href="mailto:gina@gfuchselite.com">gina@gfuchselite.com</a></div></div>`;
     }
     function renderParentSettings() {
       const ath = getActiveAthlete();
@@ -13228,7 +13295,44 @@
         <span class="hero-od-go">Review ${uiIcon('chevronRight', 'w-3.5 h-3.5')}</span>
       </button>`;
     }
-    function renderHeroActions() { return renderHeroIntake() + renderHeroOverdue() + renderHeroNotesTodo(); }
+    // Today's athletes (not canceled sessions, not archived) with no email and/or no usable phone anywhere on the profile
+    // (athlete, parent or second parent). Email = any valid address (athHasEmail); phone = any valid 10-digit number (smsNumbersFor).
+    function homeMissingContact() {
+      const today = getTodayIsoEst(), seen = new Set(), out = [];
+      (state.sessions || []).forEach(s => {
+        if (!s || s.status === 'Canceled' || s.dateIso !== today) return;
+        (typeof sessionAthletesList === 'function' ? sessionAthletesList(s) : []).forEach(a => {
+          if (!a || a.archived || seen.has(a.id)) return; seen.add(a.id);
+          const need = [];
+          if (!athHasEmail(a)) need.push('email');
+          if (!smsNumbersFor(a).length) need.push('phone');
+          if (need.length) out.push({ ath: a, need });
+        });
+      });
+      return out;
+    }
+    function shortAthName(a) { const p = String((a && a.name) || '').trim().split(/\s+/); return p.length > 1 ? p[0] + ' ' + p[p.length - 1][0].toUpperCase() + '.' : (p[0] || 'Athlete'); }
+    function renderHeroContact() {
+      if (state.role !== 'coach') return '';
+      const list = homeMissingContact(); if (!list.length) return '';
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const detail = list.map(x => `${esc(shortAthName(x.ath))} (${x.need.join(', ')})`).join(', ');
+      return `<button type="button" onclick="openHomeContactSheet()" class="hero-od hero-od-note" aria-label="Add missing contact info">
+        <span class="hero-od-ic">${uiIcon('users', 'w-4 h-4')}</span>
+        <span class="hero-od-text"><b>${list.length} ${list.length === 1 ? 'athlete' : 'athletes'} today ${list.length === 1 ? 'needs' : 'need'} contact info</b><span>${detail}</span></span>
+        <span class="hero-od-go">Fix ${uiIcon('chevronRight', 'w-3.5 h-3.5')}</span>
+      </button>`;
+    }
+    function openHomeContactSheet() {
+      const list = homeMissingContact();
+      if (!list.length) { closeModal(); return; }
+      if (list.length === 1) { closeModal(); openEditBioModal(list[0].ath.id); return; }
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      openSheetModal({ eyebrow: 'Needs action', title: `${list.length} athletes today need contact info`,
+        subtitle: 'Counts the athlete, parent or second parent. Tap one to add it.',
+        bodyHtml: `<div class="ik-list">${list.map(x => `<button type="button" class="ik-row" onclick="closeModal(); openEditBioModal('${x.ath.id}')"><span class="ik-av">${esc(x.ath.initials || String(x.ath.name || '?').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase())}</span><span class="ik-t"><b>${esc(shortAthName(x.ath))}</b><small>Needs ${x.need.join(' and ')}</small></span><span class="ik-go">Add</span></button>`).join('')}</div>` });
+    }
+    function renderHeroActions() { return renderHeroIntake() + renderHeroContact() + renderHeroOverdue() + renderHeroNotesTodo(); }
     function homeNoteDismiss(sesId, athId, kind) {
       if (!Array.isArray(state.cal.dismissedNotes)) state.cal.dismissedNotes = [];
       const k = sesId + ':' + athId; if (!state.cal.dismissedNotes.includes(k)) state.cal.dismissedNotes.push(k);
@@ -25499,11 +25603,14 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.228.5';
+    const APP_VERSION = 'v3.229.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-14T13:20:00-05:00';
+    const APP_UPDATED_AT = '2026-12-14T13:40:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.228.5", "date": "2026-12-14", "audience": "athlete", "title": "Book looks right on computers", "items": ["On a computer, the Book calendar now fills the full page width, with the Lessons bar on top, icons on the view buttons, and times shown like 4:00 – 4:45."] },
+      { "version": "v3.229.1", "date": "2026-12-14", "audience": "athlete", "title": "Book looks right on computers", "items": ["On a computer, the Book calendar now fills the full page width, with the Lessons bar on top, icons on the view buttons, and times shown like 4:00 – 4:45."] },
+      { "version": "v3.229.0", "date": "2026-12-14", "audience": "both", "title": "Easier notifications", "items": ["Notifications are smaller and show more at once", "Swipe a notification left to mark it read or unread, or delete it (hover and tap the X on a computer)", "Sort by Newest, Oldest or Unread first", "Clear all and Mark all read buttons, with Undo after a delete"], "athleteItems": ["Notifications are smaller and show more at once.", "Swipe a notification left to mark it read or unread, or to delete it.", "Sort by Newest, Oldest or Unread first, and use Clear all to empty the list. Undo brings back what you deleted."] },
+      { "version": "v3.228.6", "date": "2026-12-14", "audience": "coach", "title": "Missing contact info alert on Home", "items": ["Home now shows a notice when an athlete with a session today (canceled ones ignored) has no email or no phone number on file, counting the athlete, parent and second parent. Tap it to add the missing details."] },
+      { "version": "v3.228.5", "date": "2026-12-14", "audience": "athlete", "title": "Icons on the contact footer", "items": ["The Portal and recap page footers now show small text and email icons next to Gina’s contact info."] },
       { "version": "v3.228.4", "date": "2026-12-14", "audience": "athlete", "title": "Gina’s contact info on every page", "items": ["Gina’s phone (text or call) and email now show at the bottom of the Portal, recap pages and pay pages."] },
       { "version": "v3.228.3", "date": "2026-12-14", "audience": "coach", "title": "Invite link in the Athletes header", "items": ["The Invite link button now sits in the dark Athletes header next to New athlete, so it no longer takes its own row."] },
       { "version": "v3.228.2", "date": "2026-12-14", "audience": "athlete", "title": "One Alerts button", "items": ["Fixed Alerts showing twice in the bottom bar"] },

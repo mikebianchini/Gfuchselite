@@ -321,7 +321,10 @@ export function applyFamilyPut(data, token, inc) {
     if (!n || !n.id) continue;
     const cur = nIds.get(n.id);
     if (cur) {
-      if (n.read && !cur.read && cur.audience !== 'coach' && own.has(cur.athleteId)) { cur.read = true; touch(cur); }
+      if (cur.audience !== 'coach' && own.has(cur.athleteId)) {
+        if (n.read && !cur.read) { cur.read = true; touch(cur); }
+        else if (!n.read && cur.read && Number(n._modifiedAt) > (Number(cur._modifiedAt) || 0)) { cur.read = false; touch(cur); } // marked unread again on a newer edit
+      }
       continue;
     }
     const okCoach = n.audience === 'coach' && NTF_COACH_TYPES.has(n.type) && (!n.athleteId || own.has(n.athleteId));
@@ -330,6 +333,16 @@ export function applyFamilyPut(data, token, inc) {
     ntfs.unshift({ id: clip(n.id, 80), at: Number(n.at) || now, type: n.type, audience: n.audience, athleteId: n.athleteId || '', athleteName: clip(n.athleteName, 200),
       title: clip(n.title, 200), body: clip(n.body, 2000), tab: clip(n.tab || 'home', 20), channels: n.channels && typeof n.channels === 'object' ? { inapp: !!n.channels.inapp, email: !!n.channels.email, push: !!n.channels.push } : { inapp: true, email: false, push: false }, _modifiedAt: now });
     nIds.set(n.id, ntfs[0]); changed = true;
+  }
+
+  // a family can delete its own notifications (never Gina's alerts)
+  const ntfDel = (inc.deletedIds && Array.isArray(inc.deletedIds.notifications)) ? new Set(inc.deletedIds.notifications) : new Set();
+  const ntfGone = ntfs.filter(n => ntfDel.has(n.id) && n.audience !== 'coach' && own.has(n.athleteId)).map(n => n.id);
+  if (ntfGone.length) {
+    data.notifications = ntfs.filter(n => !ntfGone.includes(n.id));
+    const d = data.deletedIds || (data.deletedIds = {});
+    d.notifications = [...new Set([...(d.notifications || []), ...ntfGone])].slice(-500);
+    changed = true;
   }
 
   if (changed) { data._updatedAt = new Date().toISOString(); data._clientId = 'family-link'; }
