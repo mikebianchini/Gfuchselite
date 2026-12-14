@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.221.6' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.221.7' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -6535,7 +6535,7 @@
             { id: 'home', label: 'Hub', fullLabel: 'Hub', hl: 'home' },
             { id: 'book', label: 'Book', fullLabel: 'Book Session', hl: 'circle-plus' },
             { id: 'video', label: 'Recaps', fullLabel: 'Session Recaps', hl: 'notepad-text' }
-            // Billing was removed from the Portal menu (v3.221.6); the page still exists (parentTab 'packages') but nothing links to it
+            // Billing was removed from the Portal menu (v3.221.7); the page still exists (parentTab 'packages') but nothing links to it
           ];
       // notifications show up in the nav only while something is new
       const notifN = isCoach ? ntfCoachUnread() : (ath ? ntfUnread(ath) : 0);
@@ -6565,7 +6565,7 @@
       const drawerNav = document.getElementById('mobile-drawer-nav');
       if (drawerNav) { drawerNav.innerHTML = buildFullNav(); hlSelFlush(drawerNav); }
 
-      // Mobile bottom dock (v3.196.0): coach Home, Schedule, Athletes, Notes (Messages unread shows on the Menu button); athlete Hub, Book, Recaps (Billing removed from the Portal menu v3.221.6). Lessons, Notes, Business, Settings stay in the Menu.
+      // Mobile bottom dock (v3.196.0): coach Home, Schedule, Athletes, Notes (Messages unread shows on the Menu button); athlete Hub, Book, Recaps (Billing removed from the Portal menu v3.221.7). Lessons, Notes, Business, Settings stay in the Menu.
       const mobileDockItems = isCoach
         ? ['today', 'schedule', 'athletes', 'notes'].map(id => navItems.find(item => item.id === id)).filter(Boolean)
         : [...navItems.slice(0, 4), ...(notifItem ? [notifItem] : [])];
@@ -14806,8 +14806,8 @@
           const cap = lessonCapacity(evt);
           calGetSlotsForDate(iso, evt, true).forEach(t => {
             const left = slotSpotsLeft(evt, iso, t);
-            if (cap <= 1 && left <= 0) return; // a booked one-on-one is simply not listed
-            out.push({ d: iso, t, len: Number(evt.duration) || 0, lesson: evt.title || 'Lesson', lid: evt.id, place: evt.location || '', left: cap > 1 ? left : null, cap });
+            const booked = cap <= 1 && left <= 0; // a booked one-on-one is listed as Booked (no names), so people can see it is taken
+            out.push({ d: iso, t, len: Number(evt.duration) || 0, lesson: evt.title || 'Lesson', lid: evt.id, place: evt.location || '', left: cap > 1 ? left : (booked ? 0 : null), cap, bk: booked ? 1 : 0 });
           });
         });
       }
@@ -14833,7 +14833,7 @@
         <div class="flex gap-2 mt-3"><button type="button" class="ntf-btn" onclick="shareTurnOn()">Turn on link</button></div>`;
       return `<input readonly class="ntf-url" value="${ahEsc(shareUrl())}" onclick="this.select()">
         <div class="flex gap-2 mt-2"><button type="button" class="ntf-btn" onclick="shareCopy()">${uiIcon('copy', 'w-3.5 h-3.5')} Copy link</button>${navigator.share ? `<button type="button" class="ntf-btn ghost" onclick="shareSend()">${uiIcon('shareUp', 'w-3.5 h-3.5')} Share</button>` : ''}<a class="ntf-btn ghost" href="${ahEsc(shareUrl())}" target="_blank" rel="noopener">Preview</a></div>
-        <p class="ntf-note">Shows the next ${SHARE_DAYS / 7} weeks of open times and updates by itself as you book lessons. Booked one-on-one times are hidden, full group times say Full, and approved-athletes-only lessons are never listed.</p>
+        <p class="ntf-note">Shows the next ${SHARE_DAYS / 7} weeks of open times and updates by itself as you book lessons. Tap a time to see its details. Booked one-on-one times say Booked, full group times say Full, and approved-athletes-only lessons are never listed.</p>
         <div class="flex gap-2 mt-3"><button type="button" class="ntf-btn ghost" onclick="shareNewLink()">Make a new link</button><button type="button" class="ntf-btn ghost" onclick="shareTurnOff()">Turn off</button></div>`;
     }
     function openShareScheduleSheet() { openSheetModal({ eyebrow: 'Schedule', title: 'Share open times', subtitle: 'A link for athletes who are not signed in to the Portal.', bodyHtml: `<div id="shr-body">${shareSheetBody()}</div>` }); }
@@ -25267,18 +25267,19 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.221.6';
+    const APP_VERSION = 'v3.221.7';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T20:25:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T20:45:00-05:00';
     const APP_CHANGELOG = [
-    { "version": "v3.221.6", "date": "2026-12-13", "title": "Clear a single-lesson cart", "items": ["With one lesson in the cart you can now remove it or clear the cart from checkout."] },
-    { "version": "v3.221.6", "date": "2026-12-13", "title": "Not qualified notice", "items": ["When an athlete cannot book or join the waitlist for a lesson, its session info now says they do not qualify for it."] },
-    { "version": "v3.221.6", "date": "2026-12-13", "title": "Clear cart", "items": ["Clear button on the Book cart bar, and a Clear cart link at checkout when there is more than one lesson. Undo brings the cart back."] },
-    { "version": "v3.221.6", "date": "2026-12-13", "title": "Booked times open session info", "items": ["Tap a booked time in Book to see its session info, with a clear Booked notice and the waitlist button. Other athletes' names and notes are never shown."] },
-      { "version": "v3.221.6", "date": "2026-12-13", "title": "Billing removed from the Portal menu", "items": ["Athletes and parents no longer see Billing in the bottom bar or the Menu."] },
-    { "version": "v3.221.6", "date": "2026-12-13", "title": "Your lesson in volt", "items": ["Your own lesson shows in volt on the Book calendar: the day row, the week day chip and the month cell."] },
-    { "version": "v3.221.6", "date": "2026-12-13", "title": "Swipe in Book", "items": ["Swipe the Book calendar left or right to move by a day, week or month.", "Drag a bottom sheet down to close it.", "Add gives a tap of haptic feedback and rows press in when touched."] },
-      { "version": "v3.221.6", "date": "2026-12-13", "title": "Book buttons match desktop", "items": ["Add, Added and waitlist buttons on phones now use the same style as desktop."] },
+      { "version": "v3.221.7", "date": "2026-12-13", "title": "Shared times show details, booked ones say Booked", "items": ["On the shared open times page, tapping any time opens its details. Booked times say Booked and full group times say Full, with no names. Open times still offer Book in the Portal. The time cards are also roomier."] },
+    { "version": "v3.221.7", "date": "2026-12-13", "title": "Clear a single-lesson cart", "items": ["With one lesson in the cart you can now remove it or clear the cart from checkout."] },
+    { "version": "v3.221.7", "date": "2026-12-13", "title": "Not qualified notice", "items": ["When an athlete cannot book or join the waitlist for a lesson, its session info now says they do not qualify for it."] },
+    { "version": "v3.221.7", "date": "2026-12-13", "title": "Clear cart", "items": ["Clear button on the Book cart bar, and a Clear cart link at checkout when there is more than one lesson. Undo brings the cart back."] },
+    { "version": "v3.221.7", "date": "2026-12-13", "title": "Booked times open session info", "items": ["Tap a booked time in Book to see its session info, with a clear Booked notice and the waitlist button. Other athletes' names and notes are never shown."] },
+      { "version": "v3.221.7", "date": "2026-12-13", "title": "Billing removed from the Portal menu", "items": ["Athletes and parents no longer see Billing in the bottom bar or the Menu."] },
+    { "version": "v3.221.7", "date": "2026-12-13", "title": "Your lesson in volt", "items": ["Your own lesson shows in volt on the Book calendar: the day row, the week day chip and the month cell."] },
+    { "version": "v3.221.7", "date": "2026-12-13", "title": "Swipe in Book", "items": ["Swipe the Book calendar left or right to move by a day, week or month.", "Drag a bottom sheet down to close it.", "Add gives a tap of haptic feedback and rows press in when touched."] },
+      { "version": "v3.221.7", "date": "2026-12-13", "title": "Book buttons match desktop", "items": ["Add, Added and waitlist buttons on phones now use the same style as desktop."] },
       { "version": "v3.220.10", "date": "2026-12-13", "title": "One place to book", "items": ["The Calendar tab moved into Book. Book opens on the calendar (Day, Week, Month, List) with every lesson you qualify for.", "A new Lessons bar opens a roomy picker to narrow it down to one or more lessons.", "Tap a time for the lesson details, or tap Add to put it straight in your cart, then Checkout."] },
       { "version": "v3.218.2", "date": "2026-12-13", "title": "Clear cart", "items": ["With one session in your cart, the button now says Clear cart, on the booking screen and at checkout. Undo still brings it back."] },
       { "version": "v3.218.1", "date": "2026-12-13", "title": "Easier cart removal", "items": ["Each session in your cart has a large X to remove it, on the booking screen and at checkout.","After removing a session, tap Undo to put it back."] },
@@ -25292,7 +25293,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       { "version": "v3.215.1", "date": "2026-12-13", "title": "New email design and editable email wording", "items": ["Every email now has the same Gina Fuchs Elite look: logo header, big button, light and dark mode.", "Settings > Notifications > Email wording lets you change the subject, message and button of each email, with a preview and a test email to yourself.", "Every email also carries a plain-text version."] },
       { "version": "v3.215.1", "date": "2026-12-13", "title": "Portal access welcome email", "items": ["The first time an athlete is given Portal access (Give access, the bulk Access button, the Portal access switch, or approving a new athlete request), their athlete and parent emails get one welcome email with a Sign in to the Portal button.", "Sent once per athlete, never when access is turned off and on again. Switch in Settings > Email addresses > Portal access welcome (on by default)."] },
       { "version": "v3.215.1", "date": "2026-12-13", "title": "Behind-the-scenes housekeeping", "items": ["Small internal upkeep. Nothing changes for you."] },
-      { "version": "v3.215.1", "date": "2026-12-13", "title": "Share open times", "items": ["New Share open times button on the Schedule page makes one private link to your open lesson times. Anyone can see it without signing in, and tapping an open time takes them to book it in the Portal.", "It never shows athlete names, prices or notes. Booked one-on-one times are hidden, full group times say Full, and approved-athletes-only lessons are not listed.", "Copy or share the link, turn it off, or make a new link (the old one stops working)."] },
+      { "version": "v3.215.1", "date": "2026-12-13", "title": "Share open times", "items": ["New Share open times button on the Schedule page makes one private link to your open lesson times. Anyone can see it without signing in, and tapping an open time takes them to book it in the Portal.", "It never shows athlete names, prices or notes. Tap a time to see its details. Booked one-on-one times say Booked, full group times say Full, and approved-athletes-only lessons are not listed.", "Copy or share the link, turn it off, or make a new link (the old one stops working)."] },
       { "version": "v3.215.1", "date": "2026-12-13", "title": "New athlete requests on Home", "items": ["A new athlete request from an intake form now shows on Home, with a Review button that opens the same approve or decline list. It is hidden when nothing is waiting."] },
       { "version": "v3.211.1", "date": "2026-12-13", "title": "Intake says Portal", "items": ["The new-athlete intake form and approval screens now say Portal instead of app."] },
       { "version": "v3.211.0", "date": "2026-12-13", "title": "Private athlete intake links", "items": ["Athletes > Invite link makes a private, one-time form for a new family. It stops working once they submit, or after 14 days.", "Submitted forms add the athlete to your roster right away. A banner lets you approve (turns on Portal access) or decline."] },
@@ -26033,7 +26034,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Remove or clear a single lesson in the cart.';
+    const APP_RELEASE_NOTES = 'Shared open times: tap any time for details; booked times say Booked.';
 
     function reloadLatestAppVersion() {
       try {
