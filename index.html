@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.220.10' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.221.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5172,8 +5172,7 @@
       .psch-emb .od-t i { display: none; }
       .psch-emb .od-n { font-size: 15px; font-weight: 800; }
       .psch-emb .od-l small { font-size: 13px; margin-top: 2px; }
-      .psch-emb .od-btn { min-height: 40px; min-width: 62px; padding: 0 16px; font-size: 14px; background: #D5FF5F; color: #010101; border-radius: 999px; }
-      html.dark .psch-emb .od-btn { background: #D5FF5F; color: #010101; }
+      .psch-emb .od-btn { min-height: 40px; min-width: 62px; padding: 0 16px; font-size: 14px; align-items: center; justify-content: center; }
       .psch-emb .sch-bar > .sch-row:first-child { display: flex; align-items: center; margin: 8px 2px 10px; }
       .psch-emb .sch-nav { display: contents; }
       .psch-emb .sch-range { order: 0; margin-right: auto; font-size: 18px; }
@@ -5189,13 +5188,17 @@
     @media (max-width: 767px) {
       .psch-emb .od-row { box-shadow: 0 1px 1px rgba(16,24,40,.05), 0 4px 10px -2px rgba(16,24,40,.10), 0 12px 24px -8px rgba(16,24,40,.14), inset 0 1px 0 rgba(255,255,255,.9); border-color: rgba(60,60,67,.10); transition: transform .18s cubic-bezier(.22,1,.36,1), box-shadow .18s cubic-bezier(.22,1,.36,1); }
       .psch-emb .od-row:active { transform: scale(.985); box-shadow: 0 1px 1px rgba(16,24,40,.06), 0 2px 5px -1px rgba(16,24,40,.12); }
-      .psch-emb .od-btn { box-shadow: 0 1px 1px rgba(60,80,0,.18), 0 4px 10px -3px rgba(120,160,0,.55), inset 0 1px 0 rgba(255,255,255,.55); }
       html.dark .psch-emb .od-row, :root[data-theme="dark"] .psch-emb .od-row { background: linear-gradient(180deg, rgba(34,43,56,.96), rgba(25,32,42,.96)); border-color: rgba(255,255,255,.08); box-shadow: 0 1px 1px rgba(0,0,0,.35), 0 6px 14px -3px rgba(0,0,0,.55), 0 16px 28px -10px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.07); }
-      html.dark .psch-emb .od-btn, :root[data-theme="dark"] .psch-emb .od-btn { box-shadow: 0 1px 1px rgba(0,0,0,.4), 0 4px 12px -3px rgba(213,255,95,.35), inset 0 1px 0 rgba(255,255,255,.5); }
       .psch-emb .sch-chip { box-shadow: 0 1px 1px rgba(16,24,40,.05), 0 3px 8px -2px rgba(16,24,40,.10); }
       .psch-emb .sch-chip.is-sel { box-shadow: 0 2px 4px rgba(0,0,0,.25), 0 8px 16px -4px rgba(0,0,0,.35); }
     }
     @media (prefers-reduced-motion: reduce) { .psch-emb .od-row { transition: none; } }
+    @keyframes pschInR { from { opacity: .0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+    @keyframes pschInL { from { opacity: .0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+    .psch-emb.psch-in-r { animation: pschInR .26s cubic-bezier(.22,.9,.3,1) both; }
+    .psch-emb.psch-in-l { animation: pschInL .26s cubic-bezier(.22,.9,.3,1) both; }
+    @media (prefers-reduced-motion: reduce) { .psch-emb.psch-in-r, .psch-emb.psch-in-l { animation: none; } }
+    .psch-emb .od-btn:active, .psch-emb .od-row.open:active { transform: scale(.97); transition: transform .08s; }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -9708,7 +9711,52 @@
       const dt = parseIsoLocal(pSchAnchor()), v = _pSch.view;
       if (v === 'day') dt.setDate(dt.getDate() + dir); else if (v === 'week') dt.setDate(dt.getDate() + 7 * dir); else dt.setMonth(dt.getMonth() + dir, 1);
       _pSch.anchor = toIsoDate(dt.getFullYear(), dt.getMonth(), dt.getDate()); _pSch.pick = null; render(false);
+      const emb = document.querySelector('.psch-emb');
+      if (emb && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) { emb.classList.remove('psch-in-l', 'psch-in-r'); void emb.offsetWidth; emb.classList.add(dir > 0 ? 'psch-in-r' : 'psch-in-l'); }
     }
+    // Swipe the Book calendar left/right to move by a day, week or month; drag a bottom sheet down to close it.
+    (function bookGestures() {
+      let g = null, sh = null;
+      const skip = (el) => { for (let n = el; n && n !== document.body; n = n.parentElement) {
+        if (/^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName) || n.hasAttribute('data-noswipe') || (n.classList && (n.classList.contains('psch-lbar') || n.classList.contains('sw-front')))) return true;
+        if (n.scrollWidth > n.clientWidth + 2) { const ox = getComputedStyle(n).overflowX; if (ox === 'auto' || ox === 'scroll') return true; } } return false; };
+      document.addEventListener('touchstart', (e) => {
+        g = null; sh = null;
+        if (e.touches.length !== 1) return;
+        const t = e.touches[0], tg = e.target;
+        const sheet = tg.closest && tg.closest('.modal-sheet-enter');
+        if (sheet && window.innerWidth < 640) {
+          const body = tg.closest('.modal-scroll-body, .modal-sticky-header');
+          const atTop = !body || body.classList.contains('modal-sticky-header') || body.scrollTop <= 0;
+          if (atTop && !skip(tg)) sh = { el: sheet, y: t.clientY, x: t.clientX, t0: performance.now(), dy: 0, on: false };
+          return;
+        }
+        if (state.role === 'coach' || state.parentTab !== 'book' || !tg.closest || !tg.closest('.psch-emb') || skip(tg) || (_pSch.view === 'list')) return;
+        if (t.clientX < 28) return; // leave the iOS edge-back gesture alone
+        g = { x: t.clientX, y: t.clientY, t0: performance.now() };
+      }, { passive: true });
+      document.addEventListener('touchmove', (e) => {
+        if (!sh) return;
+        const t = e.touches[0], dy = t.clientY - sh.y, dx = t.clientX - sh.x;
+        if (!sh.on) { if (dy > 10 && dy > Math.abs(dx)) sh.on = true; else if (Math.abs(dx) > 10 || dy < -6) { sh = null; return; } else return; }
+        sh.dy = Math.max(0, dy); sh.el.style.transition = 'none'; sh.el.style.transform = `translateY(${sh.dy}px)`;
+      }, { passive: true });
+      document.addEventListener('touchend', (e) => {
+        if (sh && sh.on) {
+          const v = sh.dy / Math.max(1, performance.now() - sh.t0), el = sh.el;
+          el.style.transition = 'transform .24s cubic-bezier(0.32,0.72,0,1)';
+          if (sh.dy > 110 || v > 0.6) { el.style.transform = 'translateY(100%)'; try { gfeHaptic('tick'); } catch (_) {} setTimeout(() => closeModal(), 200); }
+          else el.style.transform = '';
+          sh = null; return;
+        }
+        sh = null;
+        if (!g) return;
+        const t = e.changedTouches[0], dx = t.clientX - g.x, dy = t.clientY - g.y, dt = performance.now() - g.t0; g = null;
+        if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.6 || dt > 700) return;
+        try { gfeHaptic('tick'); } catch (_) {}
+        pSchStep(dx < 0 ? 1 : -1);
+      }, { passive: true });
+    })();
     function pSchRows(iso, ath) {
       const rows = {}; const row = (t) => rows[t] || (rows[t] = { t, open: [], full: [], mine: [], booked: 0, bookedL: [] });
       (state.cal.eventTypes || []).filter(e => e && ath && lessonAllowedFor(e, ath) && pSchLessonOn(e.id)).forEach(evt => {
@@ -9724,6 +9772,7 @@
     function pSchBook(lid, iso, t, full) {
       const evt = (state.cal.eventTypes || []).find(e => e.id === lid), ath = getActiveAthlete();
       if (!evt || !ath) return;
+      try { gfeHaptic("success"); } catch (_) {}
       if (iso < getTodayIsoEst()) { showToast('That time has passed.'); return; }
       if (!lessonAllowedFor(evt, ath)) { showToast('That lesson needs Coach Gina’s approval first.'); return; }
       if (!full && (!calGetSlotsForDate(iso, evt, true).includes(t) || slotSpotsLeft(evt, iso, t) <= 0)) { showToast('Sorry, that time was just taken.'); render(false); return; }
@@ -25178,10 +25227,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.220.10';
+    const APP_VERSION = 'v3.221.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T20:15:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T20:02:00-05:00';
     const APP_CHANGELOG = [
+    { "version": "v3.221.0", "date": "2026-12-13", "title": "Swipe in Book", "items": ["Swipe the Book calendar left or right to move by a day, week or month.", "Drag a bottom sheet down to close it.", "Add gives a tap of haptic feedback and rows press in when touched."] },
+      { "version": "v3.221.0", "date": "2026-12-13", "title": "Book buttons match desktop", "items": ["Add, Added and waitlist buttons on phones now use the same style as desktop."] },
       { "version": "v3.220.10", "date": "2026-12-13", "title": "One place to book", "items": ["The Calendar tab moved into Book. Book opens on the calendar (Day, Week, Month, List) with every lesson you qualify for.", "A new Lessons bar opens a roomy picker to narrow it down to one or more lessons.", "Tap a time for the lesson details, or tap Add to put it straight in your cart, then Checkout."] },
       { "version": "v3.218.2", "date": "2026-12-13", "title": "Clear cart", "items": ["With one session in your cart, the button now says Clear cart, on the booking screen and at checkout. Undo still brings it back."] },
       { "version": "v3.218.1", "date": "2026-12-13", "title": "Easier cart removal", "items": ["Each session in your cart has a large X to remove it, on the booking screen and at checkout.","After removing a session, tap Undo to put it back."] },
@@ -25936,7 +25987,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Book is now one calendar with a lesson picker.';
+    const APP_RELEASE_NOTES = 'Swipe the Book calendar; drag sheets down to close.';
 
     function reloadLatestAppVersion() {
       try {
