@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.223.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.223.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -6450,6 +6450,7 @@
     });
 
     function setTab(tab) {
+      if (state.role !== 'coach' && tab !== (state.parentTab) && typeof maybeQuietUpdate === 'function' && maybeQuietUpdate(tab)) return;
       const currentTab = state.role === 'coach' ? state.coachTab : state.parentTab;
       const leavingAthleteSubpage = state.role === 'coach' && tab === 'athletes' && state.rosterView && state.rosterView !== 'list';
       if (currentTab !== tab || leavingAthleteSubpage) pushNavHistory();
@@ -19316,6 +19317,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     }
     function showUpdateBanner(latest) {
       _latestVersionSeen = latest;
+      // Athletes and parents never see an update prompt: the new version loads quietly the next time they switch tabs (when it is safe), or on their next open.
+      if (state.role !== 'coach') { _quietUpdatePending = true; return; }
       if (document.getElementById('update-banner')) { const v = document.getElementById('update-banner-ver'); if (v) v.textContent = latest; return; }
       const el = document.createElement('div');
       el.id = 'update-banner';
@@ -19328,6 +19331,30 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       document.body.appendChild(el);
       const dv = document.getElementById('drawer-version-sub'); if (dv) dv.textContent = `Update to ${latest} available`;
     }
+    let _quietUpdatePending = false;
+    function quietUpdateIsSafe() {
+      if (state.role === 'coach') return false;
+      if (state.cal && state.cal.cart && state.cal.cart.length) return false; // never lose a cart
+      const m = document.getElementById('modal-root');
+      if (m && !m.classList.contains('hidden')) return false; // a sheet or payment is open
+      const a = document.activeElement;
+      if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && String(a.value || '').length) return false;
+      if (document.querySelector('iframe')) return false; // card form
+      return true;
+    }
+    // Called when an athlete/parent switches tabs. Returns true if it is reloading.
+    function maybeQuietUpdate(tab) {
+      if (!_quietUpdatePending || !quietUpdateIsSafe()) return false;
+      try { sessionStorage.setItem('gfe.quietTab', tab); } catch (_) {}
+      applyAppUpdate();
+      return true;
+    }
+    (function restoreQuietTab() {
+      let t = null;
+      try { t = sessionStorage.getItem('gfe.quietTab'); sessionStorage.removeItem('gfe.quietTab'); } catch (_) {}
+      if (!t) return;
+      window.addEventListener('load', () => setTimeout(() => { try { if (state.role !== 'coach') setTab(t); } catch (_) {} }, 700));
+    })();
     function applyAppUpdate() {
       try { if (typeof saveLocalState === 'function') saveLocalState(); } catch (_) {}
       const v = encodeURIComponent(_latestVersionSeen || Date.now());
@@ -25296,10 +25323,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.223.1';
+    const APP_VERSION = 'v3.223.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T21:10:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T21:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.223.2", "date": "2026-12-13", "title": "Quiet updates for athletes", "items": ["Athletes and parents no longer see an Update banner. The new version loads by itself the next time they switch tabs, as long as nothing is in progress (no lessons in the cart, no sheet or card form open, nothing typed)."] },
       { "version": "v3.223.1", "date": "2026-12-13", "title": "Calendar icon on button", "items": ["The Add to calendar button in the lesson details card now has a calendar icon."] },
       { "version": "v3.223.0", "date": "2026-12-13", "title": "Session details from Home, home plate icon", "items": ["Tap an upcoming session on Home to open its details, the same card as in Book, marked as your lesson.", "The small calendar icons on Upcoming sessions and Next up are gone (Add to calendar is in the details card).", "Hub is renamed Home in the menu, with a home plate icon.", "The “Tap me!” bubble under the avatar is gone.", "Upcoming sessions now have one Modify button (or swipe) that offers Reschedule or Cancel."] },
       { "version": "v3.221.7", "date": "2026-12-13", "title": "Shared times show details, booked ones say Booked", "items": ["On the shared open times page, tapping any time opens its details. Booked times say Booked and full group times say Full, with no names. Open times still offer Book in the Portal. The time cards are also roomier."] },
@@ -26067,7 +26095,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Calendar icon on the Add to calendar button.';
+    const APP_RELEASE_NOTES = 'No more update banner for athletes. Updates load quietly.';
 
     function reloadLatestAppVersion() {
       try {
