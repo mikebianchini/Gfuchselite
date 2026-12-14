@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.225.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.225.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -3095,8 +3095,14 @@
     .bh-on { font-size: 13px; font-weight: 600; color: var(--text-muted); }
     .bh-rc { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--ad-line, rgba(100,116,139,.3)); background: rgba(15,23,42,.05); color: var(--text-main); font-size: 13.5px; font-weight: 800; cursor: pointer; text-decoration: none; }
     html.dark .bh-rc { background: rgba(255,255,255,.07); }
-    .bh-rc.is-pay { background: #D5FF5F; color: #010101; border-color: #D5FF5F; }
+    .bh-rc.is-pay, html.dark .bh-rc.is-pay { background: #D5FF5F; color: #010101; border-color: #D5FF5F; }
     .bh-rc svg { width: 16px; height: 16px; flex-shrink: 0; }
+    .bh-note { margin: 0 4px; font-size: 13.5px; line-height: 1.4; color: var(--text-muted); }
+    .bh-payall { display: flex; width: 100%; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border-radius: 18px; border: 0; background: #010101; color: #D5FF5F; font-size: 15px; font-weight: 800; cursor: pointer; }
+    html.dark .bh-payall { background: #D5FF5F; color: #010101; }
+    .bh-note b { color: var(--text-main); }
+    .bh-note.is-ok { display: flex; gap: 8px; align-items: center; padding: 12px 14px; border-radius: 18px; background: var(--card-white-bg, #fff); border: 1px solid var(--ad-line, rgba(0,0,0,.1)); color: var(--text-main); font-weight: 700; margin: 0; }
+    .pf-meta b { color: #D97706; font-weight: 800; }
     .bh-hist-h { margin: 18px 4px 2px; font-size: 18px; font-weight: 800; letter-spacing: -.01em; color: var(--text-main); }
     .pay-note svg { width: 12px; height: 12px; flex-shrink: 0; }
     .ah-seg { margin-bottom: 12px; }
@@ -9655,29 +9661,36 @@
       const lessonWhen = (r) => { const d = /^\d{4}-\d{2}-\d{2}$/.test(r.iso || '') ? new Date(r.iso + 'T12:00:00') : null; if (!d || isNaN(d)) return ''; const o = { weekday: 'short', month: 'short', day: 'numeric' }; if (d.getFullYear() !== new Date().getFullYear()) o.year = 'numeric'; return d.toLocaleDateString('en-US', o) + (r.time ? ' · ' + r.time : ''); };
       const paidOnIso = (r) => { const e = r.payId ? state.payments.find(p => p.id === r.payId) : null; if (!e || !e.paidAt) return ''; try { return payPaidIsoEst({ paidAt: e.paidAt }) || ''; } catch (x) { return ''; } };
       const paidOn = (r) => { const e = r.payId ? state.payments.find(p => p.id === r.payId) : null; if (!e || !e.paidAt) return ''; let iso = ''; try { iso = payPaidIsoEst({ paidAt: e.paidAt }); } catch (x) {} const d = /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? new Date(iso + 'T12:00:00') : null; return d && !isNaN(d) ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }) : ''; };
+      const canPayOnline = (r) => !r.paid && (inAppOn() || cloverAuto() || !!rowPayUrl(r));
       const histRow = (r) => {
         const rec = r.paid && r.payId ? `<button type="button" onclick="openReceiptSheet('${r.payId}')" class="bh-rc">${uiIcon('receipt', 'w-4 h-4')} View receipt</button>` : '';
         const status = r.paid ? `<span class="pay-pill is-paid">${uiIcon('check', 'w-3.5 h-3.5')} Paid${r.method ? ' · ' + esc(r.method) : ''}</span>${paidOn(r) ? `<span class="bh-on">on ${esc(paidOn(r))}</span>` : ''}`
-          : r.state === 'due' ? `<span class="pay-pill is-due">Due</span>${rowPayUrl(r) ? `<a href="${esc(rowPayUrl(r))}" target="_blank" rel="noopener noreferrer" class="bh-rc is-pay">Pay online</a>` : ''}`
-          : `<span class="pay-pill is-up">Upcoming · pay at session</span>${rowPayUrl(r) ? `<a href="${esc(rowPayUrl(r))}" target="_blank" rel="noopener noreferrer" class="bh-rc is-pay">Pay online</a>` : ''}`;
+          : r.state === 'due' ? `<span class="pay-pill is-due">Due</span>${canPayOnline(r) ? `<button type="button" onclick="cloverPayNow('${r.key}')" class="bh-rc is-pay">Pay online</button>` : ''}`
+          : `<span class="pay-pill is-up">Upcoming · pay at session</span>${canPayOnline(r) ? `<button type="button" onclick="cloverPayNow('${r.key}')" class="bh-rc is-pay">Pay online</button>` : ''}`;
         return `<div class="bh-row"><div class="bh-top"><div class="bh-t">${esc(lessonName(r))}</div><div class="bh-amt">$${Number(r.amount || 0).toLocaleString()}</div></div><div class="bh-line">${uiIcon('calendar', 'w-4 h-4')}<span>${esc(lessonWhen(r) || 'Date not set')}</span></div><div class="bh-foot"><span class="bh-st">${status}</span>${rec}</div></div>`;
       };
-      const sectionHtml = (label, list, rightText) => list.length ? `<section class="space-y-2"><div class="pay-month-head" style="border:0;padding:0 4px"><span>${label}</span><span>${rightText}</span></div><div class="pay-month">${list.map(histRow).join('')}</div></section>` : '';
+      const sectionHtml = (label, list, rightText, note) => list.length ? `<section class="space-y-2"><div class="pay-month-head" style="border:0;padding:0 4px"><span>${label}</span><span>${rightText}</span></div>${note ? `<p class="bh-note">${note}</p>` : ''}${list.filter(canPayOnline).length > 1 ? `<button type="button" onclick="cloverPayNow('${list.filter(canPayOnline).map(r => r.key).join(',')}')" class="bh-payall">${uiIcon('card', 'w-[18px] h-[18px]')} Pay all online</button>` : ''}<div class="pay-month">${list.map(histRow).join('')}</div></section>` : '';
       const histHtml = paid.length ? byMonth(paid, r => paidOnIso(r) || r.iso).map(([k, list]) => sectionHtml(esc(monthName(k + '-15')), list, '$' + sum(list).toLocaleString() + ' paid')).join('') : '';
       return `
         ${renderSiblingBar()}
-        <section class="pay-hero" style="display:block">
-          <svg class="sn-hero-mark" viewBox="14 42 168 168" fill="none" aria-hidden="true"><polygon fill="currentColor" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/></svg>
-          <div class="pay-hero-eyebrow">${pageIconTile('wallet', 'is-volt')}Billing${first ? ' · ' + first : ''}</div>
-          <h1 class="pay-hero-title">${sum(due) ? `$${sum(due).toLocaleString()} <span>due</span>` : 'All paid up'}</h1>
-          <p class="pay-hero-sub">${sum(due) ? `For ${due.length} past ${due.length === 1 ? 'session' : 'sessions'}. Pay Coach Gina in cash at your next lesson, or by card.` : 'Thanks! Nothing is due right now.'}</p>
-          <div class="pay-stats">
-            <div class="pay-stat"><b>$${sum(paid).toLocaleString()}</b><span>Paid to date</span></div>
-            <div class="pay-stat"><b>$${sum(up).toLocaleString()}</b><span>Upcoming sessions</span></div>
+        <section class="pr-hero pr-hero2">
+          <svg class="sn-hero-mark" viewBox="14 42 168 168" fill="none" aria-hidden="true"><polygon fill="currentColor" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="currentColor" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/></svg>
+          <div class="pr-top">
+            ${ath ? avatarTileHtml(ath, 'av-pr') : ''}
+            <div class="min-w-0 flex-1">
+              <div class="pr-eyebrow">Billing</div>
+              <h1 class="pr-name">${esc(ath ? ath.name : 'Billing')}</h1>
+              <div class="pr-sub">${ath && ath.gradYear ? `Grad year ${esc(ath.gradYear)}` : '&nbsp;'}</div>
+            </div>
+          </div>
+          <div class="pr-tiles">
+            <div class="pr-tile ${sum(due) ? 'is-due' : ''}"><span class="pr-tile-l">${uiIcon('dollar', 'w-3.5 h-3.5')}Owed</span><b>${sum(due) ? '$' + sum(due).toLocaleString() : 'Paid up'}</b><span class="pr-tile-s">${sum(due) ? `${due.length} ${due.length === 1 ? 'lesson' : 'lessons'}` : 'Nothing due'}</span></div>
+            <div class="pr-tile"><span class="pr-tile-l">${uiIcon('calendar', 'w-3.5 h-3.5')}Coming up</span><b>${sum(up) ? '$' + sum(up).toLocaleString() : 'None'}</b><span class="pr-tile-s">${sum(up) ? `${up.length} unpaid` : 'All set'}</span></div>
+            <div class="pr-tile"><span class="pr-tile-l">${uiIcon('check', 'w-3.5 h-3.5')}Paid</span><b>$${sum(paid).toLocaleString()}</b><span class="pr-tile-s">To date</span></div>
           </div>
         </section>
-        ${sectionHtml('Due', due, '$' + sum(due).toLocaleString())}
-        ${sectionHtml('Upcoming', up, '$' + sum(up).toLocaleString())}
+        ${sectionHtml('Owed', due, '$' + sum(due).toLocaleString(), `For ${due.length} past ${due.length === 1 ? 'session' : 'sessions'}. Pay Coach Gina in cash at your next lesson, or pay online (card adds a small fee).`)}
+        ${sectionHtml('Coming up', up, '$' + sum(up).toLocaleString(), `Not paid yet. Pay online now, even if you plan to pay cash at the session. Card adds a small fee.`)}
         ${paid.length ? `<div class="bh-hist-h">History &amp; receipts</div>${histHtml}` : ''}
         ${!rows.length ? '<div class="pay-empty"><p>No sessions yet. Book one to get started.</p></div>' : ''}
       `;
@@ -25418,10 +25431,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.225.0';
+    const APP_VERSION = 'v3.225.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T22:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T22:10:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.225.1", "date": "2026-12-13", "title": "Billing page redesigned", "items": ["Portal Billing now has the same header as the coach athlete page (Owed, Coming up, Paid tiles) and separate Owed and Coming up sections. It no longer says All paid up while a lesson is unpaid."] },
       { "version": "v3.225.0", "date": "2026-12-13", "title": "Portal Settings page", "items": ["New Settings page in the Portal Menu: notification switches, theme, parent and emergency info, Add to Home Screen help, contact Coach Gina, what’s new and sign out", "A Profile row at the top opens the profile to edit", "The Profile page now links to the notification settings instead of holding the switches"] },
       { "version": "v3.224.1", "date": "2026-12-13", "title": "Billing back in the Menu", "items": ["Billing is in the Portal Menu again. The bottom bar stays Home, Book and Recaps."] },
       { "version": "v3.224.0", "date": "2026-12-13", "title": "Second parent / guardian", "items": ["Add another parent to an athlete (name, phone, email) from the athlete profile, Add Athlete, or the Portal profile", "The second parent can sign in to the Portal with their email and gets the same emails and texts"] },
@@ -26195,7 +26209,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Settings page in the Portal Menu.';
+    const APP_RELEASE_NOTES = 'Billing no longer says All paid up when a lesson is still unpaid.';
 
     function reloadLatestAppVersion() {
       try {
