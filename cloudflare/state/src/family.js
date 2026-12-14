@@ -33,6 +33,8 @@ function needsApproval(evt) {
   if (evt.approvedOnly === false) return false;
   return evt.type === '1-on-1 Private' && Number(evt.duration) === 60;
 }
+// View only athletes (set by Gina, athlete.viewOnly; not in ATH_FIELDS so families can't change it) can't book, join, waitlist or reschedule.
+const viewOnly = (ath) => !!ath && ath.viewOnly === true;
 function approvedFor(ath, evt) { return !!ath && Array.isArray(ath.approvedLessons) && ath.approvedLessons.includes(evt.id); }
 const EMAIL_FIELDS = ['parentEmail', 'parent2Email', 'playerEmail', 'email'];
 // Fields a brand-new booking may carry.
@@ -175,6 +177,7 @@ export function applyFamilyPut(data, token, inc) {
       // new booking
       const ids = idsOf(s);
       if (!ids.length || !ids.every(id => own.has(id))) continue;
+      if (ids.some(id => viewOnly(data.athletes.find(x => x.id === id)))) continue; // view only
       if (s.status !== 'Confirmed' || !s.dateIso || s.dateIso < today || !events.has(s.lessonId)) continue;
       const evt = events.get(s.lessonId);
       if (needsApproval(evt) && !ids.every(id => approvedFor(data.athletes.find(x => x.id === id), evt))) continue; // not approved for this lesson
@@ -193,6 +196,7 @@ export function applyFamilyPut(data, token, inc) {
     // join a group session
     const joining = incOwn.filter(id => !ownIn.includes(id));
     if (joining.length && LIVE(cur) && LIVE(s) && cur.dateIso >= today) {
+      if (joining.some(id => viewOnly(data.athletes.find(x => x.id === id)))) continue; // view only
       const evt = events.get(cur.lessonId);
       if (needsApproval(evt) && !incOwn.every(id => approvedFor(data.athletes.find(x => x.id === id), evt))) continue;
       if (capOf(evt) > 1) {
@@ -225,7 +229,7 @@ export function applyFamilyPut(data, token, inc) {
       continue;
     }
     // reschedule (only a session that is all theirs, to a free time)
-    if (!others.length && s.dateIso && (s.dateIso !== cur.dateIso || to24(s.time) !== to24(cur.time))) {
+    if (!others.length && !ownIn.some(id => viewOnly(data.athletes.find(x => x.id === id))) && s.dateIso && (s.dateIso !== cur.dateIso || to24(s.time) !== to24(cur.time))) {
       const t24 = to24(s.time);
       if (s.dateIso < today || !t24 || slotBusy(s.dateIso, t24, cur.id)) continue;
       freed.add(slotKey(cur));
@@ -257,6 +261,7 @@ export function applyFamilyPut(data, token, inc) {
   const wlIds = new Set(waitlist.map(w => w.id));
   for (const w of Array.isArray(inc.waitlist) ? inc.waitlist : []) {
     if (!w || !w.id || wlIds.has(w.id) || !own.has(w.athleteId) || w.status !== 'Waiting') continue;
+    if (viewOnly(data.athletes.find(x => x.id === w.athleteId))) continue; // view only
     { const we = events.get(w.lessonId); if (needsApproval(we) && !approvedFor(data.athletes.find(x => x.id === w.athleteId), we)) continue; }
     waitlist.push({ ...pick(w, WL_FIELDS), athleteName: ownName(w.athleteId), _modifiedAt: now });
     wlIds.add(w.id); changed = true;

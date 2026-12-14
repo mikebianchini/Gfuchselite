@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.226.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.227.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5219,6 +5219,12 @@
     .psch-statebar span { font-size: 13.5px; line-height: 1.35; font-weight: 600; }
     html.dark .psch-statebar, :root[data-theme="dark"] .psch-statebar { background: rgba(255,120,120,.09); border-left-color: rgba(255,130,130,.7); }
     html.dark .psch-statebar b, :root[data-theme="dark"] .psch-statebar b { color: #FF9C9C; }
+    .psch-vo-wrap { margin: 0 0 12px; }
+    .psch-statebar.psch-vo { background: rgba(1,1,1,.05); border-left-color: #010101; }
+    .psch-statebar.psch-vo b { color: #010101; }
+    .psch-vo-link { margin-top: 4px; font-size: 14px; font-weight: 800; text-decoration: underline; color: inherit; }
+    html.dark .psch-statebar.psch-vo, :root[data-theme="dark"] .psch-statebar.psch-vo { background: rgba(255,255,255,.07); border-left-color: #D5FF5F; }
+    html.dark .psch-statebar.psch-vo b, :root[data-theme="dark"] .psch-statebar.psch-vo b { color: #D5FF5F; }
     .psch-statebar.psch-mine { background: #D5FF5F; border-left-color: #010101; }
     .psch-statebar.psch-mine b, .psch-statebar.psch-mine span { color: #010101; }
     html.dark .psch-statebar.psch-mine, :root[data-theme="dark"] .psch-statebar.psch-mine { background: #D5FF5F; border-left-color: #010101; }
@@ -8136,6 +8142,36 @@
     // App sign-in sends the link to an email on the profile, so approval needs at least one (athlete or parent; Mike, Dec 8 2026)
     function athHasEmail(ath) { return !!ath && [ath.parentEmail, ath.parent2Email, ath.playerEmail, ath.email].some(e => /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(String(e || '').trim())); }
     function athAccessOn(ath) { return !!ath && !ath.archived && athHasEmail(ath) && ath.appAccess === true; }
+    // View only (Dec 14 2026): Gina turns this on per athlete. They can still see the schedule, their sessions and pay, but cannot book, join a waitlist or reschedule. The state Worker enforces it too (family.js).
+    function athViewOnly(ath) { return !!ath && ath.viewOnly === true; }
+    function bookBlocked(ath) { return state.role === 'parent' && athViewOnly(ath || getActiveAthlete()); }
+    const VIEW_ONLY_MSG = 'You are not allowed to book sessions at the moment. Please contact Gina to schedule a lesson.';
+    function viewOnlyBannerHtml() {
+      let em = ''; try { em = String((getBusinessInfo() || {}).email || ''); } catch (e) {}
+      return `<div class="psch-statebar psch-vo" role="status"><b>View only</b><span>${VIEW_ONLY_MSG}</span>${em ? `<a class="psch-vo-link" href="mailto:${ahEsc(em)}">Contact Coach Gina</a>` : ''}</div>`;
+    }
+    function viewOnlyBlockToast() { showToast(VIEW_ONLY_MSG); }
+    function setAthViewOnly(athId, on) {
+      const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
+      ath.viewOnly = !!on; ath._modifiedAt = Date.now();
+      saveLocalState(); pushStateToSupabase(true);
+      showToast(on ? `${String(ath.name || '').split(' ')[0]} is view only` : `${String(ath.name || '').split(' ')[0]} can book again`);
+      render(false);
+    }
+    function openBulkViewOnlySheet() {
+      const sel = (state.rosterSelected || []).map(id => state.athletes.find(a => a.id === id)).filter(a => a && !a.archived);
+      if (!sel.length) { showToast('Select athletes first'); return; }
+      const nOn = sel.filter(athViewOnly).length;
+      openSheetModal({ eyebrow: `${sel.length} selected`, title: 'View only', subtitle: nOn ? `${nOn} of ${sel.length} already view only` : '',
+        bodyHtml: `<p class="ntf-note">View only athletes can see the schedule, their sessions and pay, but can’t book. They see a note to contact Gina.</p>
+          <div class="flex gap-2"><button type="button" class="ntf-btn" onclick="applyBulkViewOnly(true)">Turn on</button><button type="button" class="ntf-btn ghost" onclick="applyBulkViewOnly(false)">Turn off</button></div>` });
+    }
+    function applyBulkViewOnly(on) {
+      const list = (state.rosterSelected || []).map(id => state.athletes.find(a => a.id === id)).filter(a => a && !a.archived && athViewOnly(a) !== !!on);
+      list.forEach(a => { a.viewOnly = !!on; a._modifiedAt = Date.now(); });
+      saveLocalState(); pushStateToSupabase(true); closeModal(); render(false);
+      showToast(`${list.length} athlete${list.length === 1 ? '' : 's'} ${on ? 'set to view only' : 'can book again'}`);
+    }
     function setAthAccess(athId, on, from) {
       const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
       if (on && !athHasEmail(ath)) {
@@ -8291,7 +8327,7 @@
       const one = sessionAthletesList(x).length === 1;
       openSheetModal({ eyebrow: 'Modify lesson', title: x.lessonTitle || x.focus || x.type || 'Lesson',
         bodyHtml: `<p class="psch-info-desc">What would you like to do with this lesson?</p>`,
-        footerHtml: `<div class="psch-lfoot" style="display:flex;flex-direction:column;gap:10px">${one ? `<button type="button" class="psch-lgo" style="min-height:52px" onclick="closeModal(); openRescheduleSheet('${x.id}')">Reschedule</button>` : ''}<button type="button" class="psch-lgo" style="min-height:52px;background:transparent;color:#B03030;border:1.5px solid currentColor" onclick="closeModal(); cancelSessionParent('${x.id}')">Cancel lesson</button></div>` });
+        footerHtml: `<div class="psch-lfoot" style="display:flex;flex-direction:column;gap:10px">${one && !bookBlocked() ? `<button type="button" class="psch-lgo" style="min-height:52px" onclick="closeModal(); openRescheduleSheet('${x.id}')">Reschedule</button>` : ''}<button type="button" class="psch-lgo" style="min-height:52px;background:transparent;color:#B03030;border:1.5px solid currentColor" onclick="closeModal(); cancelSessionParent('${x.id}')">Cancel lesson</button></div>` });
     }
     function ahToggleSessAll() { state.ahSessAll = !state.ahSessAll; render(false); }
     function renderAthleteHomeSessions(ath) {
@@ -8912,6 +8948,7 @@
     function calAddToCart(time24, goToCheckout = false, evtId) {
       const evt = state.cal.eventTypes.find(x => x.id === (evtId || state.cal.eventTypeId)) || state.cal.eventTypes[0];
       const ath = getActiveAthlete();
+      if (bookBlocked(ath)) { viewOnlyBlockToast(); return; }
       if (state.role === 'parent' && !lessonAllowedFor(evt, ath)) { showToast('That lesson is not available.'); return; }
       const iso = state.cal.selectedDate;
       const slotKey = `${iso}@${time24}`;
@@ -9006,6 +9043,7 @@
     function calConfirmBooking(e) {
       e.preventDefault();
       if (!state.cal.cart.length) return;
+      if (bookBlocked()) { viewOnlyBlockToast(); return; }
       gfeHaptic('success');
       const _bk = getActiveAthlete() || {};
       const focusNote = e.target.notes ? e.target.notes.value.trim() : '';
@@ -9826,6 +9864,7 @@
     function pSchBook(lid, iso, t, full) {
       const evt = (state.cal.eventTypes || []).find(e => e.id === lid), ath = getActiveAthlete();
       if (!evt || !ath) return;
+      if (bookBlocked(ath)) { viewOnlyBlockToast(); return; }
       try { gfeHaptic("success"); } catch (_) {}
       if (iso < getTodayIsoEst()) { showToast('That time has passed.'); return; }
       if (!lessonAllowedFor(evt, ath)) { showToast('That lesson needs Coach Gina’s approval first.'); return; }
@@ -9847,10 +9886,12 @@
       const facts = [fact('Length', esc(homeDurText(len))), fact('Type', esc(evt.type || 'Lesson')), cap > 1 ? fact('Spots', !mineMode && (full || left <= 0) ? 'Full' : `${left} of ${cap} left`) : '', ...(getCashPrice(evt, iso) !== getCardPrice(evt, iso) ? [fact('Cash', '$' + getCashPrice(evt, iso)), fact('Card', '$' + getCardPrice(evt, iso))] : [fact('Price', '$' + getCashPrice(evt, iso)), fact('Pay', 'Cash or card')])].join('');
       const isFull = !mineMode && !!(full || left <= 0), allowed = mineMode || lessonAllowedFor(evt, ath);
       const bookedMsg = full === 2 || (cap <= 1 && isFull) ? ['Booked', 'This time is already taken.' + (allowed ? ' Join the waitlist and we will let you know if it opens.' : '')] : ['Full', 'All spots are taken.' + (allowed ? ' Join the waitlist and we will let you know if one opens.' : '')];
-      const state0 = (mineMode ? `<div class="psch-statebar psch-mine" role="status"><b>Your lesson</b><span>You are booked for this time.</span></div>` : '') + (isFull ? `<div class="psch-statebar" role="status"><b>${bookedMsg[0]}</b><span>${bookedMsg[1]}</span></div>` : '') + (!allowed ? `<div class="psch-statebar psch-nq" role="status"><b>Not available</b><span>You do not qualify for this lesson.</span></div>` : '');
+      const vo = !mineMode && bookBlocked(ath);
+      const state0 = (vo ? viewOnlyBannerHtml() : '') + (mineMode ? `<div class="psch-statebar psch-mine" role="status"><b>Your lesson</b><span>You are booked for this time.</span></div>` : '') + (isFull ? `<div class="psch-statebar" role="status"><b>${bookedMsg[0]}</b><span>${bookedMsg[1]}</span></div>` : '') + (!allowed ? `<div class="psch-statebar psch-nq" role="status"><b>Not available</b><span>You do not qualify for this lesson.</span></div>` : '');
       const body = `${state0}${evt.img ? `<img class="psch-info-img" src="${esc(evt.img)}" alt="" loading="lazy">` : ''}${evt.desc ? `<p class="psch-info-desc">${esc(evt.desc)}</p>` : ''}<div class="psch-facts">${facts}</div>${getCashPrice(evt, iso) === getCardPrice(evt, iso) ? `<div class="psch-info-loc">Paying by card adds a small processing fee at checkout.</div>` : ''}${evt.location ? `<div class="psch-info-loc">📍 ${esc(evt.location)}</div>` : ''}`;
       const foot = mineMode
         ? (state.sessions || []).filter(q => q.dateIso === iso && q.lessonId === lid && (q.athleteId === ath.id || (q.athleteIds || []).includes(ath.id)) && (parseTime12To24(q.time) || '') === t).slice(0, 1).map(q => `<button type="button" class="psch-lgo" style="display:inline-flex;align-items:center;justify-content:center;gap:8px" onclick="closeModal(); ahDownloadIcs('${q.id}')">${uiIcon('calendar', 'w-4 h-4')} Add to calendar</button>`).join('')
+        : vo ? ''
         : isFull
         ? (!allowed ? `<button type="button" class="psch-lgo" disabled>Not available</button>` : onWl ? `<button type="button" class="psch-lgo" disabled>On waitlist</button>` : `<button type="button" class="psch-lgo" onclick="pSchWaitlist('${esc(lid)}','${iso}','${t}')">Join waitlist</button>`)
         : (!allowed ? `<button type="button" class="psch-lgo" disabled>Not available</button>` : inCart ? `<button type="button" class="psch-lgo" disabled>In cart ✓</button>` : `<button type="button" class="psch-lgo" onclick="pSchBook('${esc(lid)}','${iso}','${t}')">Add to cart</button>`);
@@ -9863,8 +9904,9 @@
       const rows = iso < getTodayIsoEst() ? [] : pSchRows(iso, ath);
       const nOpen = rows.filter(r => !r.mine.length && r.open.length).length;
       const sub = rows.some(r => r.mine.length) ? 'You have a lesson' : nOpen ? `${nOpen} open time${nOpen === 1 ? '' : 's'}` : rows.length ? 'Fully booked' : 'No open times';
+      const vOnly = bookBlocked(ath);
       const wlBtn = (evt, t) => {
-        if (!evt || !ath || !lessonAllowedFor(evt, ath)) return '';
+        if (vOnly || !evt || !ath || !lessonAllowedFor(evt, ath)) return '';
         if (waitlistEntryFor(evt, iso, t, ath.id)) return `<span class="od-btn ghost is-on">On waitlist</span>`;
         return `<span role="button" tabindex="0" class="od-btn ghost" onclick="event.stopPropagation(); pSchWaitlist('${esc(evt.id)}','${iso}','${t}')">Join waitlist</span>`;
       };
@@ -9875,7 +9917,7 @@
           const mEvt = (state.cal.eventTypes || []).find(e => e.id === x.lessonId); return `<div class="od-row mine"><span class="od-t">${tmFor(Number(x.durationMin) || (mEvt && Number(mEvt.duration)) || 0)}</span><span class="od-l">Your lesson<small>${esc(x.lessonTitle || 'Lesson')}${x.location ? ' · ' + esc(x.location) : ''}</small></span><span class="od-check">✓</span></div>`; }
         if (r.open.length) return r.open.map(o => { const len = Number(o.evt.duration) || 30, inCart = (state.cal.cart || []).some(c => c.slotKey === `${iso}@${r.t}` && c.evt && c.evt.id === o.evt.id);
           const extra = o.cap > 1 ? ` · ${o.left} spot${o.left === 1 ? '' : 's'} left` : '';
-          return `<div role="button" tabindex="0" class="od-row open" onclick="pSchInfo('${esc(o.evt.id)}','${iso}','${r.t}')" aria-label="${lessonName(o.evt)} at ${tm}. Tap for details."><span class="od-t">${tmFor(len)}</span><span class="od-l"><span class="od-n"><span>${lessonName(o.evt)}</span></span><small>${homeDurText(len)} · $${getCashPrice(o.evt, iso)}${getCardPrice(o.evt, iso) !== getCashPrice(o.evt, iso) ? ` · $${getCardPrice(o.evt, iso)} card` : ''}${extra}</small></span><span class="od-btn" role="button" onclick="event.stopPropagation(); pSchBook('${esc(o.evt.id)}','${iso}','${r.t}')">${inCart ? 'Added ✓' : 'Add'}</span></div>`; }).join('');
+          return `<div role="button" tabindex="0" class="od-row open" onclick="pSchInfo('${esc(o.evt.id)}','${iso}','${r.t}')" aria-label="${lessonName(o.evt)} at ${tm}. Tap for details."><span class="od-t">${tmFor(len)}</span><span class="od-l"><span class="od-n"><span>${lessonName(o.evt)}</span></span><small>${homeDurText(len)} · $${getCashPrice(o.evt, iso)}${getCardPrice(o.evt, iso) !== getCashPrice(o.evt, iso) ? ` · $${getCardPrice(o.evt, iso)} card` : ''}${extra}</small></span>${vOnly ? '' : `<span class="od-btn" role="button" onclick="event.stopPropagation(); pSchBook('${esc(o.evt.id)}','${iso}','${r.t}')">${inCart ? 'Added ✓' : 'Add'}</span>`}</div>`; }).join('');
         if (r.full.length) { const o = r.full[0];
           return `<div role="button" tabindex="0" class="od-row bk" onclick="pSchInfo('${esc(o.evt.id)}','${iso}','${r.t}',1)"><span class="od-t">${tmFor(Number(o.evt.duration) || 0)}</span><span class="od-l">Full<small>${lessonName(o.evt)}</small></span>${wlBtn(o.evt, r.t) || ''}</div>`; }
         const bl = (state.cal.eventTypes || []).find(e => e.id === r.bookedL[0]);
@@ -9928,6 +9970,7 @@
       return `<div class="max-w-3xl${embedded ? ' psch-emb' : ''}">
         ${embedded ? '' : `<h1 class="pg-h1 text-2xl font-extrabold tracking-tight mb-1">${pageIconTile('calendar')}<span>Calendar</span></h1>
         <p class="text-sm text-[var(--text-muted)] mb-3">Coach Gina’s upcoming times. Book an open time or join a waitlist.</p>`}
+        ${ath && bookBlocked(ath) ? `<div class="psch-vo-wrap">${viewOnlyBannerHtml()}</div>` : ''}
         <div class="sch-bar"><div class="sch-row"><div class="sch-nav">${view === 'list' ? '' : '<button onclick="pSchStep(-1)" aria-label="Previous" class="sch-arrow">‹</button>'}<h2 class="sch-range">${label}</h2>${view === 'list' ? '' : '<button onclick="pSchStep(1)" aria-label="Next" class="sch-arrow">›</button>'}</div><button onclick="pSchToday()" class="sch-today">Today</button></div>
         <div class="sch-row sch-row-seg"><div class="sch-seg">${[['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['list', 'List']].map(v => `<button onclick="pSchSetView('${v[0]}')" class="${view === v[0] ? 'is-on' : ''}">${v[1]}</button>`).join('')}</div></div>
         ${(() => { const ls = pSchLessons(ath); if (ls.length < 2) return ''; const sel = _pSch.lessons.length ? ls.filter(e => _pSch.lessons.includes(e.id)) : []; const nm = (e) => String(e.title || 'Lesson').replace(/&/g, '&amp;').replace(/</g, '&lt;'); return `<button type="button" class="psch-lbar" onclick="pSchOpenLessons()" aria-label="Choose lessons"><span class="psch-lbar-t"><small>Lessons</small><b>${!sel.length ? 'All lessons' : sel.length === 1 ? nm(sel[0]) : sel.length <= 2 ? sel.map(nm).join(' + ') : sel.length + ' lessons'}</b></span><span class="psch-lbar-c">Change ▾</span></button>`; })()}</div>
@@ -14815,6 +14858,7 @@
       const evt = state.cal.eventTypes.find(x => x.id === (evtId || state.cal.eventTypeId)) || state.cal.eventTypes[0];
       const ath = getActiveAthlete(); const iso = state.cal.selectedDate;
       if (!evt || !ath || !iso) return;
+      if (bookBlocked(ath)) { viewOnlyBlockToast(); return; }
       if (!(window._familyMode || ahPreviewOk(ath, 'join this waitlist'))) return;
       if (waitlistEntryFor(evt, iso, time24, ath.id)) { showToast('You are already on the waitlist for this time.'); return; }
       if (slotHasAthlete(evt, iso, time24, ath.id)) { showToast('Already booked for this session.'); return; }
@@ -14834,6 +14878,7 @@
     function wlConfirmJoin() {
       const d = window._wlDraft; if (!d) return;
       const evt = state.cal.eventTypes.find(x => x.id === d.evtId); const ath = getActiveAthlete(); if (!evt || !ath) return;
+      if (bookBlocked(ath)) { closeModal(); viewOnlyBlockToast(); return; }
       wlAddEntry(evt, ath, d.iso, d.time24, d.scope);
       if (d.text) wlSetTextConsent(ath, true);
       try { addNotification({ type: 'waitlist_join', audience: 'coach', athleteId: ath.id, athleteName: ath.name, title: `${ath.name} joined a waitlist`, body: `${evt.title} · ${wlEntryTitle(state.waitlist[state.waitlist.length - 1])}`, tab: 'schedule' }); } catch (e) {}
@@ -15858,11 +15903,12 @@
       const n = (state.rosterSelected || []).length;
       const vis = getFilteredRosterAthletes().map(a => a.id);
       const allOn = vis.length && vis.every(id => (state.rosterSelected || []).includes(id));
-      return `<div id="roster-selbar" class="rsb ${state.rosterPortal === 'no' ? 'has-acc' : ''}">
+      return `<div id="roster-selbar" class="rsb has-acc">
         <button type="button" class="rsb-all" onclick="selectAllRosterVisible()">${allOn ? 'Clear' : 'All'}</button>
         <span class="rsb-count">${n}<span class="rsb-sel"> selected</span></span>
         <button type="button" class="rsb-tag" ${n ? '' : 'disabled'} onclick="openBulkTagSheet()" aria-label="Add selected to a group">${uiIcon('users', 'w-4 h-4')}<span class="rsb-lbl">Group</span></button>
         <button type="button" class="rsb-tag is-msg" ${n ? '' : 'disabled'} onclick="openGroupMessageSheet()" aria-label="Message selected">${uiIcon('message', 'w-4 h-4')}<span class="rsb-lbl">Message</span></button>
+        <button type="button" class="rsb-tag is-msg" ${n ? '' : 'disabled'} onclick="openBulkViewOnlySheet()" aria-label="View only for selected">${uiIcon('eye', 'w-4 h-4')}<span class="rsb-lbl">View only</span></button>
         ${state.rosterPortal === 'no' ? `<button type="button" class="rsb-tag is-msg is-acc" ${n ? '' : 'disabled'} onclick="openBulkAccessSheet()" aria-label="Give app access to selected">${uiIcon('key', 'w-4 h-4')}<span class="rsb-lbl">Access</span></button>` : ''}
         <button type="button" class="rsb-done" onclick="toggleRosterSelecting(false)">Done</button>
       </div>`;
@@ -19082,11 +19128,12 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             const btnRow = (icon, title, desc, onclick) => `<button type="button" onclick="${onclick}" class="ad-row ad-row-tall ad-row-btn"><span class="ad-row-icon">${uiIcon(icon, 'w-4 h-4')}</span><span class="ad-row-value"><span class="block font-bold text-[15px]">${title}</span><span class="block text-[13px] font-normal text-[var(--text-muted)]">${desc}</span></span><span class="ad-chev">${uiIcon('chevronRight', 'w-4 h-4')}</span></button>`;
             const needAppr = (state.cal.eventTypes || []).filter(lessonNeedsApproval);
             const apprOn = needAppr.filter(l => athApprovedFor(sel, l)).length;
-            const accSummary = window._familyMode ? 'Access' : ['Portal access ' + (accessOn ? 'on' : 'off'), needAppr.length ? apprOn + ' of ' + needAppr.length + ' approved' : ''].filter(Boolean).join(' · ');
+            const accSummary = window._familyMode ? 'Access' : ['Portal access ' + (accessOn ? 'on' : 'off'), athViewOnly(sel) ? 'View only' : '', needAppr.length ? apprOn + ' of ' + needAppr.length + ' approved' : ''].filter(Boolean).join(' · ');
             return `<section class="pr-access-sec">
               ${adHead('lock', 'Access', esc(accSummary), '')}
               <div class="ad-group">
                 ${window._familyMode ? '' : swRow('key', 'Portal access', accessOn ? 'On. Can sign in with their email. Turn off to remove portal access.' : athHasEmail(sel) ? 'Off. Turn on to let them sign in with their email.' : 'Add an athlete or parent email first.', accessOn, `setAthAccess('${sel.id}', this.checked)`, 'Portal access').replace('<input type="checkbox"', athHasEmail(sel) || accessOn ? '<input type="checkbox"' : '<input type="checkbox" disabled')}
+                ${window._familyMode ? '' : swRow('eye', 'View only', athViewOnly(sel) ? 'On. Can see the schedule, sessions and pay, but can’t book.' : 'Off. Can book sessions. Turn on to stop them booking.', athViewOnly(sel), `setAthViewOnly('${sel.id}', this.checked)`, 'View only')}
               </div>
               ${window._familyMode ? '' : (() => {
                 const need = (state.cal.eventTypes || []).filter(lessonNeedsApproval);
@@ -24651,6 +24698,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     function openRescheduleSheet(id) {
       const s = state.sessions.find(x => x.id === id);
       if (!s) return;
+      if (bookBlocked()) { viewOnlyBlockToast(); return; }
       _rsState = { id, iso: null, time: null };
       const days = rsOpenSlots(s);
       window._rsDays = days;
@@ -25431,10 +25479,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.226.2';
+    const APP_VERSION = 'v3.227.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-14T09:15:00-05:00';
+    const APP_UPDATED_AT = '2026-12-14T10:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.227.0", "date": "2026-12-14", "audience": "both", "title": "View only Portal accounts", "items": ["Settings tab on an athlete: new View only switch (off by default). View only athletes can still see the schedule and their sessions and pay, but can’t book, join a waitlist or reschedule.", "Athletes list: select athletes and tap View only to turn it on or off for several at once.", "The change is also enforced on the server, not just hidden in the Portal."], "athleteItems": ["If Coach Gina has set your Portal to view only, you can see the schedule and your sessions and pay, but booking is off. Book shows a note to contact Gina to schedule a lesson."] },
       { "version": "v3.226.2", "date": "2026-12-14", "audience": "athlete", "title": "Home time ranges read “to”", "items": ["Lesson times on Home and in the lesson info card now read “3:00 to 3:45 PM” instead of “3:00–3:45 PM”."] },
       { "version": "v3.226.1", "date": "2026-12-14", "audience": "athlete", "title": "Booking times read “to”", "items": ["On Book, a lesson’s end time now reads “to 3:30” under the start time instead of “–3:30”."] },
       { "version": "v3.226.0", "date": "2026-12-13", "audience": "coach", "title": "Portal What’s new shows only athlete changes", "items": ["Every change log entry now has an audience tag: athlete, both or coach. Athletes and parents see only athlete and both entries, with wording written for families. Coach changes stay on Gina’s side."] },
@@ -26242,7 +26291,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Lesson time ranges on Home now read “3:00 to 3:45 PM”.';
+    const APP_RELEASE_NOTES = 'View only Portal accounts: Gina can stop an athlete from booking.';
 
     function reloadLatestAppVersion() {
       try {
