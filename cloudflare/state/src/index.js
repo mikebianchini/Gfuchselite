@@ -240,6 +240,7 @@ button{margin-top:18px;width:100%;height:52px;border:0;border-radius:16px;backgr
     { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
 }
 const brand = '<div class="b">Gina Fuchs Elite Fastpitch</div>';
+const contactLine = '<div class="n" style="margin-top:18px">Questions? Text/Call Gina - <a href="sms:4124209160" style="color:inherit">412-420-9160</a> · <a href="mailto:gina@gfuchselite.com" style="color:inherit">gina@gfuchselite.com</a></div>';
 async function hmacHex(secret, msg) {
   const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sig = await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(msg));
@@ -347,7 +348,7 @@ ${itemRows(paidItems, who)}${paidItems.length ? `<div class="t"><span>${paid ? '
   return page('Pay by card', `${brand}<h1>${money(total)} by card</h1><p>${who ? `For ${escH(who)}. ` : ''}You'll pay on Clover's secure page.</p>
 ${changed ? '<p class="u">Updated: anything already paid has been taken off.</p>' : ''}${itemRows(items, who)}
 <div class="t"><span>Total</span><span>${money(total)}</span></div>
-<form method="post"><button type="submit">Pay ${money(total)} securely</button></form><div class="n">Card details go to Clover, not this site.</div>`);
+<form method="post"><button type="submit">Pay ${money(total)} securely</button></form><div class="n">Card details go to Clover, not this site.</div>${contactLine}`);
 }
 
 async function payWebhook(env, req) {
@@ -466,7 +467,7 @@ ${changed ? '<p class="u">Updated: anything already paid has been taken off.</p>
 <div class="two"><label class="l">Expires<div class="in" id="cd"></div></label><label class="l">CVV<div class="in" id="cv"></div></label></div>
 <label class="l">ZIP code<div class="in" id="cz"></div></label>
 <div id="err" role="alert"></div>
-<button type="button" id="pay">Pay ${money(total)}</button><div class="n">Your card goes straight to Clover, not this site.</div></div>
+<button type="button" id="pay">Pay ${money(total)}</button><div class="n">Your card goes straight to Clover, not this site.</div>${contactLine}</div>
 <div id="ok" style="display:none"><div style="width:56px;height:56px;border-radius:50%;background:#D5FF5F;color:#010101;font-size:28px;font-weight:800;display:flex;align-items:center;justify-content:center;margin:0 0 12px">✓</div><h1>Paid, thank you!</h1><p id="okmsg"></p><a class="done" href="https://app.gfuchselite.com/?paid=1">Done</a></div>
 ${css}<script src="${sdk}"></script><script>
 (function(){var C=${cfg};var err=document.getElementById('err'),btn=document.getElementById('pay'),busy=false,curApple=false,cl=null;
