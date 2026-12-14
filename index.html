@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.218.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.218.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4407,6 +4407,7 @@
     .toast-act { margin-left: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px; background: #D5FF5F; color: #010101; font-weight: 800; font-size: 13px; cursor: pointer; }
     .cart-chip { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 4px 4px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--card-white-bg); border: 1px solid var(--ad-line, rgba(128,128,128,.3)); }
     .cart-chip button { width: 36px; height: 36px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; background: rgba(128,128,128,.16); color: inherit; flex-shrink: 0; }
+    .cart-chip button.cart-clear { width: auto; padding: 0 14px; font-size: 13px; font-weight: 800; }
     .co-rm:hover { color: #dc2626; }
     .co-total { border-radius: 18px; padding: 14px 16px; background: var(--ad-line, rgba(1,1,1,.05)); display: flex; flex-direction: column; gap: 6px; }
     .co-line { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--text-muted); font-weight: 600; }
@@ -9113,7 +9114,7 @@
             </div>
             <div class="co-item-side">
               ${(() => { const c = getCashPrice(item.evt, item.iso), k = getCardPrice(item.evt, item.iso); return c === k ? `<span class="co-pr"><b>$${c}</b></span>` : `<span class="co-pr"><b>$${c}</b> cash</span><span class="co-pr"><b>$${k}</b> card</span>`; })()}
-              <button type="button" onclick="calRemoveFromCart('${item.id}')" class="co-rm" aria-label="Remove ${escTag(item.evt.title)} from cart">${uiIcon('x', 'w-4 h-4')}<span>Remove</span></button>
+              <button type="button" onclick="calRemoveFromCart('${item.id}')" class="co-rm" aria-label="${state.cal.cart.length === 1 ? 'Clear cart' : 'Remove ' + escTag(item.evt.title) + ' from cart'}">${uiIcon('x', 'w-4 h-4')}<span>${state.cal.cart.length === 1 ? 'Clear cart' : 'Remove'}</span></button>
             </div>
           </div>`;
       }).join('');
@@ -9244,7 +9245,7 @@
             <div class="min-w-0">
               <div class="font-extrabold text-sm">${state.cal.cart.length} ${state.cal.cart.length === 1 ? 'Session' : 'Sessions'} in Booking Cart</div>
               <div class="flex flex-col gap-2 mt-2">
-                ${state.cal.cart.map(i => `<div class="cart-chip"><span class="min-w-0 truncate">${escTag(i.athleteName.split(' ')[0])}: ${escTag(i.dayNice)} ${escTag(i.timeDisplay)}</span><button type="button" onclick="calRemoveFromCart('${i.id}')" aria-label="Remove ${escTag(i.evt.title)} from cart">${uiIcon('x', 'w-4 h-4')}</button></div>`).join('')}
+                ${state.cal.cart.map(i => `<div class="cart-chip"><span class="min-w-0 truncate">${escTag(i.athleteName.split(' ')[0])}: ${escTag(i.dayNice)} ${escTag(i.timeDisplay)}</span>${state.cal.cart.length === 1 ? `<button type="button" onclick="calRemoveFromCart('${i.id}')" class="cart-clear" aria-label="Clear cart">Clear cart</button>` : `<button type="button" onclick="calRemoveFromCart('${i.id}')" aria-label="Remove ${escTag(i.evt.title)} from cart">${uiIcon('x', 'w-4 h-4')}</button>`}</div>`).join('')}
               </div>
             </div>
           </div>
@@ -24983,10 +24984,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.218.1';
+    const APP_VERSION = 'v3.218.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T19:10:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T19:20:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.218.2", "date": "2026-12-13", "title": "Clear cart", "items": ["With one session in your cart, the button now says Clear cart, on the booking screen and at checkout. Undo still brings it back."] },
       { "version": "v3.218.1", "date": "2026-12-13", "title": "Easier cart removal", "items": ["Each session in your cart has a large X to remove it, on the booking screen and at checkout.","After removing a session, tap Undo to put it back."] },
       { "version": "v3.218.0", "date": "2026-12-13", "title": "Filter the Calendar by lesson, and a List view", "items": ["The Portal Calendar has lesson chips under the Day, Week and Month buttons. Tap one to see only that lesson’s open, booked and full times. Tap All lessons to see everything.", "New List view shows every upcoming date and time in one scroll, grouped by day. It works with the lesson filter."] },
       { "version": "v3.217.2", "date": "2026-12-13", "title": "Calendar tab", "items": ["The Portal Schedule tab is now called Calendar, so it is clear it shows Coach Gina’s calendar and not your own schedule."] },
@@ -25739,7 +25741,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Easier to remove a session from your cart, with Undo.';
+    const APP_RELEASE_NOTES = 'Clear cart button when one session is in the cart.';
 
     function reloadLatestAppVersion() {
       try {
