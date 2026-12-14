@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.229.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.230.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -1039,6 +1039,11 @@
     .ap-block-label { font-size: 13px; font-weight: 700; color: var(--ap-muted); margin-bottom: 9px; }
     .ap-row-label { width: 82px; flex-shrink: 0; font-size: 15px; font-weight: 600; color: var(--ap-label); }
     .ap-row-field { flex: 1 1 auto; min-width: 0; }
+    .ap-row-wide .ap-row-label { width: 112px; }
+    #modal-root .ap-select, #modal-root select.ap-select { width: 100%; height: 50px; border: 0 !important; outline: none; box-shadow: none !important; border-radius: 0 !important; background-color: transparent !important; font-size: 16px; font-weight: 500; color: var(--ap-label); text-align: right; text-align-last: right; padding: 0 22px 0 0; -webkit-appearance: none; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23999' stroke-width='2'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 2px center; background-size: 12px 8px; cursor: pointer; }
+    .ap-row-wide .ap-row-field input.ap-input { text-align: right; }
+    .ap-more-btn { margin: 14px 4px 0; border: 0; background: transparent; color: var(--ap-label); font-weight: 700; font-size: 15px; padding: 8px 0; cursor: pointer; }
+    [data-sf][hidden] { display: none !important; }
     #modal-root .ap-input {
       width: 100%; height: 50px; border: 0; outline: none; background: transparent;
       font-size: 16px; font-weight: 500; color: var(--ap-label); padding: 0;
@@ -10344,7 +10349,7 @@
               <div class="pf-list">
                 ${pfRow(ath.id, 'Team', ath.team)}
                 ${pfRow(ath.id, 'Grad year', ath.gradYear ? String(ath.gradYear) : '')}
-                ${pfRow(ath.id, 'College', ath.college)}
+                ${pfRow(ath.id, 'Recruiting', athRecruitLabel(ath))}
                 ${pfRow(ath.id, 'Position', ath.position)}
                 ${pfRow(ath.id, 'Bats / throws', ath.batsThrows)}
                 ${pfRow(ath.id, 'Birthday', ath.birthday ? formatAthleteBirthday(ath.birthday) : '')}
@@ -14638,7 +14643,7 @@
           ${uiIcon('chevronRight', 'w-4 h-4 qf-chev')}
         </button>`;
       }).join('');
-      const aths = state.athletes.filter(a => !a.archived && `${a.name} ${a.parentName || ''} ${a.team || ''} ${a.ageGroup || ''} ${a.school || ''} ${a.college || ''} ${athleteTags(a).join(' ')}`.toLowerCase().includes(qt || q)).slice(0, 6);
+      const aths = state.athletes.filter(a => !a.archived && `${a.name} ${a.parentName || ''} ${a.team || ''} ${a.ageGroup || ''} ${a.school || ''} ${a.college || ''} ${a.collegeInterests || ''} ${athRecruitLabel(a)} ${athleteTags(a).join(' ')}`.toLowerCase().includes(qt || q)).slice(0, 6);
       const notes = (state.sessionRecaps || []).filter(r => {
         const hay = `${r.focus || ''} ${r.sessionNotes || ''} ${r.warmup || ''} ${r.tee || ''} ${r.ft || ''} ${r.machine || ''} ${r.homework || ''} ${r.sessionTitle || ''}`.toLowerCase();
         return hay.includes(q);
@@ -15838,6 +15843,73 @@
       const throws = /^l/i.test(t || '') ? 'L' : /^r/i.test(t || '') ? 'R' : '';
       return { bats, throws };
     }
+    // School level + recruiting (v3.230.0). Old data is read through these helpers, never rewritten until saved:
+    // no schoolLevel -> guessed from grad year; no recruitStatus but a college text -> "Exploring".
+    const SCHOOL_LEVELS = [['elementary', 'Elementary school'], ['middle', 'Middle school'], ['high', 'High school'], ['college', 'College'], ['other', 'Other']];
+    const RECRUIT_STATUSES = [['none', 'Not recruiting'], ['exploring', 'Exploring'], ['talking', 'Talking with coaches'], ['committed', 'Verbally committed'], ['signed', 'Signed']];
+    function athSchoolLevel(a) {
+      if (a && a.schoolLevel) return a.schoolLevel;
+      const gy = Number(a && a.gradYear); if (!gy) return '';
+      const d = getTodayIsoEst(); const season = Number(d.slice(0, 4)) + (Number(d.slice(5, 7)) >= 7 ? 1 : 0);
+      if (gy < season - 4) return ''; if (gy < season) return 'college'; if (gy <= season + 3) return 'high'; if (gy <= season + 6) return 'middle'; if (gy <= season + 13) return 'elementary'; return '';
+    }
+    function athRecruitStatus(a) { return (a && a.recruitStatus) || (a && String(a.college || '').trim() ? 'exploring' : ''); }
+    function athRecruitingHidden(a) {
+      if (athRecruitStatus(a) || String((a && a.collegeInterests) || '').trim()) return false;
+      const lv = athSchoolLevel(a); const gy = Number(a && a.gradYear);
+      const d = getTodayIsoEst(); const season = Number(d.slice(0, 4)) + (Number(d.slice(5, 7)) >= 7 ? 1 : 0);
+      return lv === 'elementary' || lv === 'middle' || lv === 'other' || (gy && gy > season + 5);
+    }
+    function athRecruitLabel(a) {
+      const st = athRecruitStatus(a); if (!st || st === 'none') return '';
+      const lab = (RECRUIT_STATUSES.find(x => x[0] === st) || [])[1] || '';
+      const prog = String((a && a.college) || '').trim();
+      return st === 'exploring' || st === 'talking' ? (prog ? `${lab}: ${prog}` : lab) : (prog ? `${lab}: ${prog}` : lab);
+    }
+    function schoolLevelWord(lv) { return lv === 'high' ? 'High school' : lv === 'college' ? 'College' : lv === 'middle' ? 'Middle school' : lv === 'elementary' ? 'Elementary' : 'School'; }
+    function schoolFieldsHtml(ath, row, input) {
+      const lv = athSchoolLevel(ath), st = athRecruitStatus(ath);
+      const sel = (name, opts, cur, blank) => `<select name="${name}" class="ap-select" onchange="schoolFieldsSync(this.form)">${blank ? `<option value="">${blank}</option>` : ''}${opts.map(o => `<option value="${o[0]}" ${cur === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>`;
+      const hidden = athRecruitingHidden(ath);
+      return `
+        <div class="ap-caption">School</div>
+        <div class="ap-group">
+          ${row('Currently in', sel('schoolLevel', SCHOOL_LEVELS, lv, 'Not set'), '', 'ap-row-wide')}
+          <div data-sf="school">${row(`<span data-sf="schoolLabel">${schoolLevelWord(lv)}</span>`, input('school', ath.school || '', 'placeholder="School name" autocomplete="off" autocapitalize="words" oninput="apLiveUpdate(this.form)"'), '', 'ap-row-wide')}</div>
+        </div>
+        <div data-sf="recruitAdd" ${hidden ? '' : 'hidden'}><button type="button" class="ap-more-btn" onclick="schoolFieldsShowRecruit(this.form)">+ Add college recruiting</button></div>
+        <div data-sf="recruit" ${hidden ? 'hidden' : ''}>
+          <div class="ap-caption">College recruiting</div>
+          <div class="ap-group">
+            ${row('Status', sel('recruitStatus', RECRUIT_STATUSES, st, 'Not set'), '', 'ap-row-wide')}
+            <div data-sf="prog" ${st && st !== 'none' ? '' : 'hidden'}>${row(`<span data-sf="progLabel">${st === 'committed' || st === 'signed' ? 'Program' : 'Interested in'}</span>`, input('college', ath.college || '', 'placeholder="e.g. Penn State" autocomplete="off" autocapitalize="words" oninput="apLiveUpdate(this.form)"'), '', 'ap-row-wide')}</div>
+            <div data-sf="also" ${st && st !== 'none' ? '' : 'hidden'}>${row('Also interested', input('collegeInterests', ath.collegeInterests || '', 'placeholder="Other schools (optional)" autocomplete="off" autocapitalize="words"'), '', 'ap-row-wide')}</div>
+          </div>
+        </div>`;
+    }
+    function schoolFieldsSync(form) {
+      if (!form) return;
+      const lv = form.elements.schoolLevel ? form.elements.schoolLevel.value : '';
+      const st = form.elements.recruitStatus ? form.elements.recruitStatus.value : '';
+      const q = (k) => form.querySelector(`[data-sf="${k}"]`);
+      if (q('schoolLabel')) q('schoolLabel').textContent = schoolLevelWord(lv);
+      const on = !!st && st !== 'none';
+      if (q('prog')) q('prog').hidden = !on;
+      if (q('also')) q('also').hidden = !on;
+      if (q('progLabel')) q('progLabel').textContent = st === 'committed' || st === 'signed' ? 'Program' : 'Interested in';
+      if (typeof apLiveUpdate === 'function') apLiveUpdate(form);
+    }
+    function schoolFieldsShowRecruit(form) {
+      const a = form.querySelector('[data-sf="recruitAdd"]'), r = form.querySelector('[data-sf="recruit"]');
+      if (a) a.hidden = true; if (r) r.hidden = false;
+    }
+    function schoolFieldsRead(f, ath) {
+      if (f.schoolLevel) ath.schoolLevel = f.schoolLevel.value;
+      if (f.school) ath.school = f.school.value.trim();
+      if (f.recruitStatus) ath.recruitStatus = f.recruitStatus.value;
+      if (f.college) ath.college = f.college.value.trim();
+      if (f.collegeInterests) ath.collegeInterests = f.collegeInterests.value.trim();
+    }
     function batsThrowsLabel(bt) {
       const { bats, throws } = parseBatsThrows(bt);
       if (!bats && !throws) return '';
@@ -16157,8 +16229,8 @@
       const radioChips = (name, options, current) => options.map(o => `
         <label class="ap-chip"><input type="radio" name="${name}" value="${esc(o)}" ${current === o ? 'checked' : ''} class="sr-only" onchange="apLiveUpdate(this.form)" /><span>${esc(o)}</span></label>`).join('');
 
-      const row = (label, inner, extra = '') => `
-        <div class="ap-row">
+      const row = (label, inner, extra = '', cls = '') => `
+        <div class="ap-row ${cls}">
           <span class="ap-row-label">${label}</span>
           <div class="ap-row-field">${inner}</div>
           ${extra}
@@ -16201,9 +16273,9 @@
           </div>
           ${row('Grad year', input('gradYear', ath.gradYear || '', 'type="number" inputmode="numeric" min="2024" max="2040" placeholder="2030" oninput="apLiveUpdate(this.form)"'))}
           ${row('Travel team', input('team', ath.team || '', 'placeholder="e.g. Pittsburgh Passion 14U" autocomplete="off" oninput="apLiveUpdate(this.form)"'))}
-          ${row('School', input('school', ath.school || '', 'placeholder="e.g. Upper St. Clair HS" autocomplete="off" autocapitalize="words" oninput="apLiveUpdate(this.form)"'))}
-          ${row('College', input('college', ath.college || '', 'placeholder="Committed or interested, e.g. Penn State" autocomplete="off" autocapitalize="words" oninput="apLiveUpdate(this.form)"'))}
         </div>
+
+        ${schoolFieldsHtml(ath, row, input)}
 
         <div class="ap-caption">Tags <span class="font-semibold normal-case tracking-normal">for quick filtering on Athletes</span></div>
         <div class="ap-block">${tagEditorHtml(athleteTags(ath))}</div>
@@ -16343,8 +16415,7 @@
       ath.position = f.position.value.trim();
       ath.batsThrows = f.batsThrows.value;
       ath.team = f.team.value.trim();
-      if (f.school) ath.school = f.school.value.trim();
-      if (f.college) ath.college = f.college.value.trim();
+      schoolFieldsRead(f, ath);
       if (f.tags) {
         const pending = normTag(f.querySelector('.tg-input')?.value || '');
         const list = String(f.tags.value || '').split('|').map(normTag).filter(Boolean);
@@ -16461,7 +16532,7 @@
         list.sort((a, b) => score(b) - score(a)); list.slice(1).forEach(r => { recordDeletedId('sessionRecaps', r.id); state.sessionRecaps = state.sessionRecaps.filter(x => x.id !== r.id); });
       });
       // fill blanks on the kept athlete from the duplicate
-      ['parentName', 'parent2Name', 'parent2Phone', 'parent2Email', 'email', 'phone', 'parentPhone', 'gradYear', 'position', 'photoUrl', 'avatar', 'bats', 'throws', 'school', 'college', 'team', 'notes', 'familyId', 'birthday'].forEach(f => { if ((into[f] === undefined || into[f] === null || into[f] === '') && from[f]) into[f] = from[f]; });
+      ['parentName', 'parent2Name', 'parent2Phone', 'parent2Email', 'email', 'phone', 'parentPhone', 'gradYear', 'position', 'photoUrl', 'avatar', 'bats', 'throws', 'school', 'college', 'schoolLevel', 'recruitStatus', 'collegeInterests', 'team', 'notes', 'familyId', 'birthday'].forEach(f => { if ((into[f] === undefined || into[f] === null || into[f] === '') && from[f]) into[f] = from[f]; });
       if (Array.isArray(from.tags) && from.tags.length) into.tags = Array.from(new Set([...(into.tags || []), ...from.tags]));
       if (Array.isArray(from.drills) && from.drills.length) into.drills = [...(into.drills || []), ...from.drills.filter(d => !(into.drills || []).some(x => x.id === d.id))];
       if (typeof from.credits === 'number' && from.credits) into.credits = (Number(into.credits) || 0) + from.credits;
@@ -16840,7 +16911,7 @@
       if (Array.isArray(r.athleteIds) && !r.athleteIds.includes(a.id)) return false;
       if (r.text) {
         const q = String(r.text).trim().toLowerCase();
-        const hay = `${a.name} ${a.firstName || ''} ${a.lastName || ''} ${a.parentName || ''} ${a.position || ''} ${a.ageGroup || ''} ${a.gradYear || ''} ${a.team || ''} ${a.school || ''} ${a.college || ''} ${athleteTags(a).join(' ')}`.toLowerCase();
+        const hay = `${a.name} ${a.firstName || ''} ${a.lastName || ''} ${a.parentName || ''} ${a.position || ''} ${a.ageGroup || ''} ${a.gradYear || ''} ${a.team || ''} ${a.school || ''} ${a.college || ''} ${a.collegeInterests || ''} ${athRecruitLabel(a)} ${athleteTags(a).join(' ')}`.toLowerCase();
         if (q && !hay.includes(q) && !parseRosterQuery(q).every(p => p.test(a))) return false;
       }
       return true;
@@ -17095,7 +17166,7 @@
       if (words.length) {
         const label = `“${words.join(' ')}”`;
         add(label, a => {
-          const hay = `${a.name} ${a.firstName || ''} ${a.lastName || ''} ${a.parentName || ''} ${a.position || ''} ${a.gradYear || ''} ${a.team || ''} ${a.school || ''} ${a.college || ''} ${a.batsThrows || ''} ${athleteTags(a).join(' ')}`.toLowerCase();
+          const hay = `${a.name} ${a.firstName || ''} ${a.lastName || ''} ${a.parentName || ''} ${a.position || ''} ${a.gradYear || ''} ${a.team || ''} ${a.school || ''} ${a.college || ''} ${a.collegeInterests || ''} ${athRecruitLabel(a)} ${a.batsThrows || ''} ${athleteTags(a).join(' ')}`.toLowerCase();
           return words.every(w => hay.includes(w));
         });
         preds[preds.length - 1].isText = true;
@@ -17212,6 +17283,11 @@
         const get = (a) => fld === 'name' ? `${a.name} ${a.firstName || ''} ${a.lastName || ''}` : String(a[fld] || '');
         add('contains' + i, `${fld[0].toUpperCase() + fld.slice(1)}: “${v}”`, a => get(a).toLowerCase().includes(v));
       });
+      if (['elementary', 'middle', 'high', 'college'].includes(f.schoolLevel)) add('schoolLevel', `In ${schoolLevelWord(f.schoolLevel).toLowerCase()}`, a => athSchoolLevel(a) === f.schoolLevel);
+      if (['any', 'none', 'exploring', 'talking', 'committed', 'signed'].includes(f.recruiting)) {
+        const nm = { any: 'Has recruiting status', none: 'Not recruiting', exploring: 'Exploring colleges', talking: 'Talking with coaches', committed: 'Verbally committed', signed: 'Signed' }[f.recruiting];
+        add('recruiting', nm, a => f.recruiting === 'any' ? !!athRecruitStatus(a) && athRecruitStatus(a) !== 'none' : athRecruitStatus(a) === f.recruiting);
+      }
       if (f.noPhone === true) add('noPhone', 'No phone number', a => !a.parentPhone && !a.playerPhone);
       if (f.noEmail === true) add('noEmail', 'No email', a => !a.parentEmail && !a.playerEmail);
       if (f.hasDraft === true) { add('hasDraft', 'Draft notes', a => state.sessionRecaps.some(x => x.isDraft && x.athleteId === a.id)); }
@@ -17352,7 +17428,7 @@
           if (q && aiOn) {
             if (!_rosterAi.items.every(p => p.test(a))) return false;
           } else if (q) {
-            const hay = `${a.name} ${a.firstName || ''} ${a.lastName || ''} ${a.parentName || ''} ${a.position || ''} ${a.ageGroup || ''} ${a.gradYear || ''} ${a.team || ''} ${a.school || ''} ${a.college || ''} ${athleteTags(a).join(' ')}`.toLowerCase();
+            const hay = `${a.name} ${a.firstName || ''} ${a.lastName || ''} ${a.parentName || ''} ${a.position || ''} ${a.ageGroup || ''} ${a.gradYear || ''} ${a.team || ''} ${a.school || ''} ${a.college || ''} ${a.collegeInterests || ''} ${athRecruitLabel(a)} ${athleteTags(a).join(' ')}`.toLowerCase();
             if (!hay.includes(q) && !nlPreds.every(p => p.test(a))) return false;
           }
           return true;
@@ -19105,7 +19181,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                 sel.position ? ['target', sel.position] : null,
                 batsThrowsLabel(sel.batsThrows) ? ['softball', batsThrowsLabel(sel.batsThrows)] : null,
                 sel.school ? ['book', sel.school] : null,
-                sel.college ? ['cap', sel.college] : null,
+                athRecruitLabel(sel) ? ['cap', athRecruitLabel(sel)] : null,
                 sel.team ? ['users', sel.team] : null
               ].filter(Boolean);
               return chips.length
@@ -25603,10 +25679,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.229.1';
+    const APP_VERSION = 'v3.230.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-14T13:40:00-05:00';
+    const APP_UPDATED_AT = '2026-12-14T14:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.230.0", "date": "2026-12-14", "audience": "both", "title": "School and recruiting on profiles", "items": ["Profile now asks what school an athlete is in (elementary, middle, high school or college) and the school name", "New College recruiting section: Status (Exploring, Talking with coaches, Verbally committed, Signed), the program, and other schools of interest", "Existing school and college info was kept and filled in automatically", "Ask AI on Athletes understands school level and recruiting status"], "athleteItems": ["Your profile now asks what school you're in (elementary, middle, high school or college) and your college recruiting status", "What you entered before was kept"] },
       { "version": "v3.229.1", "date": "2026-12-14", "audience": "athlete", "title": "Book looks right on computers", "items": ["On a computer, the Book calendar now fills the full page width, with the Lessons bar on top, icons on the view buttons, and times shown like 4:00 – 4:45."] },
       { "version": "v3.229.0", "date": "2026-12-14", "audience": "both", "title": "Easier notifications", "items": ["Notifications are smaller and show more at once", "Swipe a notification left to mark it read or unread, or delete it (hover and tap the X on a computer)", "Sort by Newest, Oldest or Unread first", "Clear all and Mark all read buttons, with Undo after a delete"], "athleteItems": ["Notifications are smaller and show more at once.", "Swipe a notification left to mark it read or unread, or to delete it.", "Sort by Newest, Oldest or Unread first, and use Clear all to empty the list. Undo brings back what you deleted."] },
       { "version": "v3.228.6", "date": "2026-12-14", "audience": "coach", "title": "Missing contact info alert on Home", "items": ["Home now shows a notice when an athlete with a session today (canceled ones ignored) has no email or no phone number on file, counting the athlete, parent and second parent. Tap it to add the missing details."] },
@@ -26424,7 +26501,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Book on computers now fills the full width, with icons and times like 4:00 – 4:45.';
+    const APP_RELEASE_NOTES = 'Profile now asks what school an athlete is in (elementary, middle, high school or college) and their college recruiting status.';
 
     function reloadLatestAppVersion() {
       try {
