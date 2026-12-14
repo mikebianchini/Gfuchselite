@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.224.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.225.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5243,6 +5243,18 @@
     .add-parent-btn::-webkit-details-marker { display:none; }
     .add-parent-btn:active { transform:scale(.98); }
     details[open] > .add-parent-btn { margin-bottom:10px; }
+    .st-g { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); margin: 18px 6px 6px; }
+    .st-card { background: var(--ad-card, var(--card-white-bg)); border: 1px solid var(--ad-line, rgba(100,116,139,.25)); border-radius: 22px; overflow: hidden; }
+    .st-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 12px 16px; border: 0; border-top: 1px solid var(--ad-line, rgba(100,116,139,.25)); background: transparent; color: inherit; text-align: left; cursor: pointer; }
+    .st-row > span { flex: 1; } .st-row b { display: block; font-size: 15px; font-weight: 700; } .st-row small { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-top: 1px; }
+    .st-row svg:last-child { color: var(--text-muted); } .st-card > :first-child { border-top: 0; } .st-row-static { cursor: default; }
+    .st-out b { color: #dc2626; } html.dark .st-out b { color: #f87171; }
+    .st-av { flex-shrink: 0; width: 48px; height: 48px; border-radius: 50%; background: #010101; color: #D5FF5F; font-weight: 800; font-size: 16px; display: flex; align-items: center; justify-content: center; }
+    html.dark .st-av { background: #D5FF5F; color: #010101; }
+    .st-card .ntf-note { margin: 0; padding: 4px 16px 12px; }
+    .st-card .pf-ntf .ntf-sw-row { padding: 13px 16px; }
+    .st-profile { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border-radius: 22px; border: 1.5px solid #D5FF5F; background: var(--ad-card, var(--card-white-bg)); color: inherit; text-align: left; cursor: pointer; }
+    .st-profile > span:not(.st-av) { flex: 1; } .st-profile b { display: block; font-size: 16px; font-weight: 800; } .st-profile small { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -6560,7 +6572,8 @@
             { id: 'home', label: 'Home', fullLabel: 'Home', hl: 'home-plate' },
             { id: 'book', label: 'Book', fullLabel: 'Book Session', hl: 'circle-plus' },
             { id: 'video', label: 'Recaps', fullLabel: 'Session Recaps', hl: 'notepad-text' },
-            { id: 'packages', label: 'Billing', fullLabel: 'Billing & Receipts', hl: 'wallet' }
+            { id: 'packages', label: 'Billing', fullLabel: 'Billing & Receipts', hl: 'wallet' },
+            { id: 'settings', label: 'Settings', fullLabel: 'Settings', hl: 'settings' }
           ];
       // notifications show up in the nav only while something is new
       const notifN = isCoach ? ntfCoachUnread() : (ath ? ntfUnread(ath) : 0);
@@ -6594,7 +6607,7 @@
       const mobileDockItems = isCoach
         ? ['today', 'schedule', 'athletes', 'notes'].map(id => navItems.find(item => item.id === id)).filter(Boolean)
         
-        : [...navItems.filter(item => item.id !== 'packages'), ...(notifItem ? [notifItem] : [])];
+        : [...navItems.filter(item => item.id !== 'packages' && item.id !== 'settings'), ...(notifItem ? [notifItem] : [])];
       document.getElementById('mobile-bottom-nav').innerHTML = mobileDockItems.map(item => {
         const active = item.id === activeTab;
         return `
@@ -6853,7 +6866,7 @@
     // NOTIFICATIONS: in-app bell, family links, sent log, push (cloudflare/push) and email (state worker /notify, Resend)
     // =========================================================================
     const NTF_CHANNELS = [
-      { key: 'inapp', label: 'In app', sub: 'Bell on the Athlete Hub', live: true },
+      { key: 'inapp', label: 'In app', sub: 'Bell on Home', live: true },
       { key: 'email', label: 'Email', sub: 'Reminders, bookings, receipts, recaps', live: true },
       { key: 'push', label: 'Push', sub: 'Alerts on this phone', live: true },
       { key: 'text', label: 'Text', sub: 'Reminders, schedule changes and day-of details', live: true }
@@ -7099,8 +7112,7 @@
       });
     }
     function ntfGoSettings() {
-      closeModal(); state.parentTab = 'profile'; render(false);
-      setTimeout(() => { const el = document.getElementById('pf-notif'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+      closeModal(); setTab('settings');
     }
     function ntfGo(tab) { closeModal(); if (tab === 'messages') { const a = getActiveAthlete(); if (a) { setTimeout(() => ahOpenMessages(a.id), 50); return; } } state.parentTab = tab || 'home'; render(false); }
 
@@ -10226,9 +10238,7 @@
             </div>
             <div id="pf-notif" class="pf-ntf">
               <div class="pf-gt">Notifications</div>
-              <button type="button" class="ntf-set" onclick="openNotifSheet('${ath.id}')">${uiIcon('bell', 'w-4 h-4')}<span>View all notifications${ntfUnread(ath) ? ` (${ntfUnread(ath)} new)` : ''}</span>${uiIcon('chevronRight', 'w-4 h-4')}</button>
-              <div class="pf-list"><div class="ntf-sw">${ntfSwitchRows(getNtfPrefs(ath), 'setAthNtfPref', ath.id)}</div></div>
-              <p class="ntf-note mt-2" id="ntf-push-note">${pushDeviceNote(ath.id)}</p>
+              <button type="button" class="ntf-set" onclick="setTab('settings')">${uiIcon('bell', 'w-4 h-4')}<span>Notification settings</span>${uiIcon('chevronRight', 'w-4 h-4')}</button>
               ${window._familyMode ? `<button type="button" class="ntf-leave" onclick="leaveFamilyLink()">Not ${ahEsc(String(ath.name || '').split(' ')[0])}? Use a different link</button>` : ''}
             </div>
             <div>
@@ -10251,6 +10261,61 @@
           </div>
         </div>
       `;
+    }
+
+    // =========================================================================
+    // ATHLETE PORTAL SETTINGS (Menu > Settings): notifications, appearance, family, help, sign out
+    // =========================================================================
+    function stRow(icon, title, sub, onclick) {
+      return `<button type="button" class="st-row" onclick="${onclick}">${uiIcon(icon, 'w-5 h-5')}<span class="min-w-0"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>${uiIcon('chevronRight', 'w-4 h-4')}</button>`;
+    }
+    function openAddToHomeSheet() {
+      const ios = pushIsIos(), done = pushStandalone();
+      openSheetModal({
+        eyebrow: 'Help', title: 'Add to Home Screen',
+        bodyHtml: `<div class="space-y-3 text-[14px] font-semibold">
+          ${done ? '<p>You already opened the Portal from your Home Screen.</p>' : ''}
+          <p>${ios ? 'On iPhone: tap the Share button in Safari, then <b>Add to Home Screen</b>.' : 'On Android: open the browser menu, then tap <b>Add to Home screen</b> or <b>Install app</b>.'}</p>
+          <p class="text-[var(--text-muted)]">The Portal then opens like an app, and push alerts work on iPhone only after this step.</p></div>`,
+        footerHtml: `<button type="button" onclick="closeModal()" class="ap-save">Done</button>`
+      });
+    }
+    function renderParentSettings() {
+      const ath = getActiveAthlete();
+      if (!ath) return '';
+      const first = String(ath.name || '').split(' ')[0];
+      const biz = getBusinessInfo();
+      const hasP2 = !!(ath.parent2Name || ath.parent2Phone || ath.parent2Email);
+      const sub = [classOf(ath), ath.position, ath.team].filter(Boolean).join(' · ') || 'Team, position and contacts';
+      const sec = (t, body) => `<div class="st-g">${t}</div><div class="st-card">${body}</div>`;
+      return `
+        ${renderSiblingBar()}
+        <div>
+          <h1 class="pg-h1 text-2xl font-extrabold tracking-tight">${pageIconTile('settings')}<span>Settings</span></h1>
+          <p class="text-sm text-[var(--text-muted)]">Your Portal preferences.</p>
+        </div>
+        <div class="max-w-2xl space-y-1">
+          <div role="button" tabindex="0" class="st-profile" onclick="setTab('profile')" onkeydown="if(event.key==='Enter')setTab('profile')">
+            <span class="st-av" aria-hidden="true">${ahEsc(String(ath.name || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase())}</span>
+            <span class="min-w-0"><b>${ahEsc(ath.name)}</b><small>Profile: ${ahEsc(sub)}</small></span>${uiIcon('chevronRight', 'w-4 h-4')}
+          </div>
+          ${sec('Notifications', `<div class="pf-ntf"><div class="ntf-sw">${ntfSwitchRows(getNtfPrefs(ath), 'setAthNtfPref', ath.id)}</div></div>
+            <p class="ntf-note px-4 pb-3" id="ntf-push-note">${pushDeviceNote(ath.id)}</p>
+            <button type="button" class="st-row" onclick="openNotifSheet('${ath.id}')">${uiIcon('bell', 'w-5 h-5')}<span class="min-w-0"><b>View all notifications</b>${ntfUnread(ath) ? `<small>${ntfUnread(ath)} new</small>` : ''}</span>${uiIcon('chevronRight', 'w-4 h-4')}</button>`)}
+          ${sec('Appearance', `<div class="st-row st-row-static"><span class="min-w-0"><b>Theme</b></span><div class="theme-seg" role="radiogroup" aria-label="Appearance" style="margin:0">
+            <button type="button" role="radio" data-pref="auto" onclick="setThemePref('auto')" aria-label="Auto" title="Auto"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+            <button type="button" role="radio" data-pref="light" onclick="setThemePref('light')" aria-label="Light" title="Light">${uiIcon('sun', 'w-4 h-4')}</button>
+            <button type="button" role="radio" data-pref="dark" onclick="setThemePref('dark')" aria-label="Dark" title="Dark">${uiIcon('moon', 'w-4 h-4')}</button></div></div>`)}
+          ${sec('Family', `
+            ${stRow('user', 'Parent / guardian', ahEsc(ath.parentName || 'Add'), `openEditBioModal('${ath.id}')`)}
+            ${stRow('users', 'Second parent / guardian', ahEsc(hasP2 ? (ath.parent2Name || 'Added') : 'Add'), `openEditBioModal('${ath.id}')`)}
+            ${stRow('shieldCheck', 'Emergency info', 'Contact and medical notes', `setTab('safety')`)}`)}
+          ${sec('Help', `
+            ${stRow('download', 'Add to Home Screen', 'Open the Portal like an app, needed for push on iPhone', 'openAddToHomeSheet()')}
+            ${stRow('mail', 'Contact Coach Gina', ahEsc(biz.email), `location.href='mailto:${ahEsc(biz.email)}'`)}
+            ${stRow('sparkle', 'What’s new', 'Version ' + ahEsc(String(APP_VERSION).replace(/^v/, '')), 'openChangelogSheet()')}`)}
+          ${window._familyMode ? sec('Account', `<button type="button" class="st-row st-out" onclick="famSignOutPrompt()"><span class="min-w-0"><b>Sign out</b><small>Clears this device. Nothing is deleted</small></span></button>`) : ''}
+        </div>`;
     }
 
     function renderParentSafety() {
@@ -25366,11 +25431,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.224.2';
+    const APP_VERSION = 'v3.225.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T21:50:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T22:10:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.224.2", "date": "2026-12-13", "title": "Billing page redesigned", "items": ["Portal Billing now has the same header as the coach athlete page (Owed, Coming up, Paid tiles) and separate Owed and Coming up sections. It no longer says All paid up while a lesson is unpaid."] },
+      { "version": "v3.225.1", "date": "2026-12-13", "title": "Billing page redesigned", "items": ["Portal Billing now has the same header as the coach athlete page (Owed, Coming up, Paid tiles) and separate Owed and Coming up sections. It no longer says All paid up while a lesson is unpaid."] },
+      { "version": "v3.225.0", "date": "2026-12-13", "title": "Portal Settings page", "items": ["New Settings page in the Portal Menu: notification switches, theme, parent and emergency info, Add to Home Screen help, contact Coach Gina, what’s new and sign out", "A Profile row at the top opens the profile to edit", "The Profile page now links to the notification settings instead of holding the switches"] },
       { "version": "v3.224.1", "date": "2026-12-13", "title": "Billing back in the Menu", "items": ["Billing is in the Portal Menu again. The bottom bar stays Home, Book and Recaps."] },
       { "version": "v3.224.0", "date": "2026-12-13", "title": "Second parent / guardian", "items": ["Add another parent to an athlete (name, phone, email) from the athlete profile, Add Athlete, or the Portal profile", "The second parent can sign in to the Portal with their email and gets the same emails and texts"] },
       { "version": "v3.223.4", "date": "2026-12-13", "title": "Quiet updates for athletes", "items": ["Athletes and parents no longer see an Update banner. The new version loads by itself the next time they switch tabs, as long as nothing is in progress (no lessons in the cart, no sheet or card form open, nothing typed)."] },
@@ -30560,6 +30626,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         else if (state.parentTab === 'messages') root.innerHTML = renderParentMessages();
         else if (state.parentTab === 'safety') root.innerHTML = renderParentSafety();
         else if (state.parentTab === 'profile') root.innerHTML = renderAthleteProfile();
+        else if (state.parentTab === 'settings') { root.innerHTML = renderParentSettings(); applyThemePref(); }
       }
       _wasWideLayout = layoutBucket();
       if (state.role === 'coach' && typeof cloverQueuePublish === 'function') cloverQueuePublish();
