@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.220.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.220.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5087,6 +5087,12 @@
     .bk-cartspace { height: 84px; }
     .bk-cartbar { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 100px); z-index: 40; width: auto; max-width: none; margin: 0; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
     @media (min-width: 768px) { .bk-cartbar { left: auto; right: 28px; bottom: 28px; width: 380px; } .bk-cartspace { height: 70px; } }
+    .psch-info-img { width: 100%; height: 150px; object-fit: cover; border-radius: 18px; margin-bottom: 12px; }
+    .psch-info-desc { font-size: 15px; line-height: 1.45; color: var(--text-main); margin-bottom: 12px; }
+    .psch-facts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .psch-fact { padding: 10px 12px; border-radius: 14px; background: var(--ad-line, #e3e6ea); } .psch-fact small { display: block; font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--text-muted); } .psch-fact b { font-size: 15px; font-weight: 800; }
+    .psch-info-loc { margin-top: 12px; font-size: 13px; font-weight: 700; color: var(--text-muted); }
+    .psch-lgo:disabled { opacity: .55; cursor: default; }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -9624,6 +9630,20 @@
       if (!full) calAddToCart(t, false, lid);
       render(false);
     }
+    function pSchInfo(lid, iso, t, full) {
+      const evt = (state.cal.eventTypes || []).find(e => e.id === lid), ath = getActiveAthlete(); if (!evt || !ath) return;
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      const cap = lessonCapacity(evt), left = slotSpotsLeft(evt, iso, t), len = Number(evt.duration) || 30;
+      const inCart = (state.cal.cart || []).some(c => c.slotKey === `${iso}@${t}`);
+      const onWl = !!waitlistEntryFor(evt, iso, t, ath.id);
+      const fact = (k, v) => `<div class="psch-fact"><small>${k}</small><b>${v}</b></div>`;
+      const facts = [fact('Length', esc(homeDurText(len))), fact('Type', esc(evt.type || 'Lesson')), cap > 1 ? fact('Spots', full || left <= 0 ? 'Full' : `${left} of ${cap} left`) : '', fact('Cash', '$' + getCashPrice(evt, iso)), fact('Card', '$' + getCardPrice(evt, iso))].join('');
+      const body = `${evt.img ? `<img class="psch-info-img" src="${esc(evt.img)}" alt="" loading="lazy">` : ''}${evt.desc ? `<p class="psch-info-desc">${esc(evt.desc)}</p>` : ''}<div class="psch-facts">${facts}</div>${evt.location ? `<div class="psch-info-loc">📍 ${esc(evt.location)}</div>` : ''}`;
+      const foot = full || left <= 0
+        ? (onWl ? `<button type="button" class="psch-lgo" disabled>On waitlist</button>` : `<button type="button" class="psch-lgo" onclick="pSchWaitlist('${esc(lid)}','${iso}','${t}')">Join waitlist</button>`)
+        : (inCart ? `<button type="button" class="psch-lgo" disabled>In cart ✓</button>` : `<button type="button" class="psch-lgo" onclick="pSchBook('${esc(lid)}','${iso}','${t}')">Add to cart</button>`);
+      openSheetModal({ eyebrow: `${parseIsoLocal(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })} · ${fmt24To12Short(t)}`, title: evt.title || 'Lesson', bodyHtml: body, footerHtml: `<div class="psch-lfoot">${foot}</div>` });
+    }
     function pSchWaitlist(lid, iso, t) { closeModal(); state.cal.selectedDate = iso; calJoinWaitlist(t, lid); }
     function pSchDayHtml(iso, ath, extraSub, listMode) {
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -9643,9 +9663,9 @@
           return `<div class="od-row mine"><span class="od-t">${tm}</span><span class="od-l">Your lesson<small>${esc(x.lessonTitle || 'Lesson')}${x.location ? ' · ' + esc(x.location) : ''}</small></span><span class="od-check">✓</span></div>`; }
         if (r.open.length) return r.open.map(o => { const len = Number(o.evt.duration) || 30, inCart = (state.cal.cart || []).some(c => c.slotKey === `${iso}@${r.t}` && c.evt && c.evt.id === o.evt.id);
           const extra = o.cap > 1 ? ` · ${o.left} spot${o.left === 1 ? '' : 's'} left` : '';
-          return `<button type="button" class="od-row open" onclick="pSchBook('${esc(o.evt.id)}','${iso}','${r.t}')" aria-label="Add ${tm}, ${lessonName(o.evt)}"><span class="od-t">${tm}</span><span class="od-l">${lessonName(o.evt)}<small>${homeDurText(len)} · ${esc(formatDualPrice(o.evt, iso))}${extra}</small></span><span class="od-btn">${inCart ? 'In cart ✓' : 'Add'}</span></button>`; }).join('');
+          return `<div role="button" tabindex="0" class="od-row open" onclick="pSchInfo('${esc(o.evt.id)}','${iso}','${r.t}')" aria-label="${lessonName(o.evt)} at ${tm}. Tap for details."><span class="od-t">${tm}</span><span class="od-l">${lessonName(o.evt)}<small>${homeDurText(len)} · ${esc(formatDualPrice(o.evt, iso))}${extra}</small></span><span class="od-btn" role="button" onclick="event.stopPropagation(); pSchBook('${esc(o.evt.id)}','${iso}','${r.t}')">${inCart ? 'In cart ✓' : 'Add'}</span></div>`; }).join('');
         if (r.full.length) { const o = r.full[0];
-          return `<div class="od-row bk"><span class="od-t">${tm}</span><span class="od-l">Full<small>${lessonName(o.evt)}</small></span>${wlBtn(o.evt, r.t) || ''}</div>`; }
+          return `<div role="button" tabindex="0" class="od-row bk" onclick="pSchInfo('${esc(o.evt.id)}','${iso}','${r.t}',1)"><span class="od-t">${tm}</span><span class="od-l">Full<small>${lessonName(o.evt)}</small></span>${wlBtn(o.evt, r.t) || ''}</div>`; }
         const bl = (state.cal.eventTypes || []).find(e => e.id === r.bookedL[0]);
         return `<div class="od-row bk"><span class="od-t">${tm}</span><span class="od-l">Booked<small>${bl ? lessonName(bl) : 'Taken'}</small></span>${wlBtn(bl, r.t)}</div>`;
       };
@@ -25054,11 +25074,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.220.0';
+    const APP_VERSION = 'v3.220.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-13T20:15:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.220.0", "date": "2026-12-13", "title": "One place to book", "items": ["The Calendar tab moved into Book. Book opens on the calendar (Day, Week, Month, List) with every lesson you qualify for.", "A new Lessons bar opens a roomy picker to narrow it down to one or more lessons.", "Tap a time to add it to your cart, then Checkout."] },
+      { "version": "v3.220.1", "date": "2026-12-13", "title": "One place to book", "items": ["The Calendar tab moved into Book. Book opens on the calendar (Day, Week, Month, List) with every lesson you qualify for.", "A new Lessons bar opens a roomy picker to narrow it down to one or more lessons.", "Tap a time for the lesson details, or tap Add to put it straight in your cart, then Checkout."] },
       { "version": "v3.218.2", "date": "2026-12-13", "title": "Clear cart", "items": ["With one session in your cart, the button now says Clear cart, on the booking screen and at checkout. Undo still brings it back."] },
       { "version": "v3.218.1", "date": "2026-12-13", "title": "Easier cart removal", "items": ["Each session in your cart has a large X to remove it, on the booking screen and at checkout.","After removing a session, tap Undo to put it back."] },
       { "version": "v3.218.0", "date": "2026-12-13", "title": "Filter the Calendar by lesson, and a List view", "items": ["The Portal Calendar has lesson chips under the Day, Week and Month buttons. Tap one to see only that lesson’s open, booked and full times. Tap All lessons to see everything.", "New List view shows every upcoming date and time in one scroll, grouped by day. It works with the lesson filter."] },
