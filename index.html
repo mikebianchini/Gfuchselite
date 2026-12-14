@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.218.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.219.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5042,6 +5042,13 @@
     .ik-t{flex:1;min-width:0;display:flex;flex-direction:column;font-size:14px}.ik-t small{font-size:12.5px;opacity:.75;font-weight:600}
     .ik-go{font-size:13px;font-weight:800}.ik-list{display:flex;flex-direction:column;gap:8px}
     .ik-notes{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:14px;background:var(--ad-card, rgba(100,116,139,.1));font-size:13px}
+
+    .bk-mode{display:flex;background:var(--ad-line,#e3e6ea);border-radius:14px;padding:3px;margin:0 0 12px;max-width:420px}
+    .bk-mode button{flex:1;min-height:40px;border-radius:11px;font-weight:800;font-size:14px;color:var(--text-muted);background:transparent;cursor:pointer}
+    .bk-mode button.is-on{background:var(--card-white-bg,#fff);color:var(--text-main);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+    .bk-cartbar{display:flex;width:100%;max-width:420px;align-items:center;justify-content:space-between;margin:0 0 12px;padding:12px 14px;border-radius:16px;background:#010101;color:#fff;font-weight:800;font-size:14px;cursor:pointer}
+    .bk-cartbar b{background:#D5FF5F;color:#010101;border-radius:99px;padding:4px 12px;font-size:13px}
+    :root[data-theme="dark"] .bk-cartbar,.dark .bk-cartbar{background:#D5FF5F;color:#010101}:root[data-theme="dark"] .bk-cartbar b,.dark .bk-cartbar b{background:#010101;color:#fff}
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -6267,7 +6274,8 @@
       if (state.role === 'coach' && tab === 'settings' && currentTab !== 'settings') state.settingsSection = null;
       if (state.role === 'coach') state.coachTab = tab;
       else {
-        if (tab === 'book' && currentTab !== 'book' && !state.cal._keepStep && !(state.cal.cart && state.cal.cart.length)) state.cal.bkStep = 'type';
+        if (tab === 'schedule') tab = 'book'; // Calendar now lives inside Book (v3.219.0)
+        if (tab === 'book' && currentTab !== 'book' && !state.cal._keepStep && !(state.cal.cart && state.cal.cart.length)) { state.cal.bkStep = 'type'; state.cal.bkMode = 'cal'; }
         state.cal._keepStep = false;
         state.parentRecapId = null;
         state.parentTab = tab;
@@ -6356,7 +6364,6 @@
         : [
             { id: 'home', label: 'Hub', fullLabel: 'Hub', hl: 'home' },
             { id: 'book', label: 'Book', fullLabel: 'Book Session', hl: 'circle-plus' },
-            { id: 'schedule', label: 'Calendar', fullLabel: 'Calendar', hl: 'calendar' },
             { id: 'video', label: 'Recaps', fullLabel: 'Session Recaps', hl: 'notepad-text' },
             { id: 'packages', label: 'Billing', fullLabel: 'Billing & Receipts', hl: 'wallet' }
           ];
@@ -6489,12 +6496,12 @@
       state.cal.selectedDate = iso;
       state.cal.step = 'calendar'; state.cal.bkStep = 'when';
       const [y, m] = iso.split('-').map(Number); state.cal.year = y; state.cal.month = m - 1;
-      state.parentTab = 'book';
+      state.parentTab = 'book'; state.cal.bkMode = 'lesson';
       calAddToCart(time24, true);
     }
     function ahPickTime(evtId) {
       if (evtId) state.cal.eventTypeId = evtId;
-      state.cal.step = 'calendar'; state.cal.bkStep = 'when'; state.cal._keepStep = true; state.cal._jump = true; state.cal.selectedDate = null;
+      state.cal.step = 'calendar'; state.cal.bkStep = 'when'; state.cal._keepStep = true; state.cal.bkMode = 'lesson'; state.cal._jump = true; state.cal.selectedDate = null;
       setTab('book');
     }
     function ahDownloadIcs(sessionId) {
@@ -8954,7 +8961,7 @@
         state.cal.lastBooking = { ...raw.b, redirecting: false, returnedFromPay: true };
         state.cal.step = 'confirmed';
         if (state.role === 'coach') return;
-        state.parentTab = 'book';
+        state.parentTab = 'book'; state.cal.bkMode = 'lesson';
       } catch (e) {}
     }
 
@@ -9295,8 +9302,22 @@
       while (_cells.length % 7) _cells.push(`<div></div>`);
       for (let w = 0; w < _cells.length; w += 7) { const wk = _cells.slice(w, w + 7); if (wk.some(c => c.includes('<button'))) calendarCells += wk.join(''); } // skip weeks with nothing open
 
+      const _bkToggle = `<div class="bk-mode" role="tablist" aria-label="How to book"><button type="button" role="tab" aria-selected="${state.cal.bkMode !== 'lesson'}" class="${state.cal.bkMode !== 'lesson' ? 'is-on' : ''}" onclick="bkSetMode('cal')">Calendar</button><button type="button" role="tab" aria-selected="${state.cal.bkMode === 'lesson'}" class="${state.cal.bkMode === 'lesson' ? 'is-on' : ''}" onclick="bkSetMode('lesson')">By lesson</button></div>`;
+      if (state.cal.bkMode !== 'lesson') {
+        const _n = state.cal.cart.length;
+        return `
+        ${renderSiblingBar()}
+        <div class="max-w-3xl">
+          ${_bkToggle}
+          <h1 class="pg-h1 text-2xl font-extrabold tracking-tight mb-1">${pageIconTile('calendar')}<span>Book your Sessions</span></h1>
+          <p class="text-sm text-[var(--text-muted)] mb-3">Tap an open time to add it. Join the waitlist on full times.</p>
+          ${_n ? `<button type="button" onclick="state.cal.step='details'; render();" class="bk-cartbar"><span>${uiIcon('cart')} Cart · ${_n} ${_n === 1 ? 'session' : 'sessions'}</span><b>Checkout</b></button>` : ''}
+        </div>
+        ${renderParentSchedule(true)}`;
+      }
       return `
         ${renderSiblingBar()}
+        ${_bkToggle}
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h1 class="pg-h1 text-2xl font-extrabold tracking-tight">${pageIconTile('calendar')}<span>Book your Sessions</span></h1>
@@ -9518,6 +9539,7 @@
     function pSchSetLesson(id) { _pSch.lesson = _pSch.lesson === id ? '' : id; render(false); }
     function pSchLessons(ath) { return (state.cal.eventTypes || []).filter(e => e && ath && lessonAllowedFor(e, ath)); }
     function pSchAnchor() { if (!_pSch.anchor) _pSch.anchor = getTodayIsoEst(); return _pSch.anchor; }
+    function bkSetMode(m) { state.cal.bkMode = m; if (m === 'cal') { state.cal.bkStep = 'type'; } render(false); }
     function pSchSetView(v) { _pSch.view = v; _pSch.pick = null; render(false); }
     function pSchToday() { _pSch.anchor = getTodayIsoEst(); _pSch.pick = null; render(false); }
     function pSchPick(iso) { _pSch.pick = iso; _pSch.anchor = iso; render(false); }
@@ -9550,7 +9572,7 @@
       state.cal.step = 'calendar'; state.cal.bkStep = 'when';
       const [y, m] = iso.split('-').map(Number); state.cal.year = y; state.cal.month = m - 1;
       if (state.parentTab !== 'book') pushNavHistory();
-      state.parentTab = 'book';
+      state.parentTab = 'book'; state.cal.bkMode = 'lesson';
       if (!full) calAddToCart(t, false, lid);
       render();
     }
@@ -9593,7 +9615,7 @@
       const ath = getActiveAthlete(); const dt = parseIsoLocal(iso);
       openSheetModal({ eyebrow: iso === getTodayIsoEst() ? 'Today' : 'Schedule', title: dt.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }), bodyHtml: `<div class="sch-pop">${pSchDayHtml(iso, ath)}</div>` });
     }
-    function renderParentSchedule() {
+    function renderParentSchedule(embedded) {
       const ath = getActiveAthlete(); const todayIso = getTodayIsoEst(), anchor = pSchAnchor(), view = _pSch.view;
       const dt = parseIsoLocal(anchor); const yr = new Date().getFullYear();
       const info = (iso) => { const rows = iso < todayIso ? [] : pSchRows(iso, ath); return { mine: rows.some(r => r.mine.length), open: rows.some(r => !r.mine.length && r.open.length) }; };
@@ -9622,8 +9644,8 @@
           <p class="sch-month-hint">Tap a day to see its times.</p>`;
       }
       return `<div class="max-w-3xl">
-        <h1 class="pg-h1 text-2xl font-extrabold tracking-tight mb-1">${pageIconTile('calendar')}<span>Calendar</span></h1>
-        <p class="text-sm text-[var(--text-muted)] mb-3">Coach Gina’s upcoming times. Book an open time or join a waitlist.</p>
+        ${embedded ? '' : `<h1 class="pg-h1 text-2xl font-extrabold tracking-tight mb-1">${pageIconTile('calendar')}<span>Calendar</span></h1>
+        <p class="text-sm text-[var(--text-muted)] mb-3">Coach Gina’s upcoming times. Book an open time or join a waitlist.</p>`}
         <div class="sch-bar"><div class="sch-row"><div class="sch-nav">${view === 'list' ? '' : '<button onclick="pSchStep(-1)" aria-label="Previous" class="sch-arrow">‹</button>'}<h2 class="sch-range">${label}</h2>${view === 'list' ? '' : '<button onclick="pSchStep(1)" aria-label="Next" class="sch-arrow">›</button>'}</div></div>
         <div class="sch-row"><div class="sch-seg">${[['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['list', 'List']].map(v => `<button onclick="pSchSetView('${v[0]}')" class="${view === v[0] ? 'is-on' : ''}">${v[1]}</button>`).join('')}</div><button onclick="pSchToday()" class="sch-today">Today</button></div>
         ${(() => { const ls = pSchLessons(ath); if (ls.length < 2) return ''; return `<div class="psch-filt" role="group" aria-label="Filter by lesson"><button type="button" class="${_pSch.lesson ? '' : 'is-on'}" onclick="pSchSetLesson('')">All lessons</button>${ls.map(e => `<button type="button" class="${_pSch.lesson === e.id ? 'is-on' : ''}" onclick="pSchSetLesson('${e.id}')">${String(e.title || 'Lesson').replace(/&/g, '&amp;').replace(/</g, '&lt;')}</button>`).join('')}</div>`; })()}</div>
@@ -14500,7 +14522,7 @@
       state.cal.bkMulti = false; state.cal.eventTypeId = lessonId; state.cal.eventTypeIds = []; state.cal.selectedDate = iso;
       state.cal.step = 'calendar'; state.cal.bkStep = 'when';
       const [y, m] = iso.split('-').map(Number); state.cal.year = y; state.cal.month = m - 1;
-      state.parentTab = 'book';
+      state.parentTab = 'book'; state.cal.bkMode = 'lesson';
       calAddToCart(time24, false, lessonId);
       render();
     }
@@ -14579,7 +14601,7 @@
       state.cal.bkMulti = false; state.cal.eventTypeId = lid; state.cal.eventTypeIds = []; state.cal.selectedDate = iso;
       state.cal.step = 'calendar'; state.cal.bkStep = 'when';
       const [y, m] = iso.split('-').map(Number); state.cal.year = y; state.cal.month = m - 1;
-      state.parentTab = 'book';
+      state.parentTab = 'book'; state.cal.bkMode = 'lesson';
       calAddToCart(t, false, lid);
       render();
     }
@@ -24984,10 +25006,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.218.2';
+    const APP_VERSION = 'v3.219.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T19:20:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T19:45:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.219.0", "date": "2026-12-13", "title": "One place to book", "items": ["The Calendar tab moved into Book. Book opens on the calendar, with a Calendar / By lesson switch at the top.", "Same cart, checkout and waitlist in both."] },
       { "version": "v3.218.2", "date": "2026-12-13", "title": "Clear cart", "items": ["With one session in your cart, the button now says Clear cart, on the booking screen and at checkout. Undo still brings it back."] },
       { "version": "v3.218.1", "date": "2026-12-13", "title": "Easier cart removal", "items": ["Each session in your cart has a large X to remove it, on the booking screen and at checkout.","After removing a session, tap Undo to put it back."] },
       { "version": "v3.218.0", "date": "2026-12-13", "title": "Filter the Calendar by lesson, and a List view", "items": ["The Portal Calendar has lesson chips under the Day, Week and Month buttons. Tap one to see only that lesson’s open, booked and full times. Tap All lessons to see everything.", "New List view shows every upcoming date and time in one scroll, grouped by day. It works with the lesson filter."] },
@@ -25741,7 +25764,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Clear cart button when one session is in the cart.';
+    const APP_RELEASE_NOTES = 'Calendar now lives inside Book.';
 
     function reloadLatestAppVersion() {
       try {
