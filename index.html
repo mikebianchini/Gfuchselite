@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.223.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.223.3' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -8124,50 +8124,9 @@
       if (on) ntfPortalAccess(ath);
       saveLocalState(); pushStateToSupabase(true);
       const first = String(ath.name || '').split(' ')[0];
-      showToast(on ? `${first} can sign in to the app` : `${first} can't sign in to the app. Their family link still works.`);
-      if (from === 'sheet') openFamilyLinkSheet(athId); else render(false);
+      showToast(on ? `${first} can sign in to the app` : `${first} can't sign in to the app.`);
+      render(false);
     }
-    function openFamilyLinkSheet(athId) {
-      const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
-      const url = familyLinkUrl(ath);
-      const first = String(ath.name || '').split(' ')[0];
-      openSheetModal({
-        eyebrow: ahEsc(ath.name), title: 'Family link',
-        subtitle: `${first}'s private Hub. It opens straight to ${first} and remembers the phone.`,
-        bodyHtml: `
-          <input readonly class="ntf-url" value="${ahEsc(url)}" onclick="this.select()">
-          <div class="flex gap-2">
-            <button type="button" class="ntf-btn" onclick="copyFamilyLink('${ath.id}')">${uiIcon('copy', 'w-3.5 h-3.5')} Copy link</button>
-            ${navigator.share ? `<button type="button" class="ntf-btn ghost" onclick="shareFamilyLink('${ath.id}')">${uiIcon('shareUp', 'w-3.5 h-3.5')} Share</button>` : ''}
-            <button type="button" class="ntf-btn ghost" onclick="regenFamilyLink('${ath.id}')">${uiIcon('refresh', 'w-3.5 h-3.5')} New link</button>
-          </div>
-          <p class="ntf-note">Nothing sends by itself. Copy or share it when you’re ready. Anyone with the link can open this athlete’s Hub, so send it only to the family. “New link” turns the old one off.</p>
-          <label class="ntf-sw-row"><span><b>Allowed to use the app</b><small>On: ${ahEsc(first)} can sign in at app.gfuchselite.com with the email on their profile. Off: they're told to contact you. This link works either way.</small></span>
-            <input type="checkbox" class="nsw" ${athAccessOn(ath) ? 'checked' : ''} ${athHasEmail(ath) || athAccessOn(ath) ? '' : 'disabled'} onchange="setAthAccess('${ath.id}', this.checked, 'sheet')"></label>
-          ${athHasEmail(ath) ? '' : `<p class="ntf-note">Add an athlete or parent email on their profile to allow app access.</p>`}`
-      });
-    }
-    function copyFamilyLink(athId) {
-      const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
-      const url = familyLinkUrl(ath);
-      (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => showToast('Link copied')).catch(() => { window.prompt('Copy the link:', url); });
-    }
-    function shareFamilyLink(athId) {
-      const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
-      try { navigator.share({ title: 'Gina Fuchs Elite', text: `${String(ath.name || '').split(' ')[0]}'s Hub with Coach Gina`, url: familyLinkUrl(ath) }); } catch (e) {}
-    }
-    function regenFamilyLink(athId, ok) {
-      const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
-      if (!ok) {
-        openSheetModal({ eyebrow: ahEsc(ath.name), title: 'Make a new link?', subtitle: 'The old link will stop working. Anyone using it will need the new one.',
-          bodyHtml: `<div class="flex gap-2"><button type="button" class="ntf-btn" style="background:#B42318;border-color:#B42318;color:#fff" onclick="regenFamilyLink('${athId}',true)">Make new link</button><button type="button" class="ntf-btn ghost" onclick="openFamilyLinkSheet('${athId}')">Cancel</button></div>` });
-        return;
-      }
-      ath.famToken = ''; ath._modifiedAt = Date.now();
-      ensureFamToken(ath);
-      openFamilyLinkSheet(athId);
-    }
-
     // the full club logo (two pieces)
     const AH_LOGO = '<svg class="ah-logo" viewBox="14 42 168 168" fill="none" aria-label="Gina Fuchs Elite" role="img"><polygon fill="currentColor" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="currentColor" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/></svg>';
     // gentle prompt to finish the profile: picture or avatar first, then the basics
@@ -15372,7 +15331,7 @@
           ${f('parentEmail', 'Parent email', d.parentEmail, 'email')}
           ${they ? `<div class="ik-notes"><b>They wrote</b><span>${ahEsc(they)}</span></div>` : ''}
           <div class="flex gap-2 pt-1"><button type="submit" class="ntf-btn" id="ik-ok">Approve and give Portal access</button><button type="button" class="ntf-btn ghost" onclick="declineIntake('${id}')">Decline</button></div>
-          <p class="ntf-note">Approving does not send them anything. Use Family link on their page when you want to send it. Decline removes the profile.</p></div>`
+          <p class="ntf-note">Approving does not send them anything. Decline removes the profile.</p></div>`
       });
     }
     async function intakeResolve(id) {
@@ -18972,12 +18931,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             const btnRow = (icon, title, desc, onclick) => `<button type="button" onclick="${onclick}" class="ad-row ad-row-tall ad-row-btn"><span class="ad-row-icon">${uiIcon(icon, 'w-4 h-4')}</span><span class="ad-row-value"><span class="block font-bold text-[15px]">${title}</span><span class="block text-[13px] font-normal text-[var(--text-muted)]">${desc}</span></span><span class="ad-chev">${uiIcon('chevronRight', 'w-4 h-4')}</span></button>`;
             const needAppr = (state.cal.eventTypes || []).filter(lessonNeedsApproval);
             const apprOn = needAppr.filter(l => athApprovedFor(sel, l)).length;
-            const accSummary = window._familyMode ? 'Family link' : ['Portal access ' + (accessOn ? 'on' : 'off'), needAppr.length ? apprOn + ' of ' + needAppr.length + ' approved' : ''].filter(Boolean).join(' · ');
+            const accSummary = window._familyMode ? 'Access' : ['Portal access ' + (accessOn ? 'on' : 'off'), needAppr.length ? apprOn + ' of ' + needAppr.length + ' approved' : ''].filter(Boolean).join(' · ');
             return `<section class="pr-access-sec">
-              ${adHead('lock', 'Access & links', esc(accSummary), '')}
+              ${adHead('lock', 'Access', esc(accSummary), '')}
               <div class="ad-group">
-                ${btnRow('link', 'Family link', 'Private link to share with the family', `openFamilyLinkSheet('${sel.id}')`)}
-                ${window._familyMode ? '' : swRow('key', 'Portal access', accessOn ? 'On. Can sign in with their email. Turn off to remove portal access.' : athHasEmail(sel) ? 'Off. Family link still works.' : 'Add an athlete or parent email first. Family link still works.', accessOn, `setAthAccess('${sel.id}', this.checked)`, 'Portal access').replace('<input type="checkbox"', athHasEmail(sel) || accessOn ? '<input type="checkbox"' : '<input type="checkbox" disabled')}
+                ${window._familyMode ? '' : swRow('key', 'Portal access', accessOn ? 'On. Can sign in with their email. Turn off to remove portal access.' : athHasEmail(sel) ? 'Off. Turn on to let them sign in with their email.' : 'Add an athlete or parent email first.', accessOn, `setAthAccess('${sel.id}', this.checked)`, 'Portal access').replace('<input type="checkbox"', athHasEmail(sel) || accessOn ? '<input type="checkbox"' : '<input type="checkbox" disabled')}
               </div>
               ${window._familyMode ? '' : (() => {
                 const need = (state.cal.eventTypes || []).filter(lessonNeedsApproval);
@@ -25296,11 +25254,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.223.2';
+    const APP_VERSION = 'v3.223.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T21:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T21:45:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.223.2", "date": "2026-12-13", "title": "Compact paid status on session cards", "items": ["Home session cards show paid status as a small pill next to the Draft chip instead of a bar across the whole card"] },
+      { "version": "v3.223.3", "date": "2026-12-13", "title": "Family link button removed", "items": ["The Family link button and sheet are gone from athlete pages. Links already sent still open."] },
+      { "version": "v3.223.3", "date": "2026-12-13", "title": "Compact paid status on session cards", "items": ["Home session cards show paid status as a small pill next to the Draft chip instead of a bar across the whole card"] },
       { "version": "v3.223.1", "date": "2026-12-13", "title": "Calendar icon on button", "items": ["The Add to calendar button in the lesson details card now has a calendar icon."] },
       { "version": "v3.223.0", "date": "2026-12-13", "title": "Session details from Home, home plate icon", "items": ["Tap an upcoming session on Home to open its details, the same card as in Book, marked as your lesson.", "The small calendar icons on Upcoming sessions and Next up are gone (Add to calendar is in the details card).", "Hub is renamed Home in the menu, with a home plate icon.", "The “Tap me!” bubble under the avatar is gone.", "Upcoming sessions now have one Modify button (or swipe) that offers Reschedule or Cancel."] },
       { "version": "v3.221.7", "date": "2026-12-13", "title": "Shared times show details, booked ones say Booked", "items": ["On the shared open times page, tapping any time opens its details. Booked times say Booked and full group times say Full, with no names. Open times still offer Book in the Portal. The time cards are also roomier."] },
@@ -26068,7 +26027,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Session cards: paid status is a compact pill, not a full-width bar.';
+    const APP_RELEASE_NOTES = 'Removed the Family link button from athlete pages.';
 
     function reloadLatestAppVersion() {
       try {
