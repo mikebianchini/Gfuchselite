@@ -48,7 +48,7 @@ function minutesOf(t) {
 function ntfDefaults(data) { return Object.assign({ inapp: true, email: true, push: true }, (data.cal && data.cal.notifDefaults) || {}); }
 export function wantsEmail(data, ath) { return !!Object.assign({}, ntfDefaults(data), (ath && ath.notifPrefs) || {}).email; }
 export function athleteEmails(ath) {
-  return [...new Set([ath.parentEmail, ath.playerEmail, ath.email].map(e => String(e || '').trim().toLowerCase()).filter(e => EMAIL_RE.test(e)))];
+  return [...new Set([ath.parentEmail, ath.parent2Email, ath.playerEmail, ath.email].map(e => String(e || '').trim().toLowerCase()).filter(e => EMAIL_RE.test(e)))];
 }
 function business(data) { return (data.cal && data.cal.business) || {}; }
 // Settings › Email in the app (state.cal.emailSettings): which @gfuchselite.com address sends each kind of email,

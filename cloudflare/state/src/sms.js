@@ -60,10 +60,11 @@ export function toE164(v) {
 // Parent's phone first. The athlete's own phone only when there's no parent phone, or when Gina allows both
 // (smsSettings.toAthlete). Many athletes are minors, so the parent is the default.
 export function athletePhones(ath, settings) {
-  const parent = toE164(ath && ath.parentPhone), player = toE164(ath && ath.playerPhone), other = toE164(ath && ath.phone);
+  const parent = toE164(ath && ath.parentPhone), parent2 = toE164(ath && ath.parent2Phone), player = toE164(ath && ath.playerPhone), other = toE164(ath && ath.phone);
   const out = [];
   if (parent) out.push(parent);
-  if (player && (!parent || (settings && settings.toAthlete))) out.push(player);
+  if (parent2) out.push(parent2);
+  if (player && (!(parent || parent2) || (settings && settings.toAthlete))) out.push(player);
   if (!out.length && other) out.push(other);
   return [...new Set(out)];
 }
@@ -281,7 +282,7 @@ export async function smsInbound(env, req) {
   else if (HELP_WORDS.has(word)) kind = 'help';
   // Who is it? (for Gina's log). Match on any phone on file.
   const data = await getJSON(env, ROW);
-  const ath = data && (data.athletes || []).find(a => a && [a.parentPhone, a.playerPhone, a.phone].some(p => toE164(p) === from));
+  const ath = data && (data.athletes || []).find(a => a && [a.parentPhone, a.parent2Phone, a.playerPhone, a.phone].some(p => toE164(p) === from));
   const name = ath ? String(ath.name || '') : '';
   const title = kind === 'stop' ? `${name || 'A family'} turned off texts (replied STOP)` : kind === 'start' ? `${name || 'A family'} turned texts back on` : kind === 'help' ? `${name || 'Someone'} texted HELP` : `Text reply from ${name || '…' + from.slice(-4)}`;
   await putJSON(env, `sms/inbound/${pad13(at)}_${(m.id || Math.random().toString(36).slice(2)).replace(/[^A-Za-z0-9]/g, '').slice(0, 40)}.json`, {

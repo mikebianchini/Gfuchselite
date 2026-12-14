@@ -23,7 +23,7 @@ const clip = (v, n) => String(v ?? '').slice(0, n);
 
 // Profile fields a family may change (Gina-only fields like tags, coach notes, credits and archive are not here).
 const ATH_FIELDS = ['firstName', 'lastName', 'name', 'initials', 'ageGroup', 'gradYear', 'height', 'position', 'batsThrows', 'team', 'school', 'college',
-  'birthday', 'playerPhone', 'playerEmail', 'parentName', 'parentPhone', 'parentEmail', 'email', 'emergencyContact', 'medicalNotes',
+  'birthday', 'playerPhone', 'playerEmail', 'parentName', 'parentPhone', 'parentEmail', 'parent2Name', 'parent2Phone', 'parent2Email', 'email', 'emergencyContact', 'medicalNotes',
   'avatar', 'photoUrl', 'picMode', 'notifPrefs', 'msgSeenAt', 'notifSeenAt', 'monthlyGoal', 'goals', 'hwChecks', 'waiverSigned', 'waiverDate'];
 // Approved-athletes-only lessons: same rule as lessonNeedsApproval() in index.html. Family phones can never write
 // athlete.approvedLessons (it is not in ATH_FIELDS), so only the coach can approve.
@@ -34,7 +34,7 @@ function needsApproval(evt) {
   return evt.type === '1-on-1 Private' && Number(evt.duration) === 60;
 }
 function approvedFor(ath, evt) { return !!ath && Array.isArray(ath.approvedLessons) && ath.approvedLessons.includes(evt.id); }
-const EMAIL_FIELDS = ['parentEmail', 'playerEmail', 'email'];
+const EMAIL_FIELDS = ['parentEmail', 'parent2Email', 'playerEmail', 'email'];
 // Fields a brand-new booking may carry.
 const SES_FIELDS = ['id', 'lessonId', 'lessonTitle', 'dateIso', 'dayKey', 'day', 'time', 'durationMin', 'duration', 'type', 'location', 'focus',
   'athletes', 'athleteId', 'athleteIds', 'spotsMax', 'status', 'payment', 'price', 'img'];
