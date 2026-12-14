@@ -51,6 +51,22 @@ export function athleteEmails(ath) {
   return [...new Set([ath.parentEmail, ath.parent2Email, ath.playerEmail, ath.email].map(e => String(e || '').trim().toLowerCase()).filter(e => EMAIL_RE.test(e)))];
 }
 function business(data) { return (data.cal && data.cal.business) || {}; }
+// Contact line for the footer of family emails. layout()/plainText() leave a token; sendEmail fills it from Settings > Business info
+// (same defaults as the Portal's getBusinessInfo), so edits there flow through to every email.
+export const CONTACT_HTML = '<!--GFE_CONTACT-->', CONTACT_TEXT = '{{GFE_CONTACT}}';
+const fmtPhone = (p) => { const d = String(p || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); return d.length === 10 ? `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : String(p || '').trim(); };
+export function contactInfo(data) {
+  const b = business(data || {});
+  const o = { name: String(b.name || 'Gina Fuchs Elite').trim(), email: String(b.email || 'Ginafuchsfastpitch@gmail.com').trim(), phone: fmtPhone(b.phone || '412-420-9160') };
+  return o;
+}
+export function fillContact(data, html, text) {
+  const c = contactInfo(data), mail = EMAIL_RE.test(c.email) ? c.email : '';
+  const tel = c.phone ? c.phone.replace(/[^\d+]/g, '') : '';
+  const h = `<br><strong>${esc(c.name)}</strong>${c.phone ? ` · <a class="gfe-link" href="tel:${esc(tel)}" style="color:inherit;text-decoration:underline">${esc(c.phone)}</a>` : ''}${mail ? ` · <a class="gfe-link" href="mailto:${esc(mail)}" style="color:inherit;text-decoration:underline">${esc(mail)}</a>` : ''}`;
+  const t = [c.name, c.phone, mail].filter(Boolean).join(' · ');
+  return { html: String(html).split(CONTACT_HTML).join(h), text: String(text).split(CONTACT_TEXT).join(t) };
+}
 // Settings › Email in the app (state.cal.emailSettings): which @gfuchselite.com address sends each kind of email,
 // where Gina's alerts go, and where family replies go. Senders must be on the verified domain (EMAIL_DOMAIN).
 const SENDER_DEFAULTS = { reminder: 'notifications', recap: 'notifications', schedule: 'notifications', alert: 'notifications', confirmation: 'confirmation', receipt: 'receipt' };
@@ -99,7 +115,7 @@ const CSS = `
 }`;
 
 export function layout(title, bodyHtml, cta, opts = {}) {
-  const foot = esc(opts.footer || EMAIL_FOOTER);
+  const foot = esc(opts.footer || EMAIL_FOOTER) + (opts.footer ? '' : CONTACT_HTML);
   const pre = esc(clip(opts.preheader || '', 120));
   const btn = cta && cta.url ? `
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 4px"><tr><td align="center" bgcolor="${BRAND.volt}" style="border-radius:14px;background-color:${BRAND.volt};background-image:linear-gradient(${BRAND.voltTop},${BRAND.volt});border-bottom:3px solid ${BRAND.voltEdge};box-shadow:0 4px 12px rgba(150,190,20,.35)">
@@ -141,12 +157,13 @@ export const para = (t) => {
   flush(); return out.join('');
 };
 // Plain-text twin of a layout() email (the "text" part every email carries).
-export const plainText = (title, bodyText, cta, opts = {}) => [title, '', String(bodyText || '').split('\n').map(l => /^•\s/.test(l) ? l : l.replace(LINE_RE, '')).join('\n').replace(/==(.+?)==/g, '$1').replace(/\{(?:red|green|blue|gray)\}/g, '').replace(/\{\/\}/g, '').replace(/\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/g, '$1 ($2)').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1').replace(/^•\s/gm, '- '), ...(cta && cta.url ? ['', `${cta.label}: ${cta.url}`] : []), '', '--', opts.footer || EMAIL_FOOTER].join('\n');
+export const plainText = (title, bodyText, cta, opts = {}) => [title, '', String(bodyText || '').split('\n').map(l => /^•\s/.test(l) ? l : l.replace(LINE_RE, '')).join('\n').replace(/==(.+?)==/g, '$1').replace(/\{(?:red|green|blue|gray)\}/g, '').replace(/\{\/\}/g, '').replace(/\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/g, '$1 ($2)').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1').replace(/^•\s/gm, '- '), ...(cta && cta.url ? ['', `${cta.label}: ${cta.url}`] : []), '', '--', opts.footer || EMAIL_FOOTER, ...(opts.footer ? [] : [CONTACT_TEXT])].join('\n');
 
 export async function sendEmail(env, data, { to, subject, html, text, key, type }) {
   if (!env.RESEND_API_KEY) return { ok: false, error: 'email not configured' };
   const list = (Array.isArray(to) ? to : [to]).filter(Boolean);
   if (!list.length) return { ok: false, error: 'no address' };
+  ({ html, text } = fillContact(data, html, text));
   const replyTo = String(emailSettings(data).replyTo || env.EMAIL_REPLY_TO || business(data || {}).email || '').trim();
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',

@@ -1,13 +1,13 @@
 // Renders every email with sample data to HTML + text files so the design can be checked in a browser.
 //   node cloudflare/state/scripts/preview-emails.mjs <outDir>
 import { writeFileSync, mkdirSync } from 'node:fs';
-import { layout, para, plainText, COACH_FOOTER } from '../src/email.js';
+import { layout, para, plainText, COACH_FOOTER, fillContact } from '../src/email.js';
 import { KINDS, renderKind, sampleVals } from '../src/emailtpl.js';
 import { LOGO_B64 } from '../src/logo.js';
 const out = process.argv[2] || './email-previews'; mkdirSync(out, { recursive: true });
 const withLogo = (h) => h.replace('cid:gfe-logo', 'data:image/png;base64,' + LOGO_B64);
 const APP = 'https://app.gfuchselite.com/';
-const page = (name, title, body, cta, opts) => { writeFileSync(`${out}/${name}.html`, withLogo(layout(title, para(body), cta, opts))); writeFileSync(`${out}/${name}.txt`, plainText(title, body, cta, opts)); };
+const page = (name, title, body, cta, opts) => { const f = fillContact({}, layout(title, para(body), cta, opts), plainText(title, body, cta, opts)); writeFileSync(`${out}/${name}.html`, withLogo(f.html)); writeFileSync(`${out}/${name}.txt`, f.text); };
 for (const k of KINDS) {
   const r = renderKind({}, k.id, sampleVals(k.id));
   page(k.id, r.title, r.body, { label: r.button, url: APP }, k.who === 'coach' ? { footer: COACH_FOOTER, preheader: r.body.split('\n')[0] } : { preheader: r.body.split('\n')[0] });
