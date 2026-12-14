@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.221.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.221.7' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5207,6 +5207,18 @@
     .sch-chip.psch-chip-mine:not(.is-sel) .sch-dots i { background: #010101; }
     .sch-chip.psch-chip-mine:not(.is-sel).is-today { border-color: #010101; }
     .psch-cell-mine, html.dark .psch-cell-mine { background: #D5FF5F; color: #010101; }
+        .psch-statebar { display: flex; flex-direction: column; gap: 1px; padding: 9px 12px; border-radius: 12px; background: rgba(214,60,60,.07); border-left: 3px solid rgba(190,50,50,.65); color: var(--text-muted, #475569); }
+    .psch-statebar b { font-size: 13px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #B03030; }
+    .psch-statebar span { font-size: 13.5px; line-height: 1.35; font-weight: 600; }
+    html.dark .psch-statebar, :root[data-theme="dark"] .psch-statebar { background: rgba(255,120,120,.09); border-left-color: rgba(255,130,130,.7); }
+    html.dark .psch-statebar b, :root[data-theme="dark"] .psch-statebar b { color: #FF9C9C; }
+.psch-emb .od-row.bk[role="button"]:active { transform: scale(.985); }
+    .bk-cartbar { gap: 10px; cursor: pointer; }
+    .bk-cartbar > span:first-child { flex: 1 1 auto; min-width: 0; }
+    .bk-cartclr { font-size: 13px; font-weight: 800; padding: 0 12px; min-height: 36px; display: inline-flex; align-items: center; border-radius: 999px; background: rgba(255,255,255,.14); color: inherit; }
+    :root[data-theme="dark"] .bk-cartclr, .dark .bk-cartclr { background: rgba(1,1,1,.12); }
+    .cart-clrall { display: block; margin: 10px auto 0; min-height: 44px; padding: 0 16px; font-size: 14px; font-weight: 800; color: var(--text-muted); background: transparent; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .cart-clrall:hover { color: #dc2626; }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -6523,7 +6535,7 @@
             { id: 'home', label: 'Hub', fullLabel: 'Hub', hl: 'home' },
             { id: 'book', label: 'Book', fullLabel: 'Book Session', hl: 'circle-plus' },
             { id: 'video', label: 'Recaps', fullLabel: 'Session Recaps', hl: 'notepad-text' }
-            // Billing was removed from the Portal menu (v3.221.1); the page still exists (parentTab 'packages') but nothing links to it
+            // Billing was removed from the Portal menu (v3.221.7); the page still exists (parentTab 'packages') but nothing links to it
           ];
       // notifications show up in the nav only while something is new
       const notifN = isCoach ? ntfCoachUnread() : (ath ? ntfUnread(ath) : 0);
@@ -6553,7 +6565,7 @@
       const drawerNav = document.getElementById('mobile-drawer-nav');
       if (drawerNav) { drawerNav.innerHTML = buildFullNav(); hlSelFlush(drawerNav); }
 
-      // Mobile bottom dock (v3.196.0): coach Home, Schedule, Athletes, Notes (Messages unread shows on the Menu button); athlete Hub, Book, Recaps (Billing removed from the Portal menu v3.221.3). Lessons, Notes, Business, Settings stay in the Menu.
+      // Mobile bottom dock (v3.196.0): coach Home, Schedule, Athletes, Notes (Messages unread shows on the Menu button); athlete Hub, Book, Recaps (Billing removed from the Portal menu v3.221.7). Lessons, Notes, Business, Settings stay in the Menu.
       const mobileDockItems = isCoach
         ? ['today', 'schedule', 'athletes', 'notes'].map(id => navItems.find(item => item.id === id)).filter(Boolean)
         : [...navItems.slice(0, 4), ...(notifItem ? [notifItem] : [])];
@@ -8938,6 +8950,22 @@
       showToast('Removed from cart.', { label: 'Undo', js: 'calUndoRemove()' });
     }
 
+    function calClearCart() {
+      const items = (state.cal.cart || []).slice(); if (!items.length) return;
+      window._cartUndoAll = { items, step: state.cal.step };
+      state.cal.cart = [];
+      if (state.cal.step === 'details') state.cal.step = 'calendar';
+      try { gfeHaptic('tick'); } catch (_) {}
+      render();
+      showToast('Cart cleared.', { label: 'Undo', js: 'calUndoClear()' });
+    }
+    function calUndoClear() {
+      const u = window._cartUndoAll; window._cartUndoAll = null;
+      if (!u || (state.cal.cart || []).length) return;
+      state.cal.cart = u.items; if (u.step === 'details') state.cal.step = 'details';
+      render(); showToast('Cart restored.');
+    }
+
     function calUndoRemove() {
       const u = window._cartUndo; window._cartUndo = null;
       if (!u) return;
@@ -9181,7 +9209,7 @@
       const items = cart.map(item => {
         const first = String(item.athleteName || '').trim().split(' ')[0];
         const when = `${item.dayNice.replace(/^[A-Za-z]+,\s*/, '')} · ${item.timeDisplay}${first ? ' · ' + first : ''}`;
-        return `<div class="cv-row">${tile(item.iso)}<span class="cv-t"><b>${escTag(item.evt.title)}</b><em>${escTag(when)}</em></span><span class="cv-p">$${getCashPrice(item.evt, item.iso)}</span>${n > 1 ? `<button type="button" class="cv-x" onclick="calRemoveFromCart('${item.id}')" aria-label="Remove ${escTag(item.evt.title)}">✕</button>` : ''}</div>`;
+        return `<div class="cv-row">${tile(item.iso)}<span class="cv-t"><b>${escTag(item.evt.title)}</b><em>${escTag(when)}</em></span><span class="cv-p">$${getCashPrice(item.evt, item.iso)}</span><button type="button" class="cv-x" onclick="calRemoveFromCart('${item.id}')" aria-label="${n === 1 ? 'Clear cart' : 'Remove ' + escTag(item.evt.title)}">✕</button></div>`;
       }).join('');
       const opt = (key, title, sub, amt, badge, disabled) => `<button type="button" role="radio" aria-checked="${method === key}" ${disabled ? 'disabled' : ''} onclick="state.cal.checkoutMethod='${key}'; render(false);" class="cv-opt${method === key ? ' on' : ''}"><span class="cv-ob"><span class="cv-ot">${title}</span><span class="cv-os">${sub}${badge ? `<span class="cv-save">${badge}</span>` : ''}</span></span><span class="cv-oa">${fmtUsd(amt * 100)}</span></button>`;
       const sorted = cart.slice().sort((a, b) => payByMs(a.iso, a.time24) - payByMs(b.iso, b.time24));
@@ -9193,7 +9221,7 @@
       return `
         <section class="co-sec cv-sec">
           <div class="co-sec-h"><h2 class="co-h">Your ${n === 1 ? 'lesson' : 'lessons'}</h2><span class="co-count">${n} ${n === 1 ? 'session' : 'sessions'}</span></div>
-          <div class="cv-card">${items}</div>
+          <div class="cv-card">${items}</div><button type="button" class="cart-clrall" onclick="calClearCart()">Clear cart</button>
         </section>
         <hr class="cv-hr">
         <section class="co-sec cv-sec">
@@ -9288,7 +9316,7 @@
       return `
         <section class="co-sec">
           <div class="co-sec-h"><h2 class="co-h">Your ${n === 1 ? 'lesson' : 'lessons'}</h2><span class="co-count">${n} ${n === 1 ? 'session' : 'sessions'}</span></div>
-          <div class="co-items">${items}</div>
+          <div class="co-items">${items}</div>${n > 1 ? `<button type="button" class="cart-clrall" onclick="calClearCart()">Clear cart</button>` : ''}
         </section>`;
     }
 
@@ -9471,7 +9499,7 @@
           <p class="hidden sm:block text-sm text-[var(--text-muted)] mb-3">Tap an open time to add it to your cart. Join the waitlist on full times.</p>
         </div>
         ${renderParentSchedule(true)}
-        ${_n ? `<div class="bk-cartspace"></div><button type="button" onclick="state.cal.step='details'; render();" class="bk-cartbar"><span>${uiIcon('cart')} Cart · ${_n} ${_n === 1 ? 'session' : 'sessions'}</span><b>Checkout</b></button>` : ''}`;
+        ${_n ? `<div class="bk-cartspace"></div><div role="button" tabindex="0" onclick="state.cal.step='details'; render();" class="bk-cartbar"><span>${uiIcon('cart')} Cart · ${_n} ${_n === 1 ? 'session' : 'sessions'}</span><span class="bk-cartclr" role="button" tabindex="0" onclick="event.stopPropagation(); calClearCart()">Clear</span><b>Checkout</b></div>` : ''}`;
       }
       return `
         ${renderSiblingBar()}
@@ -9798,10 +9826,13 @@
       const onWl = !!waitlistEntryFor(evt, iso, t, ath.id);
       const fact = (k, v) => `<div class="psch-fact"><small>${k}</small><b>${v}</b></div>`;
       const facts = [fact('Length', esc(homeDurText(len))), fact('Type', esc(evt.type || 'Lesson')), cap > 1 ? fact('Spots', full || left <= 0 ? 'Full' : `${left} of ${cap} left`) : '', ...(getCashPrice(evt, iso) !== getCardPrice(evt, iso) ? [fact('Cash', '$' + getCashPrice(evt, iso)), fact('Card', '$' + getCardPrice(evt, iso))] : [fact('Price', '$' + getCashPrice(evt, iso)), fact('Pay', 'Cash or card')])].join('');
-      const body = `${evt.img ? `<img class="psch-info-img" src="${esc(evt.img)}" alt="" loading="lazy">` : ''}${evt.desc ? `<p class="psch-info-desc">${esc(evt.desc)}</p>` : ''}<div class="psch-facts">${facts}</div>${getCashPrice(evt, iso) === getCardPrice(evt, iso) ? `<div class="psch-info-loc">Paying by card adds a small processing fee at checkout.</div>` : ''}${evt.location ? `<div class="psch-info-loc">📍 ${esc(evt.location)}</div>` : ''}`;
-      const foot = full || left <= 0
-        ? (onWl ? `<button type="button" class="psch-lgo" disabled>On waitlist</button>` : `<button type="button" class="psch-lgo" onclick="pSchWaitlist('${esc(lid)}','${iso}','${t}')">Join waitlist</button>`)
-        : (inCart ? `<button type="button" class="psch-lgo" disabled>In cart ✓</button>` : `<button type="button" class="psch-lgo" onclick="pSchBook('${esc(lid)}','${iso}','${t}')">Add to cart</button>`);
+      const isFull = !!(full || left <= 0), allowed = lessonAllowedFor(evt, ath);
+      const bookedMsg = full === 2 || (cap <= 1 && isFull) ? ['Booked', 'This time is already taken.' + (allowed ? ' Join the waitlist and we will let you know if it opens.' : '')] : ['Full', 'All spots are taken.' + (allowed ? ' Join the waitlist and we will let you know if one opens.' : '')];
+      const state0 = (isFull ? `<div class="psch-statebar" role="status"><b>${bookedMsg[0]}</b><span>${bookedMsg[1]}</span></div>` : '') + (!allowed ? `<div class="psch-statebar psch-nq" role="status"><b>Not available</b><span>You do not qualify for this lesson.</span></div>` : '');
+      const body = `${state0}${evt.img ? `<img class="psch-info-img" src="${esc(evt.img)}" alt="" loading="lazy">` : ''}${evt.desc ? `<p class="psch-info-desc">${esc(evt.desc)}</p>` : ''}<div class="psch-facts">${facts}</div>${getCashPrice(evt, iso) === getCardPrice(evt, iso) ? `<div class="psch-info-loc">Paying by card adds a small processing fee at checkout.</div>` : ''}${evt.location ? `<div class="psch-info-loc">📍 ${esc(evt.location)}</div>` : ''}`;
+      const foot = isFull
+        ? (!allowed ? `<button type="button" class="psch-lgo" disabled>Not available</button>` : onWl ? `<button type="button" class="psch-lgo" disabled>On waitlist</button>` : `<button type="button" class="psch-lgo" onclick="pSchWaitlist('${esc(lid)}','${iso}','${t}')">Join waitlist</button>`)
+        : (!allowed ? `<button type="button" class="psch-lgo" disabled>Not available</button>` : inCart ? `<button type="button" class="psch-lgo" disabled>In cart ✓</button>` : `<button type="button" class="psch-lgo" onclick="pSchBook('${esc(lid)}','${iso}','${t}')">Add to cart</button>`);
       openSheetModal({ eyebrow: `${parseIsoLocal(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })} · ${fmt24To12Short(t)}`, title: evt.title || 'Lesson', bodyHtml: body, footerHtml: `<div class="psch-lfoot">${foot}</div>` });
     }
     function pSchWaitlist(lid, iso, t) { closeModal(); state.cal.selectedDate = iso; calJoinWaitlist(t, lid); }
@@ -9827,7 +9858,8 @@
         if (r.full.length) { const o = r.full[0];
           return `<div role="button" tabindex="0" class="od-row bk" onclick="pSchInfo('${esc(o.evt.id)}','${iso}','${r.t}',1)"><span class="od-t">${tmH}</span><span class="od-l">Full<small>${lessonName(o.evt)}</small></span>${wlBtn(o.evt, r.t) || ''}</div>`; }
         const bl = (state.cal.eventTypes || []).find(e => e.id === r.bookedL[0]);
-        return `<div class="od-row bk"><span class="od-t">${tmH}</span><span class="od-l">Booked<small>${bl ? lessonName(bl) : 'Taken'}</small></span>${wlBtn(bl, r.t)}</div>`;
+        if (bl) return `<div role="button" tabindex="0" class="od-row bk" onclick="pSchInfo('${esc(bl.id)}','${iso}','${r.t}',2)" aria-label="Booked at ${tm}. Tap for details."><span class="od-t">${tmH}</span><span class="od-l">Booked<small>${lessonName(bl)}</small></span>${wlBtn(bl, r.t)}</div>`;
+        return `<div class="od-row bk"><span class="od-t">${tmH}</span><span class="od-l">Booked<small>Taken</small></span></div>`;
       };
       if (listMode) return rows.length ? `<div class="psch-lday"><div class="psch-lday-h">${dt.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}${isToday ? ' <span class="sch-today-tag">Today</span>' : ''}</div>${rows.map(slot).join('')}</div>` : '';
       return `<div class="sch-day">
@@ -25235,15 +25267,19 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.221.3';
+    const APP_VERSION = 'v3.221.7';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T20:40:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T20:45:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.221.3", "date": "2026-12-13", "title": "Shared times show details, booked ones say Booked", "items": ["On the shared open times page, tapping any time opens its details. Booked times say Booked and full group times say Full, with no names. Open times still offer Book in the Portal."] },
-      { "version": "v3.221.3", "date": "2026-12-13", "title": "Billing removed from the Portal menu", "items": ["Athletes and parents no longer see Billing in the bottom bar or the Menu."] },
-    { "version": "v3.221.1", "date": "2026-12-13", "title": "Your lesson in volt", "items": ["Your own lesson shows in volt on the Book calendar: the day row, the week day chip and the month cell."] },
-    { "version": "v3.221.1", "date": "2026-12-13", "title": "Swipe in Book", "items": ["Swipe the Book calendar left or right to move by a day, week or month.", "Drag a bottom sheet down to close it.", "Add gives a tap of haptic feedback and rows press in when touched."] },
-      { "version": "v3.221.1", "date": "2026-12-13", "title": "Book buttons match desktop", "items": ["Add, Added and waitlist buttons on phones now use the same style as desktop."] },
+      { "version": "v3.221.7", "date": "2026-12-13", "title": "Shared times show details, booked ones say Booked", "items": ["On the shared open times page, tapping any time opens its details. Booked times say Booked and full group times say Full, with no names. Open times still offer Book in the Portal. The time cards are also roomier."] },
+    { "version": "v3.221.7", "date": "2026-12-13", "title": "Clear a single-lesson cart", "items": ["With one lesson in the cart you can now remove it or clear the cart from checkout."] },
+    { "version": "v3.221.7", "date": "2026-12-13", "title": "Not qualified notice", "items": ["When an athlete cannot book or join the waitlist for a lesson, its session info now says they do not qualify for it."] },
+    { "version": "v3.221.7", "date": "2026-12-13", "title": "Clear cart", "items": ["Clear button on the Book cart bar, and a Clear cart link at checkout when there is more than one lesson. Undo brings the cart back."] },
+    { "version": "v3.221.7", "date": "2026-12-13", "title": "Booked times open session info", "items": ["Tap a booked time in Book to see its session info, with a clear Booked notice and the waitlist button. Other athletes' names and notes are never shown."] },
+      { "version": "v3.221.7", "date": "2026-12-13", "title": "Billing removed from the Portal menu", "items": ["Athletes and parents no longer see Billing in the bottom bar or the Menu."] },
+    { "version": "v3.221.7", "date": "2026-12-13", "title": "Your lesson in volt", "items": ["Your own lesson shows in volt on the Book calendar: the day row, the week day chip and the month cell."] },
+    { "version": "v3.221.7", "date": "2026-12-13", "title": "Swipe in Book", "items": ["Swipe the Book calendar left or right to move by a day, week or month.", "Drag a bottom sheet down to close it.", "Add gives a tap of haptic feedback and rows press in when touched."] },
+      { "version": "v3.221.7", "date": "2026-12-13", "title": "Book buttons match desktop", "items": ["Add, Added and waitlist buttons on phones now use the same style as desktop."] },
       { "version": "v3.220.10", "date": "2026-12-13", "title": "One place to book", "items": ["The Calendar tab moved into Book. Book opens on the calendar (Day, Week, Month, List) with every lesson you qualify for.", "A new Lessons bar opens a roomy picker to narrow it down to one or more lessons.", "Tap a time for the lesson details, or tap Add to put it straight in your cart, then Checkout."] },
       { "version": "v3.218.2", "date": "2026-12-13", "title": "Clear cart", "items": ["With one session in your cart, the button now says Clear cart, on the booking screen and at checkout. Undo still brings it back."] },
       { "version": "v3.218.1", "date": "2026-12-13", "title": "Easier cart removal", "items": ["Each session in your cart has a large X to remove it, on the booking screen and at checkout.","After removing a session, tap Undo to put it back."] },
