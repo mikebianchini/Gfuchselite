@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.221.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.221.3' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5207,6 +5207,12 @@
     .sch-chip.psch-chip-mine:not(.is-sel) .sch-dots i { background: #010101; }
     .sch-chip.psch-chip-mine:not(.is-sel).is-today { border-color: #010101; }
     .psch-cell-mine, html.dark .psch-cell-mine { background: #D5FF5F; color: #010101; }
+        .psch-statebar { display: flex; flex-direction: column; gap: 1px; padding: 9px 12px; border-radius: 12px; background: rgba(214,60,60,.07); border-left: 3px solid rgba(190,50,50,.65); color: var(--text-muted, #475569); }
+    .psch-statebar b { font-size: 13px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #B03030; }
+    .psch-statebar span { font-size: 13.5px; line-height: 1.35; font-weight: 600; }
+    html.dark .psch-statebar, :root[data-theme="dark"] .psch-statebar { background: rgba(255,120,120,.09); border-left-color: rgba(255,130,130,.7); }
+    html.dark .psch-statebar b, :root[data-theme="dark"] .psch-statebar b { color: #FF9C9C; }
+.psch-emb .od-row.bk[role="button"]:active { transform: scale(.985); }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -6523,7 +6529,7 @@
             { id: 'home', label: 'Hub', fullLabel: 'Hub', hl: 'home' },
             { id: 'book', label: 'Book', fullLabel: 'Book Session', hl: 'circle-plus' },
             { id: 'video', label: 'Recaps', fullLabel: 'Session Recaps', hl: 'notepad-text' }
-            // Billing was removed from the Portal menu (v3.221.1); the page still exists (parentTab 'packages') but nothing links to it
+            // Billing was removed from the Portal menu (v3.221.3); the page still exists (parentTab 'packages') but nothing links to it
           ];
       // notifications show up in the nav only while something is new
       const notifN = isCoach ? ntfCoachUnread() : (ath ? ntfUnread(ath) : 0);
@@ -6553,7 +6559,7 @@
       const drawerNav = document.getElementById('mobile-drawer-nav');
       if (drawerNav) { drawerNav.innerHTML = buildFullNav(); hlSelFlush(drawerNav); }
 
-      // Mobile bottom dock (v3.196.0): coach Home, Schedule, Athletes, Notes (Messages unread shows on the Menu button); athlete Hub, Book, Recaps (Billing removed from the Portal menu v3.221.2). Lessons, Notes, Business, Settings stay in the Menu.
+      // Mobile bottom dock (v3.196.0): coach Home, Schedule, Athletes, Notes (Messages unread shows on the Menu button); athlete Hub, Book, Recaps (Billing removed from the Portal menu v3.221.3). Lessons, Notes, Business, Settings stay in the Menu.
       const mobileDockItems = isCoach
         ? ['today', 'schedule', 'athletes', 'notes'].map(id => navItems.find(item => item.id === id)).filter(Boolean)
         : [...navItems.slice(0, 4), ...(notifItem ? [notifItem] : [])];
@@ -9798,9 +9804,12 @@
       const onWl = !!waitlistEntryFor(evt, iso, t, ath.id);
       const fact = (k, v) => `<div class="psch-fact"><small>${k}</small><b>${v}</b></div>`;
       const facts = [fact('Length', esc(homeDurText(len))), fact('Type', esc(evt.type || 'Lesson')), cap > 1 ? fact('Spots', full || left <= 0 ? 'Full' : `${left} of ${cap} left`) : '', ...(getCashPrice(evt, iso) !== getCardPrice(evt, iso) ? [fact('Cash', '$' + getCashPrice(evt, iso)), fact('Card', '$' + getCardPrice(evt, iso))] : [fact('Price', '$' + getCashPrice(evt, iso)), fact('Pay', 'Cash or card')])].join('');
-      const body = `${evt.img ? `<img class="psch-info-img" src="${esc(evt.img)}" alt="" loading="lazy">` : ''}${evt.desc ? `<p class="psch-info-desc">${esc(evt.desc)}</p>` : ''}<div class="psch-facts">${facts}</div>${getCashPrice(evt, iso) === getCardPrice(evt, iso) ? `<div class="psch-info-loc">Paying by card adds a small processing fee at checkout.</div>` : ''}${evt.location ? `<div class="psch-info-loc">📍 ${esc(evt.location)}</div>` : ''}`;
-      const foot = full || left <= 0
-        ? (onWl ? `<button type="button" class="psch-lgo" disabled>On waitlist</button>` : `<button type="button" class="psch-lgo" onclick="pSchWaitlist('${esc(lid)}','${iso}','${t}')">Join waitlist</button>`)
+      const isFull = !!(full || left <= 0), allowed = lessonAllowedFor(evt, ath);
+      const bookedMsg = full === 2 || (cap <= 1 && isFull) ? ['Booked', 'This time is already taken.' + (allowed ? ' Join the waitlist and we will let you know if it opens.' : '')] : ['Full', 'All spots are taken.' + (allowed ? ' Join the waitlist and we will let you know if one opens.' : '')];
+      const state0 = isFull ? `<div class="psch-statebar" role="status"><b>${bookedMsg[0]}</b><span>${bookedMsg[1]}</span></div>` : '';
+      const body = `${state0}${evt.img ? `<img class="psch-info-img" src="${esc(evt.img)}" alt="" loading="lazy">` : ''}${evt.desc ? `<p class="psch-info-desc">${esc(evt.desc)}</p>` : ''}<div class="psch-facts">${facts}</div>${getCashPrice(evt, iso) === getCardPrice(evt, iso) ? `<div class="psch-info-loc">Paying by card adds a small processing fee at checkout.</div>` : ''}${evt.location ? `<div class="psch-info-loc">📍 ${esc(evt.location)}</div>` : ''}`;
+      const foot = isFull
+        ? (!allowed ? `<button type="button" class="psch-lgo" disabled>${bookedMsg[0]}</button>` : onWl ? `<button type="button" class="psch-lgo" disabled>On waitlist</button>` : `<button type="button" class="psch-lgo" onclick="pSchWaitlist('${esc(lid)}','${iso}','${t}')">Join waitlist</button>`)
         : (inCart ? `<button type="button" class="psch-lgo" disabled>In cart ✓</button>` : `<button type="button" class="psch-lgo" onclick="pSchBook('${esc(lid)}','${iso}','${t}')">Add to cart</button>`);
       openSheetModal({ eyebrow: `${parseIsoLocal(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })} · ${fmt24To12Short(t)}`, title: evt.title || 'Lesson', bodyHtml: body, footerHtml: `<div class="psch-lfoot">${foot}</div>` });
     }
@@ -9827,7 +9836,8 @@
         if (r.full.length) { const o = r.full[0];
           return `<div role="button" tabindex="0" class="od-row bk" onclick="pSchInfo('${esc(o.evt.id)}','${iso}','${r.t}',1)"><span class="od-t">${tmH}</span><span class="od-l">Full<small>${lessonName(o.evt)}</small></span>${wlBtn(o.evt, r.t) || ''}</div>`; }
         const bl = (state.cal.eventTypes || []).find(e => e.id === r.bookedL[0]);
-        return `<div class="od-row bk"><span class="od-t">${tmH}</span><span class="od-l">Booked<small>${bl ? lessonName(bl) : 'Taken'}</small></span>${wlBtn(bl, r.t)}</div>`;
+        if (bl) return `<div role="button" tabindex="0" class="od-row bk" onclick="pSchInfo('${esc(bl.id)}','${iso}','${r.t}',2)" aria-label="Booked at ${tm}. Tap for details."><span class="od-t">${tmH}</span><span class="od-l">Booked<small>${lessonName(bl)}</small></span>${wlBtn(bl, r.t)}</div>`;
+        return `<div class="od-row bk"><span class="od-t">${tmH}</span><span class="od-l">Booked<small>Taken</small></span></div>`;
       };
       if (listMode) return rows.length ? `<div class="psch-lday"><div class="psch-lday-h">${dt.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}${isToday ? ' <span class="sch-today-tag">Today</span>' : ''}</div>${rows.map(slot).join('')}</div>` : '';
       return `<div class="sch-day">
@@ -25235,14 +25245,15 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.221.2';
+    const APP_VERSION = 'v3.221.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T20:12:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T20:16:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.221.2", "date": "2026-12-13", "title": "Billing removed from the Portal menu", "items": ["Athletes and parents no longer see Billing in the bottom bar or the Menu."] },
-    { "version": "v3.221.1", "date": "2026-12-13", "title": "Your lesson in volt", "items": ["Your own lesson shows in volt on the Book calendar: the day row, the week day chip and the month cell."] },
-    { "version": "v3.221.1", "date": "2026-12-13", "title": "Swipe in Book", "items": ["Swipe the Book calendar left or right to move by a day, week or month.", "Drag a bottom sheet down to close it.", "Add gives a tap of haptic feedback and rows press in when touched."] },
-      { "version": "v3.221.1", "date": "2026-12-13", "title": "Book buttons match desktop", "items": ["Add, Added and waitlist buttons on phones now use the same style as desktop."] },
+    { "version": "v3.221.3", "date": "2026-12-13", "title": "Booked times open session info", "items": ["Tap a booked time in Book to see its session info, with a clear Booked notice and the waitlist button. Other athletes' names and notes are never shown."] },
+      { "version": "v3.221.3", "date": "2026-12-13", "title": "Billing removed from the Portal menu", "items": ["Athletes and parents no longer see Billing in the bottom bar or the Menu."] },
+    { "version": "v3.221.3", "date": "2026-12-13", "title": "Your lesson in volt", "items": ["Your own lesson shows in volt on the Book calendar: the day row, the week day chip and the month cell."] },
+    { "version": "v3.221.3", "date": "2026-12-13", "title": "Swipe in Book", "items": ["Swipe the Book calendar left or right to move by a day, week or month.", "Drag a bottom sheet down to close it.", "Add gives a tap of haptic feedback and rows press in when touched."] },
+      { "version": "v3.221.3", "date": "2026-12-13", "title": "Book buttons match desktop", "items": ["Add, Added and waitlist buttons on phones now use the same style as desktop."] },
       { "version": "v3.220.10", "date": "2026-12-13", "title": "One place to book", "items": ["The Calendar tab moved into Book. Book opens on the calendar (Day, Week, Month, List) with every lesson you qualify for.", "A new Lessons bar opens a roomy picker to narrow it down to one or more lessons.", "Tap a time for the lesson details, or tap Add to put it straight in your cart, then Checkout."] },
       { "version": "v3.218.2", "date": "2026-12-13", "title": "Clear cart", "items": ["With one session in your cart, the button now says Clear cart, on the booking screen and at checkout. Undo still brings it back."] },
       { "version": "v3.218.1", "date": "2026-12-13", "title": "Easier cart removal", "items": ["Each session in your cart has a large X to remove it, on the booking screen and at checkout.","After removing a session, tap Undo to put it back."] },
@@ -25997,7 +26008,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Billing removed from the Portal menu.';
+    const APP_RELEASE_NOTES = 'Booked times open session info that says Booked.';
 
     function reloadLatestAppVersion() {
       try {
