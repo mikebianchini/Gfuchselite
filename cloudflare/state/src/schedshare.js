@@ -32,13 +32,13 @@ export async function schedShareAdmin(env, req, token, h) {
 }
 
 const CSS = `
-body{padding:12px}.c{padding:18px 12px}
-.day{margin-top:20px}.day h2{margin:0 0 8px}
-.row{display:flex;gap:12px;align-items:center;background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:11px 12px;margin-top:8px}
-.tm{min-width:74px;font-weight:800;font-size:15px}.tm small{display:block;font-weight:600;color:var(--mut);font-size:12px}
-.mn{flex:1;min-width:0}.mn b{display:block;font-size:15px}.mn span{display:block;color:var(--mut);font-size:13px;margin-top:1px}
+body{padding:10px}.c{padding:20px 10px}
+.day{margin-top:26px}.day h2{margin:0 0 8px}
+.row{display:flex;gap:14px;align-items:center;background:var(--soft);border:1px solid var(--line);border-radius:20px;padding:18px 16px;margin-top:12px;min-height:84px;height:auto;font-weight:400}
+.tm{min-width:80px;font-weight:800;font-size:16px;line-height:1.25}.tm small{display:block;font-weight:600;color:var(--mut);font-size:13px;margin-top:2px}
+.mn{flex:1;min-width:0}.mn b{display:block;font-size:16.5px;line-height:1.25}.mn span{display:block;color:var(--mut);font-size:14px;line-height:1.3;margin-top:3px}
 .row{text-decoration:none;color:inherit;width:100%;text-align:left;font:inherit;cursor:pointer}.row.off{opacity:.62}.go{font-style:normal;font-size:22px;color:var(--mut);margin-left:-2px}
-.tag{flex:none;font-size:11.5px;white-space:nowrap;font-weight:800;border-radius:999px;padding:4px 10px;background:#D5FF5F;color:#010101}.tag.full{background:var(--line);color:var(--mut)}
+.tag{flex:none;font-size:12.5px;white-space:nowrap;font-weight:800;border-radius:999px;padding:6px 12px;background:#D5FF5F;color:#010101}.tag.full{background:var(--line);color:var(--mut)}
 .cta{display:block;text-align:center;text-decoration:none;margin-top:22px;height:54px;line-height:54px;border-radius:16px;background:#010101;color:#D5FF5F;font-size:16px;font-weight:800}
 @media (prefers-color-scheme:dark){.cta{background:#D5FF5F;color:#010101}}
 .shade{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:9}.shade.on{display:block}
