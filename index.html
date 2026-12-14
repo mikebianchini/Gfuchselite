@@ -5232,6 +5232,11 @@
       .psch-emb .od-btn { min-height: 44px; min-width: 62px; font-size: 14.5px; padding: 0 15px; border-radius: 18px; }
     }
     .psch-emb .od-t i { font-size: 12px; font-weight: 700; opacity: .65; margin-top: 2px; white-space: nowrap; }
+
+    .add-parent-btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:13px 16px; border-radius:16px; border:1.5px dashed var(--ad-line, rgba(100,116,139,.45)); background:var(--ad-card, transparent); color:var(--text, inherit); font-weight:800; font-size:15px; cursor:pointer; list-style:none; -webkit-tap-highlight-color:transparent; }
+    .add-parent-btn::-webkit-details-marker { display:none; }
+    .add-parent-btn:active { transform:scale(.98); }
+    details[open] > .add-parent-btn { margin-bottom:10px; }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -10065,7 +10070,7 @@
           </div>
 
           <details class="pt-1 border-t border-[var(--border-subtle)]" ${(ath.parent2Name || ath.parent2Phone || ath.parent2Email) ? 'open' : ''}>
-            <summary class="text-[13px] font-extrabold text-[var(--text-muted)] cursor-pointer py-1">+ Add another parent / guardian</summary>
+            <summary class="add-parent-btn">${uiIcon('plus', 'w-4 h-4')}<span>Add another parent / guardian</span></summary>
             <div class="space-y-2 mt-2">
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
@@ -15320,6 +15325,7 @@
         initials: ((firstName[0] || 'A') + (lastName[0] || 'F')).toUpperCase(), firstName, lastName, name: `${firstName} ${lastName}`.trim(),
         familyId: 'fam-' + Date.now() + Math.floor(Math.random() * 1000), birthday: '', playerPhone: fmtPhone(d.playerPhone || ''), playerEmail: d.playerEmail || '',
         parentName: d.parentName || '', parentPhone: fmtPhone(d.parentPhone || ''), parentEmail: d.parentEmail || '',
+        parent2Name: d.parent2Name || '', parent2Phone: fmtPhone(d.parent2Phone || ''), parent2Email: d.parent2Email || '',
         gradYear: Number(d.gradYear) || 2030, position, batsThrows: d.batsThrows || '', team: d.team || '', school: d.school || '',
         streakDays: 1, weeklyReps: 0, weeklyDuration: '0:00 hours', waiverSigned: false, waiverDate: null,
         emergencyContact: [d.parentName, fmtPhone(d.parentPhone || '')].filter(Boolean).join(' — '), medicalNotes: '',
@@ -15404,6 +15410,9 @@
           <div class="grid grid-cols-2 gap-2.5">${f('playerEmail', 'Athlete email', d.playerEmail, 'email')}${f('playerPhone', 'Athlete phone', d.playerPhone, 'tel')}</div>
           <div class="grid grid-cols-2 gap-2.5">${f('parentName', 'Parent name', d.parentName)}${f('parentPhone', 'Parent phone', d.parentPhone, 'tel')}</div>
           ${f('parentEmail', 'Parent email', d.parentEmail, 'email')}
+          ${(d.parent2Name || d.parent2Phone || d.parent2Email) ? `<div class="text-[13px] font-extrabold text-[var(--text-muted)] pt-1">Second parent / guardian</div>
+          <div class="grid grid-cols-2 gap-2.5">${f('parent2Name', 'Name', d.parent2Name)}${f('parent2Phone', 'Phone', d.parent2Phone, 'tel')}</div>
+          ${f('parent2Email', 'Email', d.parent2Email, 'email')}` : ''}
           ${they ? `<div class="ik-notes"><b>They wrote</b><span>${ahEsc(they)}</span></div>` : ''}
           <div class="flex gap-2 pt-1"><button type="submit" class="ntf-btn" id="ik-ok">Approve and give Portal access</button><button type="button" class="ntf-btn ghost" onclick="declineIntake('${id}')">Decline</button></div>
           <p class="ntf-note">Approving does not send them anything. Use Family link on their page when you want to send it. Decline removes the profile.</p></div>`
@@ -15420,6 +15429,7 @@
       if (!v('firstName') || !v('lastName')) return showToast('Add a first and last name');
       if (!ok(v('parentEmail')) && !ok(v('playerEmail'))) return showToast('Add a parent or athlete email');
       ['firstName', 'lastName', 'position', 'batsThrows', 'team', 'school', 'playerEmail', 'parentName', 'parentEmail'].forEach(k => { a[k] = v(k); });
+      if (f.parent2Name) { a.parent2Name = v('parent2Name'); a.parent2Phone = fmtPhone(v('parent2Phone')); a.parent2Email = v('parent2Email'); }
       a.playerPhone = fmtPhone(v('playerPhone')); a.parentPhone = fmtPhone(v('parentPhone')); a.gradYear = Number(v('gradYear')) || a.gradYear;
       a.name = `${a.firstName} ${a.lastName}`; a.initials = (a.firstName[0] + a.lastName[0]).toUpperCase();
       a.emergencyContact = [a.parentName, a.parentPhone].filter(Boolean).join(' — ');
@@ -15528,7 +15538,7 @@
               <input name="parentEmail" type="email" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft" placeholder="parent@email.com" />
             </div>
             <details>
-              <summary class="text-[13px] font-extrabold text-[var(--text-muted)] cursor-pointer py-1">+ Add another parent / guardian</summary>
+              <summary class="add-parent-btn">${uiIcon('plus', 'w-4 h-4')}<span>Add another parent / guardian</span></summary>
               <div class="space-y-2 mt-2">
                 <div class="grid grid-cols-2 gap-2.5">
                   <input name="parent2Name" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft" placeholder="Name" />
@@ -16004,7 +16014,7 @@
         </div>
 
         <details class="ap-more" ${(ath.parent2Name || ath.parent2Phone || ath.parent2Email) ? 'open' : ''}>
-          <summary class="ap-caption cursor-pointer">+ Add another parent / guardian</summary>
+          <summary class="add-parent-btn">${uiIcon('plus', 'w-4 h-4')}<span>Add another parent / guardian</span></summary>
         <div class="ap-group">
           ${row('Name', input('parent2Name', ath.parent2Name || '', 'autocomplete="off" autocapitalize="words" placeholder="Optional"'))}
           ${row('Phone', input('parent2Phone', fmtPhone(ath.parent2Phone || ''), 'type="tel" inputmode="tel" autocomplete="off" placeholder="Optional"'), phoneActions)}
@@ -25362,7 +25372,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_UPDATED_AT = '2026-12-13T21:45:00-05:00';
     const APP_CHANGELOG = [
       { "version": "v3.224.0", "date": "2026-12-13", "title": "Second parent / guardian", "items": ["Add another parent to an athlete (name, phone, email) from the athlete profile, Add Athlete, or the Portal profile", "The second parent can sign in to the Portal with their email and gets the same emails and texts"] },
-      { "version": "v3.224.0", "date": "2026-12-13", "title": "Compact paid status on session cards", "items": ["Home session cards show paid status as a small pill next to the Draft chip instead of a bar across the whole card"] },
+      { "version": "v3.223.2", "date": "2026-12-13", "title": "Compact paid status on session cards", "items": ["Home session cards show paid status as a small pill next to the Draft chip instead of a bar across the whole card"] },
       { "version": "v3.223.1", "date": "2026-12-13", "title": "Calendar icon on button", "items": ["The Add to calendar button in the lesson details card now has a calendar icon."] },
       { "version": "v3.223.0", "date": "2026-12-13", "title": "Session details from Home, home plate icon", "items": ["Tap an upcoming session on Home to open its details, the same card as in Book, marked as your lesson.", "The small calendar icons on Upcoming sessions and Next up are gone (Add to calendar is in the details card).", "Hub is renamed Home in the menu, with a home plate icon.", "The “Tap me!” bubble under the avatar is gone.", "Upcoming sessions now have one Modify button (or swipe) that offers Reschedule or Cancel."] },
       { "version": "v3.221.7", "date": "2026-12-13", "title": "Shared times show details, booked ones say Booked", "items": ["On the shared open times page, tapping any time opens its details. Booked times say Booked and full group times say Full, with no names. Open times still offer Book in the Portal. The time cards are also roomier."] },
