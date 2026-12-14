@@ -63,7 +63,7 @@ export function contactInfo(data) {
 export function fillContact(data, html, text) {
   const c = contactInfo(data), mail = EMAIL_RE.test(c.email) ? c.email : '';
   const tel = c.phone ? c.phone.replace(/[^\d+]/g, '') : '';
-  const h = `<br><strong>${esc(c.name)}</strong>${c.phone ? ` · Text/Call Gina - <a class="gfe-link" href="sms:${esc(tel)}" style="color:inherit;text-decoration:underline">${esc(c.phone)}</a>` : ''}${mail ? ` · <a class="gfe-link" href="mailto:${esc(mail)}" style="color:inherit;text-decoration:underline">${esc(mail)}</a>` : ''}`;
+  const h = `<br><strong style="color:#111">${esc(c.name)}</strong>${c.phone ? ` · Text/Call Gina - <a class="gfe-link" href="sms:${esc(tel)}" style="color:inherit;text-decoration:underline">${esc(c.phone)}</a>` : ''}${mail ? ` · <a class="gfe-link" href="mailto:${esc(mail)}" style="color:inherit;text-decoration:underline">${esc(mail)}</a>` : ''}`;
   const t = [c.name, c.phone ? 'Text/Call Gina - ' + c.phone : '', mail].filter(Boolean).join(' · ');
   return { html: String(html).split(CONTACT_HTML).join(h), text: String(text).split(CONTACT_TEXT).join(t) };
 }
@@ -133,7 +133,7 @@ export function layout(title, bodyHtml, cta, opts = {}) {
 <h1 class="gfe-h1" style="margin:0 0 16px;font-size:26px;line-height:1.15;letter-spacing:-.02em;font-weight:800;color:#111">${esc(title)}</h1>
 ${bodyHtml}${btn}
 </td></tr></table>
-<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px"><tr><td class="gfe-foot" style="padding:16px 8px;font-size:12px;line-height:1.5;color:#777">${foot}</td></tr></table>
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px"><tr><td class="gfe-foot" style="padding:16px 8px;font-size:13px;line-height:1.55;color:#3E4B5B">${foot}</td></tr></table>
 </td></tr></table></body></html>`;
 }
 // **bold**, *italic*, ==highlight==, {red}colored{/}, [text](https://link) -> HTML (the text is escaped first, links must be http(s) or mailto).
