@@ -48,7 +48,7 @@ label{display:block;margin-top:12px;font-size:13px;font-weight:700;color:var(--m
 input,select,textarea{display:block;width:100%;margin-top:5px;font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1.5px solid var(--line);border-radius:14px;padding:13px 14px;min-height:50px;-webkit-appearance:none;appearance:none}
 textarea{min-height:88px;resize:vertical}input:focus,select:focus,textarea:focus{outline:2px solid #D5FF5F;border-color:#010101}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-button{margin-top:22px;width:100%;height:54px;border:0;border-radius:16px;background:#010101;color:#D5FF5F;font-size:16px;font-weight:800;cursor:pointer}button:disabled{opacity:.6}
+details.more{margin-top:18px}details.more>summary{display:flex;align-items:center;justify-content:center;gap:8px;list-style:none;cursor:pointer;padding:14px 16px;border:1.5px dashed currentColor;border-radius:16px;font-weight:800;font-size:16px;opacity:.85}details.more>summary::-webkit-details-marker{display:none}details.more>summary .pl{font-size:22px;line-height:1}details.more[open]>summary{margin-bottom:6px}button{margin-top:22px;width:100%;height:54px;border:0;border-radius:16px;background:#010101;color:#D5FF5F;font-size:16px;font-weight:800;cursor:pointer}button:disabled{opacity:.6}
 @media (prefers-color-scheme:dark){button{background:#D5FF5F;color:#010101}}
 #err{display:none;margin-top:14px;background:#fee2e2;color:#b91c1c;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:700}
 .n{margin-top:12px;font-size:12.5px;color:var(--mut);text-align:center}.hp{position:absolute;left:-9999px;height:0;width:0;overflow:hidden}
@@ -76,6 +76,11 @@ function formPage(link) {
 <label>Name <i>(optional)</i><input name="parentName" maxlength="80" autocomplete="name"></label>
 <label>Email *<input name="parentEmail" type="email" inputmode="email" maxlength="120" required></label>
 <label>Phone <i>(optional)</i><input name="parentPhone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel"></label>
+<details class="more"><summary><span class="pl">+</span> Add another parent / guardian</summary>
+<label>Name <i>(optional)</i><input name="parent2Name" maxlength="80"></label>
+<label>Email <i>(optional)</i><input name="parent2Email" type="email" inputmode="email" maxlength="120"></label>
+<label>Phone <i>(optional)</i><input name="parent2Phone" type="tel" inputmode="tel" maxlength="20"></label>
+<p style="font-size:12.5px">Parents have full access to their athlete's Portal. Each parent signs in with their own email.</p></details>
 <p style="font-size:12.5px">The Portal signs people in by email, so we need an email for the athlete or a parent.</p>
 <h2>Anything else?</h2>
 <label>Goals, injuries or questions <i>(optional)</i><textarea name="notes" maxlength="600"></textarea></label>
@@ -87,7 +92,7 @@ function formPage(link) {
 function show(m){e.textContent=m;e.style.display=m?'block':'none';}
 f.addEventListener('submit',async function(ev){ev.preventDefault();show('');var d={};new FormData(f).forEach(function(v,k){d[k]=String(v).trim();});
 if(!d.firstName||!d.lastName||!d.gradYear){show('Please fill in the athlete\\'s name and grad year.');return;}
-var em=/^[^\\s@<>,;]+@[^\\s@<>,;]+\\.[^\\s@<>,;]+$/;if(!em.test(d.parentEmail||'')&&!em.test(d.playerEmail||'')){show('Add a parent or athlete email.');return;}
+var em=/^[^\\s@<>,;]+@[^\\s@<>,;]+\\.[^\\s@<>,;]+$/;if(d.parent2Email&&!em.test(d.parent2Email)){show('That second parent email does not look right.');return;}if(!em.test(d.parentEmail||'')&&!em.test(d.playerEmail||'')){show('Add a parent or athlete email.');return;}
 b.disabled=true;b.textContent='Sending…';
 try{var r=await fetch(location.pathname,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});var o=await r.json().catch(function(){return{};});
 if(o.ok){document.querySelector('.c').innerHTML=${JSON.stringify(LOGO_IMG+'<div class="ok">✓</div><h1>Thank you!</h1><p class="lead">Coach Gina has your information. She will be in touch once she has reviewed it. You can close this page.</p>')};return;}
@@ -110,6 +115,7 @@ function clean(b) {
     position: clip(b.position, 30), batsThrows: clip(b.batsThrows, 12), team: clip(b.team, 60), school: clip(b.school, 60),
     playerEmail: clip(b.playerEmail, 120).toLowerCase(), playerPhone: clip(b.playerPhone, 20).replace(/[^0-9+()\-.\s]/g, ''),
     parentName: clip(b.parentName, 80), parentEmail: clip(b.parentEmail, 120).toLowerCase(), parentPhone: clip(b.parentPhone, 20).replace(/[^0-9+()\-.\s]/g, ''),
+    parent2Name: clip(b.parent2Name, 80), parent2Email: clip(b.parent2Email, 120).toLowerCase(), parent2Phone: clip(b.parent2Phone, 20).replace(/[^0-9+()\-.\s]/g, ''),
     notes: clip(b.notes, 600)
   };
   const yr = new Date().getFullYear();
@@ -117,6 +123,7 @@ function clean(b) {
   if (!(d.gradYear >= yr - 1 && d.gradYear <= yr + 15)) return { error: 'Pick a grad year from the list.' };
   if (d.playerEmail && !EMAIL_RE.test(d.playerEmail)) return { error: 'That athlete email does not look right.' };
   if (d.parentEmail && !EMAIL_RE.test(d.parentEmail)) return { error: 'That parent email does not look right.' };
+  if (d.parent2Email && !EMAIL_RE.test(d.parent2Email)) return { error: 'That second parent email does not look right.' };
   if (!d.playerEmail && !d.parentEmail) return { error: 'Add a parent or athlete email.' };
   return { d };
 }
