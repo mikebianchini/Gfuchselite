@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.223.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.224.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -7838,10 +7838,11 @@
     }
     function smsNumbersFor(ath) {
       const n = (v) => { let d = String(v || '').replace(/\D/g, ''); if (d.length === 11 && d[0] === '1') d = d.slice(1); return d.length === 10 && !/^[01]/.test(d) ? d : ''; };
-      const parent = n(ath.parentPhone), player = n(ath.playerPhone), other = n(ath.phone);
+      const parent = n(ath.parentPhone), parent2 = n(ath.parent2Phone), player = n(ath.playerPhone), other = n(ath.phone);
       const out = [];
       if (parent) out.push(parent);
-      if (player && (!parent || getSmsSettings().toAthlete)) out.push(player);
+      if (parent2) out.push(parent2);
+      if (player && (!(parent || parent2) || getSmsSettings().toAthlete)) out.push(player);
       if (!out.length && other) out.push(other);
       return [...new Set(out)];
     }
@@ -8108,7 +8109,7 @@
     // App sign-in ("Email me my link") needs Gina or an admin to turn it on (same rule as the state Worker's athleteApproved).
     // Everyone starts off, family link or not (Mike, Dec 8 2026). Family links work without it. Stored as athlete.appAccess.
     // App sign-in sends the link to an email on the profile, so approval needs at least one (athlete or parent; Mike, Dec 8 2026)
-    function athHasEmail(ath) { return !!ath && [ath.parentEmail, ath.playerEmail, ath.email].some(e => /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(String(e || '').trim())); }
+    function athHasEmail(ath) { return !!ath && [ath.parentEmail, ath.parent2Email, ath.playerEmail, ath.email].some(e => /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(String(e || '').trim())); }
     function athAccessOn(ath) { return !!ath && !ath.archived && athHasEmail(ath) && ath.appAccess === true; }
     function setAthAccess(athId, on, from) {
       const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
@@ -10063,6 +10064,27 @@
             </div>
           </div>
 
+          <details class="pt-1 border-t border-[var(--border-subtle)]" ${(ath.parent2Name || ath.parent2Phone || ath.parent2Email) ? 'open' : ''}>
+            <summary class="text-[13px] font-extrabold text-[var(--text-muted)] cursor-pointer py-1">+ Add another parent / guardian</summary>
+            <div class="space-y-2 mt-2">
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[var(--text-muted)] font-bold mb-1">Name</label>
+                  <input name="parent2Name" value="${esc(ath.parent2Name || '')}" placeholder="e.g., Mike Morgan" class="w-full px-3 py-2 rounded-2xl surface-soft" />
+                </div>
+                <div>
+                  <label class="block text-[var(--text-muted)] font-bold mb-1">Phone</label>
+                  <input name="parent2Phone" type="tel" value="${esc(fmtPhone(ath.parent2Phone || ''))}" placeholder="412-555-0199" inputmode="tel" autocomplete="off" class="w-full px-3 py-2 rounded-2xl surface-soft" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-[var(--text-muted)] font-bold mb-1">Email</label>
+                <input name="parent2Email" type="email" value="${esc(ath.parent2Email || '')}" placeholder="parent@email.com" class="w-full px-3 py-2 rounded-2xl surface-soft" />
+              </div>
+              <p class="text-[12px] text-[var(--text-muted)]">Gets the same emails and texts, and can sign in to the Portal with this email.</p>
+            </div>
+          </details>
+
           <button type="submit" class="w-full py-3 rounded-2xl bg-[#D5FF5F] text-[#010101] font-extrabold cursor-pointer">Save Athlete Profile</button>
         </form>
       `);
@@ -10153,6 +10175,9 @@
       ath.parentName = f.parentName.value.trim();
       ath.parentPhone = fmtPhone(f.parentPhone.value);
       ath.parentEmail = f.parentEmail.value.trim();
+      ath.parent2Name = (f.parent2Name?.value || '').trim();
+      ath.parent2Phone = fmtPhone(f.parent2Phone?.value || '');
+      ath.parent2Email = (f.parent2Email?.value || '').trim();
       ath._modifiedAt = Date.now();
       closeModal();
       render();
@@ -10233,6 +10258,15 @@
                 ${pfRow(ath.id, 'Name', ath.parentName)}
                 ${pfRow(ath.id, 'Phone', ath.parentPhone ? fmtPhone(ath.parentPhone) : '', ath.parentPhone ? 'tel:' + ath.parentPhone : '')}
                 ${pfRow(ath.id, 'Email', ath.parentEmail, ath.parentEmail ? 'mailto:' + ath.parentEmail : '')}
+              </div>
+            </div>
+            <div>
+              <div class="pf-gt">Second parent / guardian</div>
+              <div class="pf-list">
+                ${(ath.parent2Name || ath.parent2Phone || ath.parent2Email) ? `
+                ${pfRow(ath.id, 'Name', ath.parent2Name)}
+                ${pfRow(ath.id, 'Phone', ath.parent2Phone ? fmtPhone(ath.parent2Phone) : '', ath.parent2Phone ? 'tel:' + ath.parent2Phone : '')}
+                ${pfRow(ath.id, 'Email', ath.parent2Email, ath.parent2Email ? 'mailto:' + ath.parent2Email : '')}` : `<button type="button" class="pf-row" onclick="openEditBioModal('${ath.id}')"><span class="pf-k">Add another parent</span><span class="pf-add">Add</span></button>`}
               </div>
             </div>
           </div>
@@ -15493,6 +15527,16 @@
               <label class="block font-bold text-[var(--text-muted)] mb-1">Parent Email (Optional)</label>
               <input name="parentEmail" type="email" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft" placeholder="parent@email.com" />
             </div>
+            <details>
+              <summary class="text-[13px] font-extrabold text-[var(--text-muted)] cursor-pointer py-1">+ Add another parent / guardian</summary>
+              <div class="space-y-2 mt-2">
+                <div class="grid grid-cols-2 gap-2.5">
+                  <input name="parent2Name" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft" placeholder="Name" />
+                  <input name="parent2Phone" type="tel" inputmode="tel" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft" placeholder="Phone" />
+                </div>
+                <input name="parent2Email" type="email" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft" placeholder="Email" />
+              </div>
+            </details>
           </div>
 
           <button type="submit" class="w-full py-3.5 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer shadow-lg hover:brightness-95 transition">
@@ -15528,6 +15572,9 @@
         parentName: f.parentName.value.trim(),
         parentPhone: fmtPhone(f.parentPhone.value),
         parentEmail: (f.parentEmail?.value || '').trim(),
+        parent2Name: (f.parent2Name?.value || '').trim(),
+        parent2Phone: fmtPhone(f.parent2Phone?.value || ''),
+        parent2Email: (f.parent2Email?.value || '').trim(),
         ageGroup: f.ageGroup ? f.ageGroup.value : '',
         gradYear: Number(f.gradYear.value) || 2030,
         position,
@@ -15956,6 +16003,13 @@
           ${row('Email', input('parentEmail', ath.parentEmail || '', 'type="email" inputmode="email" autocomplete="off" autocapitalize="off" placeholder="Optional"'), mailActions)}
         </div>
 
+        <div class="ap-caption">Second Parent / Guardian</div>
+        <div class="ap-group">
+          ${row('Name', input('parent2Name', ath.parent2Name || '', 'autocomplete="off" autocapitalize="words" placeholder="Optional"'))}
+          ${row('Phone', input('parent2Phone', fmtPhone(ath.parent2Phone || ''), 'type="tel" inputmode="tel" autocomplete="off" placeholder="Optional"'), phoneActions)}
+          ${row('Email', input('parent2Email', ath.parent2Email || '', 'type="email" inputmode="email" autocomplete="off" autocapitalize="off" placeholder="Optional"'), mailActions)}
+        </div>
+
         <div class="ap-caption flex items-center gap-1.5">${uiIcon('lock', 'w-3 h-3')} Coach Notes · Private</div>
         <div class="ap-group">
           <textarea name="coachBio" rows="3" placeholder="Goals, swing cues, parent preferences…" class="modal-bare-input ap-textarea">${esc(ath.coachBio || '')}</textarea>
@@ -16081,6 +16135,7 @@
       ath.parentName = f.parentName.value.trim();
       ath.parentPhone = fmtPhone(f.parentPhone.value);
       ath.parentEmail = f.parentEmail.value.trim();
+      if (f.parent2Name) { ath.parent2Name = f.parent2Name.value.trim(); ath.parent2Phone = fmtPhone(f.parent2Phone.value); ath.parent2Email = f.parent2Email.value.trim(); }
       if (f.emergencyContact) ath.emergencyContact = f.emergencyContact.value.trim();
       if (f.medicalNotes) ath.medicalNotes = f.medicalNotes.value.trim();
       ath.coachBio = f.coachBio.value.trim();
@@ -16184,7 +16239,7 @@
         list.sort((a, b) => score(b) - score(a)); list.slice(1).forEach(r => { recordDeletedId('sessionRecaps', r.id); state.sessionRecaps = state.sessionRecaps.filter(x => x.id !== r.id); });
       });
       // fill blanks on the kept athlete from the duplicate
-      ['parentName', 'email', 'phone', 'parentPhone', 'gradYear', 'position', 'photoUrl', 'avatar', 'bats', 'throws', 'school', 'college', 'team', 'notes', 'familyId', 'birthday'].forEach(f => { if ((into[f] === undefined || into[f] === null || into[f] === '') && from[f]) into[f] = from[f]; });
+      ['parentName', 'parent2Name', 'parent2Phone', 'parent2Email', 'email', 'phone', 'parentPhone', 'gradYear', 'position', 'photoUrl', 'avatar', 'bats', 'throws', 'school', 'college', 'team', 'notes', 'familyId', 'birthday'].forEach(f => { if ((into[f] === undefined || into[f] === null || into[f] === '') && from[f]) into[f] = from[f]; });
       if (Array.isArray(from.tags) && from.tags.length) into.tags = Array.from(new Set([...(into.tags || []), ...from.tags]));
       if (Array.isArray(from.drills) && from.drills.length) into.drills = [...(into.drills || []), ...from.drills.filter(d => !(into.drills || []).some(x => x.id === d.id))];
       if (typeof from.credits === 'number' && from.credits) into.credits = (Number(into.credits) || 0) + from.credits;
@@ -18706,6 +18761,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         sel.parentName ? adRow('Parent', esc(sel.parentName)) : '',
         sel.parentPhone ? adRow('Parent phone', esc(fmtPhone(sel.parentPhone)), phoneBtns(sel.parentPhone)) : '',
         sel.parentEmail ? adRow('Parent email', esc(sel.parentEmail), mailBtn(sel.parentEmail)) : '',
+        sel.parent2Name ? adRow('Second parent', esc(sel.parent2Name)) : '',
+        sel.parent2Phone ? adRow('Second parent phone', esc(fmtPhone(sel.parent2Phone)), phoneBtns(sel.parent2Phone)) : '',
+        sel.parent2Email ? adRow('Second parent email', esc(sel.parent2Email), mailBtn(sel.parent2Email)) : '',
         sel.playerPhone ? adRow('Player phone', esc(fmtPhone(sel.playerPhone)), phoneBtns(sel.playerPhone)) : '',
         sel.playerEmail ? adRow('Player email', esc(sel.playerEmail), mailBtn(sel.playerEmail)) : '',
         sel.birthday ? adRow('Birthday', esc(formatAthleteBirthday(sel.birthday))) : ''
@@ -24179,7 +24237,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     // Gina texts or emails from her own phone. The app only opens Messages/Mail with the text filled in.
     function msgContacts(a) {
       const clean = v => String(v || '').replace(/[^\d+]/g, '');
-      return { phone: clean(a.parentPhone) || clean(a.playerPhone), emails: [a.parentEmail, a.playerEmail].map(x => String(x || '').trim()).filter(Boolean) };
+      return { phone: clean(a.parentPhone) || clean(a.playerPhone), emails: [a.parentEmail, a.parent2Email, a.playerEmail].map(x => String(x || '').trim()).filter(Boolean) };
     }
     function msgBroadcastTargets(audience) {
       const todayIso = getTodayIsoEst();
@@ -25296,11 +25354,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.223.2';
+    const APP_VERSION = 'v3.224.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T21:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T21:45:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.223.2", "date": "2026-12-13", "title": "Compact paid status on session cards", "items": ["Home session cards show paid status as a small pill next to the Draft chip instead of a bar across the whole card"] },
+      { "version": "v3.224.0", "date": "2026-12-13", "title": "Second parent / guardian", "items": ["Add another parent to an athlete (name, phone, email) from the athlete profile, Add Athlete, or the Portal profile", "The second parent can sign in to the Portal with their email and gets the same emails and texts"] },
+      { "version": "v3.224.0", "date": "2026-12-13", "title": "Compact paid status on session cards", "items": ["Home session cards show paid status as a small pill next to the Draft chip instead of a bar across the whole card"] },
       { "version": "v3.223.1", "date": "2026-12-13", "title": "Calendar icon on button", "items": ["The Add to calendar button in the lesson details card now has a calendar icon."] },
       { "version": "v3.223.0", "date": "2026-12-13", "title": "Session details from Home, home plate icon", "items": ["Tap an upcoming session on Home to open its details, the same card as in Book, marked as your lesson.", "The small calendar icons on Upcoming sessions and Next up are gone (Add to calendar is in the details card).", "Hub is renamed Home in the menu, with a home plate icon.", "The “Tap me!” bubble under the avatar is gone.", "Upcoming sessions now have one Modify button (or swipe) that offers Reschedule or Cancel."] },
       { "version": "v3.221.7", "date": "2026-12-13", "title": "Shared times show details, booked ones say Booked", "items": ["On the shared open times page, tapping any time opens its details. Booked times say Booked and full group times say Full, with no names. Open times still offer Book in the Portal. The time cards are also roomier."] },
@@ -26068,7 +26127,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Session cards: paid status is a compact pill, not a full-width bar.';
+    const APP_RELEASE_NOTES = 'Add a second parent or guardian to an athlete.';
 
     function reloadLatestAppVersion() {
       try {

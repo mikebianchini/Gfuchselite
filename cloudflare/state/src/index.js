@@ -179,7 +179,7 @@ async function sendFamilyLinks(env, emailIn, ip) {
 async function emailChangeNotices(env, data, changes) {
   if (!env.RESEND_API_KEY) return;
   const EMAIL_RE = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
-  const LABEL = { parentEmail: 'parent email', playerEmail: 'athlete email', email: 'email' };
+  const LABEL = { parentEmail: 'parent email', parent2Email: 'second parent email', playerEmail: 'athlete email', email: 'email' };
   const staff = [...new Set([coachEmail(env, data), String(env.ADMIN_EMAIL || '').trim()].filter(e => EMAIL_RE.test(e)))];
   for (const c of changes) {
     const name = String(c.athlete.name || 'An athlete');
