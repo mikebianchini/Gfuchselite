@@ -6314,7 +6314,7 @@
       }
       state.role = role;
       render(false);
-      showToast(role === 'coach' ? 'Switched to Coach Gina Dashboard' : 'Switched to Athlete Hub');
+      showToast(role === 'coach' ? 'Switched to Coach Gina Dashboard' : 'Switched to the Portal');
     }
 
     const _navHistory = [];
@@ -6545,7 +6545,7 @@
             { id: 'settings', label: 'Settings', fullLabel: 'Settings', hl: 'settings' }
           ]
         : [
-            { id: 'home', label: 'Hub', fullLabel: 'Hub', hl: 'home-plate' },
+            { id: 'home', label: 'Home', fullLabel: 'Home', hl: 'home-plate' },
             { id: 'book', label: 'Book', fullLabel: 'Book Session', hl: 'circle-plus' },
             { id: 'video', label: 'Recaps', fullLabel: 'Session Recaps', hl: 'notepad-text' }
             // Billing was removed from the Portal menu (v3.222.2); the page still exists (parentTab 'packages') but nothing links to it
@@ -7349,7 +7349,7 @@
             <div class="lg:col-span-2 card-white rounded-[28px] p-5 sm:p-6 space-y-4">
               <div>
                 <h2 class="text-base font-extrabold">Notifications</h2>
-                <p class="text-sm text-[var(--text-muted)] mt-0.5">Defaults for every family. Each family can change their own from the bell on their Hub.</p>
+                <p class="text-sm text-[var(--text-muted)] mt-0.5">Defaults for every family. Each family can change their own from the bell on their Home page.</p>
               </div>
               <button type="button" class="ntf-set" onclick="openCoachNotifSheet()">${uiIcon('bell', 'w-4 h-4')}<span>View all my notifications${ntfCoachUnread() ? ` (${ntfCoachUnread()} new)` : ''}</span>${uiIcon('chevronRight', 'w-4 h-4')}</button>
               <div class="ntf-sw">${ntfSwitchRows(getNtfDefaults(), 'setDefaultNtfPref', '')}</div>
@@ -8006,7 +8006,7 @@
               ${ready ? `<label class="ntf-sw-row"><span><b>Send waitlist texts to families</b><small>${(st.waitlistLive && st.enabled) ? 'On: when you tap Send on a waitlist opening, families who opted in get the text.' : st.enabled ? 'Off (test mode): waitlist texts go only to the test number below.' : 'Turn on Text session reminders first.'}</small></span><input type="checkbox" class="nsw" ${st.waitlistLive ? 'checked' : ''} ${st.enabled ? '' : 'disabled'} onchange="setSmsWaitlistLive(this.checked)"></label>` : ''}
               ${ready ? `<label class="ntf-sw-row" style="display:block"><span><b>Test number</b><small>Where "Send a test text" goes. Blank: the Business phone.</small></span><input type="tel" inputmode="tel" autocomplete="off" placeholder="412-555-0144" value="${ahEsc(fmtPhone(st.testPhone))}" class="w-full px-3 py-2 rounded-2xl surface-soft mt-2" style="border:1px solid var(--ad-line)" onchange="setSmsTestPhone(this.value)"></label>` : ''}
               ${ready ? `<div class="flex flex-wrap items-center gap-2"><button type="button" class="ntf-btn ghost" onclick="smsTest(this)">Send a test text</button>${st.enabled ? `<button type="button" class="ntf-btn ghost" onclick="openTextFamiliesSheet('${getTodayIsoEst()}')">Text families about a session</button>` : ''}</div>` : ''}
-              <p class="ntf-note">Families turn on Text themselves on their Hub (Profile › Notifications) and agree to get texts. Anyone who replies STOP gets no more texts. Texts aren't sent before 8 AM or after 9 PM.</p>`;
+              <p class="ntf-note">Families turn on Text themselves on their Home page (Profile › Notifications) and agree to get texts. Anyone who replies STOP gets no more texts. Texts aren't sent before 8 AM or after 9 PM.</p>`;
     }
     function setSmsSetting(key, val) {
       state.cal.smsSettings = Object.assign({}, state.cal.smsSettings || {}, { [key]: val, _modifiedAt: Date.now() });
@@ -8025,7 +8025,7 @@
     async function setSmsEnabled(on) {
       if (on) { const s = await smsStatus(); if (!s.configured) { showToast('Text isn’t set up on the server yet'); render(false); return; } }
       setSmsSetting('enabled', !!on);
-      showToast(on ? 'Text reminders on. Families can now turn on Text on their Hub.' : 'Text reminders off. No texts will be sent.');
+      showToast(on ? 'Text reminders on. Families can now turn on Text on their Home page.' : 'Text reminders off. No texts will be sent.');
     }
     async function smsTest(btn) {
       if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
@@ -8302,6 +8302,13 @@
       openSheetModal({ eyebrow: `${d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })} · ${fmt24To12Short(t)}`, title: x.lessonTitle || x.focus || x.type || 'Lesson',
         bodyHtml: `<div class="psch-statebar psch-mine" role="status"><b>Your lesson</b><span>You are booked for this time.</span></div>${x.location ? `<div class="psch-info-loc">📍 ${ahEsc(x.location)}</div>` : ''}` });
     }
+    function ahModifySession(id) {
+      const x = (state.sessions || []).find(q => q.id === id); if (!x) return;
+      const one = sessionAthletesList(x).length === 1;
+      openSheetModal({ eyebrow: 'Modify lesson', title: x.lessonTitle || x.focus || x.type || 'Lesson',
+        bodyHtml: `<p class="psch-info-desc">What would you like to do with this lesson?</p>`,
+        footerHtml: `<div class="psch-lfoot" style="display:flex;flex-direction:column;gap:10px">${one ? `<button type="button" class="psch-lgo" style="min-height:52px" onclick="closeModal(); openRescheduleSheet('${x.id}')">Reschedule</button>` : ''}<button type="button" class="psch-lgo" style="min-height:52px;background:transparent;color:#B03030;border:1.5px solid currentColor" onclick="closeModal(); cancelSessionParent('${x.id}')">Cancel lesson</button></div>` });
+    }
     function ahToggleSessAll() { state.ahSessAll = !state.ahSessAll; render(false); }
     function renderAthleteHomeSessions(ath) {
       const LIM = state.ahSessAll ? 12 : 3;
@@ -8360,12 +8367,12 @@
             ${x.preNote ? `<div class="sc-cue">${uiIcon('message', 'w-4 h-4')}<span><b>Coach Gina:</b> ${ahEsc(x.preNote)}</span></div>` : ''}
             ${payStrip(x)}
             <div class="sc-foot">
-              <span class="sc-foot-left">${sessionAthletesList(x).length === 1 ? `<button type="button" onclick="openRescheduleSheet('${x.id}')" class="ah-sc-btn ah-sc-resched">${uiIcon('clock', 'w-4 h-4')}Reschedule</button>` : ''}<button type="button" onclick="cancelSessionParent('${x.id}')" class="ah-sc-btn ah-sc-cancel">Cancel</button></span>
+              <span class="sc-foot-left"><button type="button" onclick="ahModifySession('${x.id}')" class="ah-sc-btn ah-sc-resched">${uiIcon('edit', 'w-4 h-4')}Modify</button></span>
               <span class="sc-foot-actions">
                 ${sessionJoinUrl(x) ? `<a href="${ahEsc(sessionJoinUrl(x))}" target="_blank" rel="noopener" class="sc-notes">${uiIcon('eye', 'w-4 h-4')} Join video call</a>` : ''}
               </span>
             </div>
-          </div>`, `${sessionAthletesList(x).length === 1 ? `<button type="button" class="sw-act sw-resched" onclick="openRescheduleSheet('${x.id}')">${uiIcon('clock', 'w-5 h-5')}Reschedule</button>` : ''}<button type="button" class="sw-act sw-cancel" onclick="cancelSessionParent('${x.id}')">${uiIcon('x', 'w-5 h-5')}Cancel</button>`)).join('')}</div>`
+          </div>`, `<button type="button" class="sw-act sw-resched" onclick="ahModifySession('${x.id}')">${uiIcon('edit', 'w-5 h-5')}Modify</button>`)).join('')}</div>`
         : `<div class="ah-empty-up"><span class="ah-empty-ic">${uiIcon('calendar', 'w-6 h-6')}</span><div class="ah-empty-t">No sessions booked</div><div class="ah-empty-s">Pick a time that works and it will show up here.</div><button type="button" onclick="setTab('book')" class="ah-up-btn is-primary ah-empty-cta">${uiIcon('plus', 'w-4 h-4')} Book a session</button></div>`;
       {
         const rows = prevRows.sort((a, b) => b.key.localeCompare(a.key)).slice(0, LIM);
@@ -25294,7 +25301,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-13T21:00:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.223.0", "date": "2026-12-13", "title": "Session details from Hub, home plate icon", "items": ["Tap an upcoming session on Hub to open its details, the same card as in Book, marked as your lesson.", "The small calendar icons on Upcoming sessions and Next up are gone (Add to calendar is in the details card).", "The Hub icon in the menu is now a home plate."] },
+      { "version": "v3.223.0", "date": "2026-12-13", "title": "Session details from Home, home plate icon", "items": ["Tap an upcoming session on Home to open its details, the same card as in Book, marked as your lesson.", "The small calendar icons on Upcoming sessions and Next up are gone (Add to calendar is in the details card).", "Hub is renamed Home in the menu, with a home plate icon.", "Upcoming sessions now have one Modify button (or swipe) that offers Reschedule or Cancel."] },
       { "version": "v3.221.7", "date": "2026-12-13", "title": "Shared times show details, booked ones say Booked", "items": ["On the shared open times page, tapping any time opens its details. Booked times say Booked and full group times say Full, with no names. Open times still offer Book in the Portal. The time cards are also roomier."] },
     { "version": "v3.222.2", "date": "2026-12-13", "title": "Start and end time", "items": ["Book rows show the lesson end time under the start time, like 3:00 to 3:45.", "Add, Added and waitlist buttons on phones use the same corner radius as the session card."] },
     { "version": "v3.222.0", "date": "2026-12-13", "title": "Larger session cards", "items": ["Session cards in Book are a little larger on phones: bigger times, names, details and Add buttons."] },
@@ -26060,7 +26067,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Tap an upcoming session on Hub to see its details; home plate Hub icon; calendar icons removed.';
+    const APP_RELEASE_NOTES = 'Hub is now Home with a home plate icon; tap an upcoming session for details; Modify button.';
 
     function reloadLatestAppVersion() {
       try {
