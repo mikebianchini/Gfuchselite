@@ -6455,6 +6455,7 @@
     });
 
     function setTab(tab) {
+      if (state.role !== 'coach' && tab !== (state.parentTab) && typeof maybeQuietUpdate === 'function' && maybeQuietUpdate(tab)) return;
       const currentTab = state.role === 'coach' ? state.coachTab : state.parentTab;
       const leavingAthleteSubpage = state.role === 'coach' && tab === 'athletes' && state.rosterView && state.rosterView !== 'list';
       if (currentTab !== tab || leavingAthleteSubpage) pushNavHistory();
@@ -8130,50 +8131,9 @@
       if (on) ntfPortalAccess(ath);
       saveLocalState(); pushStateToSupabase(true);
       const first = String(ath.name || '').split(' ')[0];
-      showToast(on ? `${first} can sign in to the app` : `${first} can't sign in to the app. Their family link still works.`);
-      if (from === 'sheet') openFamilyLinkSheet(athId); else render(false);
+      showToast(on ? `${first} can sign in to the app` : `${first} can't sign in to the app.`);
+      render(false);
     }
-    function openFamilyLinkSheet(athId) {
-      const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
-      const url = familyLinkUrl(ath);
-      const first = String(ath.name || '').split(' ')[0];
-      openSheetModal({
-        eyebrow: ahEsc(ath.name), title: 'Family link',
-        subtitle: `${first}'s private Hub. It opens straight to ${first} and remembers the phone.`,
-        bodyHtml: `
-          <input readonly class="ntf-url" value="${ahEsc(url)}" onclick="this.select()">
-          <div class="flex gap-2">
-            <button type="button" class="ntf-btn" onclick="copyFamilyLink('${ath.id}')">${uiIcon('copy', 'w-3.5 h-3.5')} Copy link</button>
-            ${navigator.share ? `<button type="button" class="ntf-btn ghost" onclick="shareFamilyLink('${ath.id}')">${uiIcon('shareUp', 'w-3.5 h-3.5')} Share</button>` : ''}
-            <button type="button" class="ntf-btn ghost" onclick="regenFamilyLink('${ath.id}')">${uiIcon('refresh', 'w-3.5 h-3.5')} New link</button>
-          </div>
-          <p class="ntf-note">Nothing sends by itself. Copy or share it when you’re ready. Anyone with the link can open this athlete’s Hub, so send it only to the family. “New link” turns the old one off.</p>
-          <label class="ntf-sw-row"><span><b>Allowed to use the app</b><small>On: ${ahEsc(first)} can sign in at app.gfuchselite.com with the email on their profile. Off: they're told to contact you. This link works either way.</small></span>
-            <input type="checkbox" class="nsw" ${athAccessOn(ath) ? 'checked' : ''} ${athHasEmail(ath) || athAccessOn(ath) ? '' : 'disabled'} onchange="setAthAccess('${ath.id}', this.checked, 'sheet')"></label>
-          ${athHasEmail(ath) ? '' : `<p class="ntf-note">Add an athlete or parent email on their profile to allow app access.</p>`}`
-      });
-    }
-    function copyFamilyLink(athId) {
-      const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
-      const url = familyLinkUrl(ath);
-      (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => showToast('Link copied')).catch(() => { window.prompt('Copy the link:', url); });
-    }
-    function shareFamilyLink(athId) {
-      const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
-      try { navigator.share({ title: 'Gina Fuchs Elite', text: `${String(ath.name || '').split(' ')[0]}'s Hub with Coach Gina`, url: familyLinkUrl(ath) }); } catch (e) {}
-    }
-    function regenFamilyLink(athId, ok) {
-      const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
-      if (!ok) {
-        openSheetModal({ eyebrow: ahEsc(ath.name), title: 'Make a new link?', subtitle: 'The old link will stop working. Anyone using it will need the new one.',
-          bodyHtml: `<div class="flex gap-2"><button type="button" class="ntf-btn" style="background:#B42318;border-color:#B42318;color:#fff" onclick="regenFamilyLink('${athId}',true)">Make new link</button><button type="button" class="ntf-btn ghost" onclick="openFamilyLinkSheet('${athId}')">Cancel</button></div>` });
-        return;
-      }
-      ath.famToken = ''; ath._modifiedAt = Date.now();
-      ensureFamToken(ath);
-      openFamilyLinkSheet(athId);
-    }
-
     // the full club logo (two pieces)
     const AH_LOGO = '<svg class="ah-logo" viewBox="14 42 168 168" fill="none" aria-label="Gina Fuchs Elite" role="img"><polygon fill="currentColor" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="currentColor" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/></svg>';
     // gentle prompt to finish the profile: picture or avatar first, then the basics
@@ -15415,7 +15375,7 @@
           ${f('parent2Email', 'Email', d.parent2Email, 'email')}` : ''}
           ${they ? `<div class="ik-notes"><b>They wrote</b><span>${ahEsc(they)}</span></div>` : ''}
           <div class="flex gap-2 pt-1"><button type="submit" class="ntf-btn" id="ik-ok">Approve and give Portal access</button><button type="button" class="ntf-btn ghost" onclick="declineIntake('${id}')">Decline</button></div>
-          <p class="ntf-note">Approving does not send them anything. Use Family link on their page when you want to send it. Decline removes the profile.</p></div>`
+          <p class="ntf-note">Approving does not send them anything. Decline removes the profile.</p></div>`
       });
     }
     async function intakeResolve(id) {
@@ -19043,12 +19003,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
             const btnRow = (icon, title, desc, onclick) => `<button type="button" onclick="${onclick}" class="ad-row ad-row-tall ad-row-btn"><span class="ad-row-icon">${uiIcon(icon, 'w-4 h-4')}</span><span class="ad-row-value"><span class="block font-bold text-[15px]">${title}</span><span class="block text-[13px] font-normal text-[var(--text-muted)]">${desc}</span></span><span class="ad-chev">${uiIcon('chevronRight', 'w-4 h-4')}</span></button>`;
             const needAppr = (state.cal.eventTypes || []).filter(lessonNeedsApproval);
             const apprOn = needAppr.filter(l => athApprovedFor(sel, l)).length;
-            const accSummary = window._familyMode ? 'Family link' : ['Portal access ' + (accessOn ? 'on' : 'off'), needAppr.length ? apprOn + ' of ' + needAppr.length + ' approved' : ''].filter(Boolean).join(' · ');
+            const accSummary = window._familyMode ? 'Access' : ['Portal access ' + (accessOn ? 'on' : 'off'), needAppr.length ? apprOn + ' of ' + needAppr.length + ' approved' : ''].filter(Boolean).join(' · ');
             return `<section class="pr-access-sec">
-              ${adHead('lock', 'Access & links', esc(accSummary), '')}
+              ${adHead('lock', 'Access', esc(accSummary), '')}
               <div class="ad-group">
-                ${btnRow('link', 'Family link', 'Private link to share with the family', `openFamilyLinkSheet('${sel.id}')`)}
-                ${window._familyMode ? '' : swRow('key', 'Portal access', accessOn ? 'On. Can sign in with their email. Turn off to remove portal access.' : athHasEmail(sel) ? 'Off. Family link still works.' : 'Add an athlete or parent email first. Family link still works.', accessOn, `setAthAccess('${sel.id}', this.checked)`, 'Portal access').replace('<input type="checkbox"', athHasEmail(sel) || accessOn ? '<input type="checkbox"' : '<input type="checkbox" disabled')}
+                ${window._familyMode ? '' : swRow('key', 'Portal access', accessOn ? 'On. Can sign in with their email. Turn off to remove portal access.' : athHasEmail(sel) ? 'Off. Turn on to let them sign in with their email.' : 'Add an athlete or parent email first.', accessOn, `setAthAccess('${sel.id}', this.checked)`, 'Portal access').replace('<input type="checkbox"', athHasEmail(sel) || accessOn ? '<input type="checkbox"' : '<input type="checkbox" disabled')}
               </div>
               ${window._familyMode ? '' : (() => {
                 const need = (state.cal.eventTypes || []).filter(lessonNeedsApproval);
@@ -19387,6 +19346,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
     }
     function showUpdateBanner(latest) {
       _latestVersionSeen = latest;
+      // Athletes and parents never see an update prompt: the new version loads quietly the next time they switch tabs (when it is safe), or on their next open.
+      if (state.role !== 'coach') { _quietUpdatePending = true; return; }
       if (document.getElementById('update-banner')) { const v = document.getElementById('update-banner-ver'); if (v) v.textContent = latest; return; }
       const el = document.createElement('div');
       el.id = 'update-banner';
@@ -19399,6 +19360,30 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       document.body.appendChild(el);
       const dv = document.getElementById('drawer-version-sub'); if (dv) dv.textContent = `Update to ${latest} available`;
     }
+    let _quietUpdatePending = false;
+    function quietUpdateIsSafe() {
+      if (state.role === 'coach') return false;
+      if (state.cal && state.cal.cart && state.cal.cart.length) return false; // never lose a cart
+      const m = document.getElementById('modal-root');
+      if (m && !m.classList.contains('hidden')) return false; // a sheet or payment is open
+      const a = document.activeElement;
+      if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && String(a.value || '').length) return false;
+      if (document.querySelector('iframe')) return false; // card form
+      return true;
+    }
+    // Called when an athlete/parent switches tabs. Returns true if it is reloading.
+    function maybeQuietUpdate(tab) {
+      if (!_quietUpdatePending || !quietUpdateIsSafe()) return false;
+      try { sessionStorage.setItem('gfe.quietTab', tab); } catch (_) {}
+      applyAppUpdate();
+      return true;
+    }
+    (function restoreQuietTab() {
+      let t = null;
+      try { t = sessionStorage.getItem('gfe.quietTab'); sessionStorage.removeItem('gfe.quietTab'); } catch (_) {}
+      if (!t) return;
+      window.addEventListener('load', () => setTimeout(() => { try { if (state.role !== 'coach') setTab(t); } catch (_) {} }, 700));
+    })();
     function applyAppUpdate() {
       try { if (typeof saveLocalState === 'function') saveLocalState(); } catch (_) {}
       const v = encodeURIComponent(_latestVersionSeen || Date.now());
@@ -25372,6 +25357,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_UPDATED_AT = '2026-12-13T21:45:00-05:00';
     const APP_CHANGELOG = [
       { "version": "v3.224.0", "date": "2026-12-13", "title": "Second parent / guardian", "items": ["Add another parent to an athlete (name, phone, email) from the athlete profile, Add Athlete, or the Portal profile", "The second parent can sign in to the Portal with their email and gets the same emails and texts"] },
+      { "version": "v3.223.4", "date": "2026-12-13", "title": "Quiet updates for athletes", "items": ["Athletes and parents no longer see an Update banner. The new version loads by itself the next time they switch tabs, as long as nothing is in progress (no lessons in the cart, no sheet or card form open, nothing typed)."] },
+      { "version": "v3.223.3", "date": "2026-12-13", "title": "Family link button removed", "items": ["The Family link button and sheet are gone from athlete pages. Links already sent still open."] },
       { "version": "v3.223.2", "date": "2026-12-13", "title": "Compact paid status on session cards", "items": ["Home session cards show paid status as a small pill next to the Draft chip instead of a bar across the whole card"] },
       { "version": "v3.223.1", "date": "2026-12-13", "title": "Calendar icon on button", "items": ["The Add to calendar button in the lesson details card now has a calendar icon."] },
       { "version": "v3.223.0", "date": "2026-12-13", "title": "Session details from Home, home plate icon", "items": ["Tap an upcoming session on Home to open its details, the same card as in Book, marked as your lesson.", "The small calendar icons on Upcoming sessions and Next up are gone (Add to calendar is in the details card).", "Hub is renamed Home in the menu, with a home plate icon.", "The “Tap me!” bubble under the avatar is gone.", "Upcoming sessions now have one Modify button (or swipe) that offers Reschedule or Cancel."] },
