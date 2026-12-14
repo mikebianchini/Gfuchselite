@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.222.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.223.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -1478,6 +1478,7 @@
     .sc-pay-btn { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; min-height: 40px; padding: 0 18px; border-radius: 12px; border: 0; cursor: pointer; font-weight: 800; font-size: 14px; background: #010101; color: #D5FF5F; }
     html.dark .sc-pay-btn { background: #D5FF5F; color: #010101; }
     .sc-foot-actions { display: inline-flex; align-items: center; gap: 6px; }
+    .ah-sc-tap { cursor: pointer; -webkit-tap-highlight-color: transparent; }
     .sc-icon { width: 40px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-muted); background: var(--bg-elevated, rgba(1,1,1,0.04)); border: 1px solid var(--border-subtle); cursor: pointer; }
     .sc-icon:hover { color: var(--text-main); }
     .sc-notes { height: 40px; padding: 0 14px; border-radius: 12px; display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 800; background: #D5FF5F; color: #010101; cursor: pointer; box-shadow: 0 2px 8px rgba(160,210,40,0.25); }
@@ -5212,6 +5213,10 @@
     .psch-statebar span { font-size: 13.5px; line-height: 1.35; font-weight: 600; }
     html.dark .psch-statebar, :root[data-theme="dark"] .psch-statebar { background: rgba(255,120,120,.09); border-left-color: rgba(255,130,130,.7); }
     html.dark .psch-statebar b, :root[data-theme="dark"] .psch-statebar b { color: #FF9C9C; }
+    .psch-statebar.psch-mine { background: #D5FF5F; border-left-color: #010101; }
+    .psch-statebar.psch-mine b, .psch-statebar.psch-mine span { color: #010101; }
+    html.dark .psch-statebar.psch-mine, :root[data-theme="dark"] .psch-statebar.psch-mine { background: #D5FF5F; border-left-color: #010101; }
+    html.dark .psch-statebar.psch-mine b, :root[data-theme="dark"] .psch-statebar.psch-mine b { color: #010101; }
 .psch-emb .od-row.bk[role="button"]:active { transform: scale(.985); }
     .bk-cartbar { gap: 10px; cursor: pointer; }
     .bk-cartbar > span:first-child { flex: 1 1 auto; min-width: 0; }
@@ -5384,7 +5389,7 @@
   <!-- Toast -->
   <div id="toast" role="status" aria-live="polite" class="fixed bottom-24 lg:bottom-6 right-4 z-50 hidden max-w-sm px-4 py-3 rounded-2xl bg-[#010101] text-[#D5FF5F] text-[13px] font-bold shadow-2xl"></div>
 
-  <script src="hairline-icons.js?v=3.72.0"></script>
+  <script src="hairline-icons.js?v=3.223.0"></script>
   <script>
     const UI_SVGS = {
       chat: '<path stroke-linecap="round" stroke-linejoin="round" d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>',
@@ -6540,7 +6545,7 @@
             { id: 'settings', label: 'Settings', fullLabel: 'Settings', hl: 'settings' }
           ]
         : [
-            { id: 'home', label: 'Hub', fullLabel: 'Hub', hl: 'home' },
+            { id: 'home', label: 'Hub', fullLabel: 'Hub', hl: 'home-plate' },
             { id: 'book', label: 'Book', fullLabel: 'Book Session', hl: 'circle-plus' },
             { id: 'video', label: 'Recaps', fullLabel: 'Session Recaps', hl: 'notepad-text' }
             // Billing was removed from the Portal menu (v3.222.2); the page still exists (parentTab 'packages') but nothing links to it
@@ -8237,7 +8242,6 @@
             <div class="hm-next">
               <span class="hm-next-time">${tm}<small>${ap}</small></span>
               <span class="min-w-0 flex-1"><span class="hm-next-cap">Next up · ${ahEsc(nx.day)}</span><span class="hm-next-who">${ahEsc(who)}</span></span>
-              <button type="button" onclick="ahDownloadIcs('${s0.id}')" class="hm-next-go" aria-label="Add to calendar">${uiIcon('calendar', 'w-4 h-4')}</button>
             </div>` : `
             <button type="button" onclick="setTab('book')" class="hm-next">
               <span class="min-w-0 flex-1"><span class="hm-next-cap">Next up</span><span class="hm-next-who">Nothing booked yet</span></span>
@@ -8263,7 +8267,6 @@
                 <span class="hh-next-sub">${ahEsc(sub)}</span>
                 ${s0.preNote ? `<span class="ah-prenote is-hero">${uiIcon('message', 'w-4 h-4')}<span>${ahEsc(s0.preNote)}</span></span>` : ''}
                 ${sessionJoinUrl(s0) ? `<a href="${ahEsc(sessionJoinUrl(s0))}" target="_blank" rel="noopener" class="hh-next-cta">${uiIcon('eye', 'w-4 h-4')} Join video call</a>` : ''}
-                <button type="button" onclick="ahDownloadIcs('${s0.id}')" class="hh-next-cta">${uiIcon('calendar', 'w-4 h-4')} Add to calendar</button>
               </div>` : `
               <div class="hh-next hh-next-empty">
                 <span class="hh-next-cap">Next up</span>
@@ -8288,6 +8291,16 @@
       if (cloverAuto()) { cloverPayNow(key); return; }
       const r = findLedgerRows(key)[0];
       if (r && r.payUrl) window.open(r.payUrl, '_blank', 'noopener'); else showToast('Online payment isn’t available. You can pay at the lesson.');
+    }
+    // Tap an upcoming session on Hub: same info sheet as the Book calendar, worded as the athlete's own lesson
+    function ahSessInfo(id, ev) {
+      if (ev && ev.target && ev.target.closest && ev.target.closest('button, a, .sw-act')) return;
+      const x = (state.sessions || []).find(q => q.id === id); if (!x) return;
+      const t = parseTime12To24(x.time) || '00:00';
+      if ((state.cal.eventTypes || []).some(e => e.id === x.lessonId)) { pSchInfo(x.lessonId, x.dateIso, t, 3); return; }
+      const d = parseIsoLocal(x.dateIso);
+      openSheetModal({ eyebrow: `${d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })} · ${fmt24To12Short(t)}`, title: x.lessonTitle || x.focus || x.type || 'Lesson',
+        bodyHtml: `<div class="psch-statebar psch-mine" role="status"><b>Your lesson</b><span>You are booked for this time.</span></div>${x.location ? `<div class="psch-info-loc">📍 ${ahEsc(x.location)}</div>` : ''}` });
     }
     function ahToggleSessAll() { state.ahSessAll = !state.ahSessAll; render(false); }
     function renderAthleteHomeSessions(ath) {
@@ -8342,14 +8355,13 @@
       };
       let upBody, prevBody;
       upBody = upcoming.length ? `<div class="ah-sc-list">${upcoming.slice(0, LIM).map(x => swWrap(`
-          <div class="sc-card card-white ah-sc${x.dateIso === today ? ' is-today' : ''}">
+          <div class="sc-card card-white ah-sc ah-sc-tap${x.dateIso === today ? ' is-today' : ''}" role="button" tabindex="0" aria-label="Session details" onclick="ahSessInfo('${x.id}', event)" onkeydown="if (event.key === 'Enter') ahSessInfo('${x.id}', event)">
             <div class="sc-body">${whenBox(x, lab(x))}${mainBox(x)}</div>
             ${x.preNote ? `<div class="sc-cue">${uiIcon('message', 'w-4 h-4')}<span><b>Coach Gina:</b> ${ahEsc(x.preNote)}</span></div>` : ''}
             ${payStrip(x)}
             <div class="sc-foot">
               <span class="sc-foot-left">${sessionAthletesList(x).length === 1 ? `<button type="button" onclick="openRescheduleSheet('${x.id}')" class="ah-sc-btn ah-sc-resched">${uiIcon('clock', 'w-4 h-4')}Reschedule</button>` : ''}<button type="button" onclick="cancelSessionParent('${x.id}')" class="ah-sc-btn ah-sc-cancel">Cancel</button></span>
               <span class="sc-foot-actions">
-                <button type="button" onclick="ahDownloadIcs('${x.id}')" class="sc-icon" aria-label="Add to calendar" title="Add to calendar">${uiIcon('calendar', 'w-[18px] h-[18px]')}</button>
                 ${sessionJoinUrl(x) ? `<a href="${ahEsc(sessionJoinUrl(x))}" target="_blank" rel="noopener" class="sc-notes">${uiIcon('eye', 'w-4 h-4')} Join video call</a>` : ''}
               </span>
             </div>
@@ -9832,13 +9844,16 @@
       const cap = lessonCapacity(evt), left = slotSpotsLeft(evt, iso, t), len = Number(evt.duration) || 30;
       const inCart = (state.cal.cart || []).some(c => c.slotKey === `${iso}@${t}`);
       const onWl = !!waitlistEntryFor(evt, iso, t, ath.id);
+      const mineMode = full === 3;
       const fact = (k, v) => `<div class="psch-fact"><small>${k}</small><b>${v}</b></div>`;
-      const facts = [fact('Length', esc(homeDurText(len))), fact('Type', esc(evt.type || 'Lesson')), cap > 1 ? fact('Spots', full || left <= 0 ? 'Full' : `${left} of ${cap} left`) : '', ...(getCashPrice(evt, iso) !== getCardPrice(evt, iso) ? [fact('Cash', '$' + getCashPrice(evt, iso)), fact('Card', '$' + getCardPrice(evt, iso))] : [fact('Price', '$' + getCashPrice(evt, iso)), fact('Pay', 'Cash or card')])].join('');
-      const isFull = !!(full || left <= 0), allowed = lessonAllowedFor(evt, ath);
+      const facts = [fact('Length', esc(homeDurText(len))), fact('Type', esc(evt.type || 'Lesson')), cap > 1 ? fact('Spots', !mineMode && (full || left <= 0) ? 'Full' : `${left} of ${cap} left`) : '', ...(getCashPrice(evt, iso) !== getCardPrice(evt, iso) ? [fact('Cash', '$' + getCashPrice(evt, iso)), fact('Card', '$' + getCardPrice(evt, iso))] : [fact('Price', '$' + getCashPrice(evt, iso)), fact('Pay', 'Cash or card')])].join('');
+      const isFull = !mineMode && !!(full || left <= 0), allowed = mineMode || lessonAllowedFor(evt, ath);
       const bookedMsg = full === 2 || (cap <= 1 && isFull) ? ['Booked', 'This time is already taken.' + (allowed ? ' Join the waitlist and we will let you know if it opens.' : '')] : ['Full', 'All spots are taken.' + (allowed ? ' Join the waitlist and we will let you know if one opens.' : '')];
-      const state0 = (isFull ? `<div class="psch-statebar" role="status"><b>${bookedMsg[0]}</b><span>${bookedMsg[1]}</span></div>` : '') + (!allowed ? `<div class="psch-statebar psch-nq" role="status"><b>Not available</b><span>You do not qualify for this lesson.</span></div>` : '');
+      const state0 = (mineMode ? `<div class="psch-statebar psch-mine" role="status"><b>Your lesson</b><span>You are booked for this time.</span></div>` : '') + (isFull ? `<div class="psch-statebar" role="status"><b>${bookedMsg[0]}</b><span>${bookedMsg[1]}</span></div>` : '') + (!allowed ? `<div class="psch-statebar psch-nq" role="status"><b>Not available</b><span>You do not qualify for this lesson.</span></div>` : '');
       const body = `${state0}${evt.img ? `<img class="psch-info-img" src="${esc(evt.img)}" alt="" loading="lazy">` : ''}${evt.desc ? `<p class="psch-info-desc">${esc(evt.desc)}</p>` : ''}<div class="psch-facts">${facts}</div>${getCashPrice(evt, iso) === getCardPrice(evt, iso) ? `<div class="psch-info-loc">Paying by card adds a small processing fee at checkout.</div>` : ''}${evt.location ? `<div class="psch-info-loc">📍 ${esc(evt.location)}</div>` : ''}`;
-      const foot = isFull
+      const foot = mineMode
+        ? (state.sessions || []).filter(q => q.dateIso === iso && q.lessonId === lid && (q.athleteId === ath.id || (q.athleteIds || []).includes(ath.id)) && (parseTime12To24(q.time) || '') === t).slice(0, 1).map(q => `<button type="button" class="psch-lgo" onclick="closeModal(); ahDownloadIcs('${q.id}')">Add to calendar</button>`).join('')
+        : isFull
         ? (!allowed ? `<button type="button" class="psch-lgo" disabled>Not available</button>` : onWl ? `<button type="button" class="psch-lgo" disabled>On waitlist</button>` : `<button type="button" class="psch-lgo" onclick="pSchWaitlist('${esc(lid)}','${iso}','${t}')">Join waitlist</button>`)
         : (!allowed ? `<button type="button" class="psch-lgo" disabled>Not available</button>` : inCart ? `<button type="button" class="psch-lgo" disabled>In cart ✓</button>` : `<button type="button" class="psch-lgo" onclick="pSchBook('${esc(lid)}','${iso}','${t}')">Add to cart</button>`);
       openSheetModal({ eyebrow: `${parseIsoLocal(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })} · ${fmt24To12Short(t)}`, title: evt.title || 'Lesson', bodyHtml: body, footerHtml: `<div class="psch-lfoot">${foot}</div>` });
@@ -25275,10 +25290,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.222.2';
+    const APP_VERSION = 'v3.223.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-13T20:44:00-05:00';
+    const APP_UPDATED_AT = '2026-12-13T21:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.223.0", "date": "2026-12-13", "title": "Session details from Hub, home plate icon", "items": ["Tap an upcoming session on Hub to open its details, the same card as in Book, marked as your lesson.", "The small calendar icons on Upcoming sessions and Next up are gone (Add to calendar is in the details card).", "The Hub icon in the menu is now a home plate."] },
       { "version": "v3.221.7", "date": "2026-12-13", "title": "Shared times show details, booked ones say Booked", "items": ["On the shared open times page, tapping any time opens its details. Booked times say Booked and full group times say Full, with no names. Open times still offer Book in the Portal. The time cards are also roomier."] },
     { "version": "v3.222.2", "date": "2026-12-13", "title": "Start and end time", "items": ["Book rows show the lesson end time under the start time, like 3:00 to 3:45.", "Add, Added and waitlist buttons on phones use the same corner radius as the session card."] },
     { "version": "v3.222.0", "date": "2026-12-13", "title": "Larger session cards", "items": ["Session cards in Book are a little larger on phones: bigger times, names, details and Add buttons."] },
@@ -26044,7 +26060,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Book rows show end time; buttons match card corners.';
+    const APP_RELEASE_NOTES = 'Tap an upcoming session on Hub to see its details; home plate Hub icon; calendar icons removed.';
 
     function reloadLatestAppVersion() {
       try {
