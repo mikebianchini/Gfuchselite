@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.228.4' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.228.5' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -13225,7 +13225,44 @@
         <span class="hero-od-go">Review ${uiIcon('chevronRight', 'w-3.5 h-3.5')}</span>
       </button>`;
     }
-    function renderHeroActions() { return renderHeroIntake() + renderHeroOverdue() + renderHeroNotesTodo(); }
+    // Today's athletes (not canceled sessions, not archived) with no email and/or no usable phone anywhere on the profile
+    // (athlete, parent or second parent). Email = any valid address (athHasEmail); phone = any valid 10-digit number (smsNumbersFor).
+    function homeMissingContact() {
+      const today = getTodayIsoEst(), seen = new Set(), out = [];
+      (state.sessions || []).forEach(s => {
+        if (!s || s.status === 'Canceled' || s.dateIso !== today) return;
+        (typeof sessionAthletesList === 'function' ? sessionAthletesList(s) : []).forEach(a => {
+          if (!a || a.archived || seen.has(a.id)) return; seen.add(a.id);
+          const need = [];
+          if (!athHasEmail(a)) need.push('email');
+          if (!smsNumbersFor(a).length) need.push('phone');
+          if (need.length) out.push({ ath: a, need });
+        });
+      });
+      return out;
+    }
+    function shortAthName(a) { const p = String((a && a.name) || '').trim().split(/\s+/); return p.length > 1 ? p[0] + ' ' + p[p.length - 1][0].toUpperCase() + '.' : (p[0] || 'Athlete'); }
+    function renderHeroContact() {
+      if (state.role !== 'coach') return '';
+      const list = homeMissingContact(); if (!list.length) return '';
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const detail = list.map(x => `${esc(shortAthName(x.ath))} (${x.need.join(', ')})`).join(', ');
+      return `<button type="button" onclick="openHomeContactSheet()" class="hero-od hero-od-note" aria-label="Add missing contact info">
+        <span class="hero-od-ic">${uiIcon('users', 'w-4 h-4')}</span>
+        <span class="hero-od-text"><b>${list.length} ${list.length === 1 ? 'athlete' : 'athletes'} today ${list.length === 1 ? 'needs' : 'need'} contact info</b><span>${detail}</span></span>
+        <span class="hero-od-go">Fix ${uiIcon('chevronRight', 'w-3.5 h-3.5')}</span>
+      </button>`;
+    }
+    function openHomeContactSheet() {
+      const list = homeMissingContact();
+      if (!list.length) { closeModal(); return; }
+      if (list.length === 1) { closeModal(); openEditBioModal(list[0].ath.id); return; }
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      openSheetModal({ eyebrow: 'Needs action', title: `${list.length} athletes today need contact info`,
+        subtitle: 'Counts the athlete, parent or second parent. Tap one to add it.',
+        bodyHtml: `<div class="ik-list">${list.map(x => `<button type="button" class="ik-row" onclick="closeModal(); openEditBioModal('${x.ath.id}')"><span class="ik-av">${esc(x.ath.initials || String(x.ath.name || '?').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase())}</span><span class="ik-t"><b>${esc(shortAthName(x.ath))}</b><small>Needs ${x.need.join(' and ')}</small></span><span class="ik-go">Add</span></button>`).join('')}</div>` });
+    }
+    function renderHeroActions() { return renderHeroIntake() + renderHeroContact() + renderHeroOverdue() + renderHeroNotesTodo(); }
     function homeNoteDismiss(sesId, athId, kind) {
       if (!Array.isArray(state.cal.dismissedNotes)) state.cal.dismissedNotes = [];
       const k = sesId + ':' + athId; if (!state.cal.dismissedNotes.includes(k)) state.cal.dismissedNotes.push(k);
@@ -25496,10 +25533,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.228.4';
+    const APP_VERSION = 'v3.228.5';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-14T10:40:00-05:00';
+    const APP_UPDATED_AT = '2026-12-14T13:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.228.5", "date": "2026-12-14", "audience": "coach", "title": "Missing contact info alert on Home", "items": ["Home now shows a notice when an athlete with a session today (canceled ones ignored) has no email or no phone number on file, counting the athlete, parent and second parent. Tap it to add the missing details."] },
       { "version": "v3.228.4", "date": "2026-12-14", "audience": "athlete", "title": "Gina’s contact info on every page", "items": ["Gina’s phone (text or call) and email now show at the bottom of the Portal, recap pages and pay pages."] },
       { "version": "v3.228.3", "date": "2026-12-14", "audience": "coach", "title": "Invite link in the Athletes header", "items": ["The Invite link button now sits in the dark Athletes header next to New athlete, so it no longer takes its own row."] },
       { "version": "v3.228.2", "date": "2026-12-14", "audience": "athlete", "title": "One Alerts button", "items": ["Fixed Alerts showing twice in the bottom bar"] },
@@ -26313,7 +26351,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Gina’s phone and email now show at the bottom of Portal pages and recap pages.';
+    const APP_RELEASE_NOTES = 'Home now flags athletes scheduled today who are missing an email or phone number.';
 
     function reloadLatestAppVersion() {
       try {
