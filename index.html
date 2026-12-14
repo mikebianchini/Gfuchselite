@@ -15845,20 +15845,20 @@
     }
     // School level + recruiting (v3.230.0). Old data is read through these helpers, never rewritten until saved:
     // no schoolLevel -> guessed from grad year; no recruitStatus but a college text -> "Exploring".
-    const SCHOOL_LEVELS = [['middle', 'Middle school'], ['high', 'High school'], ['college', 'College'], ['other', 'Other']];
+    const SCHOOL_LEVELS = [['elementary', 'Elementary school'], ['middle', 'Middle school'], ['high', 'High school'], ['college', 'College'], ['other', 'Other']];
     const RECRUIT_STATUSES = [['none', 'Not recruiting'], ['exploring', 'Exploring'], ['talking', 'Talking with coaches'], ['committed', 'Verbally committed'], ['signed', 'Signed']];
     function athSchoolLevel(a) {
       if (a && a.schoolLevel) return a.schoolLevel;
       const gy = Number(a && a.gradYear); if (!gy) return '';
       const d = getTodayIsoEst(); const season = Number(d.slice(0, 4)) + (Number(d.slice(5, 7)) >= 7 ? 1 : 0);
-      if (gy < season - 4) return ''; if (gy < season) return 'college'; if (gy <= season + 3) return 'high'; if (gy <= season + 6) return 'middle'; return '';
+      if (gy < season - 4) return ''; if (gy < season) return 'college'; if (gy <= season + 3) return 'high'; if (gy <= season + 6) return 'middle'; if (gy <= season + 13) return 'elementary'; return '';
     }
     function athRecruitStatus(a) { return (a && a.recruitStatus) || (a && String(a.college || '').trim() ? 'exploring' : ''); }
     function athRecruitingHidden(a) {
       if (athRecruitStatus(a) || String((a && a.collegeInterests) || '').trim()) return false;
       const lv = athSchoolLevel(a); const gy = Number(a && a.gradYear);
       const d = getTodayIsoEst(); const season = Number(d.slice(0, 4)) + (Number(d.slice(5, 7)) >= 7 ? 1 : 0);
-      return lv === 'middle' || lv === 'other' || (gy && gy > season + 5);
+      return lv === 'elementary' || lv === 'middle' || lv === 'other' || (gy && gy > season + 5);
     }
     function athRecruitLabel(a) {
       const st = athRecruitStatus(a); if (!st || st === 'none') return '';
@@ -15866,7 +15866,7 @@
       const prog = String((a && a.college) || '').trim();
       return st === 'exploring' || st === 'talking' ? (prog ? `${lab}: ${prog}` : lab) : (prog ? `${lab}: ${prog}` : lab);
     }
-    function schoolLevelWord(lv) { return lv === 'high' ? 'High school' : lv === 'college' ? 'College' : lv === 'middle' ? 'Middle school' : 'School'; }
+    function schoolLevelWord(lv) { return lv === 'high' ? 'High school' : lv === 'college' ? 'College' : lv === 'middle' ? 'Middle school' : lv === 'elementary' ? 'Elementary' : 'School'; }
     function schoolFieldsHtml(ath, row, input) {
       const lv = athSchoolLevel(ath), st = athRecruitStatus(ath);
       const sel = (name, opts, cur, blank) => `<select name="${name}" class="ap-select" onchange="schoolFieldsSync(this.form)">${blank ? `<option value="">${blank}</option>` : ''}${opts.map(o => `<option value="${o[0]}" ${cur === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>`;
@@ -17283,7 +17283,7 @@
         const get = (a) => fld === 'name' ? `${a.name} ${a.firstName || ''} ${a.lastName || ''}` : String(a[fld] || '');
         add('contains' + i, `${fld[0].toUpperCase() + fld.slice(1)}: “${v}”`, a => get(a).toLowerCase().includes(v));
       });
-      if (['middle', 'high', 'college'].includes(f.schoolLevel)) add('schoolLevel', `In ${schoolLevelWord(f.schoolLevel).toLowerCase()}`, a => athSchoolLevel(a) === f.schoolLevel);
+      if (['elementary', 'middle', 'high', 'college'].includes(f.schoolLevel)) add('schoolLevel', `In ${schoolLevelWord(f.schoolLevel).toLowerCase()}`, a => athSchoolLevel(a) === f.schoolLevel);
       if (['any', 'none', 'exploring', 'talking', 'committed', 'signed'].includes(f.recruiting)) {
         const nm = { any: 'Has recruiting status', none: 'Not recruiting', exploring: 'Exploring colleges', talking: 'Talking with coaches', committed: 'Verbally committed', signed: 'Signed' }[f.recruiting];
         add('recruiting', nm, a => f.recruiting === 'any' ? !!athRecruitStatus(a) && athRecruitStatus(a) !== 'none' : athRecruitStatus(a) === f.recruiting);
@@ -25683,7 +25683,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-14T14:30:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.230.0", "date": "2026-12-14", "audience": "both", "title": "School and recruiting on profiles", "items": ["Profile now asks what school an athlete is in (middle school, high school or college) and the school name", "New College recruiting section: Status (Exploring, Talking with coaches, Verbally committed, Signed), the program, and other schools of interest", "Existing school and college info was kept and filled in automatically", "Ask AI on Athletes understands school level and recruiting status"], "athleteItems": ["Your profile now asks what school you're in (middle school, high school or college) and your college recruiting status", "What you entered before was kept"] },
+      { "version": "v3.230.0", "date": "2026-12-14", "audience": "both", "title": "School and recruiting on profiles", "items": ["Profile now asks what school an athlete is in (elementary, middle, high school or college) and the school name", "New College recruiting section: Status (Exploring, Talking with coaches, Verbally committed, Signed), the program, and other schools of interest", "Existing school and college info was kept and filled in automatically", "Ask AI on Athletes understands school level and recruiting status"], "athleteItems": ["Your profile now asks what school you're in (elementary, middle, high school or college) and your college recruiting status", "What you entered before was kept"] },
       { "version": "v3.229.1", "date": "2026-12-14", "audience": "athlete", "title": "Book looks right on computers", "items": ["On a computer, the Book calendar now fills the full page width, with the Lessons bar on top, icons on the view buttons, and times shown like 4:00 – 4:45."] },
       { "version": "v3.229.0", "date": "2026-12-14", "audience": "both", "title": "Easier notifications", "items": ["Notifications are smaller and show more at once", "Swipe a notification left to mark it read or unread, or delete it (hover and tap the X on a computer)", "Sort by Newest, Oldest or Unread first", "Clear all and Mark all read buttons, with Undo after a delete"], "athleteItems": ["Notifications are smaller and show more at once.", "Swipe a notification left to mark it read or unread, or to delete it.", "Sort by Newest, Oldest or Unread first, and use Clear all to empty the list. Undo brings back what you deleted."] },
       { "version": "v3.228.6", "date": "2026-12-14", "audience": "coach", "title": "Missing contact info alert on Home", "items": ["Home now shows a notice when an athlete with a session today (canceled ones ignored) has no email or no phone number on file, counting the athlete, parent and second parent. Tap it to add the missing details."] },
@@ -26501,7 +26501,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Profile now asks what school an athlete is in (middle school, high school or college) and their college recruiting status.';
+    const APP_RELEASE_NOTES = 'Profile now asks what school an athlete is in (elementary, middle, high school or college) and their college recruiting status.';
 
     function reloadLatestAppVersion() {
       try {

@@ -69,7 +69,7 @@ Output: {"filters":{...},"unclear":["short reason"]}. Use only these optional ke
 - positions: any of "P","C","1B","2B","3B","SS","OF","IF","UT"
 - bats: "L"|"R"|"S"; throws: "L"|"R"
 - contains: [{"field":"college"|"school"|"team"|"name","value":"text"}]
-- schoolLevel: "middle"|"high"|"college" (what school they currently attend)
+- schoolLevel: "elementary"|"middle"|"high"|"college" (what school they currently attend)
 - recruiting: "any" (has any college recruiting status)|"none"|"exploring"|"talking" (talking with coaches)|"committed" (verbally committed)|"signed"
 - noPhone: true; noEmail: true; hasDraft: true (has unfinished draft notes)
 Rules: months are 30 days, weeks 7. Do not invent fields. If part of the request cannot be expressed with these keys (for example message history or payment method), leave it out and add a short note to "unclear". Never output anything but the JSON object.`;
