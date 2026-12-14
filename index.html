@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.227.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.228.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -6878,9 +6878,11 @@
       { key: 'text', label: 'Text', sub: 'Reminders, schedule changes and day-of details', live: true }
     ];
     const NTF_TYPE_LABEL = { confirmation: 'Booking confirmed', receipt: 'Receipt', message: 'New message', recap: 'New recap', moved: 'Session moved', canceled: 'Session canceled', athlete_cancel: 'Athlete canceled', athlete_reschedule: 'Athlete rescheduled', homework_video: 'Homework video', booking: 'New booking', reminder: 'Reminder', email_change: 'Email changed', text_reply: 'Text reply', text_notice: 'Text sent' };
-    // Text is never on by default: each family opts in themselves (consent), so it's left out of the defaults.
+    // Text is on by default for families (Mike, Dec 14 2026); a family's own switch-off (text:false) always wins.
     function getNtfDefaults() { const d = Object.assign({ inapp: true, email: true, push: true }, state.cal.notifDefaults || {}); delete d.text; return d; }
-    function getNtfPrefs(ath) { const p = Object.assign({}, getNtfDefaults(), (ath && ath.notifPrefs) || {}); p.text = !!(ath && ath.notifPrefs && ath.notifPrefs.text === true); return p; }
+    // Mike chose (Dec 14 2026): texts are ON for every family with a phone unless they turned them off or replied STOP.
+    function smsOptedIn(a) { return !!a && !(a.notifPrefs && a.notifPrefs.text === false); }
+    function getNtfPrefs(ath) { const p = Object.assign({}, getNtfDefaults(), (ath && ath.notifPrefs) || {}); p.text = smsOptedIn(ath); return p; }
     function ntfAgo(ts) {
       const m = Math.max(0, Math.round((Date.now() - ts) / 60000));
       if (m < 1) return 'Just now';
@@ -8007,7 +8009,7 @@
     // Never pre-selected: tapping opens the agreement and they confirm there.
     function smsBannerHtml(ath) {
       try {
-        if (!ath || !smsOn() || (ath.notifPrefs && ath.notifPrefs.text === true) || !smsNumbersFor(ath).length) return '';
+        if (!ath || !smsOn() || smsOptedIn(ath) || !smsNumbersFor(ath).length) return '';
         const t = Number(localStorage.getItem('gfe.smsban.' + ath.id)) || 0;
         if (t && Date.now() - t < 14 * 86400000) return '';
         return `<div class="sms-ban">${uiIcon('bell', 'w-5 h-5')}<div class="sms-ban-t"><b>Get reminders by text</b>Session reminders and schedule changes</div><button type="button" class="sms-ban-go" onclick="smsToggle('${ath.id}',{checked:true})">Turn on</button><button type="button" class="sms-ban-x" onclick="smsBannerLater('${ath.id}')" aria-label="Remind me later">Later</button></div>`;
@@ -8026,7 +8028,7 @@
       const s = window._smsStat || null;
       if (!s) smsStatus().then(v => { window._smsStat = v; if (v.configured) smsLoadOptouts(); render(false); });
       const ready = !!(s && s.configured);
-      const optedIn = (state.athletes || []).filter(a => !a.archived && a.notifPrefs && a.notifPrefs.text === true).length;
+      const optedIn = (state.athletes || []).filter(a => !a.archived && smsOptedIn(a)).length;
       const withPhone = (state.athletes || []).filter(a => !a.archived && smsNumbersFor(a).length).length;
       return `
               <div class="ntf-sect">Text reminders</div>
@@ -9283,7 +9285,7 @@
           </fieldset>
           ${method !== 'cash' ? `<div class="cv-sum"><div><span>${n === 1 ? 'Lesson' : `Lessons (${n} × $${one !== null ? one : Math.round(t.cashTotal / n)})`}</span><span>${fmtUsd(t.cashCents)}</span></div><div><span>Card processing fee (${cardFeePct()}%)</span><span>+${fmtUsd(t.feeCents)}</span></div><div class="cv-grand"><span>Total by card</span><span>${fmtUsd(t.cardTotal * 100)}</span></div></div>` : ''}
         </section>
-        ${smsOn() && !(ath.notifPrefs && ath.notifPrefs.text === true) ? `<section class="co-sec"><label class="sms-opt"><input type="checkbox" name="smsOptIn" /><span><b>Text me about my sessions (optional)</b><br>${ahEsc(SMS_CONSENT)} <span class="sms-legal">${SMS_LEGAL_HTML}</span></span></label></section>` : ''}
+        ${smsOn() && !smsOptedIn(ath) ? `<section class="co-sec"><label class="sms-opt"><input type="checkbox" name="smsOptIn" /><span><b>Text me about my sessions (optional)</b><br>${ahEsc(SMS_CONSENT)} <span class="sms-legal">${SMS_LEGAL_HTML}</span></span></label></section>` : ''}
         <section class="co-sec co-final">
           <label class="co-policy"><input type="checkbox" checked required /><span>I agree to the <button type="button" class="co-link" onclick="openCancelPolicy()">24-hour reschedule &amp; cancellation policy</button>.</span></label>
           <p class="cv-foot">${foot}</p>
@@ -9430,7 +9432,7 @@
             </div>
             ${inAppOn() ? renderCheckoutV2(ath) : `${renderCheckoutOrder(isCashSelected, cashTotal, cardTotal, activeTotal)}
             ${activeTotal > 0 ? `<section class="co-sec">${renderCheckoutPayPicker(isCashSelected, cashTotal, cardTotal)}${renderCheckoutTotal(isCashSelected, cashTotal, cardTotal, activeTotal)}</section>` : ''}
-            ${smsOn() && !(ath.notifPrefs && ath.notifPrefs.text === true) ? `<section class="co-sec">
+            ${smsOn() && !smsOptedIn(ath) ? `<section class="co-sec">
 <label class="sms-opt"><input type="checkbox" name="smsOptIn" /><span><b>Text me about my sessions (optional)</b><br>${ahEsc(SMS_CONSENT)} <span class="sms-legal">${SMS_LEGAL_HTML}</span></span></label>
             </section>` : ''}
             <section class="co-sec co-final">
@@ -25479,10 +25481,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.227.0';
+    const APP_VERSION = 'v3.228.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-14T10:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.228.0", "date": "2026-12-14", "audience": "both", "title": "Texts on by default", "items": ["Text reminders are now on by default for families with a phone number. A family can turn them off in Settings or reply STOP at any time. Texts still only go out when Gina's Text reminders switch is on."], "athleteItems": ["Session reminder texts are now on by default if we have your phone number. Turn them off in Settings, or reply STOP."] },
       { "version": "v3.227.0", "date": "2026-12-14", "audience": "both", "title": "View only Portal accounts", "items": ["Settings tab on an athlete: new View only switch (off by default). View only athletes can still see the schedule and their sessions and pay, but can’t book, join a waitlist or reschedule.", "Athletes list: select athletes and tap View only to turn it on or off for several at once.", "The change is also enforced on the server, not just hidden in the Portal."], "athleteItems": ["If Coach Gina has set your Portal to view only, you can see the schedule and your sessions and pay, but booking is off. Book shows a note to contact Gina to schedule a lesson."] },
       { "version": "v3.226.2", "date": "2026-12-14", "audience": "athlete", "title": "Home time ranges read “to”", "items": ["Lesson times on Home and in the lesson info card now read “3:00 to 3:45 PM” instead of “3:00–3:45 PM”."] },
       { "version": "v3.226.1", "date": "2026-12-14", "audience": "athlete", "title": "Booking times read “to”", "items": ["On Book, a lesson’s end time now reads “to 3:30” under the start time instead of “–3:30”."] },
@@ -26291,7 +26294,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'View only Portal accounts: Gina can stop an athlete from booking.';
+    const APP_RELEASE_NOTES = 'Text reminders now on by default for families with a phone (opt out in Settings or reply STOP).';
 
     function reloadLatestAppVersion() {
       try {
