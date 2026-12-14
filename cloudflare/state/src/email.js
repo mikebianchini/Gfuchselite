@@ -63,8 +63,8 @@ export function contactInfo(data) {
 export function fillContact(data, html, text) {
   const c = contactInfo(data), mail = EMAIL_RE.test(c.email) ? c.email : '';
   const tel = c.phone ? c.phone.replace(/[^\d+]/g, '') : '';
-  const h = `<br><strong>${esc(c.name)}</strong>${c.phone ? ` · Text <a class="gfe-link" href="sms:${esc(tel)}" style="color:inherit;text-decoration:underline">${esc(c.phone)}</a>` : ''}${mail ? ` · <a class="gfe-link" href="mailto:${esc(mail)}" style="color:inherit;text-decoration:underline">${esc(mail)}</a>` : ''}`;
-  const t = [c.name, c.phone ? 'Text ' + c.phone : '', mail].filter(Boolean).join(' · ');
+  const h = `<br><strong>${esc(c.name)}</strong>${c.phone ? ` · Text/Call Gina - <a class="gfe-link" href="sms:${esc(tel)}" style="color:inherit;text-decoration:underline">${esc(c.phone)}</a>` : ''}${mail ? ` · <a class="gfe-link" href="mailto:${esc(mail)}" style="color:inherit;text-decoration:underline">${esc(mail)}</a>` : ''}`;
+  const t = [c.name, c.phone ? 'Text/Call Gina - ' + c.phone : '', mail].filter(Boolean).join(' · ');
   return { html: String(html).split(CONTACT_HTML).join(h), text: String(text).split(CONTACT_TEXT).join(t) };
 }
 // Settings › Email in the app (state.cal.emailSettings): which @gfuchselite.com address sends each kind of email,
