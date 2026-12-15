@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.235.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.235.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -23078,6 +23078,11 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       });
       (state.payments || []).forEach(e => {
         if (used.has(e.id) || e.status === 'Waived') return;
+        // unpaid charge for a lesson the athlete was removed from (or that was canceled): nothing is owed
+        if (e.sessionId && !payIsPaidEntry(e)) {
+          const _ls = (state.sessions || []).find(x => x.id === e.sessionId);
+          if (_ls && (_ls.status === 'Canceled' || (e.athleteId && !sessionAthletesList(_ls).some(a => a.id === e.athleteId)))) return;
+        }
         let iso = e.dateIso || parseFlexibleDateToIso(e.date) || '';
         if (!e.sessionId) { const ti = payTitleDateIso(e.item, iso); if (ti) iso = ti; }
         const a = e.athleteId ? state.athletes.find(x => x.id === e.athleteId) : null;
@@ -25797,10 +25802,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.235.0';
+    const APP_VERSION = 'v3.235.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-15T10:05:00-05:00';
+    const APP_UPDATED_AT = '2026-12-15T11:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.235.1", "date": "2026-12-15", "audience": "both", "title": "Removed from a lesson means nothing owed", "items": ["When an athlete is removed from a group lesson, or the lesson is canceled, their unpaid charge for it no longer shows as due in Payments."], "athleteItems": ["If you are removed from a lesson or it is canceled, you no longer see a payment due for it."] },
       { "version": "v3.235.0", "date": "2026-12-15", "audience": "athlete", "title": "Update now link", "items": ["If your Portal is on an older version, an Update now link appears next to the version number at the bottom"] },
       { "version": "v3.234.0", "date": "2026-12-15", "audience": "athlete", "title": "Version in the footer", "items": ["The Portal footer now shows the version number in small, quiet text so you can tell Coach Gina which one you're on"] },
       { "version": "v3.233.0", "date": "2026-12-15", "audience": "coach", "title": "Intake forms spot existing athletes", "items": ["If an intake form matches someone already in the Portal, the request says so. Same name: update that athlete instead of adding a duplicate. Same parent email or phone: it offers to put the new athlete on the same family link."] },
@@ -26626,7 +26632,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Portal footer shows an Update now link when a newer version is ready.';
+    const APP_RELEASE_NOTES = 'Removed athletes no longer show a payment due.';
 
     function reloadLatestAppVersion() {
       try {
