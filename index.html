@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.232.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.233.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5057,6 +5057,12 @@
     .ik-av{width:38px;height:38px;border-radius:19px;background:#D5FF5F;color:#010101;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:13px}
     .ik-t{flex:1;min-width:0;display:flex;flex-direction:column;font-size:14px}.ik-t small{font-size:12.5px;opacity:.75;font-weight:600}
     .ik-go{font-size:13px;font-weight:800}.ik-list{display:flex;flex-direction:column;gap:8px}
+    .ik-tag{color:var(--text-muted);font-weight:800 !important;opacity:1 !important}
+    .ik-match{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:18px;background:rgba(213,255,95,.18);border:1px solid #D5FF5F;font-size:13px}
+    .ik-match b{font-size:14.5px}.ik-match small{opacity:.75;font-weight:600}
+    .ik-diff{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:12px;background:var(--ad-card, rgba(100,116,139,.1))}
+    .ik-diff div{display:flex;flex-direction:column}.ik-diff small{font-size:11.5px}.ik-diff s{opacity:.55}
+    .ik-chk{display:flex;align-items:center;gap:8px;font-weight:700}.ik-chk input{width:20px;height:20px;accent-color:#010101}
     .ik-notes{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:14px;background:var(--ad-card, rgba(100,116,139,.1));font-size:13px}
 
     .bk-mode{display:flex;background:var(--ad-line,#e3e6ea);border-radius:14px;padding:3px;margin:0 0 12px;max-width:420px}
@@ -15674,19 +15680,52 @@
     }
     function copyIntakeLink() { try { navigator.clipboard.writeText(window._intakeUrl); showToast('Link copied'); } catch (e) { showToast('Press and hold the link to copy'); } }
     function shareIntakeLink() { try { navigator.share({ title: 'Gina Fuchs Elite', text: 'Please fill this in for Coach Gina:', url: window._intakeUrl }); } catch (e) {} }
+    // v3.233.0: does a submitted form match someone already in the Portal? Same name = probably the same athlete; same email or parent phone = same family (a sibling).
+    const IK_FIELDS = [['gradYear', 'Grad year'], ['position', 'Position'], ['batsThrows', 'Bats / throws'], ['team', 'Travel team'], ['school', 'School'], ['playerEmail', 'Athlete email'], ['playerPhone', 'Athlete phone'], ['parentName', 'Parent name'], ['parentPhone', 'Parent phone'], ['parentEmail', 'Parent email'], ['parent2Name', 'Second parent name'], ['parent2Phone', 'Second parent phone'], ['parent2Email', 'Second parent email']];
+    function ikKey(k, v) { v = String(v == null ? '' : v).trim(); return /Phone$/.test(k) ? v.replace(/\D/g, '').slice(-10) : v.toLowerCase(); }
+    function intakeMatches(a) {
+      const others = (state.athletes || []).filter(o => o.id !== a.id && !o.archived && o.intakeStatus !== 'pending' && !o._test);
+      const nm = x => String(x.name || ((x.firstName || '') + ' ' + (x.lastName || ''))).toLowerCase().replace(/\s+/g, ' ').trim();
+      const same = others.find(o => nm(o) === nm(a)) || null;
+      const emails = new Set([a.playerEmail, a.parentEmail, a.parent2Email].map(x => String(x || '').trim().toLowerCase()).filter(Boolean));
+      const phones = new Set([a.parentPhone, a.parent2Phone].map(x => ikKey('Phone', x)).filter(x => x.length === 10));
+      const fam = others.filter(o => o !== same && ([o.email, o.playerEmail, o.parentEmail, o.parent2Email].some(x => emails.has(String(x || '').trim().toLowerCase()) && x) || [o.parentPhone, o.parent2Phone, o.phone].some(x => phones.has(ikKey('Phone', x)))));
+      return { same, fam };
+    }
+    function intakeChanges(a, o) { return IK_FIELDS.filter(([k]) => a[k] && ikKey(k, a[k]) !== ikKey(k, o[k])).map(([k, l]) => ({ k, l, from: o[k] || '', to: a[k] })); }
+    function updateFromIntake(id, existingId) {
+      const a = intakePending().find(x => x.id === id), o = (state.athletes || []).find(x => x.id === existingId); if (!a || !o) return;
+      intakeChanges(a, o).forEach(c => { o[c.k] = c.k.endsWith('Phone') ? fmtPhone(c.to) : c.to; });
+      const said = (((a.notes || [])[0] || {}).text || '').split('They wrote: ')[1];
+      o.notes = [{ date: 'Today', text: 'Profile updated from a new intake form.' + (said ? ' They wrote: ' + said : '') }, ...(Array.isArray(o.notes) ? o.notes : [])];
+      o._modifiedAt = Date.now();
+      recordDeletedId('athletes', id); state.athletes = state.athletes.filter(x => x.id !== id);
+      saveLocalState(); pushStateToSupabase(true);
+      showToast(`${o.name} updated. No duplicate added`);
+      intakePending().length ? openIntakeReviewSheet() : closeModal();
+      render(false);
+    }
     function openIntakeReviewSheet() {
       const items = intakePending();
       if (!items.length) { closeModal(); showToast('No requests waiting'); return; }
       openSheetModal({ eyebrow: 'New athletes', title: `${items.length} request${items.length === 1 ? '' : 's'} to review`, subtitle: 'They are already on your roster. Approve to turn on Portal access.',
-        bodyHtml: `<div class="ik-list">${items.map(a => `<button type="button" class="ik-row" onclick="openIntakeItem('${a.id}')"><span class="ik-av">${ahEsc(a.initials)}</span><span class="ik-t"><b>${ahEsc(a.name)}</b><small>Grad year ${ahEsc(a.gradYear)}${a.intakeAt ? ' · ' + new Date(a.intakeAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''}</small></span><span class="ik-go">Open</span></button>`).join('')}</div>` });
+        bodyHtml: `<div class="ik-list">${items.map(a => `<button type="button" class="ik-row" onclick="openIntakeItem('${a.id}')"><span class="ik-av">${ahEsc(a.initials)}</span><span class="ik-t"><b>${ahEsc(a.name)}</b><small>Grad year ${ahEsc(a.gradYear)}${a.intakeAt ? ' · ' + new Date(a.intakeAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''}</small>${(() => { const m = intakeMatches(a); return m.same ? '<small class="ik-tag">Already in the Portal</small>' : m.fam.length ? `<small class="ik-tag">Same family as ${ahEsc(m.fam[0].firstName || m.fam[0].name)}</small>` : ''; })()}</span><span class="ik-go">Open</span></button>`).join('')}</div>` });
     }
     function openIntakeItem(id) {
       const d = intakePending().find(a => a.id === id); if (!d) return openIntakeReviewSheet();
       const f = (name, label, val, type = 'text') => `<label class="block"><span class="block text-[13px] font-bold text-[var(--text-muted)] mb-1">${label}</span><input name="${name}" type="${type}" value="${ahEsc(val || '')}" class="w-full px-3.5 py-2.5 rounded-2xl surface-soft font-semibold"></label>`;
       const said = ((d.notes || [])[0] || {}).text || ''; const they = said.includes('They wrote: ') ? said.split('They wrote: ')[1] : '';
-      openSheetModal({ eyebrow: 'Athlete request', title: ahEsc(d.name), subtitle: 'Fix anything first. Approving turns on Portal access.',
+      const mt = intakeMatches(d), ex = mt.same, fm = mt.fam[0];
+      const chg = ex ? intakeChanges(d, ex) : [];
+      const matchCard = ex ? `<div class="ik-match"><b>${ahEsc(ex.name)} is already in the Portal</b><span>Grad year ${ahEsc(ex.gradYear)} · Portal access ${ex.appAccess ? 'on' : 'off'}. This form looks like the same athlete.</span>
+          ${chg.length ? `<div class="ik-diff">${chg.map(c => `<div><small>${ahEsc(c.l)}</small><span>${c.from ? `<s>${ahEsc(c.from)}</s> ` : ''}${ahEsc(c.to)}</span></div>`).join('')}</div>` : '<span>Nothing in this form is new.</span>'}
+          <button type="button" class="ntf-btn" onclick="updateFromIntake('${id}','${ex.id}')">Update ${ahEsc(ex.firstName || ex.name)}${chg.length ? '' : ' (no changes)'} and skip the duplicate</button>
+          <small>Not the same athlete? Approve below to add them as a new athlete.</small></div>`
+        : fm ? `<div class="ik-match"><b>Same family as ${ahEsc(fm.name)}</b><span>The ${[fm.email, fm.playerEmail, fm.parentEmail, fm.parent2Email].some(x => x && [d.playerEmail, d.parentEmail, d.parent2Email].some(y => y && y.toLowerCase() === String(x).toLowerCase())) ? 'email' : 'phone number'} matches an athlete already in the Portal, so this looks like a sibling.</span>
+          <label class="ik-chk"><input type="checkbox" name="sameFam" checked data-fam="${fm.id}"> <span>Put them on the same family link as ${ahEsc(fm.firstName || fm.name)}</span></label></div>` : '';
+      openSheetModal({ eyebrow: 'Athlete request', title: ahEsc(d.name), subtitle: ex ? 'Check the match first.' : 'Fix anything first. Approving turns on Portal access.',
         formOnsubmit: `approveIntake(event,'${id}')`,
-        bodyHtml: `<div class="space-y-2.5 text-[13px]">
+        bodyHtml: `<div class="space-y-2.5 text-[13px]">${matchCard}
           <div class="grid grid-cols-2 gap-2.5">${f('firstName', 'First name', d.firstName)}${f('lastName', 'Last name', d.lastName)}</div>
           <div class="grid grid-cols-2 gap-2.5">${f('gradYear', 'Grad year', d.gradYear, 'number')}${f('position', 'Position', d.position)}</div>
           <div class="grid grid-cols-2 gap-2.5">${f('batsThrows', 'Bats / throws', d.batsThrows)}${f('team', 'Travel team', d.team)}</div>
@@ -15718,6 +15757,8 @@
       a.name = `${a.firstName} ${a.lastName}`; a.initials = (a.firstName[0] + a.lastName[0]).toUpperCase();
       a.emergencyContact = [a.parentName, a.parentPhone].filter(Boolean).join(' — ');
       a.appAccess = true; a.intakeStatus = 'approved'; a._modifiedAt = Date.now();
+      const sf = f.sameFam && f.sameFam.checked ? state.athletes.find(x => x.id === f.sameFam.dataset.fam) : null;
+      if (sf) { ensureFamToken(sf); a.familyId = sf.familyId; a.famToken = sf.famToken; }
       ensureFamToken(a); ntfPortalAccess(a); saveLocalState(); pushStateToSupabase(true);
       closeModal(); render(false);
       showToast(`${a.firstName} approved with Portal access`);
@@ -25750,11 +25791,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.232.1';
+    const APP_VERSION = 'v3.233.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-15T01:40:00-05:00';
+    const APP_UPDATED_AT = '2026-12-15T09:30:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.232.1", "date": "2026-12-15", "audience": "athlete", "title": "We Are!! in the footer", "items": ["The Portal footer now says Contact Coach Gina above Gina's contact details and We Are!! below with a paw (navy in light mode)"] },
+      { "version": "v3.233.0", "date": "2026-12-15", "audience": "coach", "title": "Intake forms spot existing athletes", "items": ["If an intake form matches someone already in the Portal, the request says so. Same name: update that athlete instead of adding a duplicate. Same parent email or phone: it offers to put the new athlete on the same family link."] },
+      { "version": "v3.233.0", "date": "2026-12-15", "audience": "athlete", "title": "We Are!! in the footer", "items": ["The Portal footer now says Contact Coach Gina above Gina's contact details and We Are!! below with a paw (navy in light mode)"] },
       { "version": "v3.232.0", "date": "2026-12-15", "audience": "athlete", "title": "Add the Portal to your Home Screen", "items": ["New card on Home shows how to put the Portal on your phone’s Home Screen so it opens like an app", "Step-by-step help for iPhone (Safari) and Android, also under Settings › Add to Home Screen", "Once the Portal is opened from the Home Screen, a card offers a one-tap Turn on alerts for reminders and schedule changes"] },
       { "version": "v3.231.0", "date": "2026-12-14", "audience": "coach", "title": "Error log", "items": ["Admins: Settings › Error log lists problems the Portal and app hit, newest first, with who, device and version.", "When a family's Portal can't load and shows the Reload screen, that is logged too.", "Clear removes everything."] },
       { "version": "v3.231.0", "date": "2026-12-14", "audience": "athlete", "title": "Portal no longer sticks on the logo", "items": ["If the Portal can't load, it now shows a clear message with a Reload button instead of staying on the logo."] },
@@ -26576,7 +26618,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'The Portal footer now says Contact Coach Gina above her contact details and We Are!! below.';
+    const APP_RELEASE_NOTES = 'Intake forms now spot athletes and families already in the Portal, so Gina can update instead of adding a duplicate.';
 
     function reloadLatestAppVersion() {
       try {
