@@ -5262,6 +5262,19 @@
     .add-parent-btn:active { transform:scale(.98); }
     details[open] > .add-parent-btn { margin-bottom:10px; }
     .st-g { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); margin: 18px 6px 6px; }
+    .a2hs-card { padding: 18px; border-radius: 24px; background: var(--card-white-bg, #fff); border: 1.5px solid var(--ad-line, rgba(15,23,42,.12)); display: flex; flex-direction: column; gap: 16px; }
+    .a2hs-head { display: flex; gap: 14px; align-items: flex-start; }
+    .a2hs-head h3 { margin: 0; font-size: 17px; line-height: 1.25; font-weight: 800; color: var(--text-main); }
+    .a2hs-head p { margin: 3px 0 0; font-size: 13px; line-height: 1.4; color: var(--text-muted); }
+    .a2hs-ic { flex: none; width: 34px; height: 34px; border-radius: 11px; background: #010101; color: #D5FF5F; display: flex; align-items: center; justify-content: center; }
+    .a2hs-ic.big { width: 44px; height: 44px; border-radius: 15px; }
+    .a2hs-why { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+    .a2hs-why li { display: flex; gap: 12px; align-items: flex-start; }
+    .a2hs-why b { display: block; font-size: 14px; font-weight: 800; color: var(--text-main); }
+    .a2hs-why small { display: block; margin-top: 1px; font-size: 12.5px; line-height: 1.4; color: var(--text-muted); }
+    .a2hs-act { display: flex; flex-direction: column; gap: 4px; }
+    .a2hs-act .sms-ban-go { width: 100%; min-height: 48px; font-size: 15px; }
+    .a2hs-act .sms-ban-x { width: 100%; min-height: 40px; }
     .a2hs-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--ad-line, rgba(100,116,139,.15)); }
     .a2hs-tab { flex: 1; min-height: 40px; border: 0; border-radius: 11px; background: none; font-size: 14px; font-weight: 800; color: var(--text-muted); cursor: pointer; }
     .a2hs-tab.on { background: var(--card-white-bg, #fff); color: var(--text-main); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
@@ -10410,7 +10423,8 @@
         if (localStorage.getItem('gfe.a2hs.done')) return '';
         const t = Number(localStorage.getItem('gfe.a2hs.later')) || 0;
         if (t && Date.now() - t < 14 * 86400000) return '';
-        return `<div class="sms-ban">${uiIcon('download', 'w-5 h-5')}<div class="sms-ban-t"><b>Add to Home Screen</b>Open the Portal like an app</div><button type="button" class="sms-ban-go" onclick="openAddToHomeSheet()">Show me</button><button type="button" class="sms-ban-x" onclick="a2hsLater()">Not now</button></div>`;
+        const row = (ic, t, d) => `<li><span class="a2hs-ic">${uiIcon(ic, 'w-5 h-5')}</span><div><b>${t}</b><small>${d}</small></div></li>`;
+        return `<div class="a2hs-card"><div class="a2hs-head"><span class="a2hs-ic big">${uiIcon('download', 'w-6 h-6')}</span><div><h3>Put the Portal on your Home Screen</h3><p>Takes 30 seconds. Opens like any other app.</p></div></div><ul class="a2hs-why">${row('calendar', 'Book in one tap', 'No hunting for the link each time')}${row('bell', 'Never miss a lesson', pushIsIos() ? 'iPhone only sends reminder and schedule alerts once it is on your Home Screen' : 'Get reminder and schedule alerts on your phone')}${row('check', 'Full screen', 'No browser bars, quicker to open')}</ul><div class="a2hs-act"><button type="button" class="sms-ban-go" onclick="openAddToHomeSheet()">Show me how</button><button type="button" class="sms-ban-x" onclick="a2hsLater()">Not now</button></div></div>`;
       } catch (e) { return ''; }
     }
     function a2hsLater() { try { localStorage.setItem('gfe.a2hs.later', String(Date.now())); } catch (e) {} render(false); }
@@ -10436,7 +10450,7 @@
       openSheetModal({
         eyebrow: 'Help', title: 'Add to Home Screen',
         bodyHtml: `<div class="space-y-3 text-[14px] font-semibold">
-          ${done ? '<p>You already opened the Portal from your Home Screen.</p>' : '<p class="text-[var(--text-muted)]">Put the Portal on your phone like an app. It opens full screen, and it is one tap away.</p>'}
+          ${done ? '<p>You already opened the Portal from your Home Screen.</p>' : `<p class="text-[var(--text-muted)]">Takes about 30 seconds. Then booking is one tap, it opens full screen, and ${pushIsIos() ? 'alerts about reminders and schedule changes work on iPhone.' : 'you can get reminders and schedule changes as alerts.'}</p>`}
           <div class="a2hs-tabs"><button type="button" class="a2hs-tab ${which === 'ios' ? 'on' : ''}" data-os="ios" onclick="a2hsPick('ios')">iPhone</button><button type="button" class="a2hs-tab ${which === 'android' ? 'on' : ''}" data-os="android" onclick="a2hsPick('android')">Android</button></div>
           <div id="a2hs-body">${a2hsPane(which)}</div>
           ${window._a2hsPrompt ? '<button type="button" class="ap-save" onclick="a2hsInstallNow()">Install now</button>' : ''}</div>`,
