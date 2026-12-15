@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.235.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.236.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -7024,12 +7024,12 @@
     }
     // Portal access welcome (Mike, Dec 13 2026): one email to the athlete/parent the first time Portal access is turned on.
     // Never repeats for the same athlete (portalWelcomeAt), so turning access off and on again sends nothing. Switch: Settings > Email addresses.
-    function ntfPortalAccess(ath) {
+    function ntfPortalAccess(ath, force) {
       try {
-        if (!ath || ath.archived || ath.portalWelcomeAt || ath.appAccess !== true || !athHasEmail(ath)) return;
+        if (!ath || ath.archived || (ath.portalWelcomeAt && !force) || ath.appAccess !== true || !athHasEmail(ath)) return;
         if (getEmailSettings().autoPortal === false) return;
         const first = String(ath.name || '').split(' ')[0] || 'Your athlete';
-        addNotification({ id: 'ntf-portal-' + ath.id, type: 'portal_access', audience: 'family', athleteId: ath.id, title: `${first} now has Portal access`,
+        addNotification({ id: 'ntf-portal-' + ath.id + (force ? '-' + Date.now() : ''), type: 'portal_access', audience: 'family', athleteId: ath.id, title: `${first} now has Portal access`,
           body: `Coach Gina gave ${first} access to the Gina Fuchs Elite Portal.\nTo sign in, tap the button below, enter the email address this message came to, and we'll email you a private sign-in link.\nInside you can see ${first}'s schedule, recaps and homework, and book lessons from the Book tab: pick a lesson, a day and a time.\nQuestions? Just reply to this email.`,
           tab: 'home', vals: { athlete: first }, channels: { inapp: false, email: true, push: false } });
         ath.portalWelcomeAt = Date.now(); ath._modifiedAt = Date.now();
@@ -8288,13 +8288,25 @@
       saveLocalState(); pushStateToSupabase(true); closeModal(); render(false);
       showToast(`${list.length} athlete${list.length === 1 ? '' : 's'} ${on ? 'set to view only' : 'can book again'}`);
     }
+    // Coach taps Send welcome email on the athlete page (v3.236.0): for athletes given access before the welcome email existed, or while its switch was off.
+    function sendPortalWelcome(athId) {
+      const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
+      const first = String(ath.name || '').split(' ')[0];
+      if (ath.appAccess !== true || !athHasEmail(ath)) { showToast('Portal access and an email are needed first'); return; }
+      if (getEmailSettings().autoPortal === false) { showToast('Turn on Portal access welcome in Settings > Email addresses first'); return; }
+      if (ath.portalWelcomeAt && !confirm(`${first} already got a welcome email. Send it again?`)) return;
+      ntfPortalAccess(ath, true);
+      saveLocalState(); pushStateToSupabase(true);
+      showToast(`Welcome email sent to ${first}'s family`);
+      render(false);
+    }
     function setAthAccess(athId, on, from) {
       const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
       if (on && !athHasEmail(ath)) {
         const f0 = String(ath.name || '').split(' ')[0];
         render(false);
-        openSheetModal({ eyebrow: ahEsc(ath.name), title: 'Add an email first', subtitle: `${ahEsc(f0)} needs an athlete or parent email before you can turn on app access.`,
-          bodyHtml: `<p class="ntf-note">Sign-in sends the link to that email, so the app needs one on file.</p>
+        openSheetModal({ eyebrow: ahEsc(ath.name), title: 'Add an email first', subtitle: `${ahEsc(f0)} needs an athlete or parent email before you can turn on Portal access.`,
+          bodyHtml: `<p class="ntf-note">Sign-in sends the link to that email, so the Portal needs one on file.</p>
             <div class="flex gap-2"><button type="button" class="ntf-btn" onclick="closeModal();openEditAthleteModal('${ath.id}')">Add email</button></div>` });
         return;
       }
@@ -8302,7 +8314,7 @@
       if (on) ntfPortalAccess(ath);
       saveLocalState(); pushStateToSupabase(true);
       const first = String(ath.name || '').split(' ')[0];
-      showToast(on ? `${first} can sign in to the app` : `${first} can't sign in to the app.`);
+      showToast(on ? `${first} can sign in to the Portal` : `${first} can't sign in to the Portal.`);
       render(false);
     }
     // the full club logo (two pieces)
@@ -15744,7 +15756,7 @@
           ${f('parent2Email', 'Email', d.parent2Email, 'email')}` : ''}
           ${they ? `<div class="ik-notes"><b>They wrote</b><span>${ahEsc(they)}</span></div>` : ''}
           <div class="flex gap-2 pt-1">${ex ? '' : '<button type="submit" class="ntf-btn" id="ik-ok">Approve and give Portal access</button>'}<button type="button" class="ntf-btn ghost" onclick="declineIntake('${id}')">Decline</button></div>
-          <p class="ntf-note">Approving does not send them anything. Decline removes the profile.</p></div>`
+          <p class="ntf-note">Approving gives them Portal access and emails them a welcome with their sign-in link (if the Portal access welcome switch is on). Decline removes the profile.</p></div>`
       });
     }
     async function intakeResolve(id) {
@@ -16223,7 +16235,7 @@
         <button type="button" class="rsb-tag" ${n ? '' : 'disabled'} onclick="openBulkTagSheet()" aria-label="Add selected to a group">${uiIcon('users', 'w-4 h-4')}<span class="rsb-lbl">Group</span></button>
         <button type="button" class="rsb-tag is-msg" ${n ? '' : 'disabled'} onclick="openGroupMessageSheet()" aria-label="Message selected">${uiIcon('message', 'w-4 h-4')}<span class="rsb-lbl">Message</span></button>
         <button type="button" class="rsb-tag is-msg" ${n ? '' : 'disabled'} onclick="openBulkViewOnlySheet()" aria-label="View only for selected">${uiIcon('eye', 'w-4 h-4')}<span class="rsb-lbl">View only</span></button>
-        ${state.rosterPortal === 'no' ? `<button type="button" class="rsb-tag is-msg is-acc" ${n ? '' : 'disabled'} onclick="openBulkAccessSheet()" aria-label="Give app access to selected">${uiIcon('key', 'w-4 h-4')}<span class="rsb-lbl">Access</span></button>` : ''}
+        ${state.rosterPortal === 'no' ? `<button type="button" class="rsb-tag is-msg is-acc" ${n ? '' : 'disabled'} onclick="openBulkAccessSheet()" aria-label="Give Portal access to selected">${uiIcon('key', 'w-4 h-4')}<span class="rsb-lbl">Access</span></button>` : ''}
         <button type="button" class="rsb-done" onclick="toggleRosterSelecting(false)">Done</button>
       </div>`;
     }
@@ -17862,10 +17874,10 @@
       if (!sel.length) { showToast('Select athletes without access first'); return; }
       const ok = sel.filter(athHasEmail), noEmail = sel.filter(a => !athHasEmail(a));
       const names = (l) => l.map(a => ahEsc(a.name)).join(', ');
-      openSheetModal({ eyebrow: `${sel.length} selected`, title: `Give app access to ${ok.length} athlete${ok.length === 1 ? '' : 's'}?`,
+      openSheetModal({ eyebrow: `${sel.length} selected`, title: `Give Portal access to ${ok.length} athlete${ok.length === 1 ? '' : 's'}?`,
         subtitle: ok.length ? names(ok) : 'None of the selected athletes has an email on file.',
         bodyHtml: `${noEmail.length ? `<p class="ntf-note">No email on file, so skipped: ${names(noEmail)}. Add an email on their profile first.</p>` : ''}
-          <p class="ntf-note">This lets them sign in with the email on file. Nothing is sent to them.</p>
+          <p class="ntf-note">This lets them sign in with the email on file. Each one gets a welcome email with a sign-in link, unless the Portal access welcome switch is off in Settings > Email addresses.</p>
           <div class="flex gap-2"><button type="button" class="ntf-btn" ${ok.length ? '' : 'disabled'} onclick="applyBulkAccess()">Give access</button><button type="button" class="ntf-btn ghost" onclick="closeModal()">Cancel</button></div>` });
     }
     function applyBulkAccess() {
@@ -17875,7 +17887,7 @@
       closeModal();
       state.rosterSelected = (state.rosterSelected || []).filter(id => !list.some(a => a.id === id));
       render(false);
-      showToast(`${list.length} athlete${list.length === 1 ? ' can' : 's can'} sign in to the app`);
+      showToast(`${list.length} athlete${list.length === 1 ? ' can' : 's can'} sign in to the Portal`);
     }
     function setRosterPortal(v) {
       state.rosterPortal = v === 'no' || v === 'yes' ? v : 'all';
@@ -19328,7 +19340,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           ${!window._familyMode && !sel.archived && !athAccessOn(sel) ? `
           <div class="pr-portal">
             <span class="pr-portal-ic">${uiIcon('key', 'w-5 h-5')}</span>
-            <span class="pr-portal-t"><b>No portal access</b><span>${athHasEmail(sel) ? `${esc(firstName)} can't sign in to the app yet.` : `Add an email so ${esc(firstName)} can sign in.`}</span></span>
+            <span class="pr-portal-t"><b>No portal access</b><span>${athHasEmail(sel) ? `${esc(firstName)} can't sign in to the Portal yet.` : `Add an email so ${esc(firstName)} can sign in.`}</span></span>
             ${athHasEmail(sel)
               ? `<button type="button" onclick="setAthAccess('${sel.id}', true)" class="pr-portal-btn">Give access</button>`
               : `<button type="button" onclick="openEditAthleteModal('${sel.id}')" class="pr-portal-btn">Add email</button>`}
@@ -19451,6 +19463,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               ${adHead('lock', 'Access', esc(accSummary), '')}
               <div class="ad-group">
                 ${window._familyMode ? '' : swRow('key', 'Portal access', accessOn ? 'On. Can sign in with their email. Turn off to remove portal access.' : athHasEmail(sel) ? 'Off. Turn on to let them sign in with their email.' : 'Add an athlete or parent email first.', accessOn, `setAthAccess('${sel.id}', this.checked)`, 'Portal access').replace('<input type="checkbox"', athHasEmail(sel) || accessOn ? '<input type="checkbox"' : '<input type="checkbox" disabled')}
+                ${window._familyMode || !accessOn || !athHasEmail(sel) ? '' : btnRow('mail', 'Send welcome email', sel.portalWelcomeAt ? `Sent ${new Date(sel.portalWelcomeAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' })}. Tap to send again.` : 'Not sent yet. Emails their sign-in link.', `sendPortalWelcome('${sel.id}')`)}
                 ${window._familyMode ? '' : swRow('eye', 'View only', athViewOnly(sel) ? 'On. Can see the schedule, sessions and pay, but can’t book.' : 'Off. Can book sessions. Turn on to stop them booking.', athViewOnly(sel), `setAthViewOnly('${sel.id}', this.checked)`, 'View only')}
               </div>
               ${window._familyMode ? '' : (() => {
@@ -25802,10 +25815,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.235.2';
+    const APP_VERSION = 'v3.236.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-15T11:45:00-05:00';
+    const APP_UPDATED_AT = '2026-12-15T13:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.236.0", "date": "2026-12-15", "audience": "coach", "title": "Send Portal welcome email", "items": ["Athlete page > Settings > Access: Send welcome email, for athletes who already have Portal access but never got the email. It follows the Portal access welcome switch and the family's email setting.", "The bulk Give access sheet and the new athlete request sheet now say that a welcome email goes out (they used to say nothing is sent).", "\"App access\" is now \"Portal access\" everywhere."] },
       { "version": "v3.235.2", "date": "2026-12-15", "audience": "coach", "title": "Grad year wording", "items": ["Empty athlete profile now says “Add grad year & position”"] },
       { "version": "v3.235.1", "date": "2026-12-15", "audience": "both", "title": "Removed from a lesson means nothing owed", "items": ["When an athlete is removed from a group lesson, or the lesson is canceled, their unpaid charge for it no longer shows as due in Payments."], "athleteItems": ["If you are removed from a lesson or it is canceled, you no longer see a payment due for it."] },
       { "version": "v3.235.0", "date": "2026-12-15", "audience": "athlete", "title": "Update now link", "items": ["If your Portal is on an older version, an Update now link appears next to the version number at the bottom"] },
@@ -26633,7 +26647,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Empty athlete profile now says Add grad year & position.';
+    const APP_RELEASE_NOTES = 'Send welcome email button on the athlete page; Portal wording fixes.';
 
     function reloadLatestAppVersion() {
       try {
