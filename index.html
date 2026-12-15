@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.231.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.232.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5262,6 +5262,12 @@
     .add-parent-btn:active { transform:scale(.98); }
     details[open] > .add-parent-btn { margin-bottom:10px; }
     .st-g { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); margin: 18px 6px 6px; }
+    .a2hs-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--ad-line, rgba(100,116,139,.15)); }
+    .a2hs-tab { flex: 1; min-height: 40px; border: 0; border-radius: 11px; background: none; font-size: 14px; font-weight: 800; color: var(--text-muted); cursor: pointer; }
+    .a2hs-tab.on { background: var(--card-white-bg, #fff); color: var(--text-main); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+    .a2hs-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+    .a2hs-steps li { display: flex; gap: 12px; align-items: flex-start; line-height: 1.4; }
+    .a2hs-steps li > span { flex: none; width: 26px; height: 26px; border-radius: 50%; background: #010101; color: #D5FF5F; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
     .st-card { background: var(--ad-card, var(--card-white-bg)); border: 1px solid var(--ad-line, rgba(100,116,139,.25)); border-radius: 22px; overflow: hidden; }
     .st-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 12px 16px; border: 0; border-top: 1px solid var(--ad-line, rgba(100,116,139,.25)); background: transparent; color: inherit; text-align: left; cursor: pointer; }
     .st-row > span { flex: 1; } .st-row b { display: block; font-size: 15px; font-weight: 700; } .st-row small { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-top: 1px; }
@@ -8605,6 +8611,7 @@
         <div class="ah-stack">
           ${wlMineCard()}
           ${smsBannerHtml(ath)}
+          ${a2hsBannerHtml()}
           ${renderAthleteHomeSessions(ath)}
         </div>
 
@@ -10395,15 +10402,45 @@
     function stRow(icon, title, sub, onclick) {
       return `<button type="button" class="st-row" onclick="${onclick}">${uiIcon(icon, 'w-5 h-5')}<span class="min-w-0"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>${uiIcon('chevronRight', 'w-4 h-4')}</button>`;
     }
+    function a2hsIsAndroid() { return /Android/i.test(navigator.userAgent); }
+    function a2hsBannerHtml() {
+      try {
+        if (!(window._familyMode || state.role === 'parent') || window._ahPreviewing) return '';
+        if (pushStandalone() || !(pushIsIos() || a2hsIsAndroid())) return '';
+        if (localStorage.getItem('gfe.a2hs.done')) return '';
+        const t = Number(localStorage.getItem('gfe.a2hs.later')) || 0;
+        if (t && Date.now() - t < 14 * 86400000) return '';
+        return `<div class="sms-ban">${uiIcon('download', 'w-5 h-5')}<div class="sms-ban-t"><b>Add to Home Screen</b>Open the Portal like an app</div><button type="button" class="sms-ban-go" onclick="openAddToHomeSheet()">Show me</button><button type="button" class="sms-ban-x" onclick="a2hsLater()">Not now</button></div>`;
+      } catch (e) { return ''; }
+    }
+    function a2hsLater() { try { localStorage.setItem('gfe.a2hs.later', String(Date.now())); } catch (e) {} render(false); }
+    function a2hsDone() { try { localStorage.setItem('gfe.a2hs.done', '1'); } catch (e) {} closeModal(); render(false); }
+    window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); window._a2hsPrompt = e; });
+    function a2hsInstallNow() {
+      const e = window._a2hsPrompt; if (!e) return;
+      e.prompt(); try { e.userChoice.then(c => { if (c && c.outcome === 'accepted') a2hsDone(); }); } catch (x) {}
+      window._a2hsPrompt = null;
+    }
+    function a2hsPane(which) {
+      const steps = which === 'ios'
+        ? ['Open the Portal in <b>Safari</b>. If you got here from a text or email, tap the compass or “Open in Safari” first.', 'Tap the <b>Share</b> button (a square with an arrow pointing up) at the bottom of the screen. In some versions it is under the <b>···</b> menu.', 'Scroll down and tap <b>Add to Home Screen</b>.', 'Tap <b>Add</b> in the top right. The Elite Fastpitch icon now sits on your Home Screen.', 'Open the Portal from that icon from now on. Push alerts on iPhone only work from there.']
+        : ['Open the Portal in <b>Chrome</b>.', 'Tap the <b>⋮</b> menu in the top right.', 'Tap <b>Add to Home screen</b> or <b>Install app</b>.', 'Tap <b>Install</b> or <b>Add</b> to confirm. The Elite Fastpitch icon now sits on your Home Screen.'];
+      return `<ol class="a2hs-steps">${steps.map((t, i) => `<li><span>${i + 1}</span><div>${t}</div></li>`).join('')}</ol>`;
+    }
+    function a2hsPick(which) {
+      const b = document.getElementById('a2hs-body'); if (b) b.innerHTML = a2hsPane(which);
+      document.querySelectorAll('.a2hs-tab').forEach(x => x.classList.toggle('on', x.dataset.os === which));
+    }
     function openAddToHomeSheet() {
-      const ios = pushIsIos(), done = pushStandalone();
+      const which = a2hsIsAndroid() ? 'android' : 'ios', done = pushStandalone();
       openSheetModal({
         eyebrow: 'Help', title: 'Add to Home Screen',
         bodyHtml: `<div class="space-y-3 text-[14px] font-semibold">
-          ${done ? '<p>You already opened the Portal from your Home Screen.</p>' : ''}
-          <p>${ios ? 'On iPhone: tap the Share button in Safari, then <b>Add to Home Screen</b>.' : 'On Android: open the browser menu, then tap <b>Add to Home screen</b> or <b>Install app</b>.'}</p>
-          <p class="text-[var(--text-muted)]">The Portal then opens like an app, and push alerts work on iPhone only after this step.</p></div>`,
-        footerHtml: `<button type="button" onclick="closeModal()" class="ap-save">Done</button>`
+          ${done ? '<p>You already opened the Portal from your Home Screen.</p>' : '<p class="text-[var(--text-muted)]">Put the Portal on your phone like an app. It opens full screen, and it is one tap away.</p>'}
+          <div class="a2hs-tabs"><button type="button" class="a2hs-tab ${which === 'ios' ? 'on' : ''}" data-os="ios" onclick="a2hsPick('ios')">iPhone</button><button type="button" class="a2hs-tab ${which === 'android' ? 'on' : ''}" data-os="android" onclick="a2hsPick('android')">Android</button></div>
+          <div id="a2hs-body">${a2hsPane(which)}</div>
+          ${window._a2hsPrompt ? '<button type="button" class="ap-save" onclick="a2hsInstallNow()">Install now</button>' : ''}</div>`,
+        footerHtml: `<button type="button" onclick="${done ? 'closeModal()' : 'a2hsDone()'}" class="ap-save">${done ? 'Done' : 'I added it'}</button>`
       });
     }
     function portalContactFootHtml() {
@@ -25679,10 +25716,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.231.0';
+    const APP_VERSION = 'v3.232.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-14T22:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-15T09:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.232.0", "date": "2026-12-15", "audience": "athlete", "title": "Add the Portal to your Home Screen", "items": ["New card on Home shows how to put the Portal on your phone’s Home Screen so it opens like an app", "Step-by-step help for iPhone (Safari) and Android, also under Settings › Add to Home Screen"] },
       { "version": "v3.231.0", "date": "2026-12-14", "audience": "coach", "title": "Error log", "items": ["Admins: Settings › Error log lists problems the Portal and app hit, newest first, with who, device and version.", "When a family's Portal can't load and shows the Reload screen, that is logged too.", "Clear removes everything."] },
       { "version": "v3.231.0", "date": "2026-12-14", "audience": "athlete", "title": "Portal no longer sticks on the logo", "items": ["If the Portal can't load, it now shows a clear message with a Reload button instead of staying on the logo."] },
       { "version": "v3.231.0", "date": "2026-12-14", "audience": "both", "title": "School and recruiting on profiles", "items": ["Profile now asks what school an athlete is in (elementary, middle, high school or college) and the school name", "New College recruiting section: Status (Exploring, Talking with coaches, Verbally committed, Signed), the program, and other schools of interest", "Existing school and college info was kept and filled in automatically", "Ask AI on Athletes understands school level and recruiting status"], "athleteItems": ["Your profile now asks what school you're in (elementary, middle, high school or college) and your college recruiting status", "What you entered before was kept"] },
@@ -26503,7 +26541,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Admins can see an Error log in Settings: problems the Portal and app hit on families’ phones.';
+    const APP_RELEASE_NOTES = 'The Portal now shows families how to add it to their phone’s Home Screen, with step-by-step help for iPhone and Android.';
 
     function reloadLatestAppVersion() {
       try {
