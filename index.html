@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.230.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.230.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -15843,7 +15843,7 @@
       const throws = /^l/i.test(t || '') ? 'L' : /^r/i.test(t || '') ? 'R' : '';
       return { bats, throws };
     }
-    // School level + recruiting (v3.230.0). Old data is read through these helpers, never rewritten until saved:
+    // School level + recruiting (v3.230.1). Old data is read through these helpers, never rewritten until saved:
     // no schoolLevel -> guessed from grad year; no recruitStatus but a college text -> "Exploring".
     const SCHOOL_LEVELS = [['elementary', 'Elementary school'], ['middle', 'Middle school'], ['high', 'High school'], ['college', 'College'], ['other', 'Other']];
     const RECRUIT_STATUSES = [['none', 'Not recruiting'], ['exploring', 'Exploring'], ['talking', 'Talking with coaches'], ['committed', 'Verbally committed'], ['signed', 'Signed']];
@@ -25679,11 +25679,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.230.0';
+    const APP_VERSION = 'v3.230.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-14T14:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-14T22:00:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.230.0", "date": "2026-12-14", "audience": "both", "title": "School and recruiting on profiles", "items": ["Profile now asks what school an athlete is in (elementary, middle, high school or college) and the school name", "New College recruiting section: Status (Exploring, Talking with coaches, Verbally committed, Signed), the program, and other schools of interest", "Existing school and college info was kept and filled in automatically", "Ask AI on Athletes understands school level and recruiting status"], "athleteItems": ["Your profile now asks what school you're in (elementary, middle, high school or college) and your college recruiting status", "What you entered before was kept"] },
+      { "version": "v3.230.1", "date": "2026-12-14", "audience": "athlete", "title": "Portal no longer sticks on the logo", "items": ["If the Portal can't load, it now shows a clear message with a Reload button instead of staying on the logo."] },
+      { "version": "v3.230.1", "date": "2026-12-14", "audience": "both", "title": "School and recruiting on profiles", "items": ["Profile now asks what school an athlete is in (elementary, middle, high school or college) and the school name", "New College recruiting section: Status (Exploring, Talking with coaches, Verbally committed, Signed), the program, and other schools of interest", "Existing school and college info was kept and filled in automatically", "Ask AI on Athletes understands school level and recruiting status"], "athleteItems": ["Your profile now asks what school you're in (elementary, middle, high school or college) and your college recruiting status", "What you entered before was kept"] },
       { "version": "v3.229.1", "date": "2026-12-14", "audience": "athlete", "title": "Book looks right on computers", "items": ["On a computer, the Book calendar now fills the full page width, with the Lessons bar on top, icons on the view buttons, and times shown like 4:00 – 4:45."] },
       { "version": "v3.229.0", "date": "2026-12-14", "audience": "both", "title": "Easier notifications", "items": ["Notifications are smaller and show more at once", "Swipe a notification left to mark it read or unread, or delete it (hover and tap the X on a computer)", "Sort by Newest, Oldest or Unread first", "Clear all and Mark all read buttons, with Undo after a delete"], "athleteItems": ["Notifications are smaller and show more at once.", "Swipe a notification left to mark it read or unread, or to delete it.", "Sort by Newest, Oldest or Unread first, and use Clear all to empty the list. Undo brings back what you deleted."] },
       { "version": "v3.228.6", "date": "2026-12-14", "audience": "coach", "title": "Missing contact info alert on Home", "items": ["Home now shows a notice when an athlete with a session today (canceled ones ignored) has no email or no phone number on file, counting the athlete, parent and second parent. Tap it to add the missing details."] },
@@ -26501,7 +26502,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Profile now asks what school an athlete is in (elementary, middle, high school or college) and their college recruiting status.';
+    const APP_RELEASE_NOTES = 'If the Portal can’t load it now shows a message with Reload instead of staying on the logo.';
 
     function reloadLatestAppVersion() {
       try {
@@ -30879,7 +30880,29 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       document.addEventListener('touchcancel', () => { if (mode === 'drag') reset(); mode = null; }, { passive: true });
     })();
 
+    // Never leave the logo/skeleton up: if drawing a page throws (odd data on one family's account), show a message with Reload instead.
+    function showRenderError(err) {
+      try { console.error('Render failed:', err); window._lastRenderErr = String((err && err.stack) || err || ''); } catch (_) {}
+      try {
+        const root = document.getElementById('app-root'); if (!root) return;
+        const msg = String((err && err.message) || err || 'Unknown error').replace(/[<>&]/g, '');
+        root.innerHTML = `<div role="alert" style="max-width:420px;margin:12vh auto 0;padding:24px;border-radius:24px;background:var(--card-white-bg,#fff);border:1px solid var(--ad-line,#e5e7eb);text-align:center">
+          <div style="width:88px;margin:0 auto 16px">${(typeof AH_LOGO === 'string' ? AH_LOGO : '')}</div>
+          <div style="font-weight:800;font-size:18px">Something went wrong loading the Portal</div>
+          <p style="margin:10px 0 18px;font-size:14px;color:var(--text-muted,#667)">Tap Reload. If it keeps happening, take a screenshot of this screen and share it with Coach Gina at 412-420-9160 or gina@gfuchselite.com.</p>
+          <button type="button" onclick="location.reload()" style="width:100%;padding:14px;border-radius:16px;background:#010101;color:#D5FF5F;font-weight:800;font-size:16px">Reload</button>
+          <div style="margin-top:10px;font-size:11px;opacity:.55;word-break:break-word">${msg.slice(0, 160)}</div></div>`;
+      } catch (_) {}
+    }
+    // Clears only this device's saved copy (the sign-in / family link stays), then reloads and re-syncs from the cloud.
+    function resetDeviceCopy() {
+      try { Object.keys(localStorage).filter(k => /^gfuchs_elite_state/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (_) {}
+      try { if ('caches' in window) caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))).finally(() => location.reload()); else location.reload(); } catch (_) { location.reload(); }
+    }
     function render(shouldSync = true) {
+      try { return renderCore(shouldSync); } catch (e) { window._firstSyncPending = false; showRenderError(e); }
+    }
+    function renderCore(shouldSync = true) {
       if (window._staffGate) { staffGateRender(); return; }
       applyFamilyMode();
       normalizeAthleteStats();
@@ -30978,15 +31001,18 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         pushStateToSupabase();
       }
     }
-    captureSignInLink();
-    captureFamilyLink();
-    wlCaptureClaim();
-    bkCaptureIntent();
-    loadLocalState();
-    calRestoreLastBooking();
+    [captureSignInLink, captureFamilyLink, wlCaptureClaim, bkCaptureIntent, loadLocalState, calRestoreLastBooking].forEach(fn => { try { fn(); } catch (e) { console.warn('Boot step failed:', fn.name, e); } });
     window._firstSyncPending = !_hasLocalCache && location.protocol !== 'file:';
     if (window._firstSyncPending) window._firstSyncTimer = setTimeout(endFirstSync, 8000);
     render(false);
+    // Watchdog: if nothing real has drawn after 12 s (or an uncaught error hit before the first draw), replace the logo/skeleton with a clear message.
+    (function bootWatchdog() {
+      let drawn = false;
+      const stuck = () => { const r = document.getElementById('app-root'); return !r || !r.firstElementChild || !!r.querySelector('.fs-wrap'); };
+      window.addEventListener('error', (e) => { if (stuck()) { window._firstSyncPending = false; setTimeout(() => { if (stuck()) showRenderError(e.error || e.message); }, 1500); } });
+      window.addEventListener('unhandledrejection', (e) => { if (stuck()) setTimeout(() => { if (stuck()) showRenderError(e.reason); }, 12000); });
+      setTimeout(() => { if (!drawn && stuck() && !window._staffGate) { window._firstSyncPending = false; try { renderCore(false); } catch (err) { showRenderError(err); return; } if (stuck()) showRenderError('Timed out loading'); } drawn = true; }, 12000);
+    })();
     staffGateCheck().then(gated => { if (!gated) initSupabaseSync(); });
     // Bring existing private note links up to the latest snapshot format (adds session details)
     setTimeout(() => {
