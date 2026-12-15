@@ -1,6 +1,6 @@
 ---
 name: apple-design
-description: Reviews and improves iOS, macOS, and cross-platform UI/UX designs using Apple's Human Interface Guidelines. Evaluates accessibility, typography, color, layout, navigation, components, dark mode, Liquid Glass, and visual consistency. Supports screenshots, Figma designs, wireframes, and source code. Provides actionable design recommendations.
+description: Use only when asked to review a design against Apple's Human Interface Guidelines (iOS feel, Liquid Glass, native-style navigation and components). Not for general UI building; use frontend-design for that.
 
 ---
 

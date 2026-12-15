@@ -1,6 +1,6 @@
 ---
 name: browser-use
-description: "Direct browser control via CDP for web interaction: automation, scraping, testing, screenshots, and site/app work. Also covers hosted cloud browsers for AI agents: the browser-use Python library (Browser()), Playwright, Puppeteer or any CDP client."
+description: "Use only when asked to drive a real or cloud browser via CDP or the browser-use library. For app testing and screenshots use the built-in Playwright setup instead."
 homepage: https://browser-use.com
 metadata:
   {
