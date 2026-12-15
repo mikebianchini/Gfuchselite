@@ -8625,6 +8625,7 @@
           ${wlMineCard()}
           ${smsBannerHtml(ath)}
           ${a2hsBannerHtml()}
+          ${pushPromptCardHtml(ath)}
           ${renderAthleteHomeSessions(ath)}
         </div>
 
@@ -10426,6 +10427,23 @@
         return `<div class="a2hs-card"><div class="a2hs-head"><span class="a2hs-ic big">${uiIcon('download', 'w-6 h-6')}</span><div><h3>Put the Portal on your Home Screen</h3><p>Takes 30 seconds. Opens like any other app.</p></div></div><ul class="a2hs-why">${row('calendar', 'Book in one tap', 'No hunting for the link each time')}${row('bell', 'Never miss a notification', pushIsIos() ? 'iPhone only sends reminder and schedule alerts once it is on your Home Screen' : 'Get reminder and schedule alerts on your phone')}${row('check', 'Full screen', 'No browser bars, quicker to open')}</ul><div class="a2hs-act"><button type="button" class="sms-ban-go" onclick="openAddToHomeSheet()">Show me how</button><button type="button" class="sms-ban-x" onclick="a2hsLater()">Not now</button></div></div>`;
       } catch (e) { return ''; }
     }
+    // After the Home Screen install: one tap to turn on push (the phone's permission prompt needs a tap, so it can't be automatic)
+    function pushPromptCardHtml(ath) {
+      try {
+        if (!ath || !(window._familyMode || state.role === 'parent') || window._ahPreviewing) return '';
+        if (!pushStandalone() || !pushSupported() || Notification.permission === 'denied') return '';
+        if (pushDeviceOn(ath.id) || (ath.notifPrefs && ath.notifPrefs.push === false)) return '';
+        if (localStorage.getItem('gfe.pushask.' + ath.id)) return '';
+        return `<div class="a2hs-card"><div class="a2hs-head"><span class="a2hs-ic big">${uiIcon('bell', 'w-6 h-6')}</span><div><h3>Turn on alerts</h3><p>Get lesson reminders and schedule changes right on this phone.</p></div></div><div class="a2hs-act"><button type="button" class="sms-ban-go" onclick="pushPromptGo('${ath.id}', this)">Turn on alerts</button><button type="button" class="sms-ban-x" onclick="pushPromptLater('${ath.id}')">Not now</button></div></div>`;
+      } catch (e) { return ''; }
+    }
+    function pushPromptLater(id) { try { localStorage.setItem('gfe.pushask.' + id, '1'); } catch (e) {} render(false); }
+    async function pushPromptGo(id, btn) {
+      if (btn) btn.disabled = true;
+      const err = await pushEnable(id);
+      if (err) { showToast(err); if (btn) btn.disabled = false; return; }
+      setAthNtfPref(id, 'push', true); showToast('Alerts are on for this phone'); render(false);
+    }
     function a2hsLater() { try { localStorage.setItem('gfe.a2hs.later', String(Date.now())); } catch (e) {} render(false); }
     function a2hsDone() { try { localStorage.setItem('gfe.a2hs.done', '1'); } catch (e) {} closeModal(); render(false); }
     window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); window._a2hsPrompt = e; });
@@ -10436,7 +10454,7 @@
     }
     function a2hsPane(which) {
       const steps = which === 'ios'
-        ? ['Open the Portal in <b>Safari</b>. If you got here from a text or email, tap the compass or “Open in Safari” first.', 'Tap the <b>Share</b> button (a square with an arrow pointing up) at the bottom of the screen. In some versions it is under the <b>···</b> menu.', 'Scroll down and tap <b>Add to Home Screen</b>.', 'Tap <b>Add</b> in the top right. The Elite Fastpitch icon now sits on your Home Screen.', 'Open the Portal from that icon from now on. Push alerts on iPhone only work from there.']
+        ? ['Open the Portal in <b>Safari</b>. If you got here from a text or email, tap the compass or “Open in Safari” first.', 'Tap the <b>Share</b> button (a square with an arrow pointing up) at the bottom of the screen. In some versions it is under the <b>···</b> menu.', 'Scroll down and tap <b>Add to Home Screen</b>.', 'Tap <b>Add</b> in the top right. The Elite Fastpitch icon now sits on your Home Screen.', 'Open the Portal from that icon. A card on Home will ask you to turn on alerts: tap it, then tap Allow.']
         : ['Open the Portal in <b>Chrome</b>.', 'Tap the <b>⋮</b> menu in the top right.', 'Tap <b>Add to Home screen</b> or <b>Install app</b>.', 'Tap <b>Install</b> or <b>Add</b> to confirm. The Elite Fastpitch icon now sits on your Home Screen.'];
       return `<ol class="a2hs-steps">${steps.map((t, i) => `<li><span>${i + 1}</span><div>${t}</div></li>`).join('')}</ol>`;
     }
@@ -25733,7 +25751,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-15T09:00:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.232.0", "date": "2026-12-15", "audience": "athlete", "title": "Add the Portal to your Home Screen", "items": ["New card on Home shows how to put the Portal on your phone’s Home Screen so it opens like an app", "Step-by-step help for iPhone (Safari) and Android, also under Settings › Add to Home Screen"] },
+      { "version": "v3.232.0", "date": "2026-12-15", "audience": "athlete", "title": "Add the Portal to your Home Screen", "items": ["New card on Home shows how to put the Portal on your phone’s Home Screen so it opens like an app", "Step-by-step help for iPhone (Safari) and Android, also under Settings › Add to Home Screen", "Once the Portal is opened from the Home Screen, a card offers a one-tap Turn on alerts for reminders and schedule changes"] },
       { "version": "v3.231.0", "date": "2026-12-14", "audience": "coach", "title": "Error log", "items": ["Admins: Settings › Error log lists problems the Portal and app hit, newest first, with who, device and version.", "When a family's Portal can't load and shows the Reload screen, that is logged too.", "Clear removes everything."] },
       { "version": "v3.231.0", "date": "2026-12-14", "audience": "athlete", "title": "Portal no longer sticks on the logo", "items": ["If the Portal can't load, it now shows a clear message with a Reload button instead of staying on the logo."] },
       { "version": "v3.231.0", "date": "2026-12-14", "audience": "both", "title": "School and recruiting on profiles", "items": ["Profile now asks what school an athlete is in (elementary, middle, high school or college) and the school name", "New College recruiting section: Status (Exploring, Talking with coaches, Verbally committed, Signed), the program, and other schools of interest", "Existing school and college info was kept and filled in automatically", "Ask AI on Athletes understands school level and recruiting status"], "athleteItems": ["Your profile now asks what school you're in (elementary, middle, high school or college) and your college recruiting status", "What you entered before was kept"] },
