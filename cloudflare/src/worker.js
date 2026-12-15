@@ -86,6 +86,8 @@ export default {
       if (!obj) return json({ error: 'not found' }, 404, h);
       const headers = new Headers(h);
       obj.writeHttpMetadata(headers);
+      // Shared recap snapshots are read by the family recap page (recap.gfuchselite.com etc.), which is not an app origin.
+      if (key.startsWith('share/')) headers.set('Access-Control-Allow-Origin', '*');
       headers.set('ETag', obj.httpEtag);
       headers.set('Accept-Ranges', 'bytes');
       headers.set('Cache-Control', key.startsWith('share/') ? 'no-store' : key.startsWith('clayfaces/') ? 'public, max-age=31536000, immutable' : 'public, max-age=3600');
