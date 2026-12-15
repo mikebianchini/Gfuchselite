@@ -14,7 +14,7 @@ function cors(env, req) {
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin'
   };
-  h['Access-Control-Allow-Origin'] = allowed.includes(origin) ? origin : '*';
+  h['Access-Control-Allow-Origin'] = allowed.includes(origin) ? origin : 'null';
   return { h, originOk: allowed.includes(origin) };
 }
 

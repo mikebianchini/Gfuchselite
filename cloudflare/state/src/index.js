@@ -359,8 +359,11 @@ async function payWebhook(env, req) {
   const hdr = req.headers.get('Clover-Signature') || req.headers.get('clover-signature') || '';
   const parts = Object.fromEntries(hdr.split(',').map(x => x.trim().split('=')).filter(x => x.length === 2));
   const want = parts.t ? await hmacHex(env.CLOVER_WEBHOOK_SECRET, `${parts.t}.${raw}`) : '';
-  if (!parts.t || !parts.v1 || want !== parts.v1) {
-    await putJSON(env, `pay/webhook-rejected/${Date.now()}.json`, { why: !parts.t || !parts.v1 ? 'missing signature' : 'bad signature', headers: Object.fromEntries([...req.headers].filter(([k]) => !/cookie|authorization/i.test(k))), body: raw.slice(0, 4000) });
+  const tsMs = Number(parts.t) < 1e12 ? Number(parts.t) * 1000 : Number(parts.t);
+  const stale = !Number.isFinite(tsMs) || Math.abs(Date.now() - tsMs) > 10 * 60 * 1000; // replay guard
+  let same = want.length === String(parts.v1 || '').length; if (same) { let r = 0; for (let i = 0; i < want.length; i++) r |= want.charCodeAt(i) ^ parts.v1.charCodeAt(i); same = r === 0; }
+  if (!parts.t || !parts.v1 || !same || stale) {
+    await putJSON(env, `pay/webhook-rejected/${Date.now()}.json`, { why: !parts.t || !parts.v1 ? 'missing signature' : (!same ? 'bad signature' : 'stale timestamp'), headers: Object.fromEntries([...req.headers].filter(([k]) => !/cookie|authorization/i.test(k))), body: raw.slice(0, 4000) });
     return new Response(!parts.t || !parts.v1 ? 'missing signature' : 'bad signature', { status: 401 });
   }
   let msg; try { msg = JSON.parse(raw); } catch (_) { return new Response('bad json', { status: 400 }); }

@@ -13,6 +13,13 @@ export async function errlogReport(env, req, h, json) {
   const msg = clip(b.msg, 300);
   if (!msg) return json({ ok: true }, 200, h);
   const e = { at: Date.now(), kind: clip(b.kind, 20) || 'error', msg, where: clip(b.where, 160), who: clip(b.who, 120), device: clip(b.device, 100), v: clip(b.v, 20), n: 1 };
+  // At most 30 reports per device per hour (IP hashed, never stored raw), so one broken phone can't push real errors out.
+  const ip = req.headers.get('CF-Connecting-IP') || 'x';
+  const dig = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('errlog' + ip)));
+  const rk = `errlog/rl/${Array.from(dig.slice(0, 10), x => x.toString(16).padStart(2, '0')).join('')}-${Math.floor(Date.now() / 3600000)}`;
+  const cur = await env.STATE.get(rk); const n = cur ? Number(await cur.text()) || 0 : 0;
+  if (n >= 30) return json({ ok: true }, 200, h);
+  await env.STATE.put(rk, String(n + 1));
   const log = await read(env);
   const same = log.find(x => x.msg === e.msg && x.v === e.v && x.who === e.who && x.device === e.device);
   if (same) { same.n = (same.n || 1) + 1; same.at = e.at; } else log.push(e);
