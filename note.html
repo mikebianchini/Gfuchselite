@@ -396,7 +396,7 @@
       const oneUrl = ok(b.payUrl) ? b.payUrl : (urls.length === 1 ? urls[0] : '');
       const ext = '<svg class="ext" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/></svg>';
       const card = Number(b.cardTotal) && Number(b.cardTotal) !== Number(b.total) ? Number(b.cardTotal) : Number(b.total);
-      const sessions = b.overdue.map(x => `${esc(x.date.replace(/^[A-Za-z]{3},\s*/, '').replace(/,\s*\d{4}$/, ''))}`).join(', ');
+      const sessions = b.overdue.map(x => `${esc(String(x.date || '').replace(/^[A-Za-z]{3},\s*/, '').replace(/,\s*\d{4}$/, ''))}`).join(', ');
       const perItem = !oneUrl && urls.length > 1;
       return `<section class="od2" role="status">
         <div class="od2-top">
@@ -422,7 +422,7 @@
           </div>
           ${oneUrl ? `<a class="od2-btn" href="${esc(oneUrl)}" target="_blank" rel="noopener noreferrer">Pay $${esc(card)} by card online ${ext}</a>` : ''}
         </div>
-        ${perItem ? `<div class="od2-items">${b.overdue.filter(x => ok(x.payUrl)).map(x => `<a class="od2-item" href="${esc(x.payUrl)}" target="_blank" rel="noopener noreferrer">${esc(x.title)} · ${esc(x.date.replace(/^[A-Za-z]{3},\s*/, '').replace(/,\s*\d{4}$/, ''))} ${ext}</a>`).join('')}</div>` : ''}
+        ${perItem ? `<div class="od2-items">${b.overdue.filter(x => ok(x.payUrl)).map(x => `<a class="od2-item" href="${esc(x.payUrl)}" target="_blank" rel="noopener noreferrer">${esc(x.title)} · ${esc(String(x.date || '').replace(/^[A-Za-z]{3},\s*/, '').replace(/,\s*\d{4}$/, ''))} ${ext}</a>`).join('')}</div>` : ''}
       </section>`;
     }
     function render(n) {
@@ -508,7 +508,12 @@
       try {
         const res = await fetch(`${MEDIA}/share/${token}.json`, { cache: 'no-store' });
         if (!res.ok) throw new Error(String(res.status));
-        render(await res.json());
+        const data = await res.json();
+        try { render(data); }
+        catch (err) {
+          console.error('recap render failed', err);
+          box.innerHTML = '<div class="state glass"><b>This note hit a display problem</b>The link is still on. Please try again in a minute, or let Coach Gina know.</div>';
+        }
       } catch (_) {
         box.innerHTML = '<div class="state glass"><b>This note isn’t available</b>The link may have been turned off. Ask Coach Gina to share it again.</div>';
       }

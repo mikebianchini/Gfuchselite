@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.236.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.236.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -8288,7 +8288,7 @@
       saveLocalState(); pushStateToSupabase(true); closeModal(); render(false);
       showToast(`${list.length} athlete${list.length === 1 ? '' : 's'} ${on ? 'set to view only' : 'can book again'}`);
     }
-    // Coach taps Send welcome email on the athlete page (v3.236.0): for athletes given access before the welcome email existed, or while its switch was off.
+    // Coach taps Send welcome email on the athlete page (v3.236.1): for athletes given access before the welcome email existed, or while its switch was off.
     function sendPortalWelcome(athId) {
       const ath = state.athletes.find(a => a.id === athId); if (!ath) return;
       const first = String(ath.name || '').split(' ')[0];
@@ -25815,11 +25815,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.236.0';
+    const APP_VERSION = 'v3.236.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-15T13:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-15T16:30:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.236.0", "date": "2026-12-15", "audience": "coach", "title": "Send Portal welcome email", "items": ["Athlete page > Settings > Access: Send welcome email, for athletes who already have Portal access but never got the email. It follows the Portal access welcome switch and the family's email setting.", "The bulk Give access sheet and the new athlete request sheet now say that a welcome email goes out (they used to say nothing is sent).", "\"App access\" is now \"Portal access\" everywhere."] },
+      { "version": "v3.236.1", "date": "2026-12-15", "audience": "coach", "title": "Recap links wrongly shown as turned off", "items": ["Recap links now repair themselves if their published copy goes missing, and a display problem no longer shows the misleading turned off message."] },
+      { "version": "v3.236.1", "date": "2026-12-15", "audience": "coach", "title": "Send Portal welcome email", "items": ["Athlete page > Settings > Access: Send welcome email, for athletes who already have Portal access but never got the email. It follows the Portal access welcome switch and the family's email setting.", "The bulk Give access sheet and the new athlete request sheet now say that a welcome email goes out (they used to say nothing is sent).", "\"App access\" is now \"Portal access\" everywhere."] },
       { "version": "v3.235.2", "date": "2026-12-15", "audience": "coach", "title": "Grad year wording", "items": ["Empty athlete profile now says “Add grad year & position”"] },
       { "version": "v3.235.1", "date": "2026-12-15", "audience": "both", "title": "Removed from a lesson means nothing owed", "items": ["When an athlete is removed from a group lesson, or the lesson is canceled, their unpaid charge for it no longer shows as due in Payments."], "athleteItems": ["If you are removed from a lesson or it is canceled, you no longer see a payment due for it."] },
       { "version": "v3.235.0", "date": "2026-12-15", "audience": "athlete", "title": "Update now link", "items": ["If your Portal is on an older version, an Update now link appears next to the version number at the bottom"] },
@@ -26647,7 +26648,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Send welcome email button on the athlete page; Portal wording fixes.';
+    const APP_RELEASE_NOTES = 'Fixes recap links that wrongly said they were turned off.';
 
     function reloadLatestAppVersion() {
       try {
@@ -31233,6 +31234,13 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       try {
         const stale = (state.sessionRecaps || []).filter(r => r && r.shareToken && !r.isDraft && r.shareV !== 2);
         stale.forEach(r => refreshNoteShareSnapshot(r));
+        // Self-heal: a link shown as "on" whose published copy is missing says "turned off" to families. Re-upload any that are gone.
+        (state.sessionRecaps || []).filter(r => r && r.shareToken && !r.isDraft && r.shareV === 2).forEach((r, i) => {
+          setTimeout(() => {
+            fetch(`${MEDIA_WORKER_URL}/share/${r.shareToken}.json`, { method: 'HEAD', cache: 'no-store' })
+              .then(res => { if (res.status === 404) refreshNoteShareSnapshot(r); }).catch(() => {});
+          }, i * 150);
+        });
         if (stale.length) setTimeout(() => { if (typeof saveLocalState === 'function') saveLocalState(); }, 4000);
       } catch (_) {}
     }, 6000);
