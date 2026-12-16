@@ -167,9 +167,9 @@ async function sendFamilyLinks(env, emailIn, ip) {
     }
     await env.STATE.put(hourKey, String(n + 1));
     const firsts = aths.map(a => String(a.name || '').split(' ')[0]).filter(Boolean);
-    const title = aths.length > 1 ? 'Your Athlete Hub links' : `${firsts[0] || 'Your'}'s Athlete Hub link`;
+    const title = aths.length > 1 ? 'Your Portal links' : `${firsts[0] || 'Your'}'s Portal link`;
     const lines = aths.map(a => `${a.name || 'Athlete'}: ${famLink(env, a)}`);
-    const intro = 'Tap the button to open the Athlete Hub. Your phone will remember it, so you only need to do this once per device.';
+    const intro = 'Tap the button to open the Portal. Your phone will remember it, so you only need to do this once per device.';
     const html = layout(title, para(intro) + (aths.length > 1 ? aths.map(a => `<p style="margin:10px 0"><a href="${famLink(env, a).replace(/"/g, '&quot;')}" style="font-weight:800;color:#0a0a0a">Open ${String(a.name || 'Athlete').replace(/[<>&"]/g, '')}'s Hub</a></p>`).join('') : ''), aths.length === 1 ? { label: `Open ${firsts[0] || 'the'} Hub`, url: famLink(env, aths[0]) } : null);
     await sendEmail(env, data, { to: email, subject: title, html, text: [title, '', intro, '', ...lines].join('\n'), type: 'confirmation' }).catch(() => {});
     return { ok: true, status: 'sent' };

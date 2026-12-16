@@ -199,7 +199,7 @@ export async function emailForNotification(env, n) {
     if (!ath || (!tapped && !wantsEmail(data, ath))) return { ok: true, sent: 0 };
     // Portal welcome: only for an athlete who really has Portal access, and only once ever (the id mark above plus this check).
     if (n.type === 'portal_access' && (ath.appAccess !== true || ath.archived || emailSettings(data).autoPortal === false)) return { ok: true, sent: 0 };
-    to = athleteEmails(ath); cta = n.type === 'portal_access' ? { label: 'Sign in to the Portal', url: String(env.APP_URL || 'https://app.gfuchselite.com/').replace(/\/?$/, '/') + '?athlete=1' } : { label: n.type === 'recap' ? 'See the recap' : 'Open the Athlete Hub', url: famLink(env, ath) };
+    to = athleteEmails(ath); cta = n.type === 'portal_access' ? { label: 'Sign in to the Portal', url: String(env.APP_URL || 'https://app.gfuchselite.com/').replace(/\/?$/, '/') + '?athlete=1' } : { label: n.type === 'recap' ? 'See the recap' : 'Open the Portal', url: famLink(env, ath) };
   }
   if (!to.length) return { ok: true, sent: 0 };
   let title = clip(n.title || 'Update from Coach Gina', 120), body = clip(n.body, 4000);
@@ -216,7 +216,7 @@ export async function emailForNotification(env, n) {
 export const REMINDER_DEFAULTS = {
   enabled: true, hour: 18, leadDays: 1,
   subject: 'Reminder: {athlete} {verb} {when}',
-  body: 'See you {date}!\n{sessions}\nNeed to cancel or move it? Use the Athlete Hub or reply to this email.'
+  body: 'See you {date}!\n{sessions}\nNeed to cancel or move it? Use the Portal or reply to this email.'
 };
 export function reminderCfg(data) {
   const r = emailSettings(data).reminder || {};
@@ -275,7 +275,7 @@ export async function sendTomorrowReminders(env, { force = false } = {}) {
     const vals = reminderVals({ firsts, lines: lines.map(l => '• ' + l), day, leadDays: cfg.leadDays });
     const title = fillReminder(cfg.subject, vals), bodyText = fillReminder(cfg.body, vals);
     const firstAth = [...g.aths.values()][0];
-    const cta = { label: 'Open the Athlete Hub', url: famLink(env, firstAth) };
+    const cta = { label: 'Open the Portal', url: famLink(env, firstAth) };
     const r = await sendEmail(env, data, { to: addr, subject: title, html: layout(title, para(bodyText), cta, { preheader: bodyText.split('\n')[0] }), text: plainText(title, bodyText, cta), key: `rem-${day}-${addr}`, type: 'reminder' });
     if (r.ok) {
       for (const m of g.marks) await env.STATE.put(m, '1');
@@ -305,7 +305,7 @@ export async function sendTestReminder(env, draft = {}, to = '') {
   const day = addDaysIso(etParts().iso, lead);
   const vals = reminderVals({ firsts: ['Ava'], lines: ['Ava: Private Hitting Lesson at 4:30 PM (GFE Training Center)'], day, leadDays: lead });
   const title = 'TEST: ' + fillReminder(subject, vals), text = fillReminder(body, vals);
-  const cta = { label: 'Open the Athlete Hub', url: String(env.APP_URL || 'https://app.gfuchselite.com/') };
+  const cta = { label: 'Open the Portal', url: String(env.APP_URL || 'https://app.gfuchselite.com/') };
   const r = await sendEmail(env, data, { to, subject: title, html: layout(title, para(text), cta), text: plainText(title, text, cta), type: 'reminder' });
   return r.ok ? { ok: true, to } : r;
 }

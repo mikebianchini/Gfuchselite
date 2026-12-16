@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.237.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.237.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -6655,7 +6655,7 @@
       const dispName = isCoach ? coachDisplayName() : ath.name;
       const _ss = isCoach && typeof staffSession === 'function' ? staffSession() : null;
       const dispSub = isCoach ? (_ss ? `Signed in · ${_ss.role === 'admin' ? 'Admin' : 'Coach'}` : 'Not signed in') : `${classOf(ath) ? classOf(ath) + ' • ' : ''}View Profile`;
-      const dispAv = isCoach ? 'GF' : (ath.initials || 'EF');
+      const dispAv = isCoach ? 'GF' : (ath.initials || String(ath.name || '').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'EF');
       const isProfileActive = !isCoach && state.parentTab === 'profile';
 
       ['sidebar-user-name', 'drawer-user-name'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = dispName; });
@@ -7086,7 +7086,7 @@
           const a = state.athletes.find(x => x.id === athId);
           const first = String((a && a.name) || list[0].athleteName || '').split(' ')[0] || 'Your athlete';
           const lines = list.map(i => `${i.evt.title} · ${i.dayNice} at ${i.timeDisplay}${i.evt.location ? ' (' + i.evt.location + ')' : ''}`);
-          addNotification({ type: 'confirmation', audience: 'family', athleteId: athId, athleteName: list[0].athleteName || '', title: `Booking confirmed for ${first}`, body: [`You're booked with Coach Gina:`, ...lines, 'Need to change it? Use the Athlete Hub or reply to this email.'].join('\n'), tab: 'home', vals: { athlete: first, details: lines } });
+          addNotification({ type: 'confirmation', audience: 'family', athleteId: athId, athleteName: list[0].athleteName || '', title: `Booking confirmed for ${first}`, body: [`You're booked with Coach Gina:`, ...lines, 'Need to change it? Use the Portal or reply to this email.'].join('\n'), tab: 'home', vals: { athlete: first, details: lines } });
         });
       } catch (e) {}
     }
@@ -7457,7 +7457,7 @@
           ? `<div class="sg-warn"><b>You're not approved to use the app yet.</b><br>Contact Coach Gina at <a href="mailto:gina@gfuchselite.com">gina@gfuchselite.com</a> to get approved. If she already sent you a family link, that link still works.</div>${again}`
           : f.step === 'limit'
           ? `<p class="sg-p">Too many tries. Wait an hour, then try again.</p>${again}`
-          : `<p class="sg-p">Athletes and parents: enter the email Coach Gina has on file and we'll send your Athlete Hub link. No password.</p>
+          : `<p class="sg-p">Athletes and parents: enter the email Coach Gina has on file and we'll send your Portal link. No password.</p>
              <input id="ath-email" class="sg-in" type="email" autocomplete="email" value="${esc(f.email)}" placeholder="you@email.com">
              <button type="button" class="sg-btn" onclick="athSendLink()">${f.busy ? 'Sending…' : 'Email me my link'}</button>`;
         sgSetCard(el, `<div class="sg-card">${AH_LOGO}<h1 class="sg-h">Athlete sign in</h1>${body}${f.msg ? `<p class="sg-msg">${esc(f.msg)}</p>` : ''}
@@ -7789,7 +7789,7 @@
     }
 
     // ---- Settings › Session reminder email (state.cal.emailSettings.reminder; the state worker's hourly cron reads it) ----
-    const REM_DEFAULTS = { enabled: true, hour: 18, leadDays: 1, subject: 'Reminder: {athlete} {verb} {when}', body: 'See you {date}!\n{sessions}\nNeed to cancel or move it? Use the Athlete Hub or reply to this email.' };
+    const REM_DEFAULTS = { enabled: true, hour: 18, leadDays: 1, subject: 'Reminder: {athlete} {verb} {when}', body: 'See you {date}!\n{sessions}\nNeed to cancel or move it? Use the Portal or reply to this email.' };
     function getReminderEmailCfg() {
       const r = (state.cal.emailSettings || {}).reminder || {};
       const h = Number(r.hour), l = Number(r.leadDays);
@@ -7882,7 +7882,7 @@
           ${kinds.filter(k => k.who === 'family').map(row).join('')}
           <div class="eml-sect">You get</div>
           ${kinds.filter(k => k.who === 'coach').map(row).join('')}
-          <p class="ntf-note">Sign-in and security emails (staff sign-in, Athlete Hub links, "your email was changed") keep fixed wording on purpose.</p>`
+          <p class="ntf-note">Sign-in and security emails (staff sign-in, Portal links, "your email was changed") keep fixed wording on purpose.</p>`
       });
     }
     // Text styling in email wording: **bold**, *italic*, [link text](https://address). Same rules as the worker (email.js inline()).
@@ -8716,9 +8716,9 @@
         <div class="ah-stack">
           ${wlMineCard()}
           ${smsBannerHtml(ath)}
-          ${a2hsBannerHtml()}
           ${pushPromptCardHtml(ath)}
           ${renderAthleteHomeSessions(ath)}
+          ${a2hsBannerHtml()}
         </div>
 
       `;
@@ -25881,10 +25881,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.237.0';
+    const APP_VERSION = 'v3.237.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-15T20:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-15T22:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.237.1", "date": "2026-12-15", "audience": "both", "title": "First Portal visit polish", "items": ["Sign-in page and family emails now say Portal instead of Athlete Hub (existing edited email wording is untouched).", "Portal Home: the Add to Home Screen card now sits below Upcoming sessions, so Book a session is visible on a first visit.", "Menu avatar shows the athlete's initials when none are saved."], "athleteItems": ["The sign-in page and emails now say Portal.", "On Home, the Add to Home Screen card moved below your sessions."] },
       { "version": "v3.237.0", "date": "2026-12-15", "audience": "coach", "title": "Sign-in page redesign", "items": ["The sign-in page (light and dark) has a softball field blueprint, layered glow background, a glass card with a volt edge, a glowing logo, bolder type and a glowing Email me a link button. Motion is off for people who turn on reduced motion. Sign-in works the same."] },
       { "version": "v3.236.2", "date": "2026-12-15", "audience": "coach", "title": "Sign-in email link fix", "items": ["The Sign in button in the sign-in email now signs this device in. Before, a device that was signed out (or opened to the sign-in page) just showed the sign-in page again."] },
       { "version": "v3.236.2", "date": "2026-12-15", "audience": "coach", "title": "Recap links wrongly shown as turned off", "items": ["Recap links now repair themselves if their published copy goes missing, and a display problem no longer shows the misleading turned off message."] },
@@ -26716,7 +26717,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Sign-in page redesign: more depth, glow and motion.';
+    const APP_RELEASE_NOTES = 'First Portal visit polish: Portal wording on sign-in and emails, Home Screen card moved below sessions.';
 
     function reloadLatestAppVersion() {
       try {

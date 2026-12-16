@@ -2,11 +2,11 @@
 // Every email below has a subject (also the big headline), a message and a button label that Gina can edit.
 // Edits live in state.cal.emailSettings.templates[kind] = { subject, body, button } ('' / missing = default).
 // {fill-ins} are replaced when the email goes out; list fill-ins ({details}, {sessions}) become bullet lines in a highlighted box.
-// Not editable on purpose: sign-in / security emails (staff sign-in, Athlete Hub link, "your email was changed").
+// Not editable on purpose: sign-in / security emails (staff sign-in, Portal link, "your email was changed").
 // The app reads this list from GET /notify/templates so the defaults live in exactly one place.
 export const KINDS = [
   { id: 'confirmation', who: 'family', label: 'Booking confirmation', when: 'Right after a family books.',
-    subject: 'Booking confirmed for {athlete}', body: "You're booked with Coach Gina:\n{details}\nNeed to change it? Use the Athlete Hub or reply to this email.", button: 'Open the Athlete Hub',
+    subject: 'Booking confirmed for {athlete}', body: "You're booked with Coach Gina:\n{details}\nNeed to change it? Use the Portal or reply to this email.", button: 'Open the Portal',
     fields: [['athlete', 'first name', 'Ava'], ['details', 'one line per session', ['Ava: Private Hitting Lesson, Mon, Dec 15 at 4:30 PM'], true]] },
   { id: 'portal_access', who: 'family', label: 'Portal access welcome', when: 'Once, the first time Gina gives an athlete Portal access.',
     subject: '{athlete} now has Portal access', body: "Coach Gina gave {athlete} access to the Gina Fuchs Elite Portal.\nTo sign in, tap the button below, enter the email address this message came to, and we'll email you a private sign-in link.\nInside you can see {athlete}'s schedule, recaps and homework, and book lessons from the Book tab: pick a lesson, a day and a time.\nQuestions? Just reply to this email.", button: 'Sign in to the Portal',
@@ -18,22 +18,22 @@ export const KINDS = [
     subject: 'Payment due for {count} upcoming lessons', body: 'Hi! Card payment is now due for {lessonsOf}:\n{details}\n{feeLine}\nTotal: {total}\nYou can pay it all online in one go: card, Apple Pay and Google Pay all work.\nQuestions? Just reply to this email. See you soon!', button: 'Pay {total} now',
     fields: [['count', 'number of lessons', '2'], ['lessonsOf', "\"these upcoming lessons\" or \"Ava's upcoming lessons\"", "Ava's upcoming lessons"], ['details', 'one line per lesson with price', ['Ava: Private Hitting Lesson, Mon, Dec 15 at 4:30 PM - $70', 'Ava: Private Hitting Lesson, Wed, Dec 17 at 4:30 PM - $70'], true], ['feeLine', 'card fee line, blank if none', 'Card processing fee (3.7%): $5.18'], ['total', 'amount due', '$145.18']] },
   { id: 'receipt', who: 'family', label: 'Receipt', when: 'When a payment is marked paid, or Gina taps Email on a receipt.',
-    subject: 'Receipt #{receiptNo}: {total} paid', body: '{details}', button: 'Open the Athlete Hub',
+    subject: 'Receipt #{receiptNo}: {total} paid', body: '{details}', button: 'Open the Portal',
     fields: [['receiptNo', 'receipt number', '1042'], ['total', 'amount paid', '$70'], ['details', 'the receipt (date, lines, total)', 'Gina Fuchs Elite — Payment Receipt\nReceipt #1042\nPaid Dec 15, 4:50 PM · Cash\n\n• Dec 15 — Private Hitting Lesson: $70\n\nTotal paid: $70\nBalance due: $0.00']] },
   { id: 'recap', who: 'family', label: 'New recap', when: 'When Gina posts a session recap.',
     subject: 'New session recap', body: "Coach Gina posted {athlete}'s recap.", button: 'See the recap',
     fields: [['athlete', 'first name', 'Ava']] },
   { id: 'moved', who: 'family', label: 'Session moved', when: 'When Gina moves a session.',
-    subject: 'Session moved', body: "{athlete}'s session moved from {oldDay} at {oldTime} to {newDay} at {newTime}.", button: 'Open the Athlete Hub',
+    subject: 'Session moved', body: "{athlete}'s session moved from {oldDay} at {oldTime} to {newDay} at {newTime}.", button: 'Open the Portal',
     fields: [['athlete', 'first name', 'Ava'], ['oldDay', 'old day', 'Mon, Dec 15'], ['oldTime', 'old time', '4:30 PM'], ['newDay', 'new day', 'Tue, Dec 16'], ['newTime', 'new time', '5:00 PM']] },
   { id: 'canceled', who: 'family', label: 'Session canceled', when: 'When Gina cancels a session.',
-    subject: 'Session canceled', body: 'Coach Gina canceled {session}.', button: 'Open the Athlete Hub',
+    subject: 'Session canceled', body: 'Coach Gina canceled {session}.', button: 'Open the Portal',
     fields: [['session', 'the session', 'Private Hitting Lesson · Mon, Dec 15 at 4:30 PM']] },
   { id: 'waitlist_open', who: 'family', label: 'Waitlist spot opened', when: 'When a full time opens up for someone on the waitlist.',
-    subject: 'A spot opened up', body: '{lesson} · {when} has an opening. Book it before someone else does.', button: 'Open the Athlete Hub',
+    subject: 'A spot opened up', body: '{lesson} · {when} has an opening. Book it before someone else does.', button: 'Open the Portal',
     fields: [['lesson', 'lesson name', 'Private Hitting Lesson'], ['when', 'day and time', 'Mon, Dec 15 at 4:30 PM']] },
   { id: 'waitlist_booked', who: 'family', label: 'Booked from waitlist', when: 'When Gina books someone from the waitlist.',
-    subject: "You're booked", body: 'Coach Gina booked {lesson} · {day} at {time} from the waitlist.', button: 'Open the Athlete Hub',
+    subject: "You're booked", body: 'Coach Gina booked {lesson} · {day} at {time} from the waitlist.', button: 'Open the Portal',
     fields: [['lesson', 'lesson name', 'Private Hitting Lesson'], ['day', 'day', 'Mon, Dec 15'], ['time', 'time', '4:30 PM']] },
   { id: 'booking', who: 'coach', label: 'New booking alert', when: 'When a family books.',
     subject: 'New booking: {names}', body: '{details}', button: 'Open the Portal',
