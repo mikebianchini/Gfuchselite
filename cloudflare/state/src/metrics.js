@@ -15,8 +15,9 @@ async function hash(s) {
 
 export async function metricsHit(env, req, h, json) {
   let b = {}; try { b = JSON.parse(await req.text()) || {}; } catch (_) {}
+  if (b.r === 'coach') return json({ ok: true }, 200, h); // staff visits are not counted
   const did = clip(b.d, 40); if (!did) return json({ ok: true }, 200, h);
-  const role = ['coach', 'family', 'visitor'].includes(b.r) ? b.r : 'visitor';
+  const role = ['family', 'visitor'].includes(b.r) ? b.r : 'visitor';
   const os = clip(b.os, 12) || 'Other';
   const ms = Math.round(Number(b.ms));
   const key = `metrics/${dayKey(Date.now())}.json`;
