@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.238.5' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.239.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2240,6 +2240,7 @@
     .pr-avatar { width: 60px; height: 60px; border-radius: 18px; background: #D5FF5F; color: #010101; font-size: 21px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
     .pr-eyebrow { font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #D5FF5F; }
     .pr-name { font-size: 26px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pr-sub2 { margin-top: 0; font-size: 12px; white-space: nowrap; font-weight: 500; opacity: .85; }
     .pr-sub { margin-top: 2px; font-size: 14px; font-weight: 600; color: rgba(226,236,246,0.85); }
     .pr-chips { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px; }
     .pr-chip { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 11px; border-radius: 9999px; font-size: 13px; font-weight: 700; background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.14); }
@@ -7005,6 +7006,23 @@
     // Mike chose (Dec 14 2026): texts are ON for every family with a phone unless they turned them off or replied STOP.
     function smsOptedIn(a) { return !!a && !(a.notifPrefs && a.notifPrefs.text === false); }
     function getNtfPrefs(ath) { const p = Object.assign({}, getNtfDefaults(), (ath && ath.notifPrefs) || {}); p.text = smsOptedIn(ath); return p; }
+    // "Last active on Portal" (coach only). Worker /portal-seen returns { athleteId: epochMs }; never part of the athlete's own data.
+    let _portalSeen = null, _portalSeenAt = 0, _portalSeenBusy = false;
+    function portalSeenLoad() {
+      if (window._familyMode || _portalSeenBusy || (_portalSeen && Date.now() - _portalSeenAt < 60000)) return;
+      _portalSeenBusy = true;
+      gfeFetch(STATE_WORKER_URL + '/portal-seen', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
+        _portalSeenBusy = false;
+        if (j && j.seen) { const first = !_portalSeen; _portalSeen = j.seen; _portalSeenAt = Date.now(); if (first && state.selectedAthleteId && state.rosterView === 'detail') { try { render(false); } catch (e) {} } }
+      }).catch(() => { _portalSeenBusy = false; });
+    }
+    function portalSeenLine(a) {
+      if (window._familyMode || !athAccessOn(a)) return '';
+      portalSeenLoad();
+      const at = _portalSeen ? Number(_portalSeen[a.id]) : null;
+      const val = _portalSeen === null ? '…' : at ? new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }) : 'Never';
+      return `<div class="pr-sub pr-sub2">Last active on Portal: ${ahEsc(val)}</div>`;
+    }
     function ntfAgo(ts) {
       const m = Math.max(0, Math.round((Date.now() - ts) / 60000));
       if (m < 1) return 'Just now';
@@ -19371,6 +19389,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                 <div class="pr-eyebrow">Athlete${sel.archived ? ' · Archived' : ''}</div>
                 <h1 class="pr-name">${esc(sel.name)}</h1>
                 <div class="pr-sub">${[sel.gradYear ? `Grad year ${esc(sel.gradYear)}` : '', seenInfo.label !== 'No sessions' ? `Seen ${esc(seenInfo.label)}` : ''].filter(Boolean).join(' · ') || '&nbsp;'}</div>
+                ${portalSeenLine(sel)}
               </div>
             </div>
             ${(() => {
@@ -25882,12 +25901,13 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.238.5';
+    const APP_VERSION = 'v3.239.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-16T00:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-16T00:30:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.238.5", "date": "2026-12-16", "audience": "coach", "title": "Usage & performance page", "items": ["New Settings > Usage & performance (admin): visits per day, devices, who is visiting (families, not staff), Home Screen share, how fast the Portal loads, app versions in use, and how the Portal is used (athletes with access, lessons, family alerts, most active athletes, most popular Portal pages, money collected and owed, lessons per week, cancellations, lapsed families, waitlist).", "Counts are anonymous (a random device code, no names) and start with the first visit after this update."] },
-      { "version": "v3.237.1", "date": "2026-12-15", "audience": "both", "title": "First Portal visit polish", "items": ["Sign-in page and family emails now say Portal instead of Athlete Hub (existing edited email wording is untouched).", "Portal Home: the Add to Home Screen card now sits below Upcoming sessions, so Book a session is visible on a first visit.", "Menu avatar shows the athlete's initials when none are saved."], "athleteItems": ["The sign-in page and emails now say Portal.", "On Home, the Add to Home Screen card moved below your sessions."] },
+      { "version": "v3.239.0", "date": "2026-12-16", "audience": "coach", "title": "Usage & performance page", "items": ["New Settings > Usage & performance (admin): visits per day, devices, who is visiting (families, not staff), Home Screen share, how fast the Portal loads, app versions in use, and how the Portal is used (athletes with access, lessons, family alerts, most active athletes, most popular Portal pages, money collected and owed, lessons per week, cancellations, lapsed families, waitlist).", "Counts are anonymous (a random device code, no names) and start with the first visit after this update."] },
+      { "version": "v3.238.0", "date": "2026-12-15", "audience": "coach", "title": "Last active on Portal", "items": ["The athlete page header shows Last active on Portal with the date and time (Eastern), or Never. Only you see it; it is kept on the server, separate from the athlete's own data."] },
+      { "version": "v3.238.0", "date": "2026-12-15", "audience": "both", "title": "First Portal visit polish", "items": ["Sign-in page and family emails now say Portal instead of Athlete Hub (existing edited email wording is untouched).", "Portal Home: the Add to Home Screen card now sits below Upcoming sessions, so Book a session is visible on a first visit.", "Menu avatar shows the athlete's initials when none are saved."], "athleteItems": ["The sign-in page and emails now say Portal.", "On Home, the Add to Home Screen card moved below your sessions."] },
       { "version": "v3.237.0", "date": "2026-12-15", "audience": "coach", "title": "Sign-in page redesign", "items": ["The sign-in page (light and dark) has a softball field blueprint, layered glow background, a glass card with a volt edge, a glowing logo, bolder type and a glowing Email me a link button. Motion is off for people who turn on reduced motion. Sign-in works the same."] },
       { "version": "v3.236.2", "date": "2026-12-15", "audience": "coach", "title": "Sign-in email link fix", "items": ["The Sign in button in the sign-in email now signs this device in. Before, a device that was signed out (or opened to the sign-in page) just showed the sign-in page again."] },
       { "version": "v3.236.2", "date": "2026-12-15", "audience": "coach", "title": "Recap links wrongly shown as turned off", "items": ["Recap links now repair themselves if their published copy goes missing, and a display problem no longer shows the misleading turned off message."] },
