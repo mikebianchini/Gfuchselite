@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.237.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.238.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5542,6 +5542,7 @@
   <script src="hairline-icons.js?v=3.223.1"></script>
   <script>
     const UI_SVGS = {
+      chart: '<path stroke-linecap="round" stroke-linejoin="round" d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
       chat: '<path stroke-linecap="round" stroke-linejoin="round" d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>',
       phone: '<path stroke-linecap="round" stroke-linejoin="round" d="M22 16.92v3a2 2 0 01-2.18 2 19.8 19.8 0 01-8.63-3.07 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.18 2 2 0 014.08 2h3a2 2 0 012 1.72c.12.9.33 1.78.62 2.63a2 2 0 01-.45 2.11L8 9.73a16 16 0 006.27 6.27l1.27-1.27a2 2 0 012.11-.45c.85.29 1.73.5 2.63.62A2 2 0 0122 16.92z"/>',
       mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path stroke-linecap="round" stroke-linejoin="round" d="M3.5 7l8.5 6 8.5-6"/>',
@@ -25881,10 +25882,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.237.1';
+    const APP_VERSION = 'v3.238.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-15T22:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-16T00:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.238.0", "date": "2026-12-16", "audience": "coach", "title": "Usage & performance page", "items": ["New Settings > Usage & performance (admin): visits per day, devices, who is visiting, Home Screen share, how fast the Portal loads, app versions in use, and how the Portal is used (athletes with access, lessons, family alerts).", "Counts are anonymous (a random device code, no names) and start with the first visit after this update."] },
       { "version": "v3.237.1", "date": "2026-12-15", "audience": "both", "title": "First Portal visit polish", "items": ["Sign-in page and family emails now say Portal instead of Athlete Hub (existing edited email wording is untouched).", "Portal Home: the Add to Home Screen card now sits below Upcoming sessions, so Book a session is visible on a first visit.", "Menu avatar shows the athlete's initials when none are saved."], "athleteItems": ["The sign-in page and emails now say Portal.", "On Home, the Add to Home Screen card moved below your sessions."] },
       { "version": "v3.237.0", "date": "2026-12-15", "audience": "coach", "title": "Sign-in page redesign", "items": ["The sign-in page (light and dark) has a softball field blueprint, layered glow background, a glass card with a volt edge, a glowing logo, bolder type and a glowing Email me a link button. Motion is off for people who turn on reduced motion. Sign-in works the same."] },
       { "version": "v3.236.2", "date": "2026-12-15", "audience": "coach", "title": "Sign-in email link fix", "items": ["The Sign in button in the sign-in email now signs this device in. Before, a device that was signed out (or opened to the sign-in page) just showed the sign-in page again."] },
@@ -26717,7 +26719,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'First Portal visit polish: Portal wording on sign-in and emails, Home Screen card moved below sessions.';
+    const APP_RELEASE_NOTES = 'New Settings page: Usage & performance (visits, devices, load speed, how the Portal is used).';
 
     function reloadLatestAppVersion() {
       try {
@@ -26737,6 +26739,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       { id: 'sync', title: 'Calendar & sync', icon: 'refresh', sub: () => 'Apple / Google calendar feed, multi-device sync' },
       { id: 'display', title: 'Display & time zone', icon: 'sliders', sub: () => `Eastern time · ${document.documentElement.classList.contains('dark') ? 'dark' : 'light'} mode` },
       { id: 'data', title: 'Data & backup', icon: 'download', sub: () => 'Import Apple Notes, export and backups' },
+      { id: 'metrics', title: 'Usage & performance', icon: 'chart', admin: true, sub: () => 'Visits, devices, load speed and how families use the Portal' },
       { id: 'errors', title: 'Error log', icon: 'shieldCheck', admin: true, sub: () => 'Problems the Portal and app hit on families\' phones' },
       { id: 'about', title: 'About & updates', icon: 'sparkle', sub: () => `${APP_VERSION} · what's new` }
     ];
@@ -26768,6 +26771,70 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       if (!confirm('Clear the whole error log?')) return;
       try { const r = await gfeFetch(STATE_WORKER_URL + '/errlog', { method: 'DELETE' }); if (r.ok) { window._errlog.rows = []; showToast('Error log cleared'); render(false); return; } } catch (e) {}
       showToast('Could not clear the log.');
+    }
+    // Usage & performance (Settings > Usage & performance, admin only). Traffic comes from anonymous visit pings the worker counts per day
+    // (POST /hit, GET /metrics); the "How it's used" tiles are worked out from the data already in the app.
+    window._metrics = window._metrics || { data: null, msg: '', days: 30 };
+    async function metricsLoad() {
+      const m = window._metrics;
+      try {
+        const r = await gfeFetch(STATE_WORKER_URL + '/metrics?days=' + m.days, { cache: 'no-store' });
+        const j = await r.json().catch(() => null);
+        if (r.ok && j && Array.isArray(j.days)) { m.data = j; m.msg = ''; } else { m.data = { days: [], totals: {}, role: {}, os: {}, v: {} }; m.msg = r.status === 403 || r.status === 401 ? 'Sign in as an admin to see usage.' : 'Could not load usage.'; }
+      } catch (e) { m.data = { days: [], totals: {}, role: {}, os: {}, v: {} }; m.msg = 'Could not load usage.'; }
+      if (state.role === 'coach' && state.settingsSection === 'metrics') render(false);
+    }
+    function metricsSetDays(n) { window._metrics.days = n; window._metrics.data = null; render(false); }
+    function renderMetricsCard() {
+      const m = window._metrics;
+      if ((staffSession() || {}).role !== 'admin') return `<div class="lg:col-span-2 card-white rounded-[28px] p-5 sm:p-6"><p class="text-sm text-[var(--text-muted)]">Only an admin can see usage. Sign in under Profile &amp; account.</p></div>`;
+      if (m.data === null) { setTimeout(metricsLoad, 0); return `<div class="lg:col-span-2 card-white rounded-[28px] p-5 sm:p-6"><p class="text-sm text-[var(--text-muted)]">Loading…</p></div>`; }
+      const d = m.data, t = d.totals || {}, days = d.days || [];
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      const n = (v) => (v == null ? '–' : Number(v).toLocaleString('en-US'));
+      const sec = (ms) => ms == null ? '–' : (ms < 1000 ? ms + ' ms' : (ms / 1000).toFixed(1) + ' s');
+      const tile = (label, val, sub) => `<div class="surface-soft rounded-2xl p-4"><div class="text-[11px] font-extrabold uppercase tracking-wide text-[var(--text-muted)]">${label}</div><div class="text-2xl font-extrabold mt-1">${val}</div>${sub ? `<div class="text-[12px] text-[var(--text-muted)] mt-0.5">${sub}</div>` : ''}</div>`;
+      const max = Math.max(1, ...days.map(x => x.opens));
+      const bars = days.map(x => {
+        const h = Math.round((x.opens / max) * 100);
+        const dt = new Date(x.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        return `<div title="${dt}: ${x.opens} visits, ${x.uniq} devices" style="flex:1;min-width:2px;height:100%;display:flex;align-items:flex-end"><div style="width:100%;height:${x.opens ? Math.max(4, h) : 2}%;border-radius:4px 4px 0 0;background:${x.opens ? 'var(--text-main,#010101)' : 'var(--ad-line)'};opacity:${x.opens ? 1 : .6}"></div></div>`;
+      }).join('');
+      const mix = (o, lab) => { const tot = Object.values(o || {}).reduce((a, b) => a + b, 0); return tot ? Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, c]) => `<div class="flex justify-between gap-3 text-sm"><span class="font-bold truncate">${esc((lab && lab[k]) || k)}</span><span class="text-[var(--text-muted)] shrink-0">${Math.round(c / tot * 100)}% · ${n(c)}</span></div>`).join('') : `<div class="text-sm text-[var(--text-muted)]">No data yet</div>`; };
+      const roleLab = { coach: 'Coach / staff', family: 'Families (Portal)', visitor: 'Not signed in' };
+      // How it's used, from the app's own data
+      const today = getTodayIsoEst();
+      const addDays = (iso, k) => { const x = new Date(iso + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + k); return x.toISOString().slice(0, 10); };
+      const act = (state.athletes || []).filter(a => !a.archived);
+      const withAccess = act.filter(a => a.appAccess === true).length;
+      const ss = (state.sessions || []).filter(x => x && x.dateIso && !x._test && x.status !== 'Canceled');
+      const past30 = ss.filter(x => x.dateIso <= today && x.dateIso > addDays(today, -30)).length;
+      const next7 = ss.filter(x => x.dateIso >= today && x.dateIso < addDays(today, 7)).length;
+      const since = Date.now() - 30 * 86400000;
+      const nt = (state.notifications || []).filter(x => (x.at || 0) >= since && x.audience === 'family');
+      const ch = (k) => nt.filter(x => x.channels && x.channels[k]).length;
+      const rng = (k) => `<button type="button" class="ntf-btn ${m.days === k ? '' : 'ghost'}" onclick="metricsSetDays(${k})">${k} days</button>`;
+      const first = days.find(x => x.opens);
+      return `<div class="lg:col-span-2 card-white rounded-[28px] p-5 sm:p-6 space-y-5">
+        <div class="flex items-start justify-between gap-3"><div class="min-w-0"><h2 class="text-base font-extrabold">Traffic</h2>
+          <p class="text-sm text-[var(--text-muted)] mt-0.5">Visits to the Portal and app. One visit = one time someone opened it. Counts start ${first ? 'on ' + new Date(first.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'with the first visit after this update'}. Nothing personal is saved.</p></div>
+          <button type="button" class="ntf-btn ghost shrink-0" onclick="window._metrics.data=null;render(false)">Refresh</button></div>
+        ${m.msg ? `<p class="text-sm text-[var(--text-muted)]">${esc(m.msg)}</p>` : ''}
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">${tile('Today', n((days[days.length - 1] || {}).opens || 0), n(t.uniq1) + ' devices')}${tile('Last 7 days', n(days.slice(-7).reduce((a, x) => a + x.opens, 0)), n(t.uniq7) + ' devices')}${tile('Last ' + m.days + ' days', n(t.opens), n(t.uniq30) + ' devices (30d)')}${tile('From Home Screen', t.opens ? Math.round((t.home || 0) / t.opens * 100) + '%' : '–', 'opened from the icon')}</div>
+        <div><div class="flex items-center justify-between gap-2 mb-2"><div class="text-[13px] font-extrabold">Visits per day</div><div class="flex gap-2">${rng(7)}${rng(30)}${rng(90)}</div></div>
+          <div class="surface-soft rounded-2xl p-3"><div style="display:flex;gap:2px;height:110px" role="img" aria-label="Visits per day">${bars}</div>
+          <div class="flex justify-between text-[11px] text-[var(--text-muted)] mt-1.5"><span>${days.length ? new Date(days[0].date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''}</span><span>Peak ${n(max > 1 || days.some(x => x.opens) ? max : 0)}/day</span><span>Today</span></div></div></div>
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div class="surface-soft rounded-2xl p-4 space-y-2"><div class="text-[13px] font-extrabold">Who is visiting</div>${mix(d.role, roleLab)}</div>
+          <div class="surface-soft rounded-2xl p-4 space-y-2"><div class="text-[13px] font-extrabold">Devices</div>${mix(d.os)}</div>
+        </div>
+        <div><h2 class="text-base font-extrabold">Performance</h2><p class="text-sm text-[var(--text-muted)] mt-0.5 mb-2">How long the page takes to load on real phones. Under 2 seconds is good.</p>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">${tile('Typical load', sec(t.p50), 'half of visits are faster')}${tile('Slowest 10%', sec(t.p90), 'of visits are slower')}${tile('Visits measured', n(t.samples), '')}</div>
+          <div class="surface-soft rounded-2xl p-4 space-y-2 mt-3"><div class="text-[13px] font-extrabold">App versions in use</div>${mix(d.v)}</div>
+          <button type="button" class="ntf-btn ghost mt-3" onclick="settingsOpen('errors')">See error log</button></div>
+        <div><h2 class="text-base font-extrabold">How it's used</h2><p class="text-sm text-[var(--text-muted)] mt-0.5 mb-2">From your own data.</p>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">${tile('Active athletes', n(act.length), n(withAccess) + ' have Portal access')}${tile('Lessons, last 30 days', n(past30), n(next7) + ' in the next 7 days')}${tile('Family alerts, 30 days', n(nt.length), n(ch('push')) + ' push · ' + n(ch('email')) + ' email')}${tile('Portal access', act.length ? Math.round(withAccess / act.length * 100) + '%' : '–', 'of active athletes')}</div></div>
+      </div>`;
     }
     function renderErrorLogCard() {
       const el = window._errlog;
@@ -26816,6 +26883,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
               <button type="button" onclick="checkForAppUpdate(true)" class="shrink-0 px-4 py-3 rounded-2xl bg-[#010101] text-[#D5FF5F] font-extrabold text-sm cursor-pointer">Check for updates</button>
             </div>
             ` : ''}
+            ${cur === 'metrics' ? renderMetricsCard() : ''}
             ${cur === 'errors' ? renderErrorLogCard() : ''}
             ${cur === 'sessions' ? `
             ${renderSessionModeSettingsCard()}
@@ -31164,6 +31232,26 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     }
     window.addEventListener('error', (e) => errlogReport('error', e.error || e.message, e.filename ? String(e.filename).split('/').pop() + ':' + e.lineno : ''));
     window.addEventListener('unhandledrejection', (e) => errlogReport('promise', e.reason));
+    // Visit ping for Settings > Usage & performance: once per visit (at most every 30 min per tab), anonymous, never blocks or throws.
+    (function metricsPing() {
+      try {
+        if (location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') return;
+        const last = Number(sessionStorage.getItem('gfe.hit') || 0); if (Date.now() - last < 30 * 60000) return;
+        sessionStorage.setItem('gfe.hit', String(Date.now()));
+        const send = () => {
+          try {
+            let did = localStorage.getItem('gfe.did'); if (!did) { did = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('gfe.did', did); }
+            const nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || null;
+            const ms = nav ? Math.round(nav.loadEventEnd || nav.domContentLoadedEventEnd || 0) : 0;
+            const dev = errlogDevice(); const os = (dev.split(' ·')[0] || 'Other').replace(/\s*\d+$/, '').trim();
+            const role = staffSession() ? 'coach' : (famLinkToken() ? 'family' : 'visitor');
+            const sa = !!(window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+            gfeFetch(STATE_WORKER_URL + '/hit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ d: did, r: role, os, ms, sa, v: APP_VERSION }), keepalive: true }).catch(() => {});
+          } catch (_) {}
+        };
+        if (document.readyState === 'complete') setTimeout(send, 1500); else window.addEventListener('load', () => setTimeout(send, 1500), { once: true });
+      } catch (_) {}
+    })();
     function showRenderError(err) {
       try { console.error('Render failed:', err); window._lastRenderErr = String((err && err.stack) || err || ''); } catch (_) {}
       errlogReport('boot', err, 'Portal could not load (Reload screen shown)');
