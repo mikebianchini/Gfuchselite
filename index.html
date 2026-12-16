@@ -2240,6 +2240,7 @@
     .pr-avatar { width: 60px; height: 60px; border-radius: 18px; background: #D5FF5F; color: #010101; font-size: 21px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
     .pr-eyebrow { font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #D5FF5F; }
     .pr-name { font-size: 26px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pr-sub2 { margin-top: 0; font-size: 12px; white-space: nowrap; font-weight: 500; opacity: .85; }
     .pr-sub { margin-top: 2px; font-size: 14px; font-weight: 600; color: rgba(226,236,246,0.85); }
     .pr-chips { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px; }
     .pr-chip { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 11px; border-radius: 9999px; font-size: 13px; font-weight: 700; background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.14); }
@@ -7014,12 +7015,12 @@
         if (j && j.seen) { const first = !_portalSeen; _portalSeen = j.seen; _portalSeenAt = Date.now(); if (first && state.selectedAthleteId && state.rosterView === 'detail') { try { render(false); } catch (e) {} } }
       }).catch(() => { _portalSeenBusy = false; });
     }
-    function portalSeenRow(a) {
-      if (window._familyMode) return '';
+    function portalSeenLine(a) {
+      if (window._familyMode || !athAccessOn(a)) return '';
       portalSeenLoad();
       const at = _portalSeen ? Number(_portalSeen[a.id]) : null;
-      const val = _portalSeen === null ? 'Checking…' : at ? new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }): 'Never';
-      return `<div class="ad-row ad-row-tall"><span class="ad-row-icon">${uiIcon('clock', 'w-4 h-4')}</span><span class="ad-row-value"><span class="block font-bold text-[15px]">Last active on Portal</span><span class="block text-[13px] font-normal text-[var(--text-muted)]">${ahEsc(val)}${at ? ' · ' + ahEsc(ntfAgo(at)) : ''}</span></span></div>`;
+      const val = _portalSeen === null ? '…' : at ? new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }) : 'Never';
+      return `<div class="pr-sub pr-sub2">Last active on Portal: ${ahEsc(val)}</div>`;
     }
     function ntfAgo(ts) {
       const m = Math.max(0, Math.round((Date.now() - ts) / 60000));
@@ -19387,6 +19388,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
                 <div class="pr-eyebrow">Athlete${sel.archived ? ' · Archived' : ''}</div>
                 <h1 class="pr-name">${esc(sel.name)}</h1>
                 <div class="pr-sub">${[sel.gradYear ? `Grad year ${esc(sel.gradYear)}` : '', seenInfo.label !== 'No sessions' ? `Seen ${esc(seenInfo.label)}` : ''].filter(Boolean).join(' · ') || '&nbsp;'}</div>
+                ${portalSeenLine(sel)}
               </div>
             </div>
             ${(() => {
@@ -19546,7 +19548,6 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
               ${adHead('lock', 'Access', esc(accSummary), '')}
               <div class="ad-group">
                 ${window._familyMode ? '' : swRow('key', 'Portal access', accessOn ? 'On. Can sign in with their email. Turn off to remove portal access.' : athHasEmail(sel) ? 'Off. Turn on to let them sign in with their email.' : 'Add an athlete or parent email first.', accessOn, `setAthAccess('${sel.id}', this.checked)`, 'Portal access').replace('<input type="checkbox"', athHasEmail(sel) || accessOn ? '<input type="checkbox"' : '<input type="checkbox" disabled')}
-                ${window._familyMode || !accessOn ? '' : portalSeenRow(sel)}
                 ${window._familyMode || !accessOn || !athHasEmail(sel) ? '' : btnRow('mail', 'Send welcome email', sel.portalWelcomeAt ? `Sent ${new Date(sel.portalWelcomeAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' })}. Tap to send again.` : 'Not sent yet. Emails their sign-in link.', `sendPortalWelcome('${sel.id}')`)}
                 ${window._familyMode ? '' : swRow('eye', 'View only', athViewOnly(sel) ? 'On. Can see the schedule, sessions and pay, but can’t book.' : 'Off. Can book sessions. Turn on to stop them booking.', athViewOnly(sel), `setAthViewOnly('${sel.id}', this.checked)`, 'View only')}
               </div>
@@ -25903,7 +25904,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-15T22:30:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.238.0", "date": "2026-12-15", "audience": "coach", "title": "Last active on Portal", "items": ["Athlete page > Settings > Access shows Last active on Portal with the date and time (Eastern), or Never. Only you see it; it is kept on the server, separate from the athlete's own data."] },
+      { "version": "v3.238.0", "date": "2026-12-15", "audience": "coach", "title": "Last active on Portal", "items": ["The athlete page header shows Last active on Portal with the date and time (Eastern), or Never. Only you see it; it is kept on the server, separate from the athlete's own data."] },
       { "version": "v3.238.0", "date": "2026-12-15", "audience": "both", "title": "First Portal visit polish", "items": ["Sign-in page and family emails now say Portal instead of Athlete Hub (existing edited email wording is untouched).", "Portal Home: the Add to Home Screen card now sits below Upcoming sessions, so Book a session is visible on a first visit.", "Menu avatar shows the athlete's initials when none are saved."], "athleteItems": ["The sign-in page and emails now say Portal.", "On Home, the Add to Home Screen card moved below your sessions."] },
       { "version": "v3.237.0", "date": "2026-12-15", "audience": "coach", "title": "Sign-in page redesign", "items": ["The sign-in page (light and dark) has a softball field blueprint, layered glow background, a glass card with a volt edge, a glowing logo, bolder type and a glowing Email me a link button. Motion is off for people who turn on reduced motion. Sign-in works the same."] },
       { "version": "v3.236.2", "date": "2026-12-15", "audience": "coach", "title": "Sign-in email link fix", "items": ["The Sign in button in the sign-in email now signs this device in. Before, a device that was signed out (or opened to the sign-in page) just showed the sign-in page again."] },
