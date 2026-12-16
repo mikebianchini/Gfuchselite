@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.238.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.238.3' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -25882,11 +25882,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.238.1';
+    const APP_VERSION = 'v3.238.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-16T00:00:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.238.1", "date": "2026-12-16", "audience": "coach", "title": "Usage & performance page", "items": ["New Settings > Usage & performance (admin): visits per day, devices, who is visiting (families, not staff), Home Screen share, how fast the Portal loads, app versions in use, and how the Portal is used (athletes with access, lessons, family alerts).", "Counts are anonymous (a random device code, no names) and start with the first visit after this update."] },
+      { "version": "v3.238.3", "date": "2026-12-16", "audience": "coach", "title": "Usage & performance page", "items": ["New Settings > Usage & performance (admin): visits per day, devices, who is visiting (families, not staff), Home Screen share, how fast the Portal loads, app versions in use, and how the Portal is used (athletes with access, lessons, family alerts, most active athletes, most popular Portal pages).", "Counts are anonymous (a random device code, no names) and start with the first visit after this update."] },
       { "version": "v3.237.1", "date": "2026-12-15", "audience": "both", "title": "First Portal visit polish", "items": ["Sign-in page and family emails now say Portal instead of Athlete Hub (existing edited email wording is untouched).", "Portal Home: the Add to Home Screen card now sits below Upcoming sessions, so Book a session is visible on a first visit.", "Menu avatar shows the athlete's initials when none are saved."], "athleteItems": ["The sign-in page and emails now say Portal.", "On Home, the Add to Home Screen card moved below your sessions."] },
       { "version": "v3.237.0", "date": "2026-12-15", "audience": "coach", "title": "Sign-in page redesign", "items": ["The sign-in page (light and dark) has a softball field blueprint, layered glow background, a glass card with a volt edge, a glowing logo, bolder type and a glowing Email me a link button. Motion is off for people who turn on reduced motion. Sign-in works the same."] },
       { "version": "v3.236.2", "date": "2026-12-15", "audience": "coach", "title": "Sign-in email link fix", "items": ["The Sign in button in the sign-in email now signs this device in. Before, a device that was signed out (or opened to the sign-in page) just showed the sign-in page again."] },
@@ -26780,8 +26780,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       try {
         const r = await gfeFetch(STATE_WORKER_URL + '/metrics?days=' + m.days, { cache: 'no-store' });
         const j = await r.json().catch(() => null);
-        if (r.ok && j && Array.isArray(j.days)) { m.data = j; m.msg = ''; } else { m.data = { days: [], totals: {}, role: {}, os: {}, v: {} }; m.msg = r.status === 403 || r.status === 401 ? 'Sign in as an admin to see usage.' : 'Could not load usage.'; }
-      } catch (e) { m.data = { days: [], totals: {}, role: {}, os: {}, v: {} }; m.msg = 'Could not load usage.'; }
+        if (r.ok && j && Array.isArray(j.days)) { m.data = j; m.msg = ''; } else { m.data = { days: [], totals: {}, role: {}, os: {}, v: {}, pages: {} }; m.msg = r.status === 403 || r.status === 401 ? 'Sign in as an admin to see usage.' : 'Could not load usage.'; }
+      } catch (e) { m.data = { days: [], totals: {}, role: {}, os: {}, v: {}, pages: {} }; m.msg = 'Could not load usage.'; }
       if (state.role === 'coach' && state.settingsSection === 'metrics') render(false);
     }
     function metricsSetDays(n) { window._metrics.days = n; window._metrics.data = null; render(false); }
@@ -26801,6 +26801,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         return `<div title="${dt}: ${x.opens} visits, ${x.uniq} devices" style="flex:1;min-width:2px;height:100%;display:flex;align-items:flex-end"><div style="width:100%;height:${x.opens ? Math.max(4, h) : 2}%;border-radius:4px 4px 0 0;background:${x.opens ? 'var(--text-main,#010101)' : 'var(--ad-line)'};opacity:${x.opens ? 1 : .6}"></div></div>`;
       }).join('');
       const mix = (o, lab) => { const tot = Object.values(o || {}).reduce((a, b) => a + b, 0); return tot ? Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, c]) => `<div class="flex justify-between gap-3 text-sm"><span class="font-bold truncate">${esc((lab && lab[k]) || k)}</span><span class="text-[var(--text-muted)] shrink-0">${Math.round(c / tot * 100)}% · ${n(c)}</span></div>`).join('') : `<div class="text-sm text-[var(--text-muted)]">No data yet</div>`; };
+      const pgLab = { home: 'Home', book: 'Book', video: 'Recaps', recaps: 'Recaps', messages: 'Messages', billing: 'Billing & Receipts', profile: 'Profile', settings: 'Settings', calendar: 'Book', hub: 'Home', notes: 'Notes', drills: 'Drills', homework: 'Homework' };
       const roleLab = { family: 'Families (Portal)', visitor: 'Not signed in' };
       // How it's used, from the app's own data
       const today = getTodayIsoEst();
@@ -26810,6 +26811,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const ss = (state.sessions || []).filter(x => x && x.dateIso && !x._test && x.status !== 'Canceled');
       const past30 = ss.filter(x => x.dateIso <= today && x.dateIso > addDays(today, -30)).length;
       const next7 = ss.filter(x => x.dateIso >= today && x.dateIso < addDays(today, 7)).length;
+      const win = ss.filter(x => x.dateIso <= today && x.dateIso > addDays(today, -30));
+      const cnt = {};
+      win.forEach(x => { const ids = Array.isArray(x.athleteIds) && x.athleteIds.length ? x.athleteIds : [x.athleteId]; ids.forEach(id => { if (id) cnt[id] = (cnt[id] || 0) + 1; }); });
+      const top = act.map(a => ({ a, c: cnt[a.id] || 0 })).filter(x => x.c > 0).sort((x, y) => y.c - x.c || String(x.a.name).localeCompare(String(y.a.name))).slice(0, 8);
+      const topHtml = top.length ? top.map((x, i) => `<div class="flex items-center justify-between gap-3 text-sm"><span class="font-bold truncate"><span class="text-[var(--text-muted)]" style="display:inline-block;width:20px">${i + 1}</span>${esc(x.a.name)}</span><span class="text-[var(--text-muted)] shrink-0">${x.c} lesson${x.c === 1 ? '' : 's'}</span></div>`).join('') : `<div class="text-sm text-[var(--text-muted)]">No lessons in the last 30 days</div>`;
       const since = Date.now() - 30 * 86400000;
       const nt = (state.notifications || []).filter(x => (x.at || 0) >= since && x.audience === 'family');
       const ch = (k) => nt.filter(x => x.channels && x.channels[k]).length;
@@ -26827,13 +26833,15 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         <div class="grid sm:grid-cols-2 gap-3">
           <div class="surface-soft rounded-2xl p-4 space-y-2"><div class="text-[13px] font-extrabold">Who is visiting</div>${mix(d.role, roleLab)}</div>
           <div class="surface-soft rounded-2xl p-4 space-y-2"><div class="text-[13px] font-extrabold">Devices</div>${mix(d.os)}</div>
+          <div class="surface-soft rounded-2xl p-4 space-y-2 sm:col-span-2"><div class="text-[13px] font-extrabold">Most popular Portal pages <span class="font-semibold text-[var(--text-muted)]">(page views)</span></div>${mix(d.pages, pgLab)}</div>
         </div>
         <div><h2 class="text-base font-extrabold">Performance</h2><p class="text-sm text-[var(--text-muted)] mt-0.5 mb-2">How long the page takes to load on real phones. Under 2 seconds is good.</p>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">${tile('Typical load', sec(t.p50), 'half of visits are faster')}${tile('Slowest 10%', sec(t.p90), 'of visits are slower')}${tile('Visits measured', n(t.samples), '')}</div>
           <div class="surface-soft rounded-2xl p-4 space-y-2 mt-3"><div class="text-[13px] font-extrabold">App versions in use</div>${mix(d.v)}</div>
           <button type="button" class="ntf-btn ghost mt-3" onclick="settingsOpen('errors')">See error log</button></div>
         <div><h2 class="text-base font-extrabold">How it's used</h2><p class="text-sm text-[var(--text-muted)] mt-0.5 mb-2">From your own data.</p>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">${tile('Active athletes', n(act.length), n(withAccess) + ' have Portal access')}${tile('Lessons, last 30 days', n(past30), n(next7) + ' in the next 7 days')}${tile('Family alerts, 30 days', n(nt.length), n(ch('push')) + ' push · ' + n(ch('email')) + ' email')}${tile('Portal access', act.length ? Math.round(withAccess / act.length * 100) + '%' : '–', 'of active athletes')}</div></div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">${tile('Active athletes', n(act.length), n(withAccess) + ' have Portal access')}${tile('Lessons, last 30 days', n(past30), n(next7) + ' in the next 7 days')}${tile('Family alerts, 30 days', n(nt.length), n(ch('push')) + ' push · ' + n(ch('email')) + ' email')}${tile('Portal access', act.length ? Math.round(withAccess / act.length * 100) + '%' : '–', 'of active athletes')}</div>
+          <div class="surface-soft rounded-2xl p-4 space-y-2 mt-3"><div class="text-[13px] font-extrabold">Most active athletes <span class="font-semibold text-[var(--text-muted)]">(lessons, last 30 days)</span></div>${topHtml}</div></div>
       </div>`;
     }
     function renderErrorLogCard() {
@@ -31232,6 +31240,16 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     }
     window.addEventListener('error', (e) => errlogReport('error', e.error || e.message, e.filename ? String(e.filename).split('/').pop() + ':' + e.lineno : ''));
     window.addEventListener('unhandledrejection', (e) => errlogReport('promise', e.reason));
+    // Page views for Settings > Usage & performance: which Portal page a family opens (Home, Book, Recaps...). Same anonymous device code; staff are never counted.
+    function metricsPage() {
+      try {
+        if (location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') return;
+        if (staffSession() || !state || state.role === 'coach' || window._staffGate) return;
+        const pg = String(state.parentTab || 'home').slice(0, 20); if (pg === window._mpLast) return; window._mpLast = pg;
+        const did = localStorage.getItem('gfe.did') || (() => { const d = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('gfe.did', d); return d; })();
+        gfeFetch(STATE_WORKER_URL + '/hit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ d: did, r: famLinkToken() ? 'family' : 'visitor', pg, v: APP_VERSION }), keepalive: true }).catch(() => {});
+      } catch (_) {}
+    }
     // Visit ping for Settings > Usage & performance: once per visit (at most every 30 min per tab), anonymous, never blocks or throws.
     (function metricsPing() {
       try {
@@ -31278,6 +31296,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     function renderCore(shouldSync = true) {
       if (window._staffGate) { staffGateRender(); return; }
       applyFamilyMode();
+      setTimeout(metricsPage, 1800);
       normalizeAthleteStats();
       try { clipThumbsSoon(); } catch (e) {}
       renderChrome();

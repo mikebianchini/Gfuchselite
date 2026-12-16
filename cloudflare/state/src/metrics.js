@@ -17,12 +17,14 @@ export async function metricsHit(env, req, h, json) {
   let b = {}; try { b = JSON.parse(await req.text()) || {}; } catch (_) {}
   if (b.r === 'coach') return json({ ok: true }, 200, h); // staff visits are not counted
   const did = clip(b.d, 40); if (!did) return json({ ok: true }, 200, h);
+  const pg = clip(b.pg, 20).toLowerCase();
   const role = ['family', 'visitor'].includes(b.r) ? b.r : 'visitor';
   const os = clip(b.os, 12) || 'Other';
   const ms = Math.round(Number(b.ms));
   const key = `metrics/${dayKey(Date.now())}.json`;
   const cur = await env.STATE.get(key);
   let day = {}; try { day = cur ? await cur.json() : {}; } catch (_) {}
+  if (pg) { day.pages = day.pages || {}; bump(day.pages, pg); await env.STATE.put(key, JSON.stringify(day), { httpMetadata: { contentType: 'application/json' } }); return json({ ok: true }, 200, h); } // page view only
   day.opens = (day.opens || 0) + 1;
   day.devs = day.devs || []; day.role = day.role || {}; day.os = day.os || {}; day.v = day.v || {};
   const dh = await hash(did);
@@ -50,6 +52,6 @@ export async function metricsAdmin(env, req, h, json) {
   return json({
     ok: true, days: rows,
     totals: { opens: rows.reduce((a, r) => a + r.opens, 0), uniq1: set(1), uniq7: set(7), uniq30: set(30), home: rows.reduce((a, r) => a + r.home, 0), p50: pct(ms, 0.5), p90: pct(ms, 0.9), samples: ms.length },
-    role: all('role'), os: all('os'), v: all('v')
+    role: all('role'), pages: all('pages'), os: all('os'), v: all('v')
   }, 200, h);
 }
