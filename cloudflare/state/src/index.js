@@ -102,7 +102,16 @@ async function familyRoute(env, ctx, req, token, h) {
     if (!o) return json({ error: 'not found' }, 404, h);
     const slice = buildFamilySlice(await o.json(), token);
     if (!slice) return json({ error: 'link not found' }, 404, h);
-    try { ctx && ctx.waitUntil(env.STATE.put(`family/seen/${token}.json`, JSON.stringify({ at: Date.now() }))); } catch (_) {}
+    // "Last active on Portal" (coach only): remember when this family link was last opened, at most once every 5 minutes.
+    // Kept in its own file, never in the family slice or main_v2, so families can't see it. Read by /portal-seen (staff).
+    try {
+      const seenKey = `family/seen/${token}.json`;
+      const prev = await getJSON(env, seenKey);
+      if (!prev || !(Date.now() - Number(prev.at || 0) < 5 * 60000)) {
+        const w = env.STATE.put(seenKey, JSON.stringify({ at: Date.now() }));
+        if (ctx) ctx.waitUntil(w); else await w;
+      }
+    } catch (_) {}
     return new Response(JSON.stringify(slice), { status: 200, headers: { ...h, 'Content-Type': 'application/json', 'x-updated-at': String((o.customMetadata || {}).updatedAt || '') } });
   }
   if (req.method === 'PUT') {
@@ -598,6 +607,24 @@ export default {
     }
 
     if (parts[0] === 'sched-share' && parts.length === 2) return schedShareAdmin(env, req, parts[1], h);
+
+    // Coach only: when each athlete's family last opened the Portal -> { athleteId: epochMs } (see familyRoute).
+    if (parts[0] === 'portal-seen' && parts.length === 1 && req.method === 'GET') {
+      const row = await getJSON(env, ROW_MAIN);
+      const out = {};
+      if (row) {
+        const l = await env.STATE.list({ prefix: 'family/seen/', limit: 1000 });
+        const byTok = new Map();
+        for (const a of row.athletes || []) { if (a && a.famToken) { if (!byTok.has(a.famToken)) byTok.set(a.famToken, []); byTok.get(a.famToken).push(a.id); } }
+        await Promise.all((l.objects || []).map(async (o) => {
+          const tok = o.key.slice('family/seen/'.length).replace(/\.json$/, '');
+          const ids = byTok.get(tok); if (!ids) return;
+          const d = await getJSON(env, o.key); const at = d && Number(d.at);
+          if (at) for (const id of ids) out[id] = Math.max(out[id] || 0, at);
+        }));
+      }
+      return json({ ok: true, seen: out }, 200, { ...h, 'Cache-Control': 'no-store' });
+    }
 
     if (parts[0] === 'intake-admin') return intakeAdmin(env, req, parts, h, isAdmin);
 
