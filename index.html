@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.238.4' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.238.5' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -25882,11 +25882,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.238.4';
+    const APP_VERSION = 'v3.238.5';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-16T00:00:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.238.4", "date": "2026-12-16", "audience": "coach", "title": "Usage & performance page", "items": ["New Settings > Usage & performance (admin): visits per day, devices, who is visiting (families, not staff), Home Screen share, how fast the Portal loads, app versions in use, and how the Portal is used (athletes with access, lessons, family alerts, most active athletes, most popular Portal pages).", "Counts are anonymous (a random device code, no names) and start with the first visit after this update."] },
+      { "version": "v3.238.5", "date": "2026-12-16", "audience": "coach", "title": "Usage & performance page", "items": ["New Settings > Usage & performance (admin): visits per day, devices, who is visiting (families, not staff), Home Screen share, how fast the Portal loads, app versions in use, and how the Portal is used (athletes with access, lessons, family alerts, most active athletes, most popular Portal pages, money collected and owed, lessons per week, cancellations, lapsed families, waitlist).", "Counts are anonymous (a random device code, no names) and start with the first visit after this update."] },
       { "version": "v3.237.1", "date": "2026-12-15", "audience": "both", "title": "First Portal visit polish", "items": ["Sign-in page and family emails now say Portal instead of Athlete Hub (existing edited email wording is untouched).", "Portal Home: the Add to Home Screen card now sits below Upcoming sessions, so Book a session is visible on a first visit.", "Menu avatar shows the athlete's initials when none are saved."], "athleteItems": ["The sign-in page and emails now say Portal.", "On Home, the Add to Home Screen card moved below your sessions."] },
       { "version": "v3.237.0", "date": "2026-12-15", "audience": "coach", "title": "Sign-in page redesign", "items": ["The sign-in page (light and dark) has a softball field blueprint, layered glow background, a glass card with a volt edge, a glowing logo, bolder type and a glowing Email me a link button. Motion is off for people who turn on reduced motion. Sign-in works the same."] },
       { "version": "v3.236.2", "date": "2026-12-15", "audience": "coach", "title": "Sign-in email link fix", "items": ["The Sign in button in the sign-in email now signs this device in. Before, a device that was signed out (or opened to the sign-in page) just showed the sign-in page again."] },
@@ -26822,6 +26822,29 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       win.forEach(x => { const ids = Array.isArray(x.athleteIds) && x.athleteIds.length ? x.athleteIds : [x.athleteId]; ids.forEach(id => { if (id) cnt[id] = (cnt[id] || 0) + 1; }); });
       const top = act.map(a => ({ a, c: cnt[a.id] || 0 })).filter(x => x.c > 0).sort((x, y) => y.c - x.c || String(x.a.name).localeCompare(String(y.a.name))).slice(0, 8);
       const topHtml = top.length ? top.map((x, i) => `<div class="flex items-center justify-between gap-3 text-sm"><span class="font-bold truncate"><span class="text-[var(--text-muted)]" style="display:inline-block;width:20px">${i + 1}</span>${esc(x.a.name)}</span><span class="text-[var(--text-muted)] shrink-0">${x.c} lesson${x.c === 1 ? '' : 's'}</span></div>`).join('') : `<div class="text-sm text-[var(--text-muted)]">No lessons in the last 30 days</div>`;
+      // Business snapshot (money, weekly lessons, cancellations, lapsed families, waitlist) from the app's own data
+      let pay = { month: 0, lastMonth: 0, owed: 0, ahead: 0 };
+      try {
+        const mo = today.slice(0, 7), lm = addDays(today.slice(0, 7) + '-01', -1).slice(0, 7);
+        buildPaymentLedger().forEach(r => {
+          const amt = Number(r.amount || 0);
+          if (r.state === 'paid') { const pi = (payPaidIsoEst(r) || '').slice(0, 7); if (pi === mo) pay.month += amt; else if (pi === lm) pay.lastMonth += amt; }
+          else if (r.state === 'due') pay.owed += amt; else if (r.state === 'upcoming') pay.ahead += amt;
+        });
+      } catch (e) {}
+      const usd = (v) => '$' + Math.round(v).toLocaleString('en-US');
+      const wkStart = (iso) => { const x = new Date(iso + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - x.getUTCDay()); return x.toISOString().slice(0, 10); };
+      const thisWk = wkStart(today); const wkBuckets = [];
+      for (let i = 7; i >= 0; i--) wkBuckets.push({ k: addDays(thisWk, -7 * i), c: 0 });
+      ss.forEach(x => { if (x.dateIso > today) return; const b = wkBuckets.find(w => w.k === wkStart(x.dateIso)); if (b) b.c++; });
+      const wkMax = Math.max(1, ...wkBuckets.map(w => w.c));
+      const wkBars = wkBuckets.map(w => `<div title="Week of ${w.k}: ${w.c} lessons" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end"><span class="text-[11px] font-bold">${w.c}</span><div style="width:100%;height:${Math.max(4, Math.round(w.c / wkMax * 70))}px;border-radius:4px 4px 0 0;background:var(--text-main,#010101)"></div></div>`).join('');
+      const allS = (state.sessions || []).filter(x => x && x.dateIso && !x._test && x.dateIso <= today && x.dateIso > addDays(today, -30));
+      const canc = allS.filter(x => x.status === 'Canceled').length;
+      const lastBy = {}; ss.forEach(x => { if (x.dateIso > today) return; const ids = Array.isArray(x.athleteIds) && x.athleteIds.length ? x.athleteIds : [x.athleteId]; ids.forEach(id => { if (id && (!lastBy[id] || x.dateIso > lastBy[id])) lastBy[id] = x.dateIso; }); });
+      const upcomingBy = new Set(); ss.forEach(x => { if (x.dateIso >= today) { const ids = Array.isArray(x.athleteIds) && x.athleteIds.length ? x.athleteIds : [x.athleteId]; ids.forEach(id => id && upcomingBy.add(id)); } });
+      const lapsed = act.filter(a => lastBy[a.id] && lastBy[a.id] <= addDays(today, -30) && !upcomingBy.has(a.id));
+      const waiting = (state.waitlist || []).filter(w => w.status !== 'Booked' && w.iso >= today).length;
       const since = Date.now() - 30 * 86400000;
       const nt = (state.notifications || []).filter(x => (x.at || 0) >= since && x.audience === 'family');
       const ch = (k) => nt.filter(x => x.channels && x.channels[k]).length;
@@ -26850,6 +26873,9 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-2">${tile('With access', n(withAccess), 'of ' + n(act.length) + ' active athletes' + (act.length ? ' (' + Math.round(withAccess / act.length * 100) + '%)' : ''))}${tile('No access', n(act.length - withAccess), 'not turned on')}${tile('Athlete can sign in', n(hasAth), n(athOnly) + ' athlete email only')}${tile('Parent can sign in', n(hasPar), n(parOnly) + ' parent email only')}</div>
             <p class="text-[12px] text-[var(--text-muted)] mt-2">Based on the emails on file for athletes with access. The Portal link works the same for an athlete or a parent, so visits can't be split between them.</p></div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">${tile('Active athletes', n(act.length), n(withAccess) + ' have Portal access')}${tile('Lessons, last 30 days', n(past30), n(next7) + ' in the next 7 days')}${tile('Family alerts, 30 days', n(nt.length), n(ch('push')) + ' push · ' + n(ch('email')) + ' email')}${tile('Portal access', act.length ? Math.round(withAccess / act.length * 100) + '%' : '–', 'of active athletes')}</div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3">${tile('Collected this month', usd(pay.month), 'last month ' + usd(pay.lastMonth))}${tile('Owed right now', usd(pay.owed), usd(pay.ahead) + ' coming up')}${tile('Cancellations, 30 days', allS.length ? Math.round(canc / allS.length * 100) + '%' : '–', n(canc) + ' of ' + n(allS.length) + ' lessons')}${tile('Waitlist', n(waiting), 'waiting for a spot')}</div>
+          <div class="surface-soft rounded-2xl p-4 mt-3"><div class="text-[13px] font-extrabold mb-2">Lessons per week <span class="font-semibold text-[var(--text-muted)]">(last 8 weeks)</span></div><div style="display:flex;gap:6px;height:100px">${wkBars}</div></div>
+          <div class="surface-soft rounded-2xl p-4 space-y-2 mt-3"><div class="text-[13px] font-extrabold">Haven't booked in 30+ days <span class="font-semibold text-[var(--text-muted)]">(${lapsed.length}, nothing scheduled)</span></div>${lapsed.length ? lapsed.slice(0, 8).map(a => `<div class="flex items-center justify-between gap-3 text-sm"><span class="font-bold truncate">${esc(a.name)}</span><span class="text-[var(--text-muted)] shrink-0">last ${new Date(lastBy[a.id] + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span></div>`).join('') + (lapsed.length > 8 ? `<div class="text-[12px] text-[var(--text-muted)]">+ ${lapsed.length - 8} more</div>` : '') : '<div class="text-sm text-[var(--text-muted)]">Everyone with past lessons is booked or recent</div>'}</div>
           <div class="surface-soft rounded-2xl p-4 space-y-2 mt-3"><div class="text-[13px] font-extrabold">Most active athletes <span class="font-semibold text-[var(--text-muted)]">(lessons, last 30 days)</span></div>${topHtml}</div></div>
       </div>`;
     }
