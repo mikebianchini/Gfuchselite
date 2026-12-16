@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.238.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.238.4' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -25882,11 +25882,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.238.3';
+    const APP_VERSION = 'v3.238.4';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-16T00:00:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.238.3", "date": "2026-12-16", "audience": "coach", "title": "Usage & performance page", "items": ["New Settings > Usage & performance (admin): visits per day, devices, who is visiting (families, not staff), Home Screen share, how fast the Portal loads, app versions in use, and how the Portal is used (athletes with access, lessons, family alerts, most active athletes, most popular Portal pages).", "Counts are anonymous (a random device code, no names) and start with the first visit after this update."] },
+      { "version": "v3.238.4", "date": "2026-12-16", "audience": "coach", "title": "Usage & performance page", "items": ["New Settings > Usage & performance (admin): visits per day, devices, who is visiting (families, not staff), Home Screen share, how fast the Portal loads, app versions in use, and how the Portal is used (athletes with access, lessons, family alerts, most active athletes, most popular Portal pages).", "Counts are anonymous (a random device code, no names) and start with the first visit after this update."] },
       { "version": "v3.237.1", "date": "2026-12-15", "audience": "both", "title": "First Portal visit polish", "items": ["Sign-in page and family emails now say Portal instead of Athlete Hub (existing edited email wording is untouched).", "Portal Home: the Add to Home Screen card now sits below Upcoming sessions, so Book a session is visible on a first visit.", "Menu avatar shows the athlete's initials when none are saved."], "athleteItems": ["The sign-in page and emails now say Portal.", "On Home, the Add to Home Screen card moved below your sessions."] },
       { "version": "v3.237.0", "date": "2026-12-15", "audience": "coach", "title": "Sign-in page redesign", "items": ["The sign-in page (light and dark) has a softball field blueprint, layered glow background, a glass card with a volt edge, a glowing logo, bolder type and a glowing Email me a link button. Motion is off for people who turn on reduced motion. Sign-in works the same."] },
       { "version": "v3.236.2", "date": "2026-12-15", "audience": "coach", "title": "Sign-in email link fix", "items": ["The Sign in button in the sign-in email now signs this device in. Before, a device that was signed out (or opened to the sign-in page) just showed the sign-in page again."] },
@@ -26808,6 +26808,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const addDays = (iso, k) => { const x = new Date(iso + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + k); return x.toISOString().slice(0, 10); };
       const act = (state.athletes || []).filter(a => !a.archived);
       const withAccess = act.filter(a => a.appAccess === true).length;
+      const okE = (e) => /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(String(e || '').trim());
+      const accessList = act.filter(a => a.appAccess === true);
+      const hasAth = accessList.filter(a => okE(a.playerEmail) || okE(a.email)).length;
+      const hasPar = accessList.filter(a => okE(a.parentEmail) || okE(a.parent2Email)).length;
+      const athOnly = accessList.filter(a => (okE(a.playerEmail) || okE(a.email)) && !okE(a.parentEmail) && !okE(a.parent2Email)).length;
+      const parOnly = accessList.filter(a => !(okE(a.playerEmail) || okE(a.email)) && (okE(a.parentEmail) || okE(a.parent2Email))).length;
       const ss = (state.sessions || []).filter(x => x && x.dateIso && !x._test && x.status !== 'Canceled');
       const past30 = ss.filter(x => x.dateIso <= today && x.dateIso > addDays(today, -30)).length;
       const next7 = ss.filter(x => x.dateIso >= today && x.dateIso < addDays(today, 7)).length;
@@ -26840,6 +26846,9 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <div class="surface-soft rounded-2xl p-4 space-y-2 mt-3"><div class="text-[13px] font-extrabold">App versions in use</div>${mix(d.v)}</div>
           <button type="button" class="ntf-btn ghost mt-3" onclick="settingsOpen('errors')">See error log</button></div>
         <div><h2 class="text-base font-extrabold">How it's used</h2><p class="text-sm text-[var(--text-muted)] mt-0.5 mb-2">From your own data.</p>
+          <div class="surface-soft rounded-2xl p-4 mb-3"><div class="text-[13px] font-extrabold">Portal access</div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-2">${tile('With access', n(withAccess), 'of ' + n(act.length) + ' active athletes' + (act.length ? ' (' + Math.round(withAccess / act.length * 100) + '%)' : ''))}${tile('No access', n(act.length - withAccess), 'not turned on')}${tile('Athlete can sign in', n(hasAth), n(athOnly) + ' athlete email only')}${tile('Parent can sign in', n(hasPar), n(parOnly) + ' parent email only')}</div>
+            <p class="text-[12px] text-[var(--text-muted)] mt-2">Based on the emails on file for athletes with access. The Portal link works the same for an athlete or a parent, so visits can't be split between them.</p></div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">${tile('Active athletes', n(act.length), n(withAccess) + ' have Portal access')}${tile('Lessons, last 30 days', n(past30), n(next7) + ' in the next 7 days')}${tile('Family alerts, 30 days', n(nt.length), n(ch('push')) + ' push · ' + n(ch('email')) + ' email')}${tile('Portal access', act.length ? Math.round(withAccess / act.length * 100) + '%' : '–', 'of active athletes')}</div>
           <div class="surface-soft rounded-2xl p-4 space-y-2 mt-3"><div class="text-[13px] font-extrabold">Most active athletes <span class="font-semibold text-[var(--text-muted)]">(lessons, last 30 days)</span></div>${topHtml}</div></div>
       </div>`;
