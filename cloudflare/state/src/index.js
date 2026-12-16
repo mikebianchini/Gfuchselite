@@ -9,6 +9,7 @@
 //   POST   /family-link    -> { email }: emails that family their Hub link(s) if the address is on an APPROVED athlete; else status not_approved
 //   /auth/*                -> Gina + admin sign-in with magic links (auth.js)
 //   POST   /mcp           -> read-only MCP tools for Claude/Gemini (mcp.js; Bearer MCP_TOKEN secret, off until set)
+//   POST   /hit            -> one anonymous visit ping (app origin only); GET /metrics = admin only (metrics.js)
 //   POST   /errlog         -> the app reports an error (app origin only); GET/DELETE = admin only (errlog.js)
 //   GET    /health         -> { ok: true }
 //   /intake/:token         -> private athlete intake form, single use (intake.js); /intake-admin/* = staff tools
@@ -26,6 +27,7 @@ import { sendTestTemplate, emailForNotification, sendTomorrowReminders, sendTest
 import { FAM_TOKEN_RE, buildFamilySlice, applyFamilyPut } from './family.js';
 import { authRoute, staffFromReq, lockOn } from './auth.js';
 import { errlogReport, errlogAdmin } from './errlog.js';
+import { metricsHit, metricsAdmin } from './metrics.js';
 import { aiSchedule, aiRoster } from './ai.js';
 import { mcpRoute } from './mcp.js';
 import { oauthRoute } from './mcpauth.js';
@@ -563,6 +565,12 @@ export default {
       try { return await errlogReport(env, req, h, json); } catch (_) { return json({ ok: true }, 200, h); }
     }
 
+    // Visit pings for the Metrics page (no sign-in, app origin only, anonymous). Admin read is below.
+    if (parts[0] === 'hit' && parts.length === 1 && req.method === 'POST') {
+      if (!originOk && !isAdmin) return json({ error: 'forbidden' }, 403, h);
+      try { return await metricsHit(env, req, h, json); } catch (_) { return json({ ok: true }, 200, h); }
+    }
+
     // Athlete sign-in: "Email me my link" (the app's athlete sign-in screen and the www landing page)
     if (parts[0] === 'family-link' && req.method === 'POST') {
       const lo = String(env.LINK_ORIGINS || 'https://www.gfuchselite.com,https://gfuchselite.com').split(',').map(x => x.trim());
@@ -589,6 +597,12 @@ export default {
       const me = isAdmin ? { role: 'admin' } : await staffFromReq(env, req);
       if (!me || me.role !== 'admin') return json({ error: 'admin only' }, 403, h);
       return errlogAdmin(env, req, h, json);
+    }
+
+    if (parts[0] === 'metrics' && parts.length === 1 && req.method === 'GET') {
+      const me = isAdmin ? { role: 'admin' } : await staffFromReq(env, req);
+      if (!me || me.role !== 'admin') return json({ error: 'admin only' }, 403, h);
+      return metricsAdmin(env, req, h, json);
     }
 
     // Staff lock (admin switch, auth/lock.json): the whole database, sync and app-only tools need a staff sign-in.
