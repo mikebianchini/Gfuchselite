@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.237.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.238.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -2371,6 +2371,19 @@
     .mph-alt { height: 46px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 14px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); color: #fff; font-size: 13.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
     .hh-alt { height: 42px; padding: 0 14px; border-radius: 14px; display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); color: #fff; font-size: 14px; font-weight: 800; cursor: pointer; white-space: nowrap; }
     .mph-act { margin-top: 12px; width: 100%; height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 14px; background: #D5FF5F; color: #010101; font-size: 14.5px; font-weight: 800; cursor: pointer; }
+    /* Compact mobile page header (v3.238.0): one row, inline stats */
+    .mph.mph2 { padding: 12px 14px; border-radius: 22px; }
+    .mph2 .mph-row { display: flex; align-items: center; gap: 10px; }
+    .mph2 .mph-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .mph2 .mph-title { margin: 0; font-size: 24px; line-height: 1.1; }
+    .mph2 .mph-date { margin-top: 2px; font-size: 13px; font-weight: 700; color: #D5FF5F; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mph2 .mph-acts { margin: 0; flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
+    .mph2 .mph-act { margin: 0; width: auto; height: 40px; padding: 0 14px; border-radius: 999px; font-size: 14px; }
+    .mph2 .mph-alt { width: 40px; height: 40px; padding: 0; border-radius: 999px; }
+    .mph2 .mph-stats { display: flex; flex-wrap: wrap; gap: 4px 0; margin-top: 10px; padding-top: 9px; border-top: 1px solid rgba(255,255,255,0.12); }
+    .mph2 .mph-stat { display: inline; padding: 0; border: 0; background: none; border-radius: 0; font-size: 13px; font-weight: 700; color: rgba(214,228,240,0.85); }
+    .mph2 .mph-stat b { display: inline; font-size: 14px; color: #fff; }
+    .mph2 .mph-stat + .mph-stat::before { content: "\00b7"; margin: 0 8px; opacity: .6; }
     @media (min-width: 1024px) { .mph { display: none; } }
 
     /* Header title icons: plain white, no tile */
@@ -14554,16 +14567,19 @@
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const stats = renderPageHeroDesktop(tab, true) || [];
       const dateLabel = new Date(getTodayIsoEst() + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-      return `<section class="mph" id="page-hero-mob">
+      const actLabel = meta.action ? (meta.action[0].startsWith('Log') || meta.action[0].startsWith('New') ? meta.action[0] : 'New ' + meta.action[0].toLowerCase()) : '';
+      const status = pageHeroStatus(tab);
+      return `<section class="mph mph2" id="page-hero-mob">
         <svg class="sn-hero-mark" viewBox="14 42 168 168" fill="none" aria-hidden="true"><polygon fill="currentColor" points="97.05,203.16 174.92,125.35 174.92,105.71 76.48,105.71 76.48,125.35 131.27,125.35 101.27,155.35 76.48,155.35 76.48,182.78"/><polygon fill="currentColor" points="49.65,155.35 50.04,78.28 174.46,78.28 174.46,47.55 19.18,47.55 19.51,125.29"/></svg>
-        <div class="mph-top">
+        <div class="mph-row">
           ${meta.icon ? pageIconTile(meta.icon, 'is-volt') : ''}
-          ${pageHeroStatus(tab) ? `<span class="mph-date">${esc(pageHeroStatus(tab))}</span>` : ''}
+          <div class="mph-text">
+            <h1 class="mph-title">${esc(meta.title)}</h1>
+            ${status ? `<span class="mph-date">${esc(status)}</span>` : ''}
+          </div>
+          ${meta.action ? `<div class="mph-acts">${meta.action2 ? `<button type="button" onclick="${meta.action2[1]}" class="mph-alt" aria-label="${esc(meta.action2[0])}">${uiIcon(meta.action2[2], 'w-5 h-5')}</button>` : ''}<button type="button" onclick="${meta.action[1]}" class="mph-act" aria-label="${esc(actLabel)}">${actLabel.startsWith('Log') || actLabel.startsWith('New') && meta.action[0].startsWith('New') ? '' : uiIcon('plus', 'w-4 h-4')}<span>${esc(meta.action[0])}</span></button></div>` : ''}
         </div>
-        <h1 class="mph-title">${esc(meta.title)}</h1>
-        <p class="mph-sub">${esc(meta.sub)}</p>
-        ${stats.length ? `<div class="mph-stats" style="grid-template-columns: repeat(${stats.length}, minmax(0, 1fr))">${stats.map(([n, l]) => `<div class="mph-stat"><b>${esc(n)}</b><span>${esc(l)}</span></div>`).join('')}</div>` : ''}
-        ${meta.action ? `<div class="mph-acts"><button type="button" onclick="${meta.action[1]}" class="mph-act">${meta.action[0].startsWith('Log') || meta.action[0].startsWith('New') ? '' : uiIcon('plus', 'w-4 h-4')} ${esc(meta.action[0].startsWith('Log') || meta.action[0].startsWith('New') ? meta.action[0] : 'New ' + meta.action[0].toLowerCase())}</button>${meta.action2 ? `<button type="button" onclick="${meta.action2[1]}" class="mph-alt">${uiIcon(meta.action2[2], 'w-4 h-4')} ${esc(meta.action2[0])}</button>` : ''}</div>` : ''}
+        ${stats.length ? `<div class="mph-stats">${stats.map(([n, l]) => `<span class="mph-stat"><b>${esc(n)}</b> ${esc(l)}</span>`).join('')}</div>` : ''}
       </section>`;
     }
     function applyDesktopPageHero(root) {
@@ -25881,11 +25897,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.237.0';
+    const APP_VERSION = 'v3.238.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-15T20:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-15T20:45:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.237.0", "date": "2026-12-15", "audience": "coach", "title": "Sign-in page redesign", "items": ["The sign-in page (light and dark) has a softball field blueprint, layered glow background, a glass card with a volt edge, a glowing logo, bolder type and a glowing Email me a link button. Motion is off for people who turn on reduced motion. Sign-in works the same."] },
+      { "version": "v3.238.0", "date": "2026-12-15", "audience": "coach", "title": "Slimmer page headers on phones", "items": ["Page headers on Schedule, Athletes and Settings are about half as tall: title and status on one line, New button and Invite link beside it, and the counts in one line below"] },
+      { "version": "v3.238.0", "date": "2026-12-15", "audience": "coach", "title": "Sign-in page redesign", "items": ["The sign-in page (light and dark) has a softball field blueprint, layered glow background, a glass card with a volt edge, a glowing logo, bolder type and a glowing Email me a link button. Motion is off for people who turn on reduced motion. Sign-in works the same."] },
       { "version": "v3.236.2", "date": "2026-12-15", "audience": "coach", "title": "Sign-in email link fix", "items": ["The Sign in button in the sign-in email now signs this device in. Before, a device that was signed out (or opened to the sign-in page) just showed the sign-in page again."] },
       { "version": "v3.236.2", "date": "2026-12-15", "audience": "coach", "title": "Recap links wrongly shown as turned off", "items": ["Recap links now repair themselves if their published copy goes missing, and a display problem no longer shows the misleading turned off message."] },
       { "version": "v3.236.2", "date": "2026-12-15", "audience": "coach", "title": "Send Portal welcome email", "items": ["Athlete page > Settings > Access: Send welcome email, for athletes who already have Portal access but never got the email. It follows the Portal access welcome switch and the family's email setting.", "The bulk Give access sheet and the new athlete request sheet now say that a welcome email goes out (they used to say nothing is sent).", "\"App access\" is now \"Portal access\" everywhere."] },
@@ -26716,7 +26733,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Sign-in page redesign: more depth, glow and motion.';
+    const APP_RELEASE_NOTES = 'Slimmer page headers on phones.';
 
     function reloadLatestAppVersion() {
       try {
