@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.241.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.241.3' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -20338,10 +20338,17 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       return _clvSdk;
     }
     window._cardSheet = null;
+    // What the pay sheet says it is for: one invoice shows its reason, several say how many; lessons keep "1 lesson".
+    function cardSheetWhat(rows, items) {
+      const inv = rows.filter(r => r.invoice), n = items.length;
+      if (inv.length === rows.length) return n === 1 ? String(inv[0].title || 'Invoice') : `${n} invoices`;
+      if (inv.length) return `${n} ${n === 1 ? 'item' : 'items'}`;
+      return `${n} ${n === 1 ? 'lesson' : 'lessons'}`;
+    }
     function cardSheetBody(cs) {
       const n = cs.items.length;
       if (cs.done) return `<div class="cs-done" role="status"><span class="cs-done-ic">${uiIcon('check', 'w-8 h-8')}</span><h3>Paid — thank you!</h3>${cs.email ? '<p>Receipt will be emailed to you</p>' : ''}
-        <div class="cs-recap">${cs.items.map(i => `<div><span>${escTag(i.date)}</span><b>${fmtUsd(i.amountCents)}</b></div>`).join('')}<div class="cs-rfee"><span>Card processing fee (${cs.pct}%)</span><b>${fmtUsd(cs.fee)}</b></div><div class="cs-rtot"><span>${cs.card && cs.card.last4 ? `Paid by ${escTag(String(cs.card.brand || 'card').replace(/^(.)(.*)$/, (m, a, b) => a.toUpperCase() + b.toLowerCase()))} ···${escTag(cs.card.last4)}` : 'Paid by card'}</span><b>${fmtUsd(cs.total)}</b></div></div></div>`;
+        <div class="cs-recap">${cs.items.map(i => `<div><span>${escTag(cs.inv === 'inv' ? i.title : i.date)}</span><b>${fmtUsd(i.amountCents)}</b></div>`).join('')}<div class="cs-rfee"><span>Card processing fee (${cs.pct}%)</span><b>${fmtUsd(cs.fee)}</b></div><div class="cs-rtot"><span>${cs.card && cs.card.last4 ? `Paid by ${escTag(String(cs.card.brand || 'card').replace(/^(.)(.*)$/, (m, a, b) => a.toUpperCase() + b.toLowerCase()))} ···${escTag(cs.card.last4)}` : 'Paid by card'}</span><b>${fmtUsd(cs.total)}</b></div></div></div>`;
       return `
         <div id="clv-wallet" class="cs-wallet"></div>
         <div class="cs-or" id="clv-or" hidden><span>or enter card</span></div>
@@ -20355,7 +20362,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       if (cs.done) return `<button type="button" onclick="closeModal()" class="cs-done-btn">Done</button>`;
       const n = cs.items.length;
       return `<button type="button" id="clv-pay" onclick="cardSheetPay()" class="cs-pay" ${cs.busy ? 'disabled' : ''}>${cs.busy ? 'Processing…' : `Pay ${fmtUsd(cs.total)}`}</button>
-        <p class="cs-fine">${n === 1 ? 'Lesson' : 'Lessons'} ${fmtUsd(cs.cash)} + ${cs.pct}% card processing fee ${fmtUsd(cs.fee)} · Secured by Clover. Your card never touches our servers.</p>`;
+        <p class="cs-fine">${cs.inv === 'inv' ? (n === 1 ? 'Invoice' : 'Invoices') : cs.inv === 'mix' ? 'Items' : (n === 1 ? 'Lesson' : 'Lessons')} ${fmtUsd(cs.cash)} + ${cs.pct}% card processing fee ${fmtUsd(cs.fee)} · Secured by Clover. Your card never touches our servers.</p>`;
     }
     function cardSheetPaint() {
       const cs = window._cardSheet; if (!cs) return;
@@ -20380,9 +20387,9 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       if (cash + fee < 50) { showToast('Online payment isn’t available for this amount.'); return; }
       const tok = cloverTok('ia|' + cloverPayKey() + '|' + items.map(i => i.key).sort().join(',') + '|' + cash);
       const ath = state.athletes.find(a => a.id === rows[0].athleteId) || {};
-      window._cardSheet = { tok, items, cash, fee, pct: cardFeePct(), total: cash + fee, busy: false, done: false, error: '', keys: items.map(i => i.key), card: null, email: !!String(ath.parentEmail || ath.email || '').trim() };
+      window._cardSheet = { inv: rows.every(r => r.invoice) ? 'inv' : rows.some(r => r.invoice) ? 'mix' : '', tok, items, cash, fee, pct: cardFeePct(), total: cash + fee, busy: false, done: false, error: '', keys: items.map(i => i.key), card: null, email: !!String(ath.parentEmail || ath.email || '').trim() };
       const who = String(rows[0].name || ath.name || '').trim();
-      openSheetModal({ title: 'Pay', subtitle: `${who ? who + ' · ' : ''}${items.length} ${rows.every(r => r.invoice) ? (items.length === 1 ? 'invoice' : 'invoices') : rows.some(r => r.invoice) ? (items.length === 1 ? 'item' : 'items') : (items.length === 1 ? 'lesson' : 'lessons')}`, bodyHtml: cardSheetBody(window._cardSheet), footerHtml: cardSheetFooter(window._cardSheet) });
+      openSheetModal({ title: 'Pay', subtitle: `${who ? who + ' · ' : ''}${cardSheetWhat(rows, items)}`, bodyHtml: cardSheetBody(window._cardSheet), footerHtml: cardSheetFooter(window._cardSheet) });
       try { const hd = document.querySelector('#modal-root .modal-sticky-header > .flex'); if (hd && !hd.querySelector('.cs-amt')) { hd.classList.add('cs-head'); const a = document.createElement('span'); a.className = 'cs-amt'; a.textContent = fmtUsd(cash + fee); hd.insertBefore(a, hd.lastElementChild); } } catch (e) {}
       try {
         const r = await gfeFetch(`${STATE_WORKER_URL}/payapi/intent/${tok}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'inapp', athleteId: rows[0].athleteId, athleteName: rows[0].name || '', payerName: String(ath.parentName || '').replace(/\s+family$/i, '').trim(), payerEmail: String(ath.parentEmail || ath.email || '').trim(), items }) });
@@ -25854,14 +25861,14 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.241.2';
+    const APP_VERSION = 'v3.241.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-17T12:00:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.241.2", "date": "2026-12-17", "audience": "both", "title": "Invoice email opens the payment", "items": ["The button in an invoice email now opens the card payment for that invoice instead of the Portal home."], "athleteItems": ["The button in an invoice email takes you straight to paying that invoice."] },
-      { "version": "v3.241.2", "date": "2026-12-17", "audience": "both", "title": "Invoices", "items": ["Gina can invoice an athlete for any amount and reason (Payments > Log payment > Create an invoice, or Invoice on an athlete's payment sheet). It appears as owed on Billing and in the coach balance, can be paid by card, Apple Pay or Google Pay (card fee applies) or marked paid in cash, and can be edited or voided while unpaid.", "Tap Email to send it with the new Invoice wording (Settings > Notifications > Email wording) or Text with the pay link."], "athleteItems": ["Coach Gina can now send an invoice for things like extra cage time or gear. It shows under Owed on Billing with an Invoice tag, and you can pay it online or in cash."] },
-      { "version": "v3.241.2", "date": "2026-12-17", "audience": "both", "title": "Profile fields match everywhere", "items": ["Every athlete profile field now appears and can be edited in the Portal, in Add Athlete and on the intake form, the same as on Coach Gina's screen. Only Tags and private coach notes stay hidden from athletes.", "Added height, school level, college recruiting and emergency info to Add Athlete and the intake form."], "athleteItems": ["You can now see and edit every field on your athlete profile in the Portal: school, college recruiting, height, emergency contact and medical notes, plus name and photo. Tags and coach notes stay private to Coach Gina."] },
-      { "version": "v3.241.2", "date": "2026-12-16", "audience": "athlete", "title": "Warmer Portal welcome email", "items": ["The Portal welcome email now opens with Welcome to the Gina Fuchs Elite Portal! and says you can pay for lessons from the Billing tab."] },
+      { "version": "v3.241.3", "date": "2026-12-17", "audience": "both", "title": "Invoice email opens the payment", "items": ["The button in an invoice email now opens the card payment for that invoice instead of the Portal home.", "The pay sheet names what an invoice is for instead of saying 1 lesson."], "athleteItems": ["The button in an invoice email takes you straight to paying that invoice.", "The pay sheet names what the invoice is for."] },
+      { "version": "v3.241.3", "date": "2026-12-17", "audience": "both", "title": "Invoices", "items": ["Gina can invoice an athlete for any amount and reason (Payments > Log payment > Create an invoice, or Invoice on an athlete's payment sheet). It appears as owed on Billing and in the coach balance, can be paid by card, Apple Pay or Google Pay (card fee applies) or marked paid in cash, and can be edited or voided while unpaid.", "Tap Email to send it with the new Invoice wording (Settings > Notifications > Email wording) or Text with the pay link."], "athleteItems": ["Coach Gina can now send an invoice for things like extra cage time or gear. It shows under Owed on Billing with an Invoice tag, and you can pay it online or in cash."] },
+      { "version": "v3.241.3", "date": "2026-12-17", "audience": "both", "title": "Profile fields match everywhere", "items": ["Every athlete profile field now appears and can be edited in the Portal, in Add Athlete and on the intake form, the same as on Coach Gina's screen. Only Tags and private coach notes stay hidden from athletes.", "Added height, school level, college recruiting and emergency info to Add Athlete and the intake form."], "athleteItems": ["You can now see and edit every field on your athlete profile in the Portal: school, college recruiting, height, emergency contact and medical notes, plus name and photo. Tags and coach notes stay private to Coach Gina."] },
+      { "version": "v3.241.3", "date": "2026-12-16", "audience": "athlete", "title": "Warmer Portal welcome email", "items": ["The Portal welcome email now opens with Welcome to the Gina Fuchs Elite Portal! and says you can pay for lessons from the Billing tab."] },
       { "version": "v3.239.0", "date": "2026-12-16", "audience": "coach", "title": "Usage & performance page", "items": ["New Settings > Usage & performance (admin): visits per day, devices, who is visiting (families, not staff), Home Screen share, how fast the Portal loads, app versions in use, and how the Portal is used (athletes with access, lessons, family alerts, most active athletes, most popular Portal pages, money collected and owed, lessons per week, cancellations, lapsed families, waitlist).", "Counts are anonymous (a random device code, no names) and start with the first visit after this update."] },
       { "version": "v3.238.0", "date": "2026-12-15", "audience": "coach", "title": "Last active on Portal", "items": ["The athlete page header shows Last active on Portal with the date and time (Eastern), or Never. Only you see it; it is kept on the server, separate from the athlete's own data."] },
       { "version": "v3.238.0", "date": "2026-12-15", "audience": "both", "title": "First Portal visit polish", "items": ["Sign-in page and family emails now say Portal instead of Athlete Hub (existing edited email wording is untouched).", "Portal Home: the Add to Home Screen card now sits below Upcoming sessions, so Book a session is visible on a first visit.", "Menu avatar shows the athlete's initials when none are saved."], "athleteItems": ["The sign-in page and emails now say Portal.", "On Home, the Add to Home Screen card moved below your sessions."] },
@@ -26696,7 +26703,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Invoice emails now open the card payment for that invoice directly.';
+    const APP_RELEASE_NOTES = 'Invoice emails open the card payment directly, and the pay sheet says what the invoice is for.';
 
     function reloadLatestAppVersion() {
       try {
