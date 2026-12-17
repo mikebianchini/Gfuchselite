@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.241.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.241.4' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -7705,7 +7705,7 @@
     async function emailSend(rec) {
       if (!(await emailStatus())) return null;
       // New bookings and payments: save to the cloud first so the server sees the athlete's latest email.
-      if (rec.type === 'confirmation' || rec.type === 'receipt' || rec.type === 'invoice' || rec.type === 'portal_access') { try { await pushStateToSupabase(true); } catch (e) {} }
+      if (rec.type === 'confirmation' || rec.type === 'receipt' || rec.type === 'invoice' || rec.type === 'payment_reminder' || rec.type === 'portal_access') { try { await pushStateToSupabase(true); } catch (e) {} }
       try {
         const r = await gfeFetch(STATE_WORKER_URL + '/notify/email', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true,
           body: JSON.stringify({ id: rec.id, audience: rec.audience, athleteId: rec.athleteId, type: rec.type, title: rec.title, body: rec.body, ...(rec.vals ? { vals: rec.vals } : {}), ...(rec.payId ? { payId: rec.payId } : {}), manual: !!rec.manual }) });
@@ -24500,7 +24500,18 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const msg = ta.value.trim();
       if (!msg) { showToast('Message is empty'); return; }
       if (how === 'sms') { window.location.href = `sms:${String(r.phone).replace(/[^\d+]/g, '')}?&body=${encodeURIComponent(msg)}`; return; }
-      if (how === 'email') { window.location.href = `mailto:${encodeURIComponent(r.email || '')}?subject=${encodeURIComponent(`Payment reminder — ${r.name}`)}&body=${encodeURIComponent(msg)}`; return; }
+      if (how === 'email') {
+        const ath = state.athletes.find(x => x.id === (findLedgerRows(r.keys)[0] || {}).athleteId);
+        if (ath && athHasEmail(ath) && await emailStatus()) {
+          const first = String(ath.name || '').split(' ')[0] || 'your athlete';
+          addNotification({ manual: true, type: 'payment_reminder', audience: 'family', athleteId: ath.id, title: `Payment reminder for ${first}`, body: msg, tab: 'packages', vals: { athlete: first, message: msg }, channels: { inapp: false, email: true, push: false } });
+          const j = await emailSend(state.notifications[0]);
+          showToast(j && j.ok && j.sent ? `Reminder emailed (${j.sent} ${j.sent === 1 ? 'address' : 'addresses'})` : j && j.ok ? 'No email on file for this family.' : 'Couldn’t send the email. Try again.');
+          if (j && j.ok && j.sent) closeModal();
+          return;
+        }
+        window.location.href = `mailto:${encodeURIComponent(r.email || '')}?subject=${encodeURIComponent(`Payment reminder — ${r.name}`)}&body=${encodeURIComponent(msg)}`; return;
+      }
       if (how === 'share' && navigator.share) { try { await navigator.share({ title: 'Payment reminder', text: msg }); } catch (e) {} return; }
       const done = () => showToast('Reminder copied');
       if (navigator.clipboard?.writeText) navigator.clipboard.writeText(msg).then(done, () => window.prompt('Copy the reminder:', msg)); else window.prompt('Copy the reminder:', msg);
@@ -25861,14 +25872,15 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.241.3';
+    const APP_VERSION = 'v3.241.4';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-17T12:00:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.241.3", "date": "2026-12-17", "audience": "both", "title": "Invoice email opens the payment", "items": ["The button in an invoice email now opens the card payment for that invoice instead of the Portal home.", "The pay sheet names what an invoice is for instead of saying 1 lesson."], "athleteItems": ["The button in an invoice email takes you straight to paying that invoice.", "The pay sheet names what the invoice is for."] },
-      { "version": "v3.241.3", "date": "2026-12-17", "audience": "both", "title": "Invoices", "items": ["Gina can invoice an athlete for any amount and reason (Payments > Log payment > Create an invoice, or Invoice on an athlete's payment sheet). It appears as owed on Billing and in the coach balance, can be paid by card, Apple Pay or Google Pay (card fee applies) or marked paid in cash, and can be edited or voided while unpaid.", "Tap Email to send it with the new Invoice wording (Settings > Notifications > Email wording) or Text with the pay link."], "athleteItems": ["Coach Gina can now send an invoice for things like extra cage time or gear. It shows under Owed on Billing with an Invoice tag, and you can pay it online or in cash."] },
-      { "version": "v3.241.3", "date": "2026-12-17", "audience": "both", "title": "Profile fields match everywhere", "items": ["Every athlete profile field now appears and can be edited in the Portal, in Add Athlete and on the intake form, the same as on Coach Gina's screen. Only Tags and private coach notes stay hidden from athletes.", "Added height, school level, college recruiting and emergency info to Add Athlete and the intake form."], "athleteItems": ["You can now see and edit every field on your athlete profile in the Portal: school, college recruiting, height, emergency contact and medical notes, plus name and photo. Tags and coach notes stay private to Coach Gina."] },
-      { "version": "v3.241.3", "date": "2026-12-16", "audience": "athlete", "title": "Warmer Portal welcome email", "items": ["The Portal welcome email now opens with Welcome to the Gina Fuchs Elite Portal! and says you can pay for lessons from the Billing tab."] },
+      { "version": "v3.241.4", "date": "2026-12-17", "audience": "coach", "title": "Reminder emails send from the system", "items": ["On Send reminder, Email now sends the message you edited as a system email (from the receipts address, wording in Settings > Notifications > Email wording > Payment reminder) instead of opening your mail app. If the family has no email or email isn't set up, it still opens your mail app."] },
+      { "version": "v3.241.4", "date": "2026-12-17", "audience": "both", "title": "Invoice email opens the payment", "items": ["The button in an invoice email now opens the card payment for that invoice instead of the Portal home.", "The pay sheet names what an invoice is for instead of saying 1 lesson."], "athleteItems": ["The button in an invoice email takes you straight to paying that invoice.", "The pay sheet names what the invoice is for."] },
+      { "version": "v3.241.4", "date": "2026-12-17", "audience": "both", "title": "Invoices", "items": ["Gina can invoice an athlete for any amount and reason (Payments > Log payment > Create an invoice, or Invoice on an athlete's payment sheet). It appears as owed on Billing and in the coach balance, can be paid by card, Apple Pay or Google Pay (card fee applies) or marked paid in cash, and can be edited or voided while unpaid.", "Tap Email to send it with the new Invoice wording (Settings > Notifications > Email wording) or Text with the pay link."], "athleteItems": ["Coach Gina can now send an invoice for things like extra cage time or gear. It shows under Owed on Billing with an Invoice tag, and you can pay it online or in cash."] },
+      { "version": "v3.241.4", "date": "2026-12-17", "audience": "both", "title": "Profile fields match everywhere", "items": ["Every athlete profile field now appears and can be edited in the Portal, in Add Athlete and on the intake form, the same as on Coach Gina's screen. Only Tags and private coach notes stay hidden from athletes.", "Added height, school level, college recruiting and emergency info to Add Athlete and the intake form."], "athleteItems": ["You can now see and edit every field on your athlete profile in the Portal: school, college recruiting, height, emergency contact and medical notes, plus name and photo. Tags and coach notes stay private to Coach Gina."] },
+      { "version": "v3.241.4", "date": "2026-12-16", "audience": "athlete", "title": "Warmer Portal welcome email", "items": ["The Portal welcome email now opens with Welcome to the Gina Fuchs Elite Portal! and says you can pay for lessons from the Billing tab."] },
       { "version": "v3.239.0", "date": "2026-12-16", "audience": "coach", "title": "Usage & performance page", "items": ["New Settings > Usage & performance (admin): visits per day, devices, who is visiting (families, not staff), Home Screen share, how fast the Portal loads, app versions in use, and how the Portal is used (athletes with access, lessons, family alerts, most active athletes, most popular Portal pages, money collected and owed, lessons per week, cancellations, lapsed families, waitlist).", "Counts are anonymous (a random device code, no names) and start with the first visit after this update."] },
       { "version": "v3.238.0", "date": "2026-12-15", "audience": "coach", "title": "Last active on Portal", "items": ["The athlete page header shows Last active on Portal with the date and time (Eastern), or Never. Only you see it; it is kept on the server, separate from the athlete's own data."] },
       { "version": "v3.238.0", "date": "2026-12-15", "audience": "both", "title": "First Portal visit polish", "items": ["Sign-in page and family emails now say Portal instead of Athlete Hub (existing edited email wording is untouched).", "Portal Home: the Add to Home Screen card now sits below Upcoming sessions, so Book a session is visible on a first visit.", "Menu avatar shows the athlete's initials when none are saved."], "athleteItems": ["The sign-in page and emails now say Portal.", "On Home, the Add to Home Screen card moved below your sessions."] },
@@ -26703,7 +26715,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Invoice emails open the card payment directly, and the pay sheet says what the invoice is for.';
+    const APP_RELEASE_NOTES = 'Send reminder > Email now sends from the system instead of opening your mail app.';
 
     function reloadLatestAppVersion() {
       try {

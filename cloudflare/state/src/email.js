@@ -70,7 +70,7 @@ export function fillContact(data, html, text) {
 // Settings › Email in the app (state.cal.emailSettings): which @gfuchselite.com address sends each kind of email,
 // where Gina's alerts go, and where family replies go. Senders must be on the verified domain (EMAIL_DOMAIN).
 const SENDER_DEFAULTS = { reminder: 'notifications', recap: 'notifications', schedule: 'notifications', alert: 'notifications', confirmation: 'confirmation', receipt: 'receipt' };
-const TYPE_KIND = { reminder: 'reminder', recap: 'recap', moved: 'schedule', canceled: 'schedule', booking: 'alert', athlete_cancel: 'alert', athlete_reschedule: 'alert', homework_video: 'alert', confirmation: 'confirmation', portal_access: 'confirmation', receipt: 'receipt', invoice: 'receipt', payment_due: 'receipt', test: 'alert' };
+const TYPE_KIND = { reminder: 'reminder', recap: 'recap', moved: 'schedule', canceled: 'schedule', booking: 'alert', athlete_cancel: 'alert', athlete_reschedule: 'alert', homework_video: 'alert', confirmation: 'confirmation', portal_access: 'confirmation', receipt: 'receipt', invoice: 'receipt', payment_reminder: 'receipt', payment_due: 'receipt', test: 'alert' };
 export function emailSettings(data) { return (data && data.cal && data.cal.emailSettings) || {}; }
 export function senderFor(env, data, type) {
   const domain = String(env.EMAIL_DOMAIN || 'gfuchselite.com').toLowerCase();
@@ -195,7 +195,7 @@ export async function emailForNotification(env, n) {
   } else {
     const ath = (data.athletes || []).find(a => a && a.id === n.athleteId);
     // A receipt Gina sends by tapping Email goes out even if the family's Email switch is off.
-    const tapped = n.manual === true && (n.type === 'receipt' || n.type === 'invoice');
+    const tapped = n.manual === true && (n.type === 'receipt' || n.type === 'invoice' || n.type === 'payment_reminder');
     if (!ath || (!tapped && !wantsEmail(data, ath))) return { ok: true, sent: 0 };
     // Portal welcome: only for an athlete who really has Portal access, and only once ever (the id mark above plus this check).
     if (n.type === 'portal_access' && (ath.appAccess !== true || ath.archived || emailSettings(data).autoPortal === false)) return { ok: true, sent: 0 };
@@ -340,6 +340,6 @@ export async function sendTestTemplate(env, draft = {}, to = '') {
   const title = 'TEST: ' + rk.title, coach = k.who === 'coach';
   const cta = { label: rk.button || 'Open the Portal', url: String(env.APP_URL || 'https://app.gfuchselite.com/') };
   const opts = coach ? { footer: COACH_FOOTER, preheader: rk.body.split('\n')[0] } : { preheader: rk.body.split('\n')[0] };
-  const r = await sendEmail(env, data, { to, subject: title, html: layout(title, para(rk.body), cta, opts), text: plainText(title, rk.body, cta, opts), type: coach ? 'booking' : (id === 'receipt' || id === 'invoice') ? 'receipt' : 'confirmation' });
+  const r = await sendEmail(env, data, { to, subject: title, html: layout(title, para(rk.body), cta, opts), text: plainText(title, rk.body, cta, opts), type: coach ? 'booking' : (id === 'receipt' || id === 'invoice' || id === 'payment_reminder') ? 'receipt' : 'confirmation' });
   return r.ok ? { ok: true, to } : r;
 }
