@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.240.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.241.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -7705,7 +7705,7 @@
     async function emailSend(rec) {
       if (!(await emailStatus())) return null;
       // New bookings and payments: save to the cloud first so the server sees the athlete's latest email.
-      if (rec.type === 'confirmation' || rec.type === 'receipt' || rec.type === 'portal_access') { try { await pushStateToSupabase(true); } catch (e) {} }
+      if (rec.type === 'confirmation' || rec.type === 'receipt' || rec.type === 'invoice' || rec.type === 'portal_access') { try { await pushStateToSupabase(true); } catch (e) {} }
       try {
         const r = await gfeFetch(STATE_WORKER_URL + '/notify/email', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true,
           body: JSON.stringify({ id: rec.id, audience: rec.audience, athleteId: rec.athleteId, type: rec.type, title: rec.title, body: rec.body, ...(rec.vals ? { vals: rec.vals } : {}), manual: !!rec.manual }) });
@@ -7761,7 +7761,7 @@
       { key: 'schedule', label: 'Moved / canceled sessions', def: 'notifications' },
       { key: 'alert', label: 'Your booking & cancel alerts', def: 'notifications' },
       { key: 'confirmation', label: 'Booking confirmations', def: 'confirmation' },
-      { key: 'receipt', label: 'Payment receipts', def: 'receipt' }
+      { key: 'receipt', label: 'Payment receipts & invoices', def: 'receipt' }
     ];
     function getEmailSettings() {
       const es = state.cal.emailSettings || {};
@@ -9920,7 +9920,7 @@
         const status = r.paid ? `<span class="pay-pill is-paid">${uiIcon('check', 'w-3.5 h-3.5')} Paid${r.method ? ' · ' + esc(r.method) : ''}</span>${paidOn(r) ? `<span class="bh-on">on ${esc(paidOn(r))}</span>` : ''}`
           : r.state === 'due' ? `<span class="pay-pill is-due">Due</span>${canPayOnline(r) ? `<button type="button" onclick="cloverPayNow('${r.key}')" class="bh-rc is-pay">Pay online</button>` : ''}`
           : `<span class="pay-pill is-up">Upcoming · pay at session</span>${canPayOnline(r) ? `<button type="button" onclick="cloverPayNow('${r.key}')" class="bh-rc is-pay">Pay online</button>` : ''}`;
-        return `<div class="bh-row"><div class="bh-top"><div class="bh-t">${esc(lessonName(r))}</div><div class="bh-amt">$${Number(r.amount || 0).toLocaleString()}</div></div><div class="bh-line">${uiIcon('calendar', 'w-4 h-4')}<span>${esc(lessonWhen(r) || 'Date not set')}</span></div><div class="bh-foot"><span class="bh-st">${status}</span>${rec}</div></div>`;
+        return `<div class="bh-row"><div class="bh-top"><div class="bh-t">${esc(lessonName(r))}${r.invoice ? ' <span class="pay-tag">Invoice</span>' : ''}</div><div class="bh-amt">$${Number(r.amount || 0).toLocaleString()}</div></div><div class="bh-line">${uiIcon('calendar', 'w-4 h-4')}<span>${esc(lessonWhen(r) || 'Date not set')}</span></div>${r.invoice && !r.paid ? (() => { const t = payRowPrices(r), money2 = (n) => '$' + (Math.round(n * 100) / 100).toFixed(Number.isInteger(Math.round(n * 100) / 100) ? 0 : 2); return `<div class="bh-line">${uiIcon('cash', 'w-4 h-4')}<span>Pay ${money2(t.cash)} cash to Coach Gina${canPayOnline(r) && t.card !== t.cash ? `, or ${money2(t.card)} online (includes card fee)` : ''}</span></div>`; })() : ''}<div class="bh-foot"><span class="bh-st">${status}</span>${rec}</div></div>`;
       };
       const sectionHtml = (label, list, rightText, note) => list.length ? `<section class="space-y-2"><div class="pay-month-head" style="border:0;padding:0 4px"><span>${label}</span><span>${rightText}</span></div>${note ? `<p class="bh-note">${note}</p>` : ''}${list.filter(canPayOnline).length > 1 ? `<button type="button" onclick="cloverPayNow('${list.filter(canPayOnline).map(r => r.key).join(',')}')" class="bh-payall">${uiIcon('card', 'w-[18px] h-[18px]')} Pay all online</button>` : ''}<div class="pay-month">${list.map(histRow).join('')}</div></section>` : '';
       const histHtml = paid.length ? byMonth(paid, r => paidOnIso(r) || r.iso).map(([k, list]) => sectionHtml(esc(monthName(k + '-15')), list, '$' + sum(list).toLocaleString() + ' paid')).join('') : '';
@@ -9937,12 +9937,12 @@
             </div>
           </div>
           <div class="pr-tiles">
-            <div class="pr-tile ${sum(due) ? 'is-due' : ''}"><span class="pr-tile-l">${uiIcon('dollar', 'w-3.5 h-3.5')}Owed</span><b>${sum(due) ? '$' + sum(due).toLocaleString() : 'Paid up'}</b><span class="pr-tile-s">${sum(due) ? `${due.length} ${due.length === 1 ? 'lesson' : 'lessons'}` : 'Nothing due'}</span></div>
+            <div class="pr-tile ${sum(due) ? 'is-due' : ''}"><span class="pr-tile-l">${uiIcon('dollar', 'w-3.5 h-3.5')}Owed</span><b>${sum(due) ? '$' + sum(due).toLocaleString() : 'Paid up'}</b><span class="pr-tile-s">${sum(due) ? (due.some(r => r.invoice) ? `${due.length} ${due.length === 1 ? 'item' : 'items'}` : `${due.length} ${due.length === 1 ? 'lesson' : 'lessons'}`) : 'Nothing due'}</span></div>
             <div class="pr-tile"><span class="pr-tile-l">${uiIcon('calendar', 'w-3.5 h-3.5')}Coming up</span><b>${sum(up) ? '$' + sum(up).toLocaleString() : 'None'}</b><span class="pr-tile-s">${sum(up) ? `${up.length} unpaid` : 'All set'}</span></div>
             <div class="pr-tile"><span class="pr-tile-l">${uiIcon('check', 'w-3.5 h-3.5')}Paid</span><b>$${sum(paid).toLocaleString()}</b><span class="pr-tile-s">To date</span></div>
           </div>
         </section>
-        ${sectionHtml('Owed', due, '$' + sum(due).toLocaleString(), `For ${due.length} past ${due.length === 1 ? 'session' : 'sessions'}. Pay Coach Gina in cash at your next lesson, or pay online (card adds a small fee).`)}
+        ${sectionHtml('Owed', due, '$' + sum(due).toLocaleString(), `For ${due.length} past ${due.length === 1 ? 'item' : 'items'} (sessions and invoices). Pay Coach Gina in cash at your next lesson, or pay online (card adds a small fee).`)}
         ${sectionHtml('Coming up', up, '$' + sum(up).toLocaleString(), `Not paid yet. Pay online now, even if you plan to pay cash at the session. Card adds a small fee.`)}
         ${paid.length ? `<div class="bh-hist-h">History &amp; receipts</div>${histHtml}` : ''}
         ${!rows.length ? '<div class="pay-empty"><p>No sessions yet. Book one to get started.</p></div>' : ''}
@@ -11794,6 +11794,7 @@
         </div>`,
         footerHtml: `<div class="w-full space-y-2">
           ${due.length ? `<div class="grid ${due.length > 1 ? 'grid-cols-2' : 'grid-cols-1'} gap-2"><button type="button" onclick="openSendReminderSheet('${due.map(r => r.key).join(',')}')" class="pay-btn is-ghost" style="height:44px">${uiIcon('message', 'w-4 h-4')} Send reminder</button>${due.length > 1 ? `<button type="button" onclick="openPayRowSheet('${due.map(r => r.key).join(',')}')" class="pay-btn" style="height:44px">Mark all paid</button>` : ''}</div>` : ''}
+          <button type="button" onclick="closeModal(); openInvoiceSheet('${a.id}')" class="pay-btn is-ghost w-full" style="height:44px">${uiIcon('receipt', 'w-4 h-4')} Invoice ${String(a.name).split(' ')[0].replace(/[&<>]/g, '')}</button>
           <button type="button" onclick="closeModal(); openManualPaymentModal()" class="w-full h-[40px] text-[13.5px] font-extrabold text-[var(--text-muted)] cursor-pointer inline-flex items-center justify-center gap-1">${uiIcon('plus', 'w-4 h-4')} Payment not tied to a session</button>
         </div>`
       });
@@ -20371,7 +20372,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       const ath = state.athletes.find(a => a.id === rows[0].athleteId) || {};
       window._cardSheet = { tok, items, cash, fee, pct: cardFeePct(), total: cash + fee, busy: false, done: false, error: '', keys: items.map(i => i.key), card: null, email: !!String(ath.parentEmail || ath.email || '').trim() };
       const who = String(rows[0].name || ath.name || '').trim();
-      openSheetModal({ title: 'Pay', subtitle: `${who ? who + ' · ' : ''}${items.length} ${items.length === 1 ? 'lesson' : 'lessons'}`, bodyHtml: cardSheetBody(window._cardSheet), footerHtml: cardSheetFooter(window._cardSheet) });
+      openSheetModal({ title: 'Pay', subtitle: `${who ? who + ' · ' : ''}${items.length} ${rows.every(r => r.invoice) ? (items.length === 1 ? 'invoice' : 'invoices') : rows.some(r => r.invoice) ? (items.length === 1 ? 'item' : 'items') : (items.length === 1 ? 'lesson' : 'lessons')}`, bodyHtml: cardSheetBody(window._cardSheet), footerHtml: cardSheetFooter(window._cardSheet) });
       try { const hd = document.querySelector('#modal-root .modal-sticky-header > .flex'); if (hd && !hd.querySelector('.cs-amt')) { hd.classList.add('cs-head'); const a = document.createElement('span'); a.className = 'cs-amt'; a.textContent = fmtUsd(cash + fee); hd.insertBefore(a, hd.lastElementChild); } } catch (e) {}
       try {
         const r = await gfeFetch(`${STATE_WORKER_URL}/payapi/intent/${tok}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'inapp', athleteId: rows[0].athleteId, athleteName: rows[0].name || '', payerName: String(ath.parentName || '').replace(/\s+family$/i, '').trim(), payerEmail: String(ath.parentEmail || ath.email || '').trim(), items }) });
@@ -22995,7 +22996,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
           family: e.family || '', title: e.item || 'Payment', iso, time: '', location: '', flag: '', group: false,
           amount: Number(e.amount || 0), paid, method: paid ? payMethodShort(e.method) : '', paidAt: e.paidAt || null,
           note: e.externalNote || e.internalNote || '', state: paid ? 'paid' : (iso && iso > today ? 'upcoming' : 'due'),
-          payUrl: e.sessionId ? getSessionPayUrl(state.sessions.find(x => x.id === e.sessionId)) : getDefaultPayUrl(), refunded: Number(e.refundedTotal || 0)
+          payUrl: e.sessionId ? getSessionPayUrl(state.sessions.find(x => x.id === e.sessionId)) : getDefaultPayUrl(), refunded: Number(e.refundedTotal || 0),
+          invoice: !!e.invoice
         });
       });
       const ck = window._cloverPaidKeys;
@@ -23024,7 +23026,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       return `<div class="pay-row ${opts.compact ? 'is-compact' : ''} is-${r.state} ${opts.readonly ? 'is-ro' : ''}" ${opts.readonly ? '' : `onclick="openPayRowSheet('${r.key}')" role="button" tabindex="0"`}>
         ${opts.compact ? '' : `<span class="pay-av">${avInnerById(r.athleteId, esc(r.initials))}</span>`}
         <div class="pay-main">
-          ${opts.compact ? '' : `<div class="pay-who">${esc(r.name)}${r.group ? '<span class="pay-tag">Group</span>' : ''}</div>`}
+          ${opts.compact ? '' : `<div class="pay-who">${esc(r.name)}${r.group ? '<span class="pay-tag">Group</span>' : ''}${r.invoice ? '<span class="pay-tag">Invoice</span>' : ''}</div>`}
           <div class="pay-ses">${esc(r.title)}<span class="pay-when-m"> · ${esc(when)}</span></div>
           ${(r.flag || r.state === 'due' && !opts.compact || r.note) ? `<div class="pay-meta">${r.flag ? `<span class="pay-flag">${esc(r.flag)}</span>` : ''}${r.note ? `<span class="pay-note">${uiIcon('note', 'w-3 h-3')} ${esc(r.note)}</span>` : ''}</div>` : ''}
         </div>
@@ -24146,7 +24148,7 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         </div>` : '';
       openSheetModal({
         detent: 'medium',
-        eyebrow: one ? (one.paid ? 'Paid' : one.state === 'upcoming' ? 'Upcoming session' : 'Payment due') : 'Mark sessions paid',
+        eyebrow: one ? (one.invoice ? (one.paid ? 'Invoice paid' : 'Invoice') : one.paid ? 'Paid' : one.state === 'upcoming' ? 'Upcoming session' : 'Payment due') : 'Mark sessions paid',
         title: one ? one.name : `${rows[0].name}`,
         subtitle: one ? (one.family || '') : `${rows.length} sessions`,
         bodyHtml: `<div class="pr2" data-cash="${cashTotal}" data-card="${cardTotal}" data-paid="${isPaid1 ? '1' : ''}">
@@ -24184,8 +24186,8 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
         footerHtml: `<div class="pr2-foot">
           ${isPaid1 ? (one.payId ? `<button type="button" onclick="openReceiptSheet('${one.payId}')" class="pr2-save is-done">${uiIcon('receipt', 'w-4 h-4')} View receipt</button>` : `<button type="button" onclick="closeModal()" class="pr2-save is-done">Done</button>`) : `<button type="button" id="pr2-save" onclick="pr2Save('${k}')" class="pr2-save"></button>`}
           <div class="pr2-sub">
-            ${one && one.paid ? `<button type="button" onclick="applyPayRows('${k}', false)" class="pr2-text">Mark as unpaid</button>` : `<button type="button" onclick="openSendReminderSheet('${k}')" class="pr2-text">${uiIcon('message', 'w-4 h-4')} Send reminder</button>`}
-            ${rows.some(r => !r.paid) ? `<button type="button" id="pr2-del" onclick="waivePaymentDue('${k}', this)" class="pr2-text">${uiIcon('check', 'w-4 h-4')} ${one ? 'Waive payment' : `Waive ${rows.length} payments`}</button>`
+            ${one && one.paid ? `<button type="button" onclick="applyPayRows('${k}', false)" class="pr2-text">Mark as unpaid</button>` : one && one.invoice ? `<button type="button" onclick="openInvoiceSendSheet('${one.payId}')" class="pr2-text">${uiIcon('message', 'w-4 h-4')} Send invoice</button><button type="button" onclick="closeModal(); openInvoiceSheet('', '${one.payId}')" class="pr2-text">${uiIcon('edit', 'w-4 h-4')} Edit</button><button type="button" onclick="voidInvoice('${one.payId}', this)" class="pr2-text is-danger">Void invoice</button>` : `<button type="button" onclick="openSendReminderSheet('${k}')" class="pr2-text">${uiIcon('message', 'w-4 h-4')} Send reminder</button>`}
+            ${rows.some(r => !r.paid) ? (one && one.invoice ? '' : `<button type="button" id="pr2-del" onclick="waivePaymentDue('${k}', this)" class="pr2-text">${uiIcon('check', 'w-4 h-4')} ${one ? 'Waive payment' : `Waive ${rows.length} payments`}</button>`)
               : one && one.key.startsWith('p:') ? `<button type="button" onclick="closeModal(); deletePayment('${one.payId}')" class="pr2-text is-danger">Delete</button>` : ''}
           </div>
         </div>`
@@ -25201,6 +25203,144 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       render();
       showToast(`Deleted $${p.amount} transaction (${p.family}).`);
     }
+    // ---------- Invoices (Dec 17 2026, Mike): Gina bills an athlete for any amount and reason, not tied to a lesson ----------
+    // An invoice is a normal entry in state.payments with invoice:true and no sessionId, so the ledger, Owed section, coach balance,
+    // Portal Billing, in-app card form, pay link, receipts and refunds all work on it unchanged. Void = delete (only while unpaid).
+    // Nothing goes out until Gina taps Email or Text on the invoice.
+    function invoiceNoFor(id, now) { return `INV-${getTodayIsoEst().replace(/-/g, '')}-${String(id || now).replace(/[^a-z0-9]/gi, '').slice(-4).toUpperCase()}`; }
+    function invoiceTotals(amount) { return payRowPrices({ amount: Number(amount) || 0, paid: false, iso: getTodayIsoEst(), sessionId: null }); }
+    function openInvoiceSheet(athId, payId) {
+      const e = payId ? state.payments.find(p => p.id === payId) : null;
+      if (payId && !e) return;
+      if (e && payIsPaidEntry(e)) { showToast('A paid invoice can’t be edited'); return; }
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const aid = e ? e.athleteId : (athId || '');
+      const list = state.athletes.filter(a => !a.archived || a.id === aid).sort((x, y) => String(x.name).localeCompare(String(y.name)));
+      const t = invoiceTotals(e ? e.amount : 0);
+      openSheetModal({
+        eyebrow: e ? `Invoice ${esc(e.invoiceNo || '')}` : 'New invoice',
+        title: e ? 'Edit invoice' : 'Invoice an athlete',
+        subtitle: 'Any amount, any reason. It shows as owed in their Portal Billing.',
+        formOnsubmit: `saveInvoice(event, '${e ? e.id : ''}')`,
+        bodyHtml: `<div class="space-y-3">
+          <div><label class="block text-[13px] font-bold mb-1.5" for="inv-ath">Athlete</label>
+            <select id="inv-ath" name="athleteId" class="w-full px-3" required ${e ? 'disabled' : ''}><option value="">Choose an athlete…</option>${list.map(a => `<option value="${esc(a.id)}" ${a.id === aid ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></div>
+          <div><label class="block text-[13px] font-bold mb-1.5" for="inv-reason">What is it for?</label>
+            <input id="inv-reason" name="reason" value="${esc(e ? e.item : '')}" class="w-full px-3.5" placeholder="e.g., Extra cage time, bat, tournament fee" maxlength="120" required /></div>
+          <div><label class="block text-[13px] font-bold mb-1.5" for="inv-amt">Amount ($)</label>
+            <input id="inv-amt" name="amt" type="number" inputmode="decimal" min="0.5" step="0.01" value="${e ? Number(e.amount) : ''}" class="w-full px-3.5" placeholder="0" required oninput="invoiceTotalsPaint()" />
+            <div id="inv-tot" class="text-[12.5px] font-semibold text-[var(--text-muted)] mt-1.5">${invoiceTotalsText(t, e ? e.amount : 0)}</div></div>
+          <div><label class="block text-[13px] font-bold mb-1.5" for="inv-note">Note for the family <span class="font-normal text-[var(--text-muted)]">(optional, they can see it)</span></label>
+            <input id="inv-note" name="note" value="${esc(e ? e.externalNote || '' : '')}" class="w-full px-3.5" placeholder="e.g., Thanks for the extra work!" maxlength="140" /></div>
+          <p class="text-[12.5px] font-semibold text-[var(--text-muted)]">Nothing is sent until you tap Email or Text on the invoice.</p>
+        </div>`,
+        footerHtml: `<button type="submit" class="w-full h-12 rounded-2xl bg-[#D5FF5F] text-[#010101] text-sm font-extrabold cursor-pointer shadow-md hover:brightness-95 transition">${e ? 'Save changes' : 'Create invoice'}</button>`
+      });
+    }
+    function invoiceTotalsText(t, amt) { return Number(amt) > 0 ? (t.card !== t.cash ? `Cash $${t.cash} · Card $${(Math.round(t.card * 100) / 100).toFixed(2)} (includes the card fee)` : `$${t.cash}`) : 'Cash price. Card adds the card fee.'; }
+    function invoiceTotalsPaint() { const el = document.getElementById('inv-tot'), v = document.getElementById('inv-amt'); if (el && v) el.textContent = invoiceTotalsText(invoiceTotals(v.value), v.value); }
+    function saveInvoice(ev, payId) {
+      ev.preventDefault();
+      const f = ev.target.elements;
+      const reason = String(f.reason.value || '').trim();
+      const amt = Math.round((Number(f.amt.value) || 0) * 100) / 100;
+      const note = String(f.note.value || '').trim();
+      let e = payId ? state.payments.find(p => p.id === payId) : null;
+      const athId = e ? e.athleteId : String(f.athleteId.value || '');
+      const a = state.athletes.find(x => x.id === athId);
+      if (!a) { showToast('Choose an athlete'); return; }
+      if (!reason) { showToast('Add what the invoice is for'); return; }
+      if (!(amt >= 0.5)) { showToast('Enter an amount of $0.50 or more'); return; }
+      const now = Date.now();
+      if (e) {
+        e.item = reason; e.amount = amt; e.externalNote = note; e._modifiedAt = now; logPayEvent(e, 'updated');
+      } else {
+        const id = 'inv-' + now + Math.random().toString(36).slice(2, 4);
+        e = { id, invoice: true, invoiceNo: invoiceNoFor(id, now), createdAt: now, _modifiedAt: now, athleteId: a.id, sessionId: null,
+          family: `${String(a.parentName || a.name || '').split(' ').slice(-1)[0]} Family`, item: reason, amount: amt, dateIso: getTodayIsoEst(),
+          date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' }),
+          method: 'Cash at Session', status: 'Due', paidAt: null, externalNote: note };
+        state.payments.unshift(e);
+        logPayEvent(e, 'invoiced');
+      }
+      refreshShareSnapshotsForAthletes([a.id]);
+      closeModal(); render();
+      showToast(payId ? 'Invoice updated' : `Invoice created for ${String(a.name).split(' ')[0]}`);
+      if (!payId) setTimeout(() => openInvoiceSendSheet(e.id), 250);
+    }
+    function voidInvoice(payId, btn) {
+      const e = state.payments.find(p => p.id === payId);
+      if (!e || !e.invoice) return;
+      if (payIsPaidEntry(e)) { showToast('This invoice is paid. Record a refund instead.'); return; }
+      if (btn && btn.dataset.armed !== '1') {
+        const orig = btn.innerHTML; btn.dataset.armed = '1'; btn.classList.add('is-armed'); btn.textContent = 'Tap again to void';
+        setTimeout(() => { if (btn.isConnected && btn.dataset.armed === '1') { btn.dataset.armed = ''; btn.classList.remove('is-armed'); btn.innerHTML = orig; } }, 5000);
+        return;
+      }
+      recordDeletedId('payments', payId);
+      state.payments = state.payments.filter(x => x.id !== payId);
+      refreshShareSnapshotsForAthletes([e.athleteId]);
+      closeModal(); render();
+      showToast('Invoice voided. It no longer shows as owed');
+    }
+    function invoiceMessage(e) {
+      const a = state.athletes.find(x => x.id === e.athleteId) || {};
+      const first = String(a.name || '').split(' ')[0] || 'your athlete';
+      const r = findLedgerRows('p:' + e.id)[0];
+      const t = invoiceTotals(e.amount), link = r ? rowPayUrl(r) : '';
+      return `Hi! Coach Gina sent an invoice for ${first}: ${e.item}, $${t.cash}${t.card !== t.cash ? ` cash or $${(Math.round(t.card * 100) / 100).toFixed(2)} by card` : ''}.${e.externalNote ? ` ${e.externalNote}` : ''}\n${link ? `Pay online: ${link}\n` : 'You can pay in the Portal from the Billing tab, or cash at your next lesson.\n'}Questions? Just reply. Thanks! - GF Elite`;
+    }
+    function openInvoiceSendSheet(payId) {
+      const e = state.payments.find(p => p.id === payId);
+      if (!e) return;
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const a = state.athletes.find(x => x.id === e.athleteId) || {};
+      const phone = a.parentPhone || a.playerPhone || '', email = athHasEmail(a);
+      state._invoiceSend = { id: payId, phone };
+      openSheetModal({
+        detent: 'medium', eyebrow: `Send invoice ${esc(e.invoiceNo || '')}`, title: esc(a.name || e.family || 'Invoice'), subtitle: `${esc(e.item)} · $${Number(e.amount)}`,
+        bodyHtml: `<div><label for="inv-msg" class="block text-[13px] font-bold mb-1.5">Text message</label><textarea id="inv-msg" rows="6" class="sr-text">${esc(invoiceMessage(e))}</textarea>
+          <div class="sr-hint">Edit before texting. The email uses the wording in Settings › Notifications › Email wording.</div></div>
+          <p class="text-[12.5px] font-semibold text-[var(--text-muted)] text-center">Nothing is sent until you choose an option below.</p>`,
+        footerHtml: `<div class="rc-actions2">
+          ${email ? `<button type="button" onclick="invoiceSendVia('email', this)" class="pay-btn rc-share">${uiIcon('mail', 'w-4 h-4')} Email invoice</button>` : `<div class="text-[12.5px] font-semibold text-[var(--text-muted)] text-center">No email on file for this family.</div>`}
+          <div class="rc-row2">
+            ${phone ? `<button type="button" onclick="invoiceSendVia('sms')" class="pay-btn is-ghost">${uiIcon('message', 'w-4 h-4')} Text</button>` : ''}
+            <button type="button" onclick="invoiceSendVia('copy')" class="pay-btn is-ghost">${uiIcon('copy', 'w-4 h-4')} Copy</button>
+            <button type="button" onclick="closeModal()" class="pay-btn is-ghost">Not now</button>
+          </div></div>`
+      });
+    }
+    async function invoiceSendVia(how, btn) {
+      const st = state._invoiceSend, ta = document.getElementById('inv-msg');
+      const e = st && state.payments.find(p => p.id === st.id);
+      if (!e) return;
+      const msg = ta ? ta.value.trim() : '';
+      if (how === 'sms') { window.location.href = `sms:${String(st.phone).replace(/[^\d+]/g, '')}?&body=${encodeURIComponent(msg)}`; e.sentAt = Date.now(); e._modifiedAt = Date.now(); saveLocalState(); return; }
+      if (how === 'copy') { const done = () => showToast('Invoice message copied'); if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(msg).then(done, () => window.prompt('Copy the message:', msg)); else window.prompt('Copy the message:', msg); return; }
+      if (btn) { btn.disabled = true; btn.dataset.t = btn.innerHTML; btn.textContent = 'Sending…'; }
+      const j = await emailInvoice(e);
+      if (btn) { btn.disabled = false; btn.innerHTML = btn.dataset.t; }
+      if (j && j.ok && j.sent) { closeModal(); showToast(`Invoice emailed (${j.sent} ${j.sent === 1 ? 'address' : 'addresses'})`); }
+      else if (j && j.ok) showToast('No email on file for this family. Add one on their profile.');
+      else showToast('Couldn’t send the email. Try again.');
+    }
+    // Gina tapped Email: goes out even if the family's email switch is off (like a tapped receipt). Also lands in the family's Portal alerts.
+    async function emailInvoice(e) {
+      const a = state.athletes.find(x => x.id === e.athleteId);
+      if (!a) return null;
+      const first = String(a.name || '').split(' ')[0] || 'Your athlete';
+      const t = invoiceTotals(e.amount);
+      const title = `Invoice from Coach Gina: $${t.cash}`;
+      const body = `Hi! Coach Gina sent an invoice for ${first}:\n${e.item}: $${t.cash}${e.externalNote ? '\n' + e.externalNote : ''}\nYou can pay it in the Portal from the Billing tab, or pay cash at your next lesson.`;
+      addNotification({ manual: true, type: 'invoice', audience: 'family', athleteId: a.id, title, body, tab: 'packages',
+        vals: { athlete: first, details: [`${e.item}: $${t.cash}`], amount: `$${t.cash}`, invoiceNo: e.invoiceNo || '', note: e.externalNote ? `Note from Coach Gina: ${e.externalNote}` : '' },
+        channels: { inapp: true, email: true, push: !!getNtfPrefs(a).push } });
+      const rec = state.notifications[0];
+      e.sentAt = Date.now(); e._modifiedAt = Date.now();
+      try { if (rec.channels.push) pushSend(rec); } catch (x) {}
+      return await emailSend(rec);
+    }
     function uploadParentVideo(e, athId) { e.preventDefault(); const ath = state.athletes.find(a => a.id === athId); state.videos.unshift({ id: 'v' + Date.now(), athleteId: ath.id, athleteName: ath.name, title: e.target.title.value, uploadedAt: 'Just now', status: 'Needs Review', img: 'assets/images/fastpitch-fielding.jpg', cues: [] }); render(); showToast('Clip uploaded!'); }
     function saveParentProfile(e, athId) { e.preventDefault(); const ath = state.athletes.find(a => a.id === athId); ath.emergencyContact = e.target.emergency.value; ath.medicalNotes = e.target.medical.value; ath.waiverSigned = true; ath.waiverDate = 'Today'; render(); showToast('Profile & waiver saved!'); }
     function updateScheduleOptionsSummary(form) {
@@ -25704,12 +25844,13 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.240.0';
+    const APP_VERSION = 'v3.241.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-17T10:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-17T12:00:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.240.0", "date": "2026-12-17", "audience": "both", "title": "Profile fields match everywhere", "items": ["Every athlete profile field now appears and can be edited in the Portal, in Add Athlete and on the intake form, the same as on Coach Gina's screen. Only Tags and private coach notes stay hidden from athletes.", "Added height, school level, college recruiting and emergency info to Add Athlete and the intake form."], "athleteItems": ["You can now see and edit every field on your athlete profile in the Portal: school, college recruiting, height, emergency contact and medical notes, plus name and photo. Tags and coach notes stay private to Coach Gina."] },
-      { "version": "v3.240.0", "date": "2026-12-16", "audience": "athlete", "title": "Warmer Portal welcome email", "items": ["The Portal welcome email now opens with Welcome to the Gina Fuchs Elite Portal! and says you can pay for lessons from the Billing tab."] },
+      { "version": "v3.241.1", "date": "2026-12-17", "audience": "both", "title": "Invoices", "items": ["Gina can invoice an athlete for any amount and reason (Payments > Log payment > Create an invoice, or Invoice on an athlete's payment sheet). It appears as owed on Billing and in the coach balance, can be paid by card, Apple Pay or Google Pay (card fee applies) or marked paid in cash, and can be edited or voided while unpaid.", "Tap Email to send it with the new Invoice wording (Settings > Notifications > Email wording) or Text with the pay link."], "athleteItems": ["Coach Gina can now send an invoice for things like extra cage time or gear. It shows under Owed on Billing with an Invoice tag, and you can pay it online or in cash."] },
+      { "version": "v3.241.1", "date": "2026-12-17", "audience": "both", "title": "Profile fields match everywhere", "items": ["Every athlete profile field now appears and can be edited in the Portal, in Add Athlete and on the intake form, the same as on Coach Gina's screen. Only Tags and private coach notes stay hidden from athletes.", "Added height, school level, college recruiting and emergency info to Add Athlete and the intake form."], "athleteItems": ["You can now see and edit every field on your athlete profile in the Portal: school, college recruiting, height, emergency contact and medical notes, plus name and photo. Tags and coach notes stay private to Coach Gina."] },
+      { "version": "v3.241.1", "date": "2026-12-16", "audience": "athlete", "title": "Warmer Portal welcome email", "items": ["The Portal welcome email now opens with Welcome to the Gina Fuchs Elite Portal! and says you can pay for lessons from the Billing tab."] },
       { "version": "v3.239.0", "date": "2026-12-16", "audience": "coach", "title": "Usage & performance page", "items": ["New Settings > Usage & performance (admin): visits per day, devices, who is visiting (families, not staff), Home Screen share, how fast the Portal loads, app versions in use, and how the Portal is used (athletes with access, lessons, family alerts, most active athletes, most popular Portal pages, money collected and owed, lessons per week, cancellations, lapsed families, waitlist).", "Counts are anonymous (a random device code, no names) and start with the first visit after this update."] },
       { "version": "v3.238.0", "date": "2026-12-15", "audience": "coach", "title": "Last active on Portal", "items": ["The athlete page header shows Last active on Portal with the date and time (Eastern), or Never. Only you see it; it is kept on the server, separate from the athlete's own data."] },
       { "version": "v3.238.0", "date": "2026-12-15", "audience": "both", "title": "First Portal visit polish", "items": ["Sign-in page and family emails now say Portal instead of Athlete Hub (existing edited email wording is untouched).", "Portal Home: the Add to Home Screen card now sits below Upcoming sessions, so Book a session is visible on a first visit.", "Menu avatar shows the athlete's initials when none are saved."], "athleteItems": ["The sign-in page and emails now say Portal.", "On Home, the Add to Home Screen card moved below your sessions."] },
@@ -26544,7 +26685,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Profile fields now match everywhere: Portal, Add Athlete, intake form and coach profile.';
+    const APP_RELEASE_NOTES = 'Invoices: bill an athlete for any amount and reason; it shows in Billing and can be paid by card in the Portal.';
 
     function reloadLatestAppVersion() {
       try {
@@ -27070,7 +27211,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
             <div class="pay-act">${uiIcon('chevronRight', 'w-4 h-4')}</div>
           </button>`).join('')}</div>
         </div>`,
-        footerHtml: `<button type="button" onclick="closeModal(); openManualPaymentModal()" class="pay-btn is-ghost w-full" style="height:46px">${uiIcon('plus', 'w-4 h-4')} Payment not tied to a session</button>`
+        footerHtml: `<div class="w-full space-y-2"><button type="button" onclick="closeModal(); openInvoiceSheet('')" class="pay-btn w-full" style="height:46px">${uiIcon('receipt', 'w-4 h-4')} Create an invoice</button><button type="button" onclick="closeModal(); openManualPaymentModal()" class="pay-btn is-ghost w-full" style="height:46px">${uiIcon('plus', 'w-4 h-4')} Payment not tied to a session</button></div>`
       });
     }
     function openManualPaymentModal() {
