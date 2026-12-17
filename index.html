@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.241.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.241.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -7043,7 +7043,7 @@
         id: n.id || ('ntf-' + now + Math.random().toString(36).slice(2, 5)),
         at: now, type: n.type, audience: n.audience || 'family', ...(n.manual ? { manual: true } : {}),
         athleteId: n.athleteId || '', athleteName: ath ? ath.name : (n.athleteName || ''),
-        title: n.title, body: n.body || '', tab: n.tab || 'home', ...(n.vals ? { vals: n.vals } : {}),
+        title: n.title, body: n.body || '', tab: n.tab || 'home', ...(n.vals ? { vals: n.vals } : {}), ...(n.payId ? { payId: n.payId } : {}),
         channels: n.channels || { inapp: !!(prefs.inapp || prefs.push), email: !!prefs.email, push: !!prefs.push },
         _modifiedAt: now
       });
@@ -7708,7 +7708,7 @@
       if (rec.type === 'confirmation' || rec.type === 'receipt' || rec.type === 'invoice' || rec.type === 'portal_access') { try { await pushStateToSupabase(true); } catch (e) {} }
       try {
         const r = await gfeFetch(STATE_WORKER_URL + '/notify/email', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true,
-          body: JSON.stringify({ id: rec.id, audience: rec.audience, athleteId: rec.athleteId, type: rec.type, title: rec.title, body: rec.body, ...(rec.vals ? { vals: rec.vals } : {}), manual: !!rec.manual }) });
+          body: JSON.stringify({ id: rec.id, audience: rec.audience, athleteId: rec.athleteId, type: rec.type, title: rec.title, body: rec.body, ...(rec.vals ? { vals: rec.vals } : {}), ...(rec.payId ? { payId: rec.payId } : {}), manual: !!rec.manual }) });
         const j = r.ok ? await r.json() : null;
         if (j && j.ok && !j.dup) { rec.emailSent = j.sent || 0; rec._modifiedAt = Date.now(); saveLocalState(); pushStateToSupabase(); }
         return j;
@@ -15146,6 +15146,16 @@
     }
     // the family follows the text link: ?f=<token>&claim=<lessonId>~<iso>~<time24>
     function wlCaptureClaim() { try { const u = new URL(location.href); const c = u.searchParams.get('claim'); if (c) { window._wlClaimPending = c; u.searchParams.delete('claim'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } } catch (e) {} }
+    // Invoice email button: ?f=<token>&pay=<payId> opens Billing and goes straight to the card payment for that invoice.
+    function payCaptureLink() { try { const u = new URL(location.href); const c = u.searchParams.get('pay'); if (c) { window._payPending = { id: c, tries: 0 }; u.searchParams.delete('pay'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } } catch (e) {} }
+    function payApplyPending() {
+      const pp = window._payPending; if (!pp || state.role === 'coach') return;
+      const row = buildPaymentLedger().find(r => r.payId === pp.id);
+      if (!row && ++pp.tries < 6) return; // data may still be arriving
+      window._payPending = null;
+      state.parentTab = 'packages';
+      if (row && !row.paid) cloverPayNow(row.key); else render(false);
+    }
     function wlApplyPendingClaim() { const c = window._wlClaimPending; if (!c) return; window._wlClaimPending = ''; const [l, iso, t] = String(c).split('~'); if (l && iso && t) wlClaim(l, iso, t); }
     function wlClaim(lessonId, iso, time24) {
       const evt = state.cal.eventTypes.find(e => e.id === lessonId); const ath = getActiveAthlete();
@@ -25333,7 +25343,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const t = invoiceTotals(e.amount);
       const title = `Invoice from Coach Gina: $${t.cash}`;
       const body = `Hi! Coach Gina sent an invoice for ${first}:\n${e.item}: $${t.cash}${e.externalNote ? '\n' + e.externalNote : ''}\nYou can pay it in the Portal from the Billing tab, or pay cash at your next lesson.`;
-      addNotification({ manual: true, type: 'invoice', audience: 'family', athleteId: a.id, title, body, tab: 'packages',
+      addNotification({ manual: true, type: 'invoice', audience: 'family', athleteId: a.id, title, body, tab: 'packages', payId: e.id,
         vals: { athlete: first, details: [`${e.item}: $${t.cash}`], amount: `$${t.cash}`, invoiceNo: e.invoiceNo || '', note: e.externalNote ? `Note from Coach Gina: ${e.externalNote}` : '' },
         channels: { inapp: true, email: true, push: !!getNtfPrefs(a).push } });
       const rec = state.notifications[0];
@@ -25844,13 +25854,14 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.241.1';
+    const APP_VERSION = 'v3.241.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-17T12:00:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.241.1", "date": "2026-12-17", "audience": "both", "title": "Invoices", "items": ["Gina can invoice an athlete for any amount and reason (Payments > Log payment > Create an invoice, or Invoice on an athlete's payment sheet). It appears as owed on Billing and in the coach balance, can be paid by card, Apple Pay or Google Pay (card fee applies) or marked paid in cash, and can be edited or voided while unpaid.", "Tap Email to send it with the new Invoice wording (Settings > Notifications > Email wording) or Text with the pay link."], "athleteItems": ["Coach Gina can now send an invoice for things like extra cage time or gear. It shows under Owed on Billing with an Invoice tag, and you can pay it online or in cash."] },
-      { "version": "v3.241.1", "date": "2026-12-17", "audience": "both", "title": "Profile fields match everywhere", "items": ["Every athlete profile field now appears and can be edited in the Portal, in Add Athlete and on the intake form, the same as on Coach Gina's screen. Only Tags and private coach notes stay hidden from athletes.", "Added height, school level, college recruiting and emergency info to Add Athlete and the intake form."], "athleteItems": ["You can now see and edit every field on your athlete profile in the Portal: school, college recruiting, height, emergency contact and medical notes, plus name and photo. Tags and coach notes stay private to Coach Gina."] },
-      { "version": "v3.241.1", "date": "2026-12-16", "audience": "athlete", "title": "Warmer Portal welcome email", "items": ["The Portal welcome email now opens with Welcome to the Gina Fuchs Elite Portal! and says you can pay for lessons from the Billing tab."] },
+      { "version": "v3.241.2", "date": "2026-12-17", "audience": "both", "title": "Invoice email opens the payment", "items": ["The button in an invoice email now opens the card payment for that invoice instead of the Portal home."], "athleteItems": ["The button in an invoice email takes you straight to paying that invoice."] },
+      { "version": "v3.241.2", "date": "2026-12-17", "audience": "both", "title": "Invoices", "items": ["Gina can invoice an athlete for any amount and reason (Payments > Log payment > Create an invoice, or Invoice on an athlete's payment sheet). It appears as owed on Billing and in the coach balance, can be paid by card, Apple Pay or Google Pay (card fee applies) or marked paid in cash, and can be edited or voided while unpaid.", "Tap Email to send it with the new Invoice wording (Settings > Notifications > Email wording) or Text with the pay link."], "athleteItems": ["Coach Gina can now send an invoice for things like extra cage time or gear. It shows under Owed on Billing with an Invoice tag, and you can pay it online or in cash."] },
+      { "version": "v3.241.2", "date": "2026-12-17", "audience": "both", "title": "Profile fields match everywhere", "items": ["Every athlete profile field now appears and can be edited in the Portal, in Add Athlete and on the intake form, the same as on Coach Gina's screen. Only Tags and private coach notes stay hidden from athletes.", "Added height, school level, college recruiting and emergency info to Add Athlete and the intake form."], "athleteItems": ["You can now see and edit every field on your athlete profile in the Portal: school, college recruiting, height, emergency contact and medical notes, plus name and photo. Tags and coach notes stay private to Coach Gina."] },
+      { "version": "v3.241.2", "date": "2026-12-16", "audience": "athlete", "title": "Warmer Portal welcome email", "items": ["The Portal welcome email now opens with Welcome to the Gina Fuchs Elite Portal! and says you can pay for lessons from the Billing tab."] },
       { "version": "v3.239.0", "date": "2026-12-16", "audience": "coach", "title": "Usage & performance page", "items": ["New Settings > Usage & performance (admin): visits per day, devices, who is visiting (families, not staff), Home Screen share, how fast the Portal loads, app versions in use, and how the Portal is used (athletes with access, lessons, family alerts, most active athletes, most popular Portal pages, money collected and owed, lessons per week, cancellations, lapsed families, waitlist).", "Counts are anonymous (a random device code, no names) and start with the first visit after this update."] },
       { "version": "v3.238.0", "date": "2026-12-15", "audience": "coach", "title": "Last active on Portal", "items": ["The athlete page header shows Last active on Portal with the date and time (Eastern), or Never. Only you see it; it is kept on the server, separate from the athlete's own data."] },
       { "version": "v3.238.0", "date": "2026-12-15", "audience": "both", "title": "First Portal visit polish", "items": ["Sign-in page and family emails now say Portal instead of Athlete Hub (existing edited email wording is untouched).", "Portal Home: the Add to Home Screen card now sits below Upcoming sessions, so Book a session is visible on a first visit.", "Menu avatar shows the athlete's initials when none are saved."], "athleteItems": ["The sign-in page and emails now say Portal.", "On Home, the Add to Home Screen card moved below your sessions."] },
@@ -26685,7 +26696,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Invoices: bill an athlete for any amount and reason; it shows in Billing and can be paid by card in the Portal.';
+    const APP_RELEASE_NOTES = 'Invoice emails now open the card payment for that invoice directly.';
 
     function reloadLatestAppVersion() {
       try {
@@ -31304,6 +31315,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const root = document.getElementById('app-root');
       if (window._firstSyncPending && root) { root.innerHTML = firstSyncSkeletonHtml(); return; }
       if (window._wlClaimPending && state.role !== 'coach') setTimeout(wlApplyPendingClaim, 0);
+      if (window._payPending && state.role !== 'coach') setTimeout(payApplyPending, 0);
       if (state.role !== 'coach' && !window._staffGate) setTimeout(bkApplyIntent, 0);
       const _inBook = state.role !== 'coach' && state.parentTab === 'book';
       const _bkPrev = window._slidePrev;
@@ -31394,7 +31406,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         pushStateToSupabase();
       }
     }
-    [captureSignInLink, captureFamilyLink, wlCaptureClaim, bkCaptureIntent, loadLocalState, calRestoreLastBooking].forEach(fn => { try { fn(); } catch (e) { console.warn('Boot step failed:', fn.name, e); } });
+    [captureSignInLink, captureFamilyLink, wlCaptureClaim, payCaptureLink, bkCaptureIntent, loadLocalState, calRestoreLastBooking].forEach(fn => { try { fn(); } catch (e) { console.warn('Boot step failed:', fn.name, e); } });
     window._firstSyncPending = !_hasLocalCache && location.protocol !== 'file:';
     if (window._firstSyncPending) window._firstSyncTimer = setTimeout(endFirstSync, 8000);
     render(false);

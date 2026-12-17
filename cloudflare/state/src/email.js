@@ -200,6 +200,7 @@ export async function emailForNotification(env, n) {
     // Portal welcome: only for an athlete who really has Portal access, and only once ever (the id mark above plus this check).
     if (n.type === 'portal_access' && (ath.appAccess !== true || ath.archived || emailSettings(data).autoPortal === false)) return { ok: true, sent: 0 };
     to = athleteEmails(ath); cta = n.type === 'portal_access' ? { label: 'Sign in to the Portal', url: String(env.APP_URL || 'https://app.gfuchselite.com/').replace(/\/?$/, '/') + '?athlete=1' } : { label: n.type === 'recap' ? 'See the recap' : 'Open the Portal', url: famLink(env, ath) };
+    if (n.type === 'invoice' && n.payId && ath.famToken) cta = { ...cta, label: cta.label, url: `${cta.url}&pay=${encodeURIComponent(String(n.payId).slice(0, 60))}` };
   }
   if (!to.length) return { ok: true, sent: 0 };
   let title = clip(n.title || 'Update from Coach Gina', 120), body = clip(n.body, 4000);
