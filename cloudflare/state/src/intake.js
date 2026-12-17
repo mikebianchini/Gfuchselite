@@ -68,8 +68,14 @@ function formPage(link) {
 <div class="two"><label>First name *<input name="firstName" maxlength="40" autocomplete="given-name" required></label><label>Last name *<input name="lastName" maxlength="40" autocomplete="family-name" required></label></div>
 <label>Grad year *<select name="gradYear" required><option value="">Choose…</option>${years.map(y => `<option>${y}</option>`).join('')}</select></label>
 <div class="two"><label>Position <i>(optional)</i><input name="position" maxlength="30" placeholder="SS, P, C…"></label><label>Bats / throws <i>(optional)</i><input name="batsThrows" maxlength="12" placeholder="R / R"></label></div>
+<div class="two"><label>Height <i>(optional)</i><input name="height" maxlength="12" placeholder="5'6&quot;"></label><label>Birthday <i>(optional)</i><input name="birthday" type="date"></label></div>
 <label>Travel team <i>(optional)</i><input name="team" maxlength="60"></label>
-<label>School <i>(optional)</i><input name="school" maxlength="60"></label>
+<h2>School</h2>
+<label>Currently in <i>(optional)</i><select name="schoolLevel"><option value="">Not set</option><option value="elementary">Elementary school</option><option value="middle">Middle school</option><option value="high">High school</option><option value="college">College</option><option value="other">Other</option></select></label>
+<label>School name <i>(optional)</i><input name="school" maxlength="60"></label>
+<label>College recruiting <i>(optional)</i><select name="recruitStatus"><option value="">Not set</option><option value="none">Not recruiting</option><option value="exploring">Exploring</option><option value="talking">Talking with coaches</option><option value="committed">Verbally committed</option><option value="signed">Signed</option></select></label>
+<div class="two"><label>Program <i>(optional)</i><input name="college" maxlength="60" placeholder="e.g. Penn State"></label><label>Also interested <i>(optional)</i><input name="collegeInterests" maxlength="80"></label></div>
+<h2>Athlete contact</h2>
 <label>Athlete email <i>(optional)</i><input name="playerEmail" type="email" inputmode="email" maxlength="120" autocomplete="email"></label>
 <label>Athlete phone <i>(optional)</i><input name="playerPhone" type="tel" inputmode="tel" maxlength="20"></label>
 <h2>Parent / guardian</h2>
@@ -82,6 +88,9 @@ function formPage(link) {
 <label>Phone <i>(optional)</i><input name="parent2Phone" type="tel" inputmode="tel" maxlength="20"></label>
 <p style="font-size:12.5px">Parents have full access to their athlete's Portal. Each parent signs in with their own email.</p></details>
 <p style="font-size:12.5px">The Portal signs people in by email, so we need an email for the athlete or a parent.</p>
+<h2>Emergency info</h2>
+<label>Emergency contact <i>(optional)</i><input name="emergencyContact" maxlength="80" placeholder="Name and phone"></label>
+<label>Medical conditions / allergies <i>(optional)</i><input name="medicalNotes" maxlength="200"></label>
 <h2>Anything else?</h2>
 <label>Goals, injuries or questions <i>(optional)</i><textarea name="notes" maxlength="600"></textarea></label>
 <div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
@@ -113,6 +122,11 @@ function clean(b) {
   const d = {
     firstName: clip(b.firstName, 40), lastName: clip(b.lastName, 40), gradYear: Math.round(Number(b.gradYear)),
     position: clip(b.position, 30), batsThrows: clip(b.batsThrows, 12), team: clip(b.team, 60), school: clip(b.school, 60),
+    height: clip(b.height, 12), birthday: /^\d{4}-\d{2}-\d{2}$/.test(String(b.birthday || '')) ? String(b.birthday) : '',
+    schoolLevel: ['elementary', 'middle', 'high', 'college', 'other'].includes(b.schoolLevel) ? b.schoolLevel : '',
+    recruitStatus: ['none', 'exploring', 'talking', 'committed', 'signed'].includes(b.recruitStatus) ? b.recruitStatus : '',
+    college: clip(b.college, 60), collegeInterests: clip(b.collegeInterests, 80),
+    emergencyContact: clip(b.emergencyContact, 80), medicalNotes: clip(b.medicalNotes, 200),
     playerEmail: clip(b.playerEmail, 120).toLowerCase(), playerPhone: clip(b.playerPhone, 20).replace(/[^0-9+()\-.\s]/g, ''),
     parentName: clip(b.parentName, 80), parentEmail: clip(b.parentEmail, 120).toLowerCase(), parentPhone: clip(b.parentPhone, 20).replace(/[^0-9+()\-.\s]/g, ''),
     parent2Name: clip(b.parent2Name, 80), parent2Email: clip(b.parent2Email, 120).toLowerCase(), parent2Phone: clip(b.parent2Phone, 20).replace(/[^0-9+()\-.\s]/g, ''),
