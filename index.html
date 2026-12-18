@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.241.6' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.242.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -10379,7 +10379,6 @@
                 ${pfRow(ath.id, 'Grad year', ath.gradYear ? String(ath.gradYear) : '')}
                 ${pfRow(ath.id, 'Position', ath.position)}
                 ${pfRow(ath.id, 'Bats / throws', ath.batsThrows)}
-                ${pfRow(ath.id, 'Height', ath.height)}
                 ${pfRow(ath.id, 'Birthday', ath.birthday ? formatAthleteBirthday(ath.birthday) : '')}
               </div>
             </div>
@@ -10388,8 +10387,8 @@
               <div class="pf-list">
                 ${pfRow(ath.id, 'Currently in', (SCHOOL_LEVELS.find(x => x[0] === athSchoolLevel(ath)) || [])[1] || '')}
                 ${pfRow(ath.id, 'School', ath.school)}
-                ${pfRow(ath.id, 'Recruiting', athRecruitLabel(ath))}
-                ${athRecruitStatus(ath) && athRecruitStatus(ath) !== 'none' ? pfRow(ath.id, 'Also interested', ath.collegeInterests) : ''}
+                ${athSchoolLevel(ath) === 'college' ? '' : pfRow(ath.id, 'Recruiting', athRecruitLabel(ath))}
+                ${athSchoolLevel(ath) !== 'college' && athRecruitStatus(ath) && athRecruitStatus(ath) !== 'none' ? pfRow(ath.id, 'Also interested', ath.collegeInterests) : ''}
               </div>
             </div>
             <div>
@@ -15872,6 +15871,7 @@
     }
     function athRecruitStatus(a) { return (a && a.recruitStatus) || (a && String(a.college || '').trim() ? 'exploring' : ''); }
     function athRecruitingHidden(a) {
+      if (athSchoolLevel(a) === 'college') return true; // already in college: recruiting is not asked or shown (data is kept)
       if (athRecruitStatus(a) || String((a && a.collegeInterests) || '').trim()) return false;
       const lv = athSchoolLevel(a); const gy = Number(a && a.gradYear);
       const d = getTodayIsoEst(); const season = Number(d.slice(0, 4)) + (Number(d.slice(5, 7)) >= 7 ? 1 : 0);
@@ -15894,8 +15894,8 @@
           ${row('Currently in', sel('schoolLevel', SCHOOL_LEVELS, lv, 'Not set'), '', 'ap-row-wide')}
           <div data-sf="school">${row(`<span data-sf="schoolLabel">${schoolLevelWord(lv)}</span>`, input('school', ath.school || '', 'placeholder="School name" autocomplete="off" autocapitalize="words" oninput="apLiveUpdate(this.form)"'), '', 'ap-row-wide')}</div>
         </div>
-        <div data-sf="recruitAdd" ${hidden ? '' : 'hidden'}><button type="button" class="ap-more-btn" onclick="schoolFieldsShowRecruit(this.form)">+ Add college recruiting</button></div>
-        <div data-sf="recruit" ${hidden ? 'hidden' : ''}>
+        <div data-sf="recruitAdd" ${hidden && lv !== 'college' ? '' : 'hidden'}><button type="button" class="ap-more-btn" onclick="schoolFieldsShowRecruit(this.form)">+ Add college recruiting</button></div>
+        <div data-sf="recruit" ${hidden ? 'hidden' : ''}${hidden ? '' : ' data-open="1"'}>
           <div class="ap-caption">College recruiting</div>
           <div class="ap-group">
             ${row('Status', sel('recruitStatus', RECRUIT_STATUSES, st, 'Not set'), '', 'ap-row-wide')}
@@ -15910,6 +15910,12 @@
       const st = form.elements.recruitStatus ? form.elements.recruitStatus.value : '';
       const q = (k) => form.querySelector(`[data-sf="${k}"]`);
       if (q('schoolLabel')) q('schoolLabel').textContent = schoolLevelWord(lv);
+      const rc = q('recruit'), ra = q('recruitAdd');
+      if (rc && ra) {
+        if (lv === 'college') { rc.hidden = true; ra.hidden = true; }
+        else if (rc.dataset.open || (st && st !== 'none')) { rc.hidden = false; ra.hidden = true; }
+        else { rc.hidden = true; ra.hidden = false; }
+      }
       const on = !!st && st !== 'none';
       if (q('prog')) q('prog').hidden = !on;
       if (q('also')) q('also').hidden = !on;
@@ -15918,7 +15924,7 @@
     }
     function schoolFieldsShowRecruit(form) {
       const a = form.querySelector('[data-sf="recruitAdd"]'), r = form.querySelector('[data-sf="recruit"]');
-      if (a) a.hidden = true; if (r) r.hidden = false;
+      if (a) a.hidden = true; if (r) { r.hidden = false; r.dataset.open = '1'; }
     }
     function schoolFieldsRead(f, ath) {
       if (f.schoolLevel) ath.schoolLevel = f.schoolLevel.value;
@@ -16295,7 +16301,6 @@
           </div>
           ${row('Grad year', input('gradYear', ath.gradYear || '', 'type="number" inputmode="numeric" min="2024" max="2040" placeholder="2030" oninput="apLiveUpdate(this.form)"'))}
           ${row('Travel team', input('team', ath.team || '', 'placeholder="e.g. Pittsburgh Passion 14U" autocomplete="off" oninput="apLiveUpdate(this.form)"'))}
-          ${row('Height', input('height', ath.height || '', 'placeholder="e.g. 5\'6&quot;" autocomplete="off"'))}
         </div>
 
         ${schoolFieldsHtml(ath, row, input)}
@@ -25878,10 +25883,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.241.6';
+    const APP_VERSION = 'v3.242.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-17T12:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-18T16:45:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.242.0", "date": "2026-12-18", "audience": "both", "title": "No height, no recruiting for college athletes", "items": ["Height is gone from the athlete profile, Edit, Add Athlete and the intake form. Existing height data is kept, just not shown.", "When an athlete is marked as currently in college, the college recruiting fields are hidden on the profile, Edit, Add Athlete and the intake form (anything already saved is kept)."], "athleteItems": ["Height is no longer on your profile.", "If you are already in college, the college recruiting section is hidden."] },
       { "version": "v3.241.6", "date": "2026-12-17", "audience": "athlete", "title": "Pay link no longer errors on open", "items": ["Opening the payment straight from an email link no longer shows Couldn't reach the payment server; the sheet now waits for the Portal to finish connecting first."] },
       { "version": "v3.241.6", "date": "2026-12-17", "audience": "athlete", "title": "Invoice link opens the payment", "items": ["The button in an invoice email waits for the Portal to load the invoice, then opens the card payment (it used to give up too early and land on the home page)."] },
       { "version": "v3.241.6", "date": "2026-12-17", "audience": "coach", "title": "Reminder emails send from the system", "items": ["On Send reminder, Email now sends the message you edited as a system email (from the receipts address, wording in Settings > Notifications > Email wording > Payment reminder) instead of opening your mail app. If the family has no email or email isn't set up, it still opens your mail app."] },
@@ -26723,7 +26729,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Fixed the payment sheet showing a payment server error when opened straight from an email link.';
+    const APP_RELEASE_NOTES = 'Height removed from athlete profiles; college recruiting hidden for athletes already in college.';
 
     function reloadLatestAppVersion() {
       try {

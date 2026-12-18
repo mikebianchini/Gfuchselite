@@ -68,13 +68,13 @@ function formPage(link) {
 <div class="two"><label>First name *<input name="firstName" maxlength="40" autocomplete="given-name" required></label><label>Last name *<input name="lastName" maxlength="40" autocomplete="family-name" required></label></div>
 <label>Grad year *<select name="gradYear" required><option value="">Choose…</option>${years.map(y => `<option>${y}</option>`).join('')}</select></label>
 <div class="two"><label>Position <i>(optional)</i><input name="position" maxlength="30" placeholder="SS, P, C…"></label><label>Bats / throws <i>(optional)</i><input name="batsThrows" maxlength="12" placeholder="R / R"></label></div>
-<div class="two"><label>Height <i>(optional)</i><input name="height" maxlength="12" placeholder="5'6&quot;"></label><label>Birthday <i>(optional)</i><input name="birthday" type="date"></label></div>
+<label>Birthday <i>(optional)</i><input name="birthday" type="date"></label>
 <label>Travel team <i>(optional)</i><input name="team" maxlength="60"></label>
 <h2>School</h2>
 <label>Currently in <i>(optional)</i><select name="schoolLevel"><option value="">Not set</option><option value="elementary">Elementary school</option><option value="middle">Middle school</option><option value="high">High school</option><option value="college">College</option><option value="other">Other</option></select></label>
 <label>School name <i>(optional)</i><input name="school" maxlength="60"></label>
-<label>College recruiting <i>(optional)</i><select name="recruitStatus"><option value="">Not set</option><option value="none">Not recruiting</option><option value="exploring">Exploring</option><option value="talking">Talking with coaches</option><option value="committed">Verbally committed</option><option value="signed">Signed</option></select></label>
-<div class="two"><label>Program <i>(optional)</i><input name="college" maxlength="60" placeholder="e.g. Penn State"></label><label>Also interested <i>(optional)</i><input name="collegeInterests" maxlength="80"></label></div>
+<div id="recruit"><label>College recruiting <i>(optional)</i><select name="recruitStatus"><option value="">Not set</option><option value="none">Not recruiting</option><option value="exploring">Exploring</option><option value="talking">Talking with coaches</option><option value="committed">Verbally committed</option><option value="signed">Signed</option></select></label>
+<div class="two"><label>Program <i>(optional)</i><input name="college" maxlength="60" placeholder="e.g. Penn State"></label><label>Also interested <i>(optional)</i><input name="collegeInterests" maxlength="80"></label></div></div>
 <h2>Athlete contact</h2>
 <label>Athlete email <i>(optional)</i><input name="playerEmail" type="email" inputmode="email" maxlength="120" autocomplete="email"></label>
 <label>Athlete phone <i>(optional)</i><input name="playerPhone" type="tel" inputmode="tel" maxlength="20"></label>
@@ -97,7 +97,7 @@ function formPage(link) {
 <div id="err" role="alert"></div>
 <button type="submit" id="go">Send to Coach Gina</button>
 <div class="n">This link works once. After you send, it stops working.</div></form>
-<script>(function(){var f=document.getElementById('f'),e=document.getElementById('err'),b=document.getElementById('go');
+<script>(function(){var f=document.getElementById('f'),rc=document.getElementById('recruit'),sl=f.elements.schoolLevel;function rcSync(){rc.hidden=sl.value==='college';}sl.addEventListener('change',rcSync);rcSync();var e=document.getElementById('err'),b=document.getElementById('go');
 function show(m){e.textContent=m;e.style.display=m?'block':'none';}
 f.addEventListener('submit',async function(ev){ev.preventDefault();show('');var d={};new FormData(f).forEach(function(v,k){d[k]=String(v).trim();});
 if(!d.firstName||!d.lastName||!d.gradYear){show('Please fill in the athlete\\'s name and grad year.');return;}
