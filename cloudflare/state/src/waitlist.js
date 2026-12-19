@@ -6,7 +6,6 @@
 // First tap wins: the link opens the booking, and family.js refuses a booking once the spot is gone.
 // Until smsSettings.waitlistLive === true every text goes ONLY to the test number in Settings (testPhone).
 import { smsProvider, smsSettings, athletePhones, toE164, isOptedOut, sendSms, gsmSafe, etMinutesOf } from './sms.js';
-import { slotHeldFrom } from './earlyaccess.js';
 
 const ROW = 'rows/main_v2.json';
 const APP = 'https://app.gfuchselite.com';
@@ -52,7 +51,6 @@ export async function waitlistAudience(env, data, o, now = Date.now()) {
     if (!ath || ath.archived) { skip('not active'); continue; }
     if (here.some(s => idsOf(s).includes(ath.id))) { skip('already booked'); continue; }
     if (needsApproval(evt) && !approvedFor(ath, evt)) { skip('not approved for this lesson'); continue; }
-    if (slotHeldFrom(data, o.lessonId, o.iso, o.time24, ath)) { skip('early access not open to them yet'); continue; }
     if (!(ath.notifPrefs && ath.notifPrefs.waitlistText === true)) { skip('no text consent'); continue; }
     if (!ath.famToken) { skip('no family link'); continue; }
     const nums = [];

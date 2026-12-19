@@ -17,7 +17,6 @@
 const ROW = 'rows/main_v2.json';
 export const FAM_TOKEN_RE = /^[a-z0-9]{8,40}$/;
 // New family payment lines must be unpaid. 'Due' is the current status; the rest are older names still sent by phones on an old app version.
-import { holdGroups, slotHeldFrom } from './earlyaccess.js';
 const UNPAID = new Set(['Due', 'Pending', 'Pending Cash', 'Unpaid', 'Scheduled']);
 const LIVE = (s) => s && s.status !== 'Canceled';
 const clip = (v, n) => String(v ?? '').slice(0, n);
@@ -101,7 +100,7 @@ export function buildFamilySlice(data, token) {
   const cal = data.cal || {};
   const del = data.deletedIds || {};
   return {
-    athletes: aths.map(a => { const { tags, ...rest } = a; const eg = holdGroups(data); rest.eaGroups = (Array.isArray(tags) ? tags : []).filter(t => eg.has(String(t).toLowerCase())); return rest; }),
+    athletes: aths.map(a => { const { tags, ...rest } = a; return rest; }),
     sessions,
     sessionRecaps: (data.sessionRecaps || []).filter(r => mine(r) && !r.isDraft),
     videos: (data.videos || []).filter(mine),
@@ -182,7 +181,6 @@ export function applyFamilyPut(data, token, inc) {
       if (s.status !== 'Confirmed' || !s.dateIso || s.dateIso < today || !events.has(s.lessonId)) continue;
       const evt = events.get(s.lessonId);
       if (needsApproval(evt) && !ids.every(id => approvedFor(data.athletes.find(x => x.id === id), evt))) continue; // not approved for this lesson
-      if (ids.some(id => slotHeldFrom(data, s.lessonId, s.dateIso, to24(s.time), data.athletes.find(x => x.id === id)))) continue; // early access not open to this athlete yet
       const t24 = to24(s.time);
       const at = sessions.filter(x => LIVE(x) && x.lessonId === s.lessonId && x.dateIso === s.dateIso && to24(x.time) === t24);
       if (capOf(evt) <= 1 ? slotBusy(s.dateIso, t24) : at.length > 0) continue; // taken meanwhile (group: the app joins the existing session)
@@ -201,7 +199,6 @@ export function applyFamilyPut(data, token, inc) {
       if (joining.some(id => viewOnly(data.athletes.find(x => x.id === id)))) continue; // view only
       const evt = events.get(cur.lessonId);
       if (needsApproval(evt) && !incOwn.every(id => approvedFor(data.athletes.find(x => x.id === id), evt))) continue;
-      if (incOwn.some(id => slotHeldFrom(data, cur.lessonId, cur.dateIso, to24(cur.time), data.athletes.find(x => x.id === id)))) continue; // early access
       if (capOf(evt) > 1) {
         const room = capOf(evt) - sessions.filter(x => LIVE(x) && x.lessonId === cur.lessonId && x.dateIso === cur.dateIso && to24(x.time) === to24(cur.time)).reduce((n, x) => n + headcount(x), 0);
         const add = joining.slice(0, Math.max(0, room));
@@ -265,7 +262,7 @@ export function applyFamilyPut(data, token, inc) {
   for (const w of Array.isArray(inc.waitlist) ? inc.waitlist : []) {
     if (!w || !w.id || wlIds.has(w.id) || !own.has(w.athleteId) || w.status !== 'Waiting') continue;
     if (viewOnly(data.athletes.find(x => x.id === w.athleteId))) continue; // view only
-    { const we = events.get(w.lessonId); if (needsApproval(we) && !approvedFor(data.athletes.find(x => x.id === w.athleteId), we)) continue; if (slotHeldFrom(data, w.lessonId, w.iso, w.time24, data.athletes.find(x => x.id === w.athleteId))) continue; }
+    { const we = events.get(w.lessonId); if (needsApproval(we) && !approvedFor(data.athletes.find(x => x.id === w.athleteId), we)) continue; }
     waitlist.push({ ...pick(w, WL_FIELDS), athleteName: ownName(w.athleteId), _modifiedAt: now });
     wlIds.add(w.id); changed = true;
   }

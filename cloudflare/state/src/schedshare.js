@@ -25,7 +25,7 @@ export async function schedShareAdmin(env, req, token, h) {
     d: clip(i.d, 10), t: clip(i.t, 5), len: Math.max(0, Math.min(480, Math.round(Number(i.len) || 0))),
     lesson: clip(i.lesson, 60), lid: /^[\w-]{1,60}$/.test(String(i.lid || '')) ? String(i.lid) : '', place: clip(i.place, 80), kind: clip(i.kind, 20),
     left: i.left == null ? null : Math.max(0, Math.min(99, Math.round(Number(i.left) || 0))),
-    ea: Math.max(0, Math.round(Number(i.ea) || 0)), bk: i.bk ? 1 : 0, cap: Math.max(0, Math.min(99, Math.round(Number(i.cap) || 0))),
+    bk: i.bk ? 1 : 0, cap: Math.max(0, Math.min(99, Math.round(Number(i.cap) || 0))),
   })).filter(i => ISO.test(i.d) && HM.test(i.t) && i.lesson);
   await env.STATE.put(KEY(token), JSON.stringify({ at: Date.now(), items, note: clip(b.note, 300) }), { httpMetadata: { contentType: 'application/json' } });
   return J({ ok: true, count: items.length });
@@ -99,8 +99,7 @@ export async function schedSharePublic(env, req, token) {
   const today = todayEt();
   const nowHm = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit' }).format(new Date());
   const upcoming = (snap.items || []).filter(i => i.d > today || (i.d === today && i.t > nowHm));
-  // early access: open times of a lesson still in its early-access window are hidden here (booked ones stay)
-  const items = (await applyLiveBookings(env, upcoming, today)).filter(i => !(i.ea && i.ea > Date.now() && !i.bk)).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : a.t < b.t ? -1 : a.t > b.t ? 1 : 0);
+  const items = (await applyLiveBookings(env, upcoming, today)).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : a.t < b.t ? -1 : a.t > b.t ? 1 : 0);
   const days = [];
   for (const i of items) { let d = days[days.length - 1]; if (!d || d.iso !== i.d) { d = { iso: i.d, list: [] }; days.push(d); } d.list.push(i); }
   const body = days.length ? days.map(d => `<div class="day"><h2>${esc(dayLabel(d.iso))}</h2>${d.list.map(i => {
