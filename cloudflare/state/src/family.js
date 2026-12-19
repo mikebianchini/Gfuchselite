@@ -46,6 +46,7 @@ const eaGroupsOf = (evt) => (evt && evt.earlyAccess && evt.earlyAccess.on && Arr
 function earlyLocked(evt, ath, iso) {
   const g = eaGroupsOf(evt); const e = evt && evt.earlyAccess;
   if (!g.length || !e.opensAt || Date.now() >= etLocalToMs(e.opensAt)) return false;
+  if (e.startsAt && Date.now() < etLocalToMs(e.startsAt)) return false; // not started yet
   if (e.month && iso && String(iso).slice(0, 7) !== e.month) return false; // only the early-access month is gated
   return !(ath && Array.isArray(ath.tags) && ath.tags.some(t => g.includes(String(t).toLowerCase())));
 }
