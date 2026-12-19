@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.246.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.247.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5396,6 +5396,15 @@
     .hx-bar{display:flex;height:12px;border-radius:999px;overflow:hidden;background:rgba(100,116,139,.2)}
     .hx-bar span,.hx-key i{display:inline-block}.hx-bar .gb,.hx-key i.gb{background:#94A3B8}.hx-bar .ld,.hx-key i.ld{background:#2E9E5B}.hx-bar .fb,.hx-key i.fb{background:#4C8DF6}
     .hx-key{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:12.5px;font-weight:700}.hx-key i{width:10px;height:10px;border-radius:50%;margin-right:6px}
+    .hx-chips{display:flex;flex-wrap:wrap;gap:6px}
+    .hx-ch2{display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:999px;font-size:12.5px;font-weight:800;background:rgba(100,116,139,.15)}
+    .hx-ch2.up{background:rgba(46,158,91,.17);color:#1b7443}.hx-ch2.dn{background:rgba(214,100,60,.15);color:#a8431f}.hx-ch2.pb{background:#D5FF5F;color:#010101}
+    html.dark .hx-ch2.up{background:rgba(46,158,91,.28);color:#9be8b8}html.dark .hx-ch2.dn{background:rgba(214,100,60,.25);color:#ffb59a}
+    .hx-rows{display:flex;flex-direction:column;gap:8px}
+    .hx-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:rgba(100,116,139,.1)}
+    .hx-row .hx-rt{flex:1;min-width:0;font-size:13px;font-weight:800}.hx-row .hx-rt small{display:block;font-weight:600;font-size:12px;color:var(--text-muted,#4B5868)}
+    .hx-row svg{flex:none;width:96px;height:30px}.hx-row polyline{fill:none;stroke:#2E9E5B;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}.hx-row circle{fill:#2E9E5B}
+    .hx-row .hx-rd{flex:none;font-size:13px;font-weight:900;min-width:64px;text-align:right}.hx-rd.up{color:#1b7443}.hx-rd.dn{color:#a8431f}html.dark .hx-rd.up{color:#9be8b8}html.dark .hx-rd.dn{color:#ffb59a}
     .hx-acts{display:flex;flex-wrap:wrap;gap:8px}
     .hx-hid{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;background:rgba(213,255,95,.2);border:1px solid #D5FF5F;font-size:13px;font-weight:700}
     .hx-detail{display:flex;flex-direction:column;gap:14px}
@@ -15906,6 +15915,35 @@
       const P = pts.map((s, i) => [10 + i * (280 / (pts.length - 1)), 50 - ((s.summary.avgVelo - lo) / rg) * 38]);
       return `<div class="hx-sec"><h4>Average exit velo by session</h4><svg class="hx-trend" viewBox="0 0 300 64"><polyline fill="none" points="${P.map(p => p.map(n => n.toFixed(1)).join(',')).join(' ')}"/>${P.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.5"/><text x="${p[0].toFixed(1)}" y="${(p[1] - 7).toFixed(1)}" text-anchor="middle">${v[i]}</text>`).join('')}</svg></div>`;
     }
+    // Progress across reports (needs 2+ with exit velo): chips for personal bests and changes since the last report, plus per-stat rows.
+    const HX_METRICS = [{ k: 'avgVelo', n: 'Avg exit velo', u: 'mph', pb: 'Best average exit velo yet' }, { k: 'maxVelo', n: 'Best exit velo', u: 'mph', pb: 'Hardest hit yet' }, { k: 'maxDist', n: 'Longest hit', u: 'ft', pb: 'Longest hit yet' }, { k: 'avgLA', n: 'Avg launch angle', u: '°', neutral: true }];
+    function hxSeries(list) { return list.filter(s => s && s.summary && s.summary.avgVelo).sort((a, b) => String(a.date).localeCompare(b.date) || String(a.time || '').localeCompare(String(b.time || ''))); }
+    const hxR1 = (n) => Math.round(n * 10) / 10;
+    function hxChips(list) {
+      const p = hxSeries(list); if (p.length < 2) return '';
+      const cur = p[p.length - 1], prev = p.slice(0, -1), last = prev[prev.length - 1], out = [];
+      for (const m of HX_METRICS) {
+        if (m.neutral) continue;
+        const c = cur.summary[m.k] || 0, best = Math.max(...prev.map(x => x.summary[m.k] || 0)), l = last.summary[m.k] || 0;
+        if (c > best && c > 0) out.push({ pb: 1, up: 1, t: `${m.pb}: ${c} ${m.u}` });
+        else if (c && l && c !== l) { const d = hxR1(c - l); out.push({ up: d > 0, t: `${m.n} ${d > 0 ? 'up' : 'down'} ${Math.abs(d)} ${m.u} since last report` }); }
+      }
+      out.sort((a, b) => (b.pb ? 1 : 0) - (a.pb ? 1 : 0) || (b.up ? 1 : 0) - (a.up ? 1 : 0));
+      return out.length ? `<div class="hx-chips">${out.slice(0, 2).map(c => `<span class="hx-ch2 ${c.pb ? 'pb' : c.up ? 'up' : 'dn'}">${c.pb ? '★' : c.up ? '▲' : '▼'} ${ahEsc(c.t)}</span>`).join('')}</div>` : '';
+    }
+    function hxRows(list) {
+      const p = hxSeries(list); if (p.length < 2) return '';
+      const rows = HX_METRICS.map(m => {
+        const v = p.map(x => x.summary[m.k] || 0); if (v.some(n => !n)) return '';
+        const lo = Math.min(...v), hi = Math.max(...v), rg = Math.max(hi - lo, 0.001);
+        const P = v.map((n, i) => [4 + i * (88 / (v.length - 1)), 26 - ((n - lo) / rg) * 22]);
+        const d = hxR1(v[v.length - 1] - v[0]), cls = m.neutral ? '' : d > 0 ? 'up' : d < 0 ? 'dn' : '';
+        return `<div class="hx-row"><div class="hx-rt">${m.n}<small>${v[0]} → ${v[v.length - 1]} ${m.u}</small></div>
+          <svg viewBox="0 0 96 30"><polyline points="${P.map(q => q.map(n => n.toFixed(1)).join(',')).join(' ')}"/><circle cx="${P[P.length - 1][0].toFixed(1)}" cy="${P[P.length - 1][1].toFixed(1)}" r="2.8"/></svg>
+          <div class="hx-rd ${cls}">${d > 0 ? '+' : ''}${d} ${m.u}</div></div>`;
+      }).join('');
+      return rows ? `<div class="hx-sec"><h4>Since ${ahEsc(hxDateNice(p[0].date))}</h4><div class="hx-rows">${rows}</div></div>` : '';
+    }
     function hxSessLine(s) {
       const m = s.summary || {}, nv = (s.files || []).filter(f => f.kind === 'video').length;
       return [m.swings ? `${m.swings} swings` : '', m.avgVelo ? `avg ${m.avgVelo} mph` : '', nv ? `${nv} video${nv === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || 'Report';
@@ -15935,7 +15973,7 @@
       const first = ahEsc(String(ath.name || '').split(' ')[0]);
       const body = `<div class="hx-card">
         ${coach && hidden ? `<div class="hx-hid">${uiIcon('eye', 'w-4 h-4')}<span>${hidden} session${hidden === 1 ? '' : 's'} hidden from ${first}’s family until you approve</span></div>` : ''}
-        ${last ? `<div class="hx-when">Latest report · ${ahEsc(hxDateNice(last.date))}</div>${hxLessonLine(last) ? `<p class="hx-sub">Same day as your lesson: ${ahEsc(hxLessonLine(last))}</p>` : ''}${hxTiles(last)}${hxMix(last)}` : `<div class="hx-when">Latest · ${ahEsc(hxDateNice(list[0].date))}</div><p class="hx-sub">${ahEsc(hxSessLine(list[0]))}</p>`}
+        ${last ? `<div class="hx-when">Latest report · ${ahEsc(hxDateNice(last.date))}</div>${hxLessonLine(last) ? `<p class="hx-sub">Same day as your lesson: ${ahEsc(hxLessonLine(last))}</p>` : ''}${hxTiles(last)}${hxMix(last)}${hxChips(list)}` : `<div class="hx-when">Latest · ${ahEsc(hxDateNice(list[0].date))}</div><p class="hx-sub">${ahEsc(hxSessLine(list[0]))}</p>`}
         <div class="hx-acts"><button type="button" class="ntf-btn" onclick="openHxSheet('${ath.id}',null,${!!coach})">See ${list.length} session${list.length === 1 ? '' : 's'}</button>${coach ? `<button type="button" class="ntf-btn ghost" onclick="openHxImportSheet('${ath.id}')">${uiIcon('plus', 'w-3.5 h-3.5')} Import</button>` : ''}</div></div>`;
       return coach ? `<section>${adHead('chart', 'HitTrax', `${list.length} session${list.length === 1 ? '' : 's'}`, '')}${body}</section>`
         : `<div class="card-white rounded-[28px] p-5" style="margin-bottom:16px"><div class="flex items-center justify-between"><h2 class="text-[15px] font-extrabold">HitTrax</h2><span class="hx-tag">From the cage</span></div>${body}</div>`;
@@ -15961,7 +15999,7 @@
         return;
       }
       openSheetModal({ eyebrow: 'HitTrax', title: ath.name, subtitle: `${list.length} session${list.length === 1 ? '' : 's'}`, maxWidth: 'max-w-xl',
-        bodyHtml: `${hxTrend(list)}<div class="ik-list">${list.map(x => `<button type="button" class="ik-row" onclick="openHxSheet('${athId}','${x.id}',${coach})"><span class="ik-t"><b>${ahEsc(hxDateNice(x.date))}${x.time ? ' · ' + ahEsc(hxTimeNice(x.time)) : ''}</b><small>${ahEsc(hxSessLine(x))}</small></span>${coach ? `<span class="hx-chip ${x.approved ? 'on' : ''}">${x.approved ? 'Shown to family' : 'Hidden'}</span>` : ''}${uiIcon('chevronRight', 'w-4 h-4')}</button>`).join('')}</div>${coach ? `<button type="button" class="ntf-btn ghost" onclick="openHxImportSheet('${athId}')">${uiIcon('plus', 'w-3.5 h-3.5')} Import another</button>` : ''}` });
+        bodyHtml: `${hxChips(list)}${hxRows(list) || hxTrend(list)}<div class="ik-list">${list.map(x => `<button type="button" class="ik-row" onclick="openHxSheet('${athId}','${x.id}',${coach})"><span class="ik-t"><b>${ahEsc(hxDateNice(x.date))}${x.time ? ' · ' + ahEsc(hxTimeNice(x.time)) : ''}</b><small>${ahEsc(hxSessLine(x))}</small></span>${coach ? `<span class="hx-chip ${x.approved ? 'on' : ''}">${x.approved ? 'Shown to family' : 'Hidden'}</span>` : ''}${uiIcon('chevronRight', 'w-4 h-4')}</button>`).join('')}</div>${coach ? `<button type="button" class="ntf-btn ghost" onclick="openHxImportSheet('${athId}')">${uiIcon('plus', 'w-3.5 h-3.5')} Import another</button>` : ''}` });
     }
     function hxCoachBar(s) {
       return `<div class="hx-coach"><div><b>${s.approved ? 'Shown to the family' : 'Hidden from the family'}</b><small>${s.approved ? 'They see it on the Portal.' : 'Nothing is sent. Approve to show it on the Portal.'}</small></div>
@@ -26286,10 +26324,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.246.3';
+    const APP_VERSION = 'v3.247.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-19T16:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-19T17:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.247.0", "date": "2026-12-19", "audience": "both", "title": "HitTrax progress across reports", "items": ["With two or more HitTrax reports, the card shows personal bests and changes since the last report, and the sessions list shows each stat from the first report to the latest with a small trend line."], "athleteItems": ["Your HitTrax card now shows new personal bests and how you changed since your last report, and a Since your first report view for each stat."] },
       { "version": "v3.246.3", "date": "2026-12-19", "audience": "both", "title": "HitTrax tied to the lesson", "items": ["A HitTrax report now shows the lesson that athlete took the same day, so it reads as part of that lesson."], "athleteItems": ["Your HitTrax report now says which lesson it goes with when you had one that day."] },
       { "version": "v3.246.2", "date": "2026-12-19", "audience": "both", "title": "HitTrax on Portal Home", "items": ["The latest approved HitTrax report now shows on the athlete Home screen too, not only on the Profile page."], "athleteItems": ["Your latest HitTrax cage report now shows on Home, under your sessions. Tap See sessions for the full list and videos."] },
       { "version": "v3.246.1", "date": "2026-12-19", "audience": "coach", "title": "Cleaner Athletes page", "items": ["Removed the Import a HitTrax email row from the Athletes list. HitTrax emails arrive by forwarding; you can still import one by hand from an athlete's page."] },
@@ -27139,7 +27178,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'HitTrax reports tied to the same-day lesson.';
+    const APP_RELEASE_NOTES = 'HitTrax progress across reports.';
 
     function reloadLatestAppVersion() {
       try {
