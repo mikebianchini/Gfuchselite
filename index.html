@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.243.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.243.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -6054,19 +6054,22 @@
       const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(utc)).map(x => [x.type, x.value]));
       return utc - (Date.UTC(+p.year, p.month - 1, +p.day, (+p.hour) % 24, +p.minute) - utc);
     }
-    function eaActive(evt) { const e = evt && evt.earlyAccess; return !!(e && e.on && Array.isArray(e.groups) && e.groups.length && e.opensAt && Date.now() < etLocalToMs(e.opensAt)); }
+    // e.month ('YYYY-MM') = the one month early access covers: the month after the day it was turned on. With an iso date, other months are not gated.
+    function eaNextMonth() { const [y, m] = getTodayIsoEst().split('-').map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`; }
+    function eaMonthLabel(e) { return e && e.month ? new Date(+e.month.slice(0, 4), +e.month.slice(5, 7) - 1, 1).toLocaleDateString('en-US', { month: 'long' }) : ''; }
+    function eaActive(evt, iso) { const e = evt && evt.earlyAccess; if (!(e && e.on && Array.isArray(e.groups) && e.groups.length && e.opensAt && Date.now() < etLocalToMs(e.opensAt))) return false; if (e.month && iso && String(iso).slice(0, 7) !== e.month) return false; return true; }
     function eaAthleteIn(evt, ath) {
       const g = ((evt && evt.earlyAccess && evt.earlyAccess.groups) || []).map(x => String(x).toLowerCase());
       return !!ath && [].concat(Array.isArray(ath.tags) ? ath.tags : [], Array.isArray(ath.eaGroups) ? ath.eaGroups : []).some(t => g.includes(String(t).toLowerCase()));
     }
-    function eaLocked(evt, ath) { return state.role === 'parent' && eaActive(evt) && !eaAthleteIn(evt, ath); }
+    function eaLocked(evt, ath, iso) { return state.role === 'parent' && eaActive(evt, iso) && !eaAthleteIn(evt, ath); }
     function eaOpensText(evt) { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).formatToParts(new Date(etLocalToMs(evt.earlyAccess.opensAt))).map(x => [x.type, x.value])); return `${p.weekday}, ${p.month} ${p.day} at ${p.hour}:${p.minute} ${p.dayPeriod}`; }
     function eaBannerHtml(ath) {
       if (!ath || state.role !== 'parent') return '';
       const ls = (state.cal.eventTypes || []).filter(e => e && lessonAllowedFor(e, ath) && eaActive(e));
       const locked = ls.filter(e => !eaAthleteIn(e, ath)), early = ls.filter(e => eaAthleteIn(e, ath));
       const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
-      const one = (e, k) => `<div class="ea-note ea-${k}" role="status"><b>${k === 'early' ? 'Early access' : 'Opens for you ' + esc(eaOpensText(e))}</b><span>${k === 'early' ? `You see ${esc(e.title)} times first. It opens to everyone ${esc(eaOpensText(e))}.` : `${esc(e.title)} times are being offered to a few athletes first.`}</span></div>`;
+      const one = (e, k) => `<div class="ea-note ea-${k}" role="status"><b>${k === 'early' ? 'Early access' : 'Opens for you ' + esc(eaOpensText(e))}</b><span>${k === 'early' ? `You see ${esc(e.title)} times${eaMonthLabel(e.earlyAccess) ? ' for ' + esc(eaMonthLabel(e.earlyAccess)) : ''} first. It opens to everyone ${esc(eaOpensText(e))}.` : `${esc(e.title)} times${eaMonthLabel(e.earlyAccess) ? ' for ' + esc(eaMonthLabel(e.earlyAccess)) : ''} are being offered to a few athletes first.`}</span></div>`;
       return (early.length || locked.length) ? `<div class="ea-wrap">${early.map(e => one(e, 'early')).join('')}${locked.map(e => one(e, 'locked')).join('')}</div>` : '';
     }
     // lessons the booking athlete may see (coach screens keep using lessonsOrdered)
@@ -8901,7 +8904,7 @@
       const evt = evtArg || state.cal.eventTypes.find(e => e.id === state.cal.eventTypeId) || state.cal.eventTypes[0];
       if (!evt) return [];
       if (state.role === 'parent' && !lessonAllowedFor(evt, getActiveAthlete())) return []; // approved-only lessons: no times for others
-      if (eaLocked(evt, getActiveAthlete())) return []; // early access: open times wait for the release date (booked times still show)
+      if (eaLocked(evt, getActiveAthlete(), iso)) return []; // early access: open times wait for the release date (booked times still show)
       const todayIso = getTodayIsoEst();
       if (iso < todayIso) return [];
       const [y, m, d] = iso.split('-').map(Number);
@@ -10788,7 +10791,7 @@
               const ea = (existing && existing.earlyAccess) || {}, tags = getAllAthleteTags(), sel = (ea.groups || []).map(x => String(x).toLowerCase());
               return `<div class="le-ea">
               <label class="le-tog">
-                <span><b>Early access for groups</b><span class="le-sub">Until the date you pick, only the groups you choose can see and book open times. Past dates and times that are already booked stay visible to everyone.</span></span>
+                <span><b>Early access for groups</b><span class="le-sub">Until the date you pick, only the groups you choose can see and book open times for next month (${esc(eaMonthLabel({ month: (ea.on && ea.month) || eaNextMonth() }))}). Other months, past dates and times that are already booked stay visible to everyone.</span></span>
                 <input type="checkbox" name="eaOn" class="nsw" ${ea.on ? 'checked' : ''} onchange="document.getElementById('le-ea-body').style.display=this.checked?'block':'none'" />
               </label>
               <div id="le-ea-body" style="display:${ea.on ? 'block' : 'none'}">
@@ -10855,7 +10858,7 @@
         desc: f.desc.value.trim() || 'Fastpitch training lesson with Coach Gina.',
         ...(f.payUrl ? { payUrl: cleanPayUrl(f.payUrl.value) } : {}),
         approvedOnly: !!(f.approvedOnly && f.approvedOnly.checked),
-        earlyAccess: (() => { const on = !!(f.eaOn && f.eaOn.checked); return { on, groups: Array.from(f.querySelectorAll('input[name="eaGroup"]:checked')).map(x => x.value), opensAt: (f.eaOpensAt && f.eaOpensAt.value) || '' }; })(),
+        earlyAccess: (() => { const on = !!(f.eaOn && f.eaOn.checked); const prev = (state.cal.eventTypes.find(t => t.id === editId) || {}).earlyAccess; return { on, groups: Array.from(f.querySelectorAll('input[name="eaGroup"]:checked')).map(x => x.value), opensAt: (f.eaOpensAt && f.eaOpensAt.value) || '', month: on ? ((prev && prev.on && prev.month) || eaNextMonth()) : '' }; })(),
         allowCredit: false,
         img: (() => {
           const t = (f.title.value + ' ' + f.type.value).toLowerCase();
@@ -15249,7 +15252,7 @@
           calGetSlotsForDate(iso, evt, true).forEach(t => {
             const left = slotSpotsLeft(evt, iso, t);
             const booked = cap <= 1 && left <= 0; // a booked one-on-one is listed as Booked (no names), so people can see it is taken
-            out.push({ ea: eaActive(evt) ? etLocalToMs(evt.earlyAccess.opensAt) : 0, d: iso, t, len: Number(evt.duration) || 0, lesson: evt.title || 'Lesson', lid: evt.id, place: evt.location || '', left: cap > 1 ? left : (booked ? 0 : null), cap, bk: booked ? 1 : 0 });
+            out.push({ ea: eaActive(evt, iso) ? etLocalToMs(evt.earlyAccess.opensAt) : 0, d: iso, t, len: Number(evt.duration) || 0, lesson: evt.title || 'Lesson', lid: evt.id, place: evt.location || '', left: cap > 1 ? left : (booked ? 0 : null), cap, bk: booked ? 1 : 0 });
           });
         });
       }
@@ -25938,10 +25941,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.243.0';
+    const APP_VERSION = 'v3.243.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-18T19:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-18T19:45:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.243.1", "date": "2026-12-18", "audience": "both", "title": "Early access covers one month", "items": ["Early access now applies only to lessons in the month after you turn it on. Turn it on in December and it covers January. Turn it on in February and it covers March. Other months stay open to everyone.", "To cover a later month, turn early access off and on again."], "athleteItems": ["Early access notes on Book now name the month they apply to."] },
       { "version": "v3.243.0", "date": "2026-12-18", "audience": "both", "title": "Early access for groups", "items": ["Edit lesson now has Early access for groups. Pick one or more groups (athlete tags) and a date and time when the lesson opens to everyone. Until then only those groups can see and book open times. Past dates and times that are already booked stay visible to everyone.", "Athletes outside the groups see a note on Book: Opens for you, with the date. The Share open times link hides those times until the date too."], "athleteItems": ["Some lessons now open to certain athletes first. If a lesson is not open to you yet, Book shows the date and time it opens for you."] },
       { "version": "v3.242.0", "date": "2026-12-18", "audience": "both", "title": "No height, no recruiting for college athletes", "items": ["Height is gone from the athlete profile, Edit, Add Athlete and the intake form. Existing height data is kept, just not shown.", "When an athlete is marked as currently in college, the college recruiting fields are hidden on the profile, Edit, Add Athlete and the intake form (anything already saved is kept)."], "athleteItems": ["Height is no longer on your profile.", "If you are already in college, the college recruiting section is hidden."] },
       { "version": "v3.241.6", "date": "2026-12-17", "audience": "athlete", "title": "Pay link no longer errors on open", "items": ["Opening the payment straight from an email link no longer shows Couldn't reach the payment server; the sheet now waits for the Portal to finish connecting first."] },
@@ -26785,7 +26789,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Early access: lessons can open to chosen groups first, then to everyone on a date.';
+    const APP_RELEASE_NOTES = 'Early access now covers only the month after it is turned on.';
 
     function reloadLatestAppVersion() {
       try {
