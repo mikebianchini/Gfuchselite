@@ -200,7 +200,7 @@ by name and deletes the inbox copy. It stays hidden from families until Gina app
 
 Setup (once, dashboard):
 1. Cloudflare > gfuchselite.com > Email > Email Routing. Prefer a **subdomain** (e.g. `inbox.gfuchselite.com`) so the domain's existing mail (gina@) is not touched: Email Routing adds its own MX records to whatever name you enable it on.
-2. Routes > custom address `hitrax@<that name>` > action **Send to a Worker** > `gf-elite-state`.
+2. Routes > custom address `hittrax@<that name>` > action **Send to a Worker** > `gf-elite-state`.
 3. State worker variable `HITRAX_SENDERS` (comma list): the addresses allowed to forward, e.g. Gina's Gmail. `info@hittrax.com`, `STAFF_EMAILS` and `ADMIN_EMAIL` are always allowed. Everything else is rejected.
 4. Gina's Gmail: a filter on `from:info@hittrax.com` > Forward to the inbox address (Gmail asks to verify the forwarding address once; the verification mail is not a HitTrax mail, so read its code in the Cloudflare dashboard under the address's destination, or temporarily allow the sender).
 
