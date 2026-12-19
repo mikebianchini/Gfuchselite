@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.243.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.244.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4669,6 +4669,7 @@
     .le-tog { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; cursor: pointer; margin: 0; font-size: 13px; line-height: 1.35; }
     .le-tog b { display: block; font-size: 14px; }
     .le-ea { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--ad-line, rgba(128,128,128,.25)); }
+    .le-card .le-ea { border-top: 0; margin-top: 0; padding-top: 0; }
     .le-ea-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
     .le-ea-chip { margin: 0; cursor: pointer; }
     .le-ea-chip input { position: absolute; opacity: 0; pointer-events: none; }
@@ -6045,30 +6046,39 @@
     }
     function athApprovedFor(ath, evt) { return !!ath && Array.isArray(ath.approvedLessons) && ath.approvedLessons.includes(evt && evt.id); }
     function lessonAllowedFor(evt, ath) { return !lessonNeedsApproval(evt) || athApprovedFor(ath, evt); }
-    // Early access (Dec 2026): evt.earlyAccess = { on, groups: [tag names], opensAt: 'YYYY-MM-DDTHH:mm' (Eastern) }. Until opensAt only athletes
-    // in one of the groups (athlete tags) can see and book OPEN times. Past dates and already booked times are never hidden.
-    // Family phones get no tags, so the worker sends athlete.eaGroups (tags that match an early-access group).
-    function etLocalToMs(str) {
-      const m = String(str || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/); if (!m) return 0;
-      const utc = Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]);
-      const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(utc)).map(x => [x.type, x.value]));
-      return utc - (Date.UTC(+p.year, p.month - 1, +p.day, (+p.hour) % 24, +p.minute) - utc);
-    }
-    function eaActive(evt) { const e = evt && evt.earlyAccess; return !!(e && e.on && Array.isArray(e.groups) && e.groups.length && e.opensAt && Date.now() < etLocalToMs(e.opensAt)); }
-    function eaAthleteIn(evt, ath) {
-      const g = ((evt && evt.earlyAccess && evt.earlyAccess.groups) || []).map(x => String(x).toLowerCase());
+    // Early access (Dec 2026): times Gina adds can be held for chosen groups (athlete tags) for a few days. Each block of open hours
+    // (a day's hours, or a lesson time) carries ea = { groups: [tag names], until: ms }. Until then only those groups see and book it;
+    // after that it is open to everyone. Booked times and past dates are never hidden. Family phones get no tags, so the worker sends
+    // athlete.eaGroups (tags that match a group used by any hold).
+    function eaIn(groups, ath) {
+      const g = (groups || []).map(x => String(x).toLowerCase());
       return !!ath && [].concat(Array.isArray(ath.tags) ? ath.tags : [], Array.isArray(ath.eaGroups) ? ath.eaGroups : []).some(t => g.includes(String(t).toLowerCase()));
     }
-    function eaLocked(evt, ath) { return state.role === 'parent' && eaActive(evt) && !eaAthleteIn(evt, ath); }
-    function eaOpensText(evt) { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).formatToParts(new Date(etLocalToMs(evt.earlyAccess.opensAt))).map(x => [x.type, x.value])); return `${p.weekday}, ${p.month} ${p.day} at ${p.hour}:${p.minute} ${p.dayPeriod}`; }
+    function eaBlockOn(b) { return !!(b && b.ea && Array.isArray(b.ea.groups) && b.ea.groups.length && Number(b.ea.until) > Date.now()); }
+    function eaWhen(ms) { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).formatToParts(new Date(ms)).map(x => [x.type, x.value])); return `${p.weekday}, ${p.month} ${p.day} at ${p.hour}:${p.minute} ${p.dayPeriod}`; }
+    function eaAnyHold() { const av = (state.cal && state.cal.availability) || {}; return Object.values(av.dateOverrides || {}).some(o => o && (o.blocks || []).some(eaBlockOn)) || (av.rules || []).some(eaBlockOn); }
     function eaBannerHtml(ath) {
-      if (!ath || state.role !== 'parent') return '';
-      const ls = (state.cal.eventTypes || []).filter(e => e && lessonAllowedFor(e, ath) && eaActive(e));
-      const locked = ls.filter(e => !eaAthleteIn(e, ath)), early = ls.filter(e => eaAthleteIn(e, ath));
-      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
-      const one = (e, k) => `<div class="ea-note ea-${k}" role="status"><b>${k === 'early' ? 'Early access' : 'Opens for you ' + esc(eaOpensText(e))}</b><span>${k === 'early' ? `You see ${esc(e.title)} times first. It opens to everyone ${esc(eaOpensText(e))}.` : `${esc(e.title)} times are being offered to a few athletes first.`}</span></div>`;
-      return (early.length || locked.length) ? `<div class="ea-wrap">${early.map(e => one(e, 'early')).join('')}${locked.map(e => one(e, 'locked')).join('')}</div>` : '';
+      if (!ath || state.role !== 'parent' || !eaAnyHold()) return '';
+      const today = getTodayIsoEst(); let lockedUntil = 0, earlyUntil = 0;
+      lessonsBookable().forEach(evt => { for (let i = 0; i < 42; i++) { const h = calSlotsInfo(ahAddDays(today, i), evt, true).hold; Object.keys(h).forEach(t => { if (h[t].until > Date.now()) { if (eaIn(h[t].groups, ath)) earlyUntil = Math.max(earlyUntil, h[t].until); else lockedUntil = lockedUntil ? Math.min(lockedUntil, h[t].until) : h[t].until; } }); } });
+      const note = (k, b, t) => `<div class="ea-note ea-${k}" role="status"><b>${b}</b><span>${t}</span></div>`;
+      return (earlyUntil || lockedUntil) ? `<div class="ea-wrap">${earlyUntil ? note('early', 'Early access', 'You see some new times first. They open to everyone ' + eaWhen(earlyUntil) + '.') : ''}${lockedUntil ? note('locked', 'More times open for you ' + eaWhen(lockedUntil), 'Some new times are being offered to a few athletes first.') : ''}</div>` : '';
     }
+    // The shared "Groups first" control for the day-hours sheet and the lesson-time sheet. d = { on, groups, days }.
+    function eaPickerHtml(d, fnPrefix, active) {
+      const tags = getAllAthleteTags(), sel = (d.groups || []).map(x => x.toLowerCase());
+      return `<div class="le-ea">
+        <label class="le-tog"><span><b>Groups first</b><span class="le-sub">Hold these times for chosen groups for a few days. Then they open to everyone by themselves. Times that are already booked stay visible.</span></span>
+        <input type="checkbox" class="nsw" ${d.on ? 'checked' : ''} onchange="${fnPrefix}Toggle(this.checked)" /></label>
+        ${d.on ? `<div class="le-l" style="margin-top:12px">Groups</div>
+        <div class="le-ea-chips">${tags.length ? tags.map(t => `<label class="le-ea-chip"><input type="checkbox" ${sel.includes(t.toLowerCase()) ? 'checked' : ''} onchange="${fnPrefix}Group('${escTag(t).replace(/'/g, '&#39;')}', this.checked)"><span>${escTag(t)}</span></label>`).join('') : '<span class="le-sub">No groups yet. Add tags to athletes first (Athletes, then Group).</span>'}</div>
+        <div class="le-l" style="margin-top:12px">Hold for</div>
+        <div class="le-ea-chips">${[1, 2, 3, 5, 7].map(n => `<label class="le-ea-chip"><input type="radio" name="ea-days" ${Number(d.days) === n ? 'checked' : ''} onchange="${fnPrefix}Days(${n})"><span>${n} day${n === 1 ? '' : 's'}</span></label>`).join('')}</div>
+        <div class="le-sub" style="margin-top:8px">${active ? `Holding until ${eaWhen(active)}. Save to restart the hold from now.` : 'The hold starts when you save.'} Turn it off to open the times to everyone now.</div>` : ''}
+      </div>`;
+    }
+    function eaDraftFrom(blocks) { const b = (blocks || []).find(eaBlockOn); return b ? { on: true, groups: b.ea.groups.slice(), days: 3, active: b.ea.until } : { on: false, groups: [], days: 3, active: 0 }; }
+    function eaStamp(d, oldEa) { return d && d.on && d.groups.length ? { groups: d.groups.slice(), until: (oldEa && !d.dirty && Number(oldEa.until) > Date.now()) ? oldEa.until : Date.now() + d.days * 86400000 } : null; }
     // lessons the booking athlete may see (coach screens keep using lessonsOrdered)
     function lessonsBookable() { const a = getActiveAthlete(); return lessonsOrdered().filter(t => lessonAllowedFor(t, a)); }
     function setAthLessonApproval(athId, lessonId, on) {
@@ -8898,12 +8908,19 @@
       return Math.max(30, ...list.map(e => Number(e.duration) || 0));
     }
     function calGetSlotsForDate(iso, evtArg, withFull) {
+      const info = calSlotsInfo(iso, evtArg, withFull);
+      if (state.role !== 'parent') return info.slots;
+      const ath = getActiveAthlete();
+      return info.slots.filter(t => !info.hold[t] || eaIn(info.hold[t].groups, ath)); // early access: held times wait for their groups
+    }
+    // slots + hold: hold[t] = { groups, until } when EVERY block offering time t is held for groups (an open block makes it public).
+    function calSlotsInfo(iso, evtArg, withFull) {
       const evt = evtArg || state.cal.eventTypes.find(e => e.id === state.cal.eventTypeId) || state.cal.eventTypes[0];
-      if (!evt) return [];
-      if (state.role === 'parent' && !lessonAllowedFor(evt, getActiveAthlete())) return []; // approved-only lessons: no times for others
-      if (eaLocked(evt, getActiveAthlete())) return []; // early access: open times wait for the release date (booked times still show)
+      const NONE = { slots: [], hold: {} };
+      if (!evt) return NONE;
+      if (state.role === 'parent' && !lessonAllowedFor(evt, getActiveAthlete())) return NONE; // approved-only lessons: no times for others
       const todayIso = getTodayIsoEst();
-      if (iso < todayIso) return [];
+      if (iso < todayIso) return NONE;
       const [y, m, d] = iso.split('-').map(Number);
       const dow = new Date(y, m - 1, d).getDay();
 
@@ -8923,14 +8940,14 @@
           if (eff.isOverride && eff.off) mine = [];
         }
         blocks = mine.concat(own);
-        if (!blocks.length) return [];
+        if (!blocks.length) return NONE;
       } else {
         const eff = getEffectiveDayAvailability(iso);
         // all-lesson hours for the day, plus any events created for this lesson
         blocks = (eff.off ? [] : eff.blocks).filter(b => blockAllowsLesson(b, evt.id)).concat((eff.events || []).filter(b => blockAllowsLesson(b, evt.id)));
-        if (!blocks.length) return [];
+        if (!blocks.length) return NONE;
       }
-      if (!blocks.length) return [];
+      if (!blocks.length) return NONE;
       const dur = Number(evt.duration) || 45;
       const buf = 0; // no buffer between lessons (Mike, Dec 2026): back-to-back is fine
       const step = Math.max(15, dur + buf);
@@ -8943,7 +8960,7 @@
         });
       }
 
-      const slots = [];
+      const slots = [], hold = {}; let curB = null;
       // Availability comes from the real schedule: every active session blocks its full length
       // (not just its start time), so a 60-min group blocks the 30-min slot inside it.
       const busy = (state.sessions || []).filter(x => x && x.status !== 'Canceled' && x.dateIso === iso).map(x => {
@@ -8958,9 +8975,13 @@
         const clash = busy.some(x => cur < x.en + buf && cur + dd + buf > x.st);
         // a group/camp session of this lesson starting here stays listed (join or waitlist) unless something else overlaps
         const _joinable = clash && (lessonCapacity(evt) > 1 || withFull) && busy.some(x => x.st === cur && x.lessonId === evt.id) && !busy.some(x => x.st !== cur && cur < x.en + buf && cur + dd + buf > x.st);
-        if ((!clash || _joinable) && !slots.includes(tStr)) slots.push(tStr);
+        if (!clash || _joinable) {
+          if (!slots.includes(tStr)) { slots.push(tStr); if (eaBlockOn(curB)) hold[tStr] = { groups: curB.ea.groups.slice(), until: curB.ea.until }; }
+          else if (hold[tStr]) { if (eaBlockOn(curB)) { hold[tStr] = { groups: [...new Set(hold[tStr].groups.concat(curB.ea.groups))], until: Math.max(hold[tStr].until, curB.ea.until) }; } else delete hold[tStr]; }
+        }
       };
       blocks.forEach(b => {
+        curB = b;
         // an exact start time (set per lesson) is offered as-is, not stepped from a range
         if (b.at) { tryAdd(timeToMins(b.at), b.len); return; }
         let cur = timeToMins(b.start);
@@ -8973,7 +8994,7 @@
         } else while (cur + dur <= end) { tryAdd(cur); cur += step; }
       });
       const nowHm = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'America/New_York' });
-      return slots.sort().filter(t => iso !== todayIso || t > nowHm);
+      return { slots: slots.sort().filter(t => iso !== todayIso || t > nowHm), hold };
     }
 
     // Multi-lesson booking: the athlete can pick several lessons and see one combined list of times.
@@ -10784,21 +10805,6 @@
               <span><b>Approved athletes only</b><span class="le-sub">Only athletes you approve on their profile can see or book this lesson. Everyone else never sees it. 1-hour 1-on-1 lessons start with this on.</span></span>
               <input type="checkbox" name="approvedOnly" class="nsw" ${existing && lessonNeedsApproval(existing) ? 'checked' : ''} />
             </label>
-            ${(() => {
-              const ea = (existing && existing.earlyAccess) || {}, tags = getAllAthleteTags(), sel = (ea.groups || []).map(x => String(x).toLowerCase());
-              return `<div class="le-ea">
-              <label class="le-tog">
-                <span><b>Early access for groups</b><span class="le-sub">Until the date you pick, only the groups you choose can see and book open times. Past dates and times that are already booked stay visible to everyone.</span></span>
-                <input type="checkbox" name="eaOn" class="nsw" ${ea.on ? 'checked' : ''} onchange="document.getElementById('le-ea-body').style.display=this.checked?'block':'none'" />
-              </label>
-              <div id="le-ea-body" style="display:${ea.on ? 'block' : 'none'}">
-                <div class="le-l" style="margin-top:12px">Early access groups</div>
-                <div class="le-ea-chips">${tags.length ? tags.map(t => `<label class="le-ea-chip"><input type="checkbox" name="eaGroup" value="${escTag(t)}" ${sel.includes(t.toLowerCase()) ? 'checked' : ''}><span>${escTag(t)}</span></label>`).join('') : '<span class="le-sub">No groups yet. Add tags to athletes first (Athletes, then Group).</span>'}</div>
-                <label class="le-l" for="le-ea-at" style="margin-top:12px">Opens to everyone</label>
-                <input id="le-ea-at" type="datetime-local" name="eaOpensAt" class="le-in" value="${escTag(ea.opensAt || '')}" />
-                <div class="le-sub">Eastern time. After this, everyone sees the open times by themselves.</div>
-              </div></div>`;
-            })()}
           </section>
 
           ${showRemove || isSaved ? `
@@ -10855,7 +10861,6 @@
         desc: f.desc.value.trim() || 'Fastpitch training lesson with Coach Gina.',
         ...(f.payUrl ? { payUrl: cleanPayUrl(f.payUrl.value) } : {}),
         approvedOnly: !!(f.approvedOnly && f.approvedOnly.checked),
-        earlyAccess: (() => { const on = !!(f.eaOn && f.eaOn.checked); return { on, groups: Array.from(f.querySelectorAll('input[name="eaGroup"]:checked')).map(x => x.value), opensAt: (f.eaOpensAt && f.eaOpensAt.value) || '' }; })(),
         allowCredit: false,
         img: (() => {
           const t = (f.title.value + ' ' + f.type.value).toLowerCase();
@@ -10866,7 +10871,6 @@
           return 'assets/images/fastpitch-hitter.jpg';
         })()
       };
-      if (payload.earlyAccess.on && (!payload.earlyAccess.groups.length || !payload.earlyAccess.opensAt)) { showToast('Early access needs at least one group and an open date.'); return; }
       if (!editId) { payload.availabilityMode = 'coach'; payload.availableDays = [1, 2, 3, 4, 5, 6]; payload.availableStart = ''; payload.availableEnd = ''; }
       if (editId) {
         const idx = state.cal.eventTypes.findIndex(x => x.id === editId);
@@ -15246,10 +15250,11 @@
         const iso = ahAddDays(today, i);
         lessons.forEach(evt => {
           const cap = lessonCapacity(evt);
-          calGetSlotsForDate(iso, evt, true).forEach(t => {
+          const _inf = calSlotsInfo(iso, evt, true);
+          _inf.slots.forEach(t => {
             const left = slotSpotsLeft(evt, iso, t);
             const booked = cap <= 1 && left <= 0; // a booked one-on-one is listed as Booked (no names), so people can see it is taken
-            out.push({ ea: eaActive(evt) ? etLocalToMs(evt.earlyAccess.opensAt) : 0, d: iso, t, len: Number(evt.duration) || 0, lesson: evt.title || 'Lesson', lid: evt.id, place: evt.location || '', left: cap > 1 ? left : (booked ? 0 : null), cap, bk: booked ? 1 : 0 });
+            out.push({ ea: _inf.hold[t] ? _inf.hold[t].until : 0, d: iso, t, len: Number(evt.duration) || 0, lesson: evt.title || 'Lesson', lid: evt.id, place: evt.location || '', left: cap > 1 ? left : (booked ? 0 : null), cap, bk: booked ? 1 : 0 });
           });
         });
       }
@@ -25938,10 +25943,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.243.0';
+    const APP_VERSION = 'v3.244.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-18T19:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-18T20:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.244.0", "date": "2026-12-18", "audience": "both", "title": "Groups first when you add times", "items": ["New Groups first switch when you add open hours to a day (and when you add a lesson time). Pick one or more groups (athlete tags) and how many days to hold the times: 1, 2, 3, 5 or 7. During the hold only those groups see and book the times. Then they open to everyone by themselves.", "Turn the switch off any time to open the times to everyone right away. Times that are already booked stay visible to everyone. Share open times and the waitlist follow the same rule.", "This replaces the early access setting on the lesson itself, which is gone."], "athleteItems": ["Some new times are offered to certain athletes first. Book says when more times open for you."] },
       { "version": "v3.243.0", "date": "2026-12-18", "audience": "both", "title": "Early access for groups", "items": ["Edit lesson now has Early access for groups. Pick one or more groups (athlete tags) and a date and time when the lesson opens to everyone. Until then only those groups can see and book open times. Past dates and times that are already booked stay visible to everyone.", "Athletes outside the groups see a note on Book: Opens for you, with the date. The Share open times link hides those times until the date too."], "athleteItems": ["Some lessons now open to certain athletes first. If a lesson is not open to you yet, Book shows the date and time it opens for you."] },
       { "version": "v3.242.0", "date": "2026-12-18", "audience": "both", "title": "No height, no recruiting for college athletes", "items": ["Height is gone from the athlete profile, Edit, Add Athlete and the intake form. Existing height data is kept, just not shown.", "When an athlete is marked as currently in college, the college recruiting fields are hidden on the profile, Edit, Add Athlete and the intake form (anything already saved is kept)."], "athleteItems": ["Height is no longer on your profile.", "If you are already in college, the college recruiting section is hidden."] },
       { "version": "v3.241.6", "date": "2026-12-17", "audience": "athlete", "title": "Pay link no longer errors on open", "items": ["Opening the payment straight from an email link no longer shows Couldn't reach the payment server; the sheet now waits for the Portal to finish connecting first."] },
@@ -26785,7 +26791,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Early access: lessons can open to chosen groups first, then to everyone on a date.';
+    const APP_RELEASE_NOTES = 'Groups first: hold newly added times for chosen groups for a few days.';
 
     function reloadLatestAppVersion() {
       try {
@@ -28176,8 +28182,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     function ruleBlocksForDate(iso) {
       const rules = (state.cal && state.cal.availability && state.cal.availability.rules) || [];
       return rules.filter(r => ruleMatchesDate(r, iso)).map(r => r.mode === 'exact'
-        ? { id: 'rule-' + r.id, at: r.at, len: Number(r.len) || 0, lessons: Array.isArray(r.lessons) ? r.lessons.slice() : [], rule: r.id }
-        : { id: 'rule-' + r.id, start: r.start, end: r.end, lessons: Array.isArray(r.lessons) ? r.lessons.slice() : [], rule: r.id });
+        ? { id: 'rule-' + r.id, at: r.at, len: Number(r.len) || 0, lessons: Array.isArray(r.lessons) ? r.lessons.slice() : [], rule: r.id, ea: r.ea }
+        : { id: 'rule-' + r.id, start: r.start, end: r.end, lessons: Array.isArray(r.lessons) ? r.lessons.slice() : [], rule: r.id, ea: r.ea });
     }
     function ruleRepeatText(r) {
       const dn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], full = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -28291,7 +28297,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const dflt = av.defaultOpen || { start: '18:00', end: '19:00' };
       _evDraft = ex ? JSON.parse(JSON.stringify(ex)) : { id: 'rl-' + Date.now().toString(36), lessons: [], repeat: 'none', dows: [dt.getDay()], monthMode: 'dom', dom: dt.getDate(), nth: Math.min(4, Math.ceil(dt.getDate() / 7)), nthDow: dt.getDay(), mode: 'exact', start: dflt.start || '18:00', end: '19:00', at: dflt.start || '18:00', from: day, until: '', skip: [] };
       if (_evDraft.mode === 'exact') { _evDraft.start = _evDraft.at; _evDraft.end = _evDraft.end || '19:00'; }
-      _evDraft._isNew = !ex; _evDraft._iso = day;
+      _evDraft._isNew = !ex; _evDraft._iso = day; _evDraft._ea = eaDraftFrom(ex ? [ex] : []);
       eventRender();
     }
     function eventRender() {
@@ -28331,6 +28337,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           ${r.repeat === 'monthly' ? btns(r.monthMode, [['dom', 'Day ' + r.dom], ['nth', (r.nth === 'last' ? 'Last' : ['', '1st', '2nd', '3rd', '4th'][r.nth]) + ' ' + dn[r.nthDow]]], 'evMonthMode') : ''}
           ${r.repeat !== 'none' ? `<label class="block"><span class="le-l">Ends <span class="le-sub">(optional, leave empty to repeat until you delete it)</span></span><input type="date" value="${r.until || ''}" onchange="evSet('until', this.value, true)" class="le-in" /></label>` : ''}
         </div>
+        <div class="le-card"><span class="le-h">Early access</span>${eaPickerHtml(r._ea || { on: false, groups: [], days: 3 }, 'evEa', (r._ea || {}).active)}</div>
         ${r._isNew ? '' : `<div class="le-card le-danger"><span class="le-h">Remove</span>
           ${bookedNames.length ? `<div class="le-note"><b>${esc2(bookedNames.length === 1 ? bookedNames[0] : bookedNames.length + ' athletes')}</b> ${bookedNames.length === 1 ? 'is' : 'are'} signed up for this time on ${esc2(dayShort)}. You'll choose what happens to ${bookedNames.length === 1 ? 'their session' : 'their sessions'} before anything is removed.</div>` : ''}
           ${rep ? `<div><button type="button" onclick="evDelete(true)" class="le-btn le-btn-ghost">Remove ${esc2(dayShort)} only</button><span class="le-sub">Skips this one day. It keeps repeating on every other day.</span></div>` : ''}
@@ -28374,6 +28381,9 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       if (r.from && r.repeat !== 'none') span = r.until ? `${dshort(r.from)} through ${dshort(r.until)}` : `Starting ${dshort(r.from)}, no end date`;
       return `<div class="ev-sum-t">${esc2(title)}</div><div class="ev-sum-w">${esc2(when)}</div>${span ? `<div class="le-sub" style="margin-top:2px">${esc2(span)}</div>` : ''}`;
     }
+    function evEaToggle(on) { if (!_evDraft) return; _evDraft._ea = Object.assign(_evDraft._ea || { groups: [], days: 3 }, { on, dirty: true }); eventRender(); }
+    function evEaGroup(t, on) { if (!_evDraft) return; const d = _evDraft._ea; d.groups = d.groups.filter(x => x.toLowerCase() !== t.toLowerCase()); if (on) d.groups.push(t); d.dirty = true; }
+    function evEaDays(n) { if (!_evDraft) return; _evDraft._ea.days = n; _evDraft._ea.dirty = true; }
     function evSet(field, v, quiet) {
       if (!_evDraft) return;
       _evDraft[field] = v;
@@ -28419,7 +28429,9 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const av = state.cal.availability; if (!Array.isArray(av.rules)) av.rules = [];
       const clash = schedRuleClash(r);
       if (clash) { showToast(clash); return; }
-      const clean = { ...r, at: r.start }; delete clean._isNew; delete clean._iso; delete clean._lenOpen;
+      if (r._ea && r._ea.on && !r._ea.groups.length) { showToast('Pick at least one group for Groups first.'); return; }
+      const clean = { ...r, at: r.start }; delete clean._isNew; delete clean._iso; delete clean._lenOpen; delete clean._ea;
+      const _ea = eaStamp(r._ea, r.ea); if (_ea) clean.ea = _ea; else delete clean.ea;
       const i = av.rules.findIndex(x => x.id === r.id);
       if (i >= 0) av.rules[i] = clean; else av.rules.push(clean);
       _evDraft = null; closeModal(); render();
@@ -28653,7 +28665,8 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const isos = (state.schedule.picked || []).slice().sort();
       if (!isos.length) return;
       const eff = getEffectiveDayAvailability(isos[0]);
-      _dayAvailDraft = { iso: isos[0], isos, isOverride: true, off: eff.off, blocks: eff.blocks.length ? eff.blocks.map(b => ({ id: 'ov-' + Math.random().toString(36).slice(2, 7), start: b.start, end: b.end, at: b.at, lessons: Array.isArray(b.lessons) ? b.lessons.slice() : [] })) : [defaultOpenBlock('ov-')] };
+      _dayAvailDraft = { iso: isos[0], isos, isOverride: true, off: eff.off, blocks: eff.blocks.length ? eff.blocks.map(b => ({ id: 'ov-' + Math.random().toString(36).slice(2, 7), start: b.start, end: b.end, at: b.at, ea: b.ea, lessons: Array.isArray(b.lessons) ? b.lessons.slice() : [] })) : [defaultOpenBlock('ov-')] };
+      _dayAvailDraft.ea = eaDraftFrom(eff.blocks);
       if (_dayAvailDraft.off) _dayAvailDraft.off = false;
       renderDayAvailabilityModal();
     }
@@ -29506,8 +29519,9 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         iso,
         isOverride: eff.isOverride,
         off: eff.off,
-        blocks: eff.blocks.map(b => ({ id: b.id || ('ov-' + Math.random().toString(36).slice(2, 7)), start: b.start, end: b.end, at: b.at, lessons: Array.isArray(b.lessons) ? b.lessons.slice() : [] }))
+        blocks: eff.blocks.map(b => ({ id: b.id || ('ov-' + Math.random().toString(36).slice(2, 7)), start: b.start, end: b.end, at: b.at, ea: b.ea, lessons: Array.isArray(b.lessons) ? b.lessons.slice() : [] }))
       };
+      _dayAvailDraft.ea = eaDraftFrom(eff.blocks);
       renderDayAvailabilityModal();
     }
 
@@ -29543,6 +29557,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
               </div>${(Array.isArray(b.lessons) && b.lessons.length) ? blockLessonChips(b, (l) => `dayBlockLesson(${idx},'${l}')`) : ''}
             `).join('') : `<div class="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 text-[13px] text-slate-500 dark:text-slate-400 text-center">No hours added yet — tap + Add Block.</div>`}
           </div>
+          ${eaPickerHtml(_dayAvailDraft.ea || { on: false, groups: [], days: 3 }, 'dayEa', (_dayAvailDraft.ea || {}).active)}
         ` : ''}
       `;
 
@@ -29568,6 +29583,9 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
+    function dayEaToggle(on) { if (!_dayAvailDraft) return; _dayAvailDraft.ea = Object.assign(_dayAvailDraft.ea || { groups: [], days: 3 }, { on, dirty: true }); renderDayAvailabilityModal(); }
+    function dayEaGroup(t, on) { const d = _dayAvailDraft && _dayAvailDraft.ea; if (!d) return; d.groups = d.groups.filter(x => x.toLowerCase() !== t.toLowerCase()); if (on) d.groups.push(t); d.dirty = true; }
+    function dayEaDays(n) { const d = _dayAvailDraft && _dayAvailDraft.ea; if (!d) return; d.days = n; d.dirty = true; }
     function toggleDayAvailOpen(isOpen) {
       if (!_dayAvailDraft) return;
       _dayAvailDraft.off = !isOpen;
@@ -29600,10 +29618,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       if (!_dayAvailDraft) return;
       if (!state.cal.availability.dateOverrides) state.cal.availability.dateOverrides = {};
       const { iso, off, blocks, isos } = _dayAvailDraft;
+      if (_dayAvailDraft.ea && _dayAvailDraft.ea.on && !_dayAvailDraft.ea.groups.length && !off) { showToast('Pick at least one group for Groups first.'); return; }
       (Array.isArray(isos) && isos.length ? isos : [iso]).forEach((d, i) => {
         state.cal.availability.dateOverrides[d] = {
           off: !!off || !blocks.length,
-          blocks: off ? [] : blocks.map((b, k) => ({ id: i === 0 ? b.id : 'ov-' + Math.random().toString(36).slice(2, 7) + k, start: b.start, end: b.end, at: b.at, lessons: Array.isArray(b.lessons) ? b.lessons.slice() : [] }))
+          blocks: off ? [] : blocks.map((b, k) => ({ id: i === 0 ? b.id : 'ov-' + Math.random().toString(36).slice(2, 7) + k, start: b.start, end: b.end, at: b.at, ...(eaStamp(_dayAvailDraft.ea, b.ea) ? { ea: eaStamp(_dayAvailDraft.ea, b.ea) } : {}), lessons: Array.isArray(b.lessons) ? b.lessons.slice() : [] }))
         };
       });
       const multiN = Array.isArray(isos) ? isos.length : 0;

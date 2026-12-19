@@ -6,6 +6,7 @@
 // First tap wins: the link opens the booking, and family.js refuses a booking once the spot is gone.
 // Until smsSettings.waitlistLive === true every text goes ONLY to the test number in Settings (testPhone).
 import { smsProvider, smsSettings, athletePhones, toE164, isOptedOut, sendSms, gsmSafe, etMinutesOf } from './sms.js';
+import { slotHeldFrom } from './earlyaccess.js';
 
 const ROW = 'rows/main_v2.json';
 const APP = 'https://app.gfuchselite.com';
@@ -16,7 +17,6 @@ const idsOf = (s) => [...new Set([...(Array.isArray(s.athleteIds) ? s.athleteIds
 const headcount = (s) => Math.max(idsOf(s).length, Array.isArray(s.athletes) ? s.athletes.length : 0, 1);
 const capOf = (evt) => { if (!evt) return 1; if (evt.type === '1-on-1 Private') return 1; const c = Math.floor(Number(evt.capacity)); return c >= 1 ? c : (evt.type === 'Camp / Clinic' ? 16 : 6); };
 const needsApproval = (evt) => !!evt && (evt.approvedOnly === true || (evt.approvedOnly !== false && evt.type === '1-on-1 Private' && Number(evt.duration) === 60));
-const earlyLocked = (evt, ath) => { const e = evt && evt.earlyAccess; const g = e && e.on && Array.isArray(e.groups) ? e.groups.map(x => String(x).toLowerCase()) : []; if (!g.length || !e.opensAt) return false; const m = String(e.opensAt).match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/); if (!m) return false; const utc = Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]); const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(utc)).map(x => [x.type, x.value])); const ms = utc - (Date.UTC(+p.year, p.month - 1, +p.day, (+p.hour) % 24, +p.minute) - utc); return Date.now() < ms && !(ath && Array.isArray(ath.tags) && ath.tags.some(t => g.includes(String(t).toLowerCase()))); };
 const approvedFor = (ath, evt) => !!ath && Array.isArray(ath.approvedLessons) && ath.approvedLessons.includes(evt && evt.id);
 const todayIso = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(ms));
 // Monday of the week an ISO date falls in
@@ -52,7 +52,7 @@ export async function waitlistAudience(env, data, o, now = Date.now()) {
     if (!ath || ath.archived) { skip('not active'); continue; }
     if (here.some(s => idsOf(s).includes(ath.id))) { skip('already booked'); continue; }
     if (needsApproval(evt) && !approvedFor(ath, evt)) { skip('not approved for this lesson'); continue; }
-    if (earlyLocked(evt, ath)) { skip('early access not open to them yet'); continue; }
+    if (slotHeldFrom(data, o.lessonId, o.iso, o.time24, ath)) { skip('early access not open to them yet'); continue; }
     if (!(ath.notifPrefs && ath.notifPrefs.waitlistText === true)) { skip('no text consent'); continue; }
     if (!ath.famToken) { skip('no family link'); continue; }
     const nums = [];
