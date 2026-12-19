@@ -37,6 +37,7 @@ import { intakePublic, intakeAdmin } from './intake.js';
 import { schedSharePublic, schedShareAdmin } from './schedshare.js';
 import { previewWaitlistText, sendWaitlistText } from './waitlist.js';
 import { hxStaffRoute, hxFamilyLinks, hxPublicGet } from './hitrax.js';
+import { handleHitraxEmail, hxInboxRoute } from './hxmail.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const SNAP_RE = /^[0-9TZ-]{8,40}$/;
@@ -515,6 +516,16 @@ try{cl=new Clover(C.pk,{merchantId:C.mid});var el=cl.elements(),st={body:{fontSi
 export default {
   // Cron (wrangler.toml): every hour on the hour; the email reminders send only when it is the hour set in the app (default 6 PM New York).
   // Every 15 minutes = text reminders 24 h before each session (returns at once while text isn't set up).
+  // Email Routing (hitrax@gfuchselite.com -> this Worker): a HitTrax email becomes a session waiting for Gina (hxmail.js). Mail from anyone else is rejected.
+  async email(message, env, ctx) {
+    try {
+      const r = await handleHitraxEmail(message, env);
+      if (!r.ok) message.setReject(r.why === 'sender not allowed' ? 'Not accepted' : 'No HitTrax files found');
+    } catch (e) {
+      try { await env.STATE.put(`hitrax/errors/${Date.now()}.json`, JSON.stringify({ err: String(e && e.message || e) })); } catch (_) {}
+      message.setReject('Could not read this email');
+    }
+  },
   async scheduled(event, env, ctx) {
     if (event.cron === '*/15 * * * *') {
       ctx.waitUntil(sendDueTextReminders(env).catch(e => env.STATE.put(`sms/errors/${Date.now()}.json`, JSON.stringify({ cron: String(e && e.message || e) }))));
@@ -627,6 +638,7 @@ export default {
       if (!fam) return json({ error: 'sign in required', signin: 1 }, 401, h);
     }
 
+    if (parts[0] === 'hitrax-inbox') { const r = await hxInboxRoute(env, req, parts.slice(0), h, json); if (r) return r; }
     if (parts[0] === 'hitrax-file' || parts[0] === 'hitrax-links') {
       const r = await hxStaffRoute(env, req, parts, url, h, json, (e) => getJSON(e, ROW_MAIN));
       if (r) return r;

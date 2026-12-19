@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.245.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.246.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -5407,7 +5407,7 @@
     .hx-vids{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.hx-vids figure{margin:0}
     .hx-vids video{width:100%;border-radius:16px;background:#000;display:block;aspect-ratio:4/3}
     .hx-vids figcaption{font-size:12.5px;font-weight:700;color:var(--text-muted,#4B5868);margin-top:4px}
-    .hx-rep{display:block}.hx-rep img{width:100%;border-radius:16px;display:block;background:rgba(100,116,139,.15);min-height:80px}
+    .hx-reps{display:flex;flex-direction:column;gap:10px}.hx-rep{display:block}.hx-rep img{width:100%;border-radius:16px;display:block;background:rgba(100,116,139,.15);min-height:80px}
     .hx-miss{opacity:.35}
     .hx-trend{width:100%;display:block}.hx-trend polyline{stroke:#2E9E5B;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}.hx-trend circle{fill:#2E9E5B}.hx-trend text{font-size:11px;font-weight:800;fill:currentColor}
     .hx-chip{font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:999px;background:rgba(100,116,139,.2);white-space:nowrap}.hx-chip.on{background:#DDF5E4;color:#1E7A3C}
@@ -13470,6 +13470,7 @@
     // HitTrax sessions that need Gina: first the ones with no athlete yet, then the ones waiting for approval (v3.245.1)
     function renderHeroHx() {
       if (state.role !== 'coach') return '';
+      setTimeout(hxInboxLoad, 0);
       const un = hxUnmatched().length, wait = (state.hxSessions || []).filter(s => s && s.athleteId && !s.approved).length;
       if (!un && !wait) return '';
       const n = un || wait;
@@ -15889,8 +15890,8 @@
       return `<div class="hx-sec"><h4>Swing videos</h4><div class="hx-vids">${f.map(x => `<figure><video data-hxf="${s.id}/${x.id}" controls playsinline preload="metadata" muted></video><figcaption>${ahEsc(x.label || '')}</figcaption></figure>`).join('')}</div></div>`;
     }
     function hxReport(s) {
-      const f = (s.files || []).find(x => x.kind === 'report'); if (!f) return '';
-      return `<div class="hx-sec"><h4>HitTrax report</h4><a target="_blank" rel="noopener" class="hx-rep"><img data-hxf="${s.id}/${f.id}" alt="HitTrax report for ${ahEsc(hxDateNice(s.date))}"></a></div>`;
+      const f = (s.files || []).filter(x => x.kind === 'report'); if (!f.length) return '';
+      return `<div class="hx-sec"><h4>HitTrax report</h4><div class="hx-reps">${f.map(x => `<a target="_blank" rel="noopener" class="hx-rep"><img data-hxf="${s.id}/${x.id}" alt="HitTrax report for ${ahEsc(hxDateNice(s.date))}"></a>`).join('')}</div></div>`;
     }
     function hxTopSwings(s) {
       const top = (s.swings || []).filter(w => w[0] > 0).sort((a, b) => b[0] - a[0]).slice(0, 5);
@@ -15925,6 +15926,7 @@
         : `<div class="card-white rounded-[28px] p-5" style="margin-bottom:16px"><div class="flex items-center justify-between"><h2 class="text-[15px] font-extrabold">HitTrax</h2><span class="hx-tag">From the cage</span></div>${body}</div>`;
     }
     function hxBanner() {
+      setTimeout(hxInboxLoad, 0);
       const un = hxUnmatched().length, wait = (state.hxSessions || []).filter(s => s && s.athleteId && !s.approved).length;
       const imp = `<button type="button" onclick="openHxImportSheet('')" class="ik-row hx-imp"><span class="hx-impi">${uiIcon('chart', 'w-4 h-4')}</span><span class="ik-t"><b>Import a HitTrax email</b><small>Stats and swing videos for each athlete's Portal</small></span>${uiIcon('chevronRight', 'w-4 h-4')}</button>`;
       if (!un && !wait) return imp;
@@ -15974,10 +15976,44 @@
     // Give a session an athlete. Remembers the HitTrax name (and ID) on that athlete so the next email matches by itself.
     function hxAssign(sid, athId) {
       const s = (state.hxSessions || []).find(x => x.id === sid), a = (state.athletes || []).find(x => x.id === athId); if (!s || !a) return false;
+      hxLink(s, a); hxSave(); return true;
+    }
+    function hxLink(s, a) {
       s.athleteId = a.id; hxTouch(s);
       if (s.hxName && !(a.hxNames || []).some(n => hxNorm(n) === hxNorm(s.hxName))) a.hxNames = [...(a.hxNames || []), s.hxName];
       if (s.hxKey) a.hxKey = s.hxKey;
-      a._modifiedAt = Date.now(); hxSave(); return true;
+      a._modifiedAt = Date.now();
+    }
+    // Sessions that arrived by email (the forwarding inbox, worker hxmail.js): add them here, match by name, hidden until approved.
+    // The server copy is deleted only after the app saved them, like intake requests.
+    window._hxIn = { at: 0, busy: false };
+    async function hxInboxLoad(force) {
+      const I = window._hxIn;
+      if (state.role !== 'coach' || I.busy || (!force && Date.now() - I.at < 60000)) return;
+      I.busy = true;
+      try {
+        const r = await gfeFetch(STATE_WORKER_URL + '/hitrax-inbox', { cache: 'no-store' });
+        const j = r.ok ? await r.json() : null;
+        const items = j && Array.isArray(j.items) ? j.items : [];
+        let added = 0, matched = 0;
+        if (!Array.isArray(state.hxSessions)) state.hxSessions = [];
+        for (const it of items) {
+          if (!it || !it.id || state.hxSessions.some(x => x.id === it.id) || ((state.deletedIds || {}).hxSessions || []).includes(it.id)) continue;
+          const s = { ...it, athleteId: '', approved: false, approvedAt: 0, _modifiedAt: Date.now() };
+          state.hxSessions.push(s); added++;
+          const m = hxFindAthletes(s.hxName, s.hxKey);
+          if (m.length === 1) { hxLink(s, m[0]); matched++; }
+        }
+        I.at = Date.now();
+        if (added) {
+          saveLocalState(); const pushed = pushStateToSupabase(true);
+          showToast(`${added} HitTrax session${added === 1 ? '' : 's'} came in by email${matched === added ? '. Waiting for your approval' : ''}`);
+          if (state.coachTab === 'today' || (state.coachTab === 'athletes' && state.rosterView !== 'detail')) render(false);
+          try { await pushed; } catch (e) {}
+        }
+        for (const it of items) { if (it && it.id) await gfeFetch(`${STATE_WORKER_URL}/hitrax-inbox/${it.id}`, { method: 'DELETE' }).catch(() => {}); }
+        I.busy = false;
+      } catch (e) { I.at = Date.now(); I.busy = false; }
     }
     function openHxMoveSheet(sid) {
       const s = (state.hxSessions || []).find(x => x.id === sid); if (!s) return;
@@ -26236,10 +26272,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.245.1';
+    const APP_VERSION = 'v3.246.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-19T14:45:00-05:00';
+    const APP_UPDATED_AT = '2026-12-19T15:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.246.0", "date": "2026-12-19", "audience": "coach", "title": "HitTrax emails import themselves", "items": ["Forward a HitTrax email to the Portal's HitTrax address and it is read for you: the CSV, report picture and swing videos are matched to the athlete by name and wait on Home for your approval. Mail from anyone but HitTrax and your own addresses is turned away."] },
       { "version": "v3.245.1", "date": "2026-12-19", "audience": "coach", "title": "HitTrax alert on Home", "items": ["Home now shows an alert when a HitTrax session needs a match or is waiting for your approval. Tap it to review."] },
       { "version": "v3.245.0", "date": "2026-12-19", "audience": "both", "title": "HitTrax on each athlete's profile", "items": ["Athletes > HitTrax imports one HitTrax email (its CSV, report picture and swing videos), matches it to the athlete by name, and keeps it hidden until you approve it. Names it cannot match wait in a Needs match list.", "An athlete's page shows their HitTrax sessions with exit velo, launch angle, distance, hit types, a spray chart and the videos. Videos and pictures sit in private storage and open through short-lived links."], "athleteItems": ["New HitTrax card on the Profile page: your latest cage session with exit velo, launch angle, distance, hit types, a spray chart and your swing videos."] },
       { "version": "v3.244.2", "date": "2026-12-18", "audience": "coach", "title": "Early access removed", "items": ["Removed Early access (holding times for chosen groups). It is not ready yet. Times that already had a hold are open to everyone."] },
@@ -27085,7 +27122,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'HitTrax alert on Home.';
+    const APP_RELEASE_NOTES = 'HitTrax emails import themselves.';
 
     function reloadLatestAppVersion() {
       try {
