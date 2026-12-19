@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.243.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.242.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -4668,18 +4668,6 @@
     .le-seg input:focus-visible + span { outline: 2px solid #5E8F00; outline-offset: 1px; }
     .le-tog { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; cursor: pointer; margin: 0; font-size: 13px; line-height: 1.35; }
     .le-tog b { display: block; font-size: 14px; }
-    .le-ea { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--ad-line, rgba(128,128,128,.25)); }
-    .le-ea-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-    .le-ea-chip { margin: 0; cursor: pointer; }
-    .le-ea-chip input { position: absolute; opacity: 0; pointer-events: none; }
-    .le-ea-chip span { display: inline-block; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--ad-line, rgba(128,128,128,.35)); font-size: 14px; font-weight: 700; }
-    .le-ea-chip input:checked + span { background: #111; color: #d6ff3a; border-color: #111; }
-    html.dark .le-ea-chip input:checked + span, [data-theme="dark"] .le-ea-chip input:checked + span { background: #d6ff3a; color: #111; border-color: #d6ff3a; }
-    .ea-wrap { display: grid; gap: 8px; margin: 0 0 12px; }
-    .ea-note { display: grid; gap: 2px; padding: 12px 14px; border-radius: 16px; font-size: 13px; line-height: 1.35; border: 1px solid var(--ad-line, rgba(128,128,128,.3)); background: var(--card-white-bg, transparent); color: inherit; }
-    .ea-note b { font-size: 14px; }
-    .ea-note span { color: var(--text-muted); }
-    .ea-early { background: rgba(214,255,58,.18); border-color: #d6ff3a; }
     .le-danger { border-color: rgba(225,29,72,.35); }
     .le-danger .le-h { color: #e11d48; }
     .le-btn { width: 100%; min-height: 44px; border-radius: 14px; font-size: 14px; font-weight: 800; cursor: pointer; }
@@ -6045,30 +6033,6 @@
     }
     function athApprovedFor(ath, evt) { return !!ath && Array.isArray(ath.approvedLessons) && ath.approvedLessons.includes(evt && evt.id); }
     function lessonAllowedFor(evt, ath) { return !lessonNeedsApproval(evt) || athApprovedFor(ath, evt); }
-    // Early access (Dec 2026): evt.earlyAccess = { on, groups: [tag names], opensAt: 'YYYY-MM-DDTHH:mm' (Eastern) }. Until opensAt only athletes
-    // in one of the groups (athlete tags) can see and book OPEN times. Past dates and already booked times are never hidden.
-    // Family phones get no tags, so the worker sends athlete.eaGroups (tags that match an early-access group).
-    function etLocalToMs(str) {
-      const m = String(str || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/); if (!m) return 0;
-      const utc = Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]);
-      const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(utc)).map(x => [x.type, x.value]));
-      return utc - (Date.UTC(+p.year, p.month - 1, +p.day, (+p.hour) % 24, +p.minute) - utc);
-    }
-    function eaActive(evt) { const e = evt && evt.earlyAccess; return !!(e && e.on && Array.isArray(e.groups) && e.groups.length && e.opensAt && Date.now() < etLocalToMs(e.opensAt)); }
-    function eaAthleteIn(evt, ath) {
-      const g = ((evt && evt.earlyAccess && evt.earlyAccess.groups) || []).map(x => String(x).toLowerCase());
-      return !!ath && [].concat(Array.isArray(ath.tags) ? ath.tags : [], Array.isArray(ath.eaGroups) ? ath.eaGroups : []).some(t => g.includes(String(t).toLowerCase()));
-    }
-    function eaLocked(evt, ath) { return state.role === 'parent' && eaActive(evt) && !eaAthleteIn(evt, ath); }
-    function eaOpensText(evt) { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).formatToParts(new Date(etLocalToMs(evt.earlyAccess.opensAt))).map(x => [x.type, x.value])); return `${p.weekday}, ${p.month} ${p.day} at ${p.hour}:${p.minute} ${p.dayPeriod}`; }
-    function eaBannerHtml(ath) {
-      if (!ath || state.role !== 'parent') return '';
-      const ls = (state.cal.eventTypes || []).filter(e => e && lessonAllowedFor(e, ath) && eaActive(e));
-      const locked = ls.filter(e => !eaAthleteIn(e, ath)), early = ls.filter(e => eaAthleteIn(e, ath));
-      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
-      const one = (e, k) => `<div class="ea-note ea-${k}" role="status"><b>${k === 'early' ? 'Early access' : 'Opens for you ' + esc(eaOpensText(e))}</b><span>${k === 'early' ? `You see ${esc(e.title)} times first. It opens to everyone ${esc(eaOpensText(e))}.` : `${esc(e.title)} times are being offered to a few athletes first.`}</span></div>`;
-      return (early.length || locked.length) ? `<div class="ea-wrap">${early.map(e => one(e, 'early')).join('')}${locked.map(e => one(e, 'locked')).join('')}</div>` : '';
-    }
     // lessons the booking athlete may see (coach screens keep using lessonsOrdered)
     function lessonsBookable() { const a = getActiveAthlete(); return lessonsOrdered().filter(t => lessonAllowedFor(t, a)); }
     function setAthLessonApproval(athId, lessonId, on) {
@@ -8901,7 +8865,6 @@
       const evt = evtArg || state.cal.eventTypes.find(e => e.id === state.cal.eventTypeId) || state.cal.eventTypes[0];
       if (!evt) return [];
       if (state.role === 'parent' && !lessonAllowedFor(evt, getActiveAthlete())) return []; // approved-only lessons: no times for others
-      if (eaLocked(evt, getActiveAthlete())) return []; // early access: open times wait for the release date (booked times still show)
       const todayIso = getTodayIsoEst();
       if (iso < todayIso) return [];
       const [y, m, d] = iso.split('-').map(Number);
@@ -10223,7 +10186,6 @@
         ${embedded ? '' : `<h1 class="pg-h1 text-2xl font-extrabold tracking-tight mb-1">${pageIconTile('calendar')}<span>Calendar</span></h1>
         <p class="text-sm text-[var(--text-muted)] mb-3">Coach Gina’s upcoming times. Book an open time or join a waitlist.</p>`}
         ${ath && bookBlocked(ath) ? `<div class="psch-vo-wrap">${viewOnlyBannerHtml()}</div>` : ''}
-        ${eaBannerHtml(ath)}
         <div class="sch-bar"><div class="sch-row"><div class="sch-nav">${view === 'list' ? '' : '<button onclick="pSchStep(-1)" aria-label="Previous" class="sch-arrow">‹</button>'}<h2 class="sch-range">${label}</h2>${view === 'list' ? '' : '<button onclick="pSchStep(1)" aria-label="Next" class="sch-arrow">›</button>'}</div><button onclick="pSchToday()" class="sch-today">Today</button></div>
         <div class="sch-row sch-row-seg"><div class="sch-seg">${[['day', 'Day', 'clock'], ['week', 'Week', 'repeat'], ['month', 'Month', 'calendar'], ['list', 'List', 'list']].map(v => `<button onclick="pSchSetView('${v[0]}')" class="${view === v[0] ? 'is-on' : ''}"><span class="psch-ic">${uiIcon(v[2], 'w-4 h-4')}</span>${v[1]}</button>`).join('')}</div></div>
         ${(() => { const ls = pSchLessons(ath); if (ls.length < 2) return ''; const sel = _pSch.lessons.length ? ls.filter(e => _pSch.lessons.includes(e.id)) : []; const nm = (e) => String(e.title || 'Lesson').replace(/&/g, '&amp;').replace(/</g, '&lt;'); return `<button type="button" class="psch-lbar" onclick="pSchOpenLessons()" aria-label="Choose lessons"><span class="psch-ic psch-ic-l">${uiIcon('softball', 'w-5 h-5')}</span><span class="psch-lbar-t"><small>Lessons</small><b>${!sel.length ? 'All lessons' : sel.length === 1 ? nm(sel[0]) : sel.length <= 2 ? sel.map(nm).join(' + ') : sel.length + ' lessons'}</b></span><span class="psch-lbar-c">Change ▾</span></button>`; })()}</div>
@@ -10784,21 +10746,6 @@
               <span><b>Approved athletes only</b><span class="le-sub">Only athletes you approve on their profile can see or book this lesson. Everyone else never sees it. 1-hour 1-on-1 lessons start with this on.</span></span>
               <input type="checkbox" name="approvedOnly" class="nsw" ${existing && lessonNeedsApproval(existing) ? 'checked' : ''} />
             </label>
-            ${(() => {
-              const ea = (existing && existing.earlyAccess) || {}, tags = getAllAthleteTags(), sel = (ea.groups || []).map(x => String(x).toLowerCase());
-              return `<div class="le-ea">
-              <label class="le-tog">
-                <span><b>Early access for groups</b><span class="le-sub">Until the date you pick, only the groups you choose can see and book open times. Past dates and times that are already booked stay visible to everyone.</span></span>
-                <input type="checkbox" name="eaOn" class="nsw" ${ea.on ? 'checked' : ''} onchange="document.getElementById('le-ea-body').style.display=this.checked?'block':'none'" />
-              </label>
-              <div id="le-ea-body" style="display:${ea.on ? 'block' : 'none'}">
-                <div class="le-l" style="margin-top:12px">Early access groups</div>
-                <div class="le-ea-chips">${tags.length ? tags.map(t => `<label class="le-ea-chip"><input type="checkbox" name="eaGroup" value="${escTag(t)}" ${sel.includes(t.toLowerCase()) ? 'checked' : ''}><span>${escTag(t)}</span></label>`).join('') : '<span class="le-sub">No groups yet. Add tags to athletes first (Athletes, then Group).</span>'}</div>
-                <label class="le-l" for="le-ea-at" style="margin-top:12px">Opens to everyone</label>
-                <input id="le-ea-at" type="datetime-local" name="eaOpensAt" class="le-in" value="${escTag(ea.opensAt || '')}" />
-                <div class="le-sub">Eastern time. After this, everyone sees the open times by themselves.</div>
-              </div></div>`;
-            })()}
           </section>
 
           ${showRemove || isSaved ? `
@@ -10855,7 +10802,6 @@
         desc: f.desc.value.trim() || 'Fastpitch training lesson with Coach Gina.',
         ...(f.payUrl ? { payUrl: cleanPayUrl(f.payUrl.value) } : {}),
         approvedOnly: !!(f.approvedOnly && f.approvedOnly.checked),
-        earlyAccess: (() => { const on = !!(f.eaOn && f.eaOn.checked); return { on, groups: Array.from(f.querySelectorAll('input[name="eaGroup"]:checked')).map(x => x.value), opensAt: (f.eaOpensAt && f.eaOpensAt.value) || '' }; })(),
         allowCredit: false,
         img: (() => {
           const t = (f.title.value + ' ' + f.type.value).toLowerCase();
@@ -10866,7 +10812,6 @@
           return 'assets/images/fastpitch-hitter.jpg';
         })()
       };
-      if (payload.earlyAccess.on && (!payload.earlyAccess.groups.length || !payload.earlyAccess.opensAt)) { showToast('Early access needs at least one group and an open date.'); return; }
       if (!editId) { payload.availabilityMode = 'coach'; payload.availableDays = [1, 2, 3, 4, 5, 6]; payload.availableStart = ''; payload.availableEnd = ''; }
       if (editId) {
         const idx = state.cal.eventTypes.findIndex(x => x.id === editId);
@@ -15249,7 +15194,7 @@
           calGetSlotsForDate(iso, evt, true).forEach(t => {
             const left = slotSpotsLeft(evt, iso, t);
             const booked = cap <= 1 && left <= 0; // a booked one-on-one is listed as Booked (no names), so people can see it is taken
-            out.push({ ea: eaActive(evt) ? etLocalToMs(evt.earlyAccess.opensAt) : 0, d: iso, t, len: Number(evt.duration) || 0, lesson: evt.title || 'Lesson', lid: evt.id, place: evt.location || '', left: cap > 1 ? left : (booked ? 0 : null), cap, bk: booked ? 1 : 0 });
+            out.push({ d: iso, t, len: Number(evt.duration) || 0, lesson: evt.title || 'Lesson', lid: evt.id, place: evt.location || '', left: cap > 1 ? left : (booked ? 0 : null), cap, bk: booked ? 1 : 0 });
           });
         });
       }
@@ -25938,11 +25883,10 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.243.0';
+    const APP_VERSION = 'v3.242.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-18T19:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-18T16:45:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.243.0", "date": "2026-12-18", "audience": "both", "title": "Early access for groups", "items": ["Edit lesson now has Early access for groups. Pick one or more groups (athlete tags) and a date and time when the lesson opens to everyone. Until then only those groups can see and book open times. Past dates and times that are already booked stay visible to everyone.", "Athletes outside the groups see a note on Book: Opens for you, with the date. The Share open times link hides those times until the date too."], "athleteItems": ["Some lessons now open to certain athletes first. If a lesson is not open to you yet, Book shows the date and time it opens for you."] },
       { "version": "v3.242.0", "date": "2026-12-18", "audience": "both", "title": "No height, no recruiting for college athletes", "items": ["Height is gone from the athlete profile, Edit, Add Athlete and the intake form. Existing height data is kept, just not shown.", "When an athlete is marked as currently in college, the college recruiting fields are hidden on the profile, Edit, Add Athlete and the intake form (anything already saved is kept)."], "athleteItems": ["Height is no longer on your profile.", "If you are already in college, the college recruiting section is hidden."] },
       { "version": "v3.241.6", "date": "2026-12-17", "audience": "athlete", "title": "Pay link no longer errors on open", "items": ["Opening the payment straight from an email link no longer shows Couldn't reach the payment server; the sheet now waits for the Portal to finish connecting first."] },
       { "version": "v3.241.6", "date": "2026-12-17", "audience": "athlete", "title": "Invoice link opens the payment", "items": ["The button in an invoice email waits for the Portal to load the invoice, then opens the card payment (it used to give up too early and land on the home page)."] },
@@ -26785,7 +26729,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Early access: lessons can open to chosen groups first, then to everyone on a date.';
+    const APP_RELEASE_NOTES = 'Height removed from athlete profiles; college recruiting hidden for athletes already in college.';
 
     function reloadLatestAppVersion() {
       try {
