@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.245.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.245.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -13467,7 +13467,19 @@
         subtitle: 'Counts the athlete, parent or second parent. Tap one to add it.',
         bodyHtml: `<div class="ik-list">${list.map(x => `<button type="button" class="ik-row" onclick="closeModal(); openEditBioModal('${x.ath.id}')"><span class="ik-av">${esc(x.ath.initials || String(x.ath.name || '?').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase())}</span><span class="ik-t"><b>${esc(shortAthName(x.ath))}</b><small>Needs ${x.need.join(' and ')}</small></span><span class="ik-go">Add</span></button>`).join('')}</div>` });
     }
-    function renderHeroActions() { return renderHeroIntake() + renderHeroContact() + renderHeroOverdue() + renderHeroNotesTodo(); }
+    // HitTrax sessions that need Gina: first the ones with no athlete yet, then the ones waiting for approval (v3.245.1)
+    function renderHeroHx() {
+      if (state.role !== 'coach') return '';
+      const un = hxUnmatched().length, wait = (state.hxSessions || []).filter(s => s && s.athleteId && !s.approved).length;
+      if (!un && !wait) return '';
+      const n = un || wait;
+      return `<button type="button" onclick="${un ? 'openHxNeedsSheet()' : 'openHxWaitingSheet()'}" class="hero-od" aria-label="Review HitTrax sessions">
+        <span class="hero-od-ic">${uiIcon('chart', 'w-4 h-4')}</span>
+        <span class="hero-od-text"><b>${n} HitTrax session${n === 1 ? '' : 's'} ${un ? (n === 1 ? 'needs a match' : 'need a match') : 'to approve'}</b><span>${un ? 'Pick the athlete for each one' : 'Hidden from families until you approve'}</span></span>
+        <span class="hero-od-go">Review ${uiIcon('chevronRight', 'w-3.5 h-3.5')}</span>
+      </button>`;
+    }
+    function renderHeroActions() { return renderHeroIntake() + renderHeroHx() + renderHeroContact() + renderHeroOverdue() + renderHeroNotesTodo(); }
     function homeNoteDismiss(sesId, athId, kind) {
       if (!Array.isArray(state.cal.dismissedNotes)) state.cal.dismissedNotes = [];
       const k = sesId + ':' + athId; if (!state.cal.dismissedNotes.includes(k)) state.cal.dismissedNotes.push(k);
@@ -15916,7 +15928,7 @@
       const un = hxUnmatched().length, wait = (state.hxSessions || []).filter(s => s && s.athleteId && !s.approved).length;
       const imp = `<button type="button" onclick="openHxImportSheet('')" class="ik-row hx-imp"><span class="hx-impi">${uiIcon('chart', 'w-4 h-4')}</span><span class="ik-t"><b>Import a HitTrax email</b><small>Stats and swing videos for each athlete's Portal</small></span>${uiIcon('chevronRight', 'w-4 h-4')}</button>`;
       if (!un && !wait) return imp;
-      const txt = un ? `${un} HitTrax session${un === 1 ? '' : 's'} need a match` : `${wait} HitTrax session${wait === 1 ? '' : 's'} waiting for your approval`;
+      const txt = un ? `${un} HitTrax session${un === 1 ? ' needs' : 's need'} a match` : `${wait} HitTrax session${wait === 1 ? '' : 's'} waiting for your approval`;
       const sub = un ? 'Pick the athlete for each one' : 'Hidden from families until you approve';
       return `<button type="button" onclick="${un ? 'openHxNeedsSheet()' : 'openHxWaitingSheet()'}" class="ik-banner"><span class="ik-dot">${un || wait}</span><span class="ik-t"><b>${txt}</b><small>${sub}</small></span><span class="ik-go">Review</span></button>${imp}`;
     }
@@ -26224,12 +26236,13 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.245.0';
+    const APP_VERSION = 'v3.245.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-19T15:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-19T14:45:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.245.1", "date": "2026-12-19", "audience": "coach", "title": "HitTrax alert on Home", "items": ["Home now shows an alert when a HitTrax session needs a match or is waiting for your approval. Tap it to review."] },
       { "version": "v3.245.0", "date": "2026-12-19", "audience": "both", "title": "HitTrax on each athlete's profile", "items": ["Athletes > HitTrax imports one HitTrax email (its CSV, report picture and swing videos), matches it to the athlete by name, and keeps it hidden until you approve it. Names it cannot match wait in a Needs match list.", "An athlete's page shows their HitTrax sessions with exit velo, launch angle, distance, hit types, a spray chart and the videos. Videos and pictures sit in private storage and open through short-lived links."], "athleteItems": ["New HitTrax card on the Profile page: your latest cage session with exit velo, launch angle, distance, hit types, a spray chart and your swing videos."] },
-      { "version": "v3.245.0", "date": "2026-12-18", "audience": "coach", "title": "Early access removed", "items": ["Removed Early access (holding times for chosen groups). It is not ready yet. Times that already had a hold are open to everyone."] },
+      { "version": "v3.244.2", "date": "2026-12-18", "audience": "coach", "title": "Early access removed", "items": ["Removed Early access (holding times for chosen groups). It is not ready yet. Times that already had a hold are open to everyone."] },
       { "version": "v3.242.0", "date": "2026-12-18", "audience": "both", "title": "No height, no recruiting for college athletes", "items": ["Height is gone from the athlete profile, Edit, Add Athlete and the intake form. Existing height data is kept, just not shown.", "When an athlete is marked as currently in college, the college recruiting fields are hidden on the profile, Edit, Add Athlete and the intake form (anything already saved is kept)."], "athleteItems": ["Height is no longer on your profile.", "If you are already in college, the college recruiting section is hidden."] },
       { "version": "v3.241.6", "date": "2026-12-17", "audience": "athlete", "title": "Pay link no longer errors on open", "items": ["Opening the payment straight from an email link no longer shows Couldn't reach the payment server; the sheet now waits for the Portal to finish connecting first."] },
       { "version": "v3.241.6", "date": "2026-12-17", "audience": "athlete", "title": "Invoice link opens the payment", "items": ["The button in an invoice email waits for the Portal to load the invoice, then opens the card payment (it used to give up too early and land on the home page)."] },
@@ -27072,7 +27085,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'HitTrax stats and swing videos on the Portal.';
+    const APP_RELEASE_NOTES = 'HitTrax alert on Home.';
 
     function reloadLatestAppVersion() {
       try {
