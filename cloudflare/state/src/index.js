@@ -36,6 +36,7 @@ import { smsProvider, smsSettings, sendDueTextReminders, sendTestText, smsLog, s
 import { intakePublic, intakeAdmin } from './intake.js';
 import { schedSharePublic, schedShareAdmin } from './schedshare.js';
 import { previewWaitlistText, sendWaitlistText } from './waitlist.js';
+import { hxStaffRoute, hxFamilyLinks, hxPublicGet } from './hitrax.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const SNAP_RE = /^[0-9TZ-]{8,40}$/;
@@ -585,6 +586,12 @@ export default {
       if (!originOk && !isAdmin) return json({ error: 'forbidden' }, 403, h);
       return authRoute(env, req, parts, h, json);
     }
+    // HitTrax videos/images: short-lived signed links only (hitrax.js). Public GET checks the signature itself.
+    if (parts[0] === 'hx' && (req.method === 'GET' || req.method === 'HEAD')) return hxPublicGet(env, req, parts, url);
+    if (parts[0] === 'family' && parts.length === 3 && parts[2] === 'hx' && req.method === 'POST' && FAM_TOKEN_RE.test(parts[1])) {
+      if (!originOk && !isAdmin) return json({ error: 'forbidden' }, 403, h);
+      return hxFamilyLinks(env, req, url, (await getJSON(env, ROW_MAIN)) || {}, parts[1], h, json, familyAthletes);
+    }
     // Family links: the token in the link is the key. Only that family's data goes out, only family actions come in.
     if (parts[0] === 'family' && parts.length === 2 && FAM_TOKEN_RE.test(parts[1])) {
       if (!originOk && !isAdmin) return json({ error: 'forbidden' }, 403, h);
@@ -618,6 +625,11 @@ export default {
         if (aths.length) fam = new Set(aths.map(a => a.id));
       }
       if (!fam) return json({ error: 'sign in required', signin: 1 }, 401, h);
+    }
+
+    if (parts[0] === 'hitrax-file' || parts[0] === 'hitrax-links') {
+      const r = await hxStaffRoute(env, req, parts, url, h, json, (e) => getJSON(e, ROW_MAIN));
+      if (r) return r;
     }
 
     if (parts[0] === 'sched-share' && parts.length === 2) return schedShareAdmin(env, req, parts[1], h);

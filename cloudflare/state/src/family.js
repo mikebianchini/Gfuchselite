@@ -108,6 +108,8 @@ export function buildFamilySlice(data, token) {
     threads: (data.threads || []).filter(t => t && threadIsOwn(t, aths)),
     waitlist: (data.waitlist || []).filter(mine),
     hwVideos: (data.hwVideos || []).filter(mine),
+    // HitTrax sessions: only approved ones of this family's own athletes (files need a signed link, see hitrax.js)
+    hxSessions: (data.hxSessions || []).filter(x => x && x.approved === true && own.has(x.athleteId)),
     notifications: (data.notifications || []).filter(n => n && n.audience !== 'coach' && own.has(n.athleteId)),
     deletedIds: Object.fromEntries(Object.entries(del).map(([k, v]) => [k, Array.isArray(v) ? v.slice(-500) : []])),
     cal: {
