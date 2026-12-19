@@ -191,3 +191,17 @@ So the Claude app / Claude Duet can connect without a pasted token. Same read-on
 - Only emails on the staff list (Gina, admin, coaches) can approve. Removing someone from staff cuts their access at their next call.
 - Endpoints: `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `/oauth/register|authorize|confirm|token`. Tokens: access 1 h, refresh 30 days (rotating), stored hashed in R2 `mcp/oauth/`. Redirects are limited to claude.ai / claude.com / the Gemini web callbacks (exact URLs in `mcpauth.js`) / loopback.
 - The static `MCP_TOKEN` header path for Claude Code keeps working.
+
+## HitTrax forwarding inbox (v3.246.0)
+
+A HitTrax email forwarded to the inbox address is read by the state Worker (`src/hxmail.js`, the `email()` handler). Its CSV, `pageN.png` report pictures
+and swing videos go to private storage; the session waits in `hitrax/inbox/` until Gina's app opens (Home or Athletes), imports it, matches the athlete
+by name and deletes the inbox copy. It stays hidden from families until Gina approves it. Nothing is sent to anyone.
+
+Setup (once, dashboard):
+1. Cloudflare > gfuchselite.com > Email > Email Routing. Prefer a **subdomain** (e.g. `inbox.gfuchselite.com`) so the domain's existing mail (gina@) is not touched: Email Routing adds its own MX records to whatever name you enable it on.
+2. Routes > custom address `hitrax@<that name>` > action **Send to a Worker** > `gf-elite-state`.
+3. State worker variable `HITRAX_SENDERS` (comma list): the addresses allowed to forward, e.g. Gina's Gmail. `info@hittrax.com`, `STAFF_EMAILS` and `ADMIN_EMAIL` are always allowed. Everything else is rejected.
+4. Gina's Gmail: a filter on `from:info@hittrax.com` > Forward to the inbox address (Gmail asks to verify the forwarding address once; the verification mail is not a HitTrax mail, so read its code in the Cloudflare dashboard under the address's destination, or temporarily allow the sender).
+
+Duplicates (the same email forwarded twice) are ignored. Files over 60 MB, more than 12 files, or an email with no HitTrax files are rejected.

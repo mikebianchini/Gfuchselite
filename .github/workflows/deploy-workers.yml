@@ -76,4 +76,6 @@ jobs:
             *) dir="cloudflare/${{ matrix.worker }}" ;;
           esac
           cd "$dir"
+          # workers with npm dependencies (the state worker reads email with postal-mime) need them installed before bundling
+          if grep -q '"dependencies"' package.json 2>/dev/null; then npm install --no-audit --no-fund --omit=dev; fi
           npx --yes wrangler@4 deploy
