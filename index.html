@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.247.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.247.2' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -13491,17 +13491,30 @@
         bodyHtml: `<div class="ik-list">${list.map(x => `<button type="button" class="ik-row" onclick="closeModal(); openEditBioModal('${x.ath.id}')"><span class="ik-av">${esc(x.ath.initials || String(x.ath.name || '?').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase())}</span><span class="ik-t"><b>${esc(shortAthName(x.ath))}</b><small>Needs ${x.need.join(' and ')}</small></span><span class="ik-go">Add</span></button>`).join('')}</div>` });
     }
     // HitTrax sessions that need Gina: first the ones with no athlete yet, then the ones waiting for approval (v3.245.1)
+    function hxHeroList() {
+      const all = state.hxSessions || [];
+      return { un: hxUnmatched(), wait: all.filter(s => s && s.athleteId && !s.approved) };
+    }
+    function hxHeroSig(list) { return list.map(s => s.id).sort().join(','); }
+    // Dismiss hides the notice on this device until a different set of sessions needs action (a new session brings it back)
+    function hxHeroDismiss() {
+      const l = hxHeroList(), kind = l.un.length ? 'hxUn' : 'hxWait';
+      const d = heroDismissGet(); d[kind] = hxHeroSig(l.un.length ? l.un : l.wait);
+      try { localStorage.setItem('gfe.heroDismiss', JSON.stringify(d)); } catch (e) {}
+      render(false); showToast('Hidden until a new HitTrax session needs action.');
+    }
     function renderHeroHx() {
       if (state.role !== 'coach') return '';
       setTimeout(hxInboxLoad, 0);
-      const un = hxUnmatched().length, wait = (state.hxSessions || []).filter(s => s && s.athleteId && !s.approved).length;
+      const l = hxHeroList(), un = l.un.length, wait = l.wait.length;
       if (!un && !wait) return '';
       const n = un || wait;
-      return `<button type="button" onclick="${un ? 'openHxNeedsSheet()' : 'openHxWaitingSheet()'}" class="hero-od" aria-label="Review HitTrax sessions">
+      if (heroDismissGet()[un ? 'hxUn' : 'hxWait'] === hxHeroSig(un ? l.un : l.wait)) return '';
+      return `<div class="hero-od" style="padding-right:6px"><button type="button" class="hod-main" onclick="${un ? 'openHxNeedsSheet()' : 'openHxWaitingSheet()'}" aria-label="Review HitTrax sessions">
         <span class="hero-od-ic">${uiIcon('chart', 'w-4 h-4')}</span>
         <span class="hero-od-text"><b>${n} HitTrax session${n === 1 ? '' : 's'} ${un ? (n === 1 ? 'needs a match' : 'need a match') : 'to approve'}</b><span>${un ? 'Pick the athlete for each one' : 'Hidden from families until you approve'}</span></span>
         <span class="hero-od-go">Review ${uiIcon('chevronRight', 'w-3.5 h-3.5')}</span>
-      </button>`;
+      </button><button type="button" class="hod-x" aria-label="Dismiss" onclick="hxHeroDismiss()">${uiIcon('x', 'w-4 h-4')}</button></div>`;
     }
     function renderHeroActions() { return renderHeroIntake() + renderHeroHx() + renderHeroContact() + renderHeroOverdue() + renderHeroNotesTodo(); }
     function homeNoteDismiss(sesId, athId, kind) {
@@ -26339,10 +26352,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.247.1';
+    const APP_VERSION = 'v3.247.2';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-19T17:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-21T10:50:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.247.2", "date": "2026-12-21", "audience": "coach", "title": "Dismiss the HitTrax notice on Home", "items": ["The HitTrax notice on Home (sessions to approve or match) now has an X to hide it. It stays hidden on that device until a new HitTrax session needs action."] },
       { "version": "v3.247.1", "date": "2026-12-19", "audience": "both", "title": "HitTrax reports fill the desktop screen", "items": ["On a computer the HitTrax report opens in a wider window: four stat tiles across, hit types and hardest hits beside the spray chart, then videos and the report picture. The sessions list shows the trend rows beside the sessions."], "athleteItems": ["On a computer your HitTrax report opens wider, with the spray chart beside your stats."] },
       { "version": "v3.247.0", "date": "2026-12-19", "audience": "both", "title": "HitTrax progress across reports", "items": ["With two or more HitTrax reports, the card shows personal bests and changes since the last report, and the sessions list shows each stat from the first report to the latest with a small trend line."], "athleteItems": ["Your HitTrax card now shows new personal bests and how you changed since your last report, and a Since your first report view for each stat."] },
       { "version": "v3.246.4", "date": "2026-12-19", "audience": "both", "title": "HitTrax card shows there is more", "items": ["The HitTrax card now has a clear Tap for the full report row that lists what is inside (spray chart, swings, videos), plus an arrow on the button."], "athleteItems": ["Your HitTrax card now says what is inside (spray chart, swings, videos) with a Tap for the full report row."] },
@@ -27195,7 +27209,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'HitTrax reports use the width on desktop.';
+    const APP_RELEASE_NOTES = 'Dismiss the HitTrax notice on Home.';
 
     function reloadLatestAppVersion() {
       try {
