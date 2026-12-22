@@ -548,6 +548,14 @@ export default {
 
     if (parts[0] === 'health') return json({ ok: true, v: 1, hdr: 1, pay: 1, fam: 1, auth: 1, lock: (await lockOn(env)) ? 1 : 0, email: env.RESEND_API_KEY ? 1 : 0, sms: smsProvider(env) ? 1 : 0, ai: env.ANTHROPIC_API_KEY ? 1 : 0 }, 200, h);
 
+    // Who is asking the push Worker to send? (service binding from gf-elite-push.) The session or family token is the credential.
+    if (parts[0] === 'push-who' && parts.length === 1 && req.method === 'GET') {
+      if (await staffFromReq(env, req)) return json({ staff: true, athletes: [] }, 200, h);
+      const tok = req.headers.get('x-gfe-family') || '';
+      const row = FAM_TOKEN_RE.test(tok) ? await getJSON(env, ROW_MAIN) : null;
+      return json({ staff: false, athletes: row ? familyAthletes(row, tok).map(a => a.id) : [] }, 200, h);
+    }
+
     // Public payment pages + Clover webhook (pay.gfuchselite.com/<token>, or /pay/<token> on any host).
     const onPayHost = url.hostname.startsWith('pay.');
     const pp = onPayHost ? parts : (parts[0] === 'pay' ? parts.slice(1) : null);

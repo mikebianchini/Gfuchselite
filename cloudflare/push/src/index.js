@@ -9,7 +9,7 @@ const hashOf = async (s) => b64u(await crypto.subtle.digest('SHA-256', enc.encod
 function cors(req, env, extra = {}) {
   const o = req.headers.get('Origin') || '';
   const ok = String(env.ALLOWED_ORIGINS || '').split(',').map((x) => x.trim()).includes(o);
-  return { 'Access-Control-Allow-Origin': ok ? o : 'null', 'Access-Control-Allow-Headers': 'content-type', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', Vary: 'Origin', ...extra };
+  return { 'Access-Control-Allow-Origin': ok ? o : 'null', 'Access-Control-Allow-Headers': 'content-type,x-gfe-session,x-gfe-family', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', Vary: 'Origin', ...extra };
 }
 const json = (req, env, obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: cors(req, env, { 'content-type': 'application/json' }) });
 
@@ -73,6 +73,20 @@ const validSub = (s) => s && typeof s.endpoint === 'string' && s.endpoint.starts
 const cleanWho = (w) => String(w || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60);
 const clip = (v, n) => String(v == null ? '' : v).slice(0, n);
 
+// Who may do this? Staff: anything. A family phone: its own athletes (and, to send only, an alert to the coach).
+// The state Worker checks the session / family token (service binding STATE_API).
+async function caller(req, env) {
+  const h = {};
+  for (const k of ['x-gfe-session', 'x-gfe-family']) { const v = req.headers.get(k); if (v) h[k] = v.slice(0, 80); }
+  if (!env.STATE_API || !Object.keys(h).length) return null;
+  const r = await env.STATE_API.fetch('https://data.gfuchselite.com/push-who', { headers: h });
+  if (!r.ok) return null;
+  const j = await r.json();
+  if (j.staff) return { staff: true, athletes: new Set() };
+  return j.athletes && j.athletes.length ? { staff: false, athletes: new Set(j.athletes.map(cleanWho)) } : null;
+}
+const signIn = (req, env) => json(req, env, { error: 'sign in required' }, 401);
+
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req, env) });
@@ -85,6 +99,8 @@ export default {
       if (url.pathname === '/subscribe' && req.method === 'POST') {
         const { who, sub, apns } = await req.json();
         const w = cleanWho(who);
+        const me = await caller(req, env);
+        if (!me || !(me.staff || me.athletes.has(w))) return signIn(req, env);
         if (w && validApns(apns)) {
           const ah = await hashOf('apns:' + apns);
           await env.SUBS.put(`who:${w}:${ah}`, JSON.stringify({ apns }), { expirationTtl: 60 * 60 * 24 * 180 });
@@ -105,6 +121,8 @@ export default {
         const b = await req.json();
         const who = (Array.isArray(b.who) ? b.who : [b.who]).map(cleanWho).filter(Boolean).slice(0, 10);
         if (!who.length) return json(req, env, { error: 'bad request' }, 400);
+        const me = await caller(req, env);
+        if (!me || !(me.staff || who.every((w) => w === 'coach' || me.athletes.has(w)))) return signIn(req, env);
         const msg = { title: clip(b.title, 80), body: clip(b.body, 240), url: clip(b.url, 200), tag: clip(b.tag, 60) };
         if (!msg.title) return json(req, env, { error: 'title required' }, 400);
         let sent = 0, gone = 0;

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.250.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.250.1' -->
   <meta charset="UTF-8" />
   <script>if(/GFEiOSApp/.test(navigator.userAgent)){document.documentElement.classList.add("gfe-ios-app");window.__gfeIosApp=true;window.addEventListener("load",function(){try{window.Capacitor.Plugins.PushNotifications.addListener("pushNotificationActionPerformed",function(e){try{var u=new URL(e.notification.data.url,location.origin+"/");if(u.origin===location.origin&&u.href!==location.href)location.href=u.href}catch(x){}})}catch(x){}try{window.Capacitor.Plugins.App.addListener("appUrlOpen",function(e){try{var u=new URL(e.url);if(u.hostname==="app.gfuchselite.com"&&u.href!==location.href)location.href=u.href}catch(x){}})}catch(x){}});window.addEventListener('load',function(){setTimeout(function(){try{window.Capacitor.Plugins.SplashScreen.hide()}catch(e){}},250)})}</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
@@ -7700,6 +7700,13 @@
     function pushSupported() { if (pushNative()) return true; return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
     function pushIsIos() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
     function pushStandalone() { if (pushNative()) return true; return !!navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
+    // the push Worker only takes requests from signed-in staff or a family's own phone
+    function pushHeaders() {
+      const h = { 'content-type': 'application/json' };
+      const s = staffSession(); if (s && s.session) h['x-gfe-session'] = s.session;
+      const f = famLinkToken(); if (f) h['x-gfe-family'] = f;
+      return h;
+    }
     function pushDeviceOn(who) { try { return localStorage.getItem('gfe.push.' + who) === '1'; } catch (e) { return false; } }
     function pushDeviceNote(athId) {
       if (!pushSupported()) return pushIsIos() ? 'To get push on iPhone, add this app to your Home Screen first (Share, then Add to Home Screen), then open it from there.' : 'This browser can’t do push notifications.';
@@ -7716,8 +7723,8 @@
           const token = await pushNativeToken(P);
           if (token === null) return 'Notifications are off for this app. Turn them on in your iPhone’s Settings.';
           if (!token) return 'Couldn’t turn on push on this device.';
-          const r = await fetch(PUSH_WORKER_URL + '/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ who, apns: token }) });
-          if (!r.ok) return 'Couldn’t save this device. Try again.';
+          const r = await fetch(PUSH_WORKER_URL + '/subscribe', { method: 'POST', headers: pushHeaders(), body: JSON.stringify({ who, apns: token }) });
+          if (!r.ok) return r.status === 401 ? 'Sign in again to turn on push.' : 'Couldn’t save this device. Try again.';
           localStorage.setItem('gfe.apns', token); localStorage.setItem('gfe.push.' + who, '1');
           return '';
         } catch (e) { return 'Couldn’t turn on push on this device.'; }
@@ -7732,8 +7739,8 @@
         await navigator.serviceWorker.ready;
         let sub = await reg.pushManager.getSubscription();
         if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(key) });
-        const r = await fetch(PUSH_WORKER_URL + '/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ who, sub: sub.toJSON() }) });
-        if (!r.ok) return 'Couldn’t save this device. Try again.';
+        const r = await fetch(PUSH_WORKER_URL + '/subscribe', { method: 'POST', headers: pushHeaders(), body: JSON.stringify({ who, sub: sub.toJSON() }) });
+        if (!r.ok) return r.status === 401 ? 'Sign in again to turn on push.' : 'Couldn’t save this device. Try again.';
         try { localStorage.setItem('gfe.push.' + who, '1'); } catch (e) {}
         return '';
       } catch (e) { return 'Couldn’t turn on push on this device.'; }
@@ -7765,8 +7772,9 @@
       try {
         const key = await pushKey();
         if (key) {
-          const r = await fetch(PUSH_WORKER_URL + '/notify', { method: 'POST', headers: { 'content-type': 'application/json' },
+          const r = await fetch(PUSH_WORKER_URL + '/notify', { method: 'POST', headers: pushHeaders(),
             body: JSON.stringify({ who: 'coach', title: 'Test notification', body: 'Push is working on this phone.', url: './', tag: 'test' }) });
+          if (r.status === 401) msg = 'Sign in again to send a test.';
           const j = r.ok ? await r.json() : null;
           if (j) msg = j.sent > 0 ? `Test sent to ${j.sent} ${j.sent === 1 ? 'phone' : 'phones'}. It should arrive in a few seconds.`
             : (j.gone > 0 ? 'This phone’s push expired. Turn push off and on again.' : 'No phone is set up yet. Turn on push for this phone.');
@@ -7787,7 +7795,7 @@
       const who = rec.audience === 'coach' ? 'coach' : rec.athleteId;
       if (!who) return;
       try {
-        const r = await fetch(PUSH_WORKER_URL + '/notify', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true,
+        const r = await fetch(PUSH_WORKER_URL + '/notify', { method: 'POST', headers: pushHeaders(), keepalive: true,
           body: JSON.stringify({ who, title: rec.title, body: String(rec.body || '').split('\n')[0], url: './', tag: rec.type }) });
         const j = r.ok ? await r.json() : null;
         if (j) { rec.pushSent = j.sent || 0; rec._modifiedAt = Date.now(); saveLocalState(); pushStateToSupabase(); }
@@ -26443,17 +26451,18 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.250.0';
+    const APP_VERSION = 'v3.250.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-22T11:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-22T13:00:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.250.0", "date": "2026-12-22", "audience": "coach", "title": "iPhone test app: alerts", "items": ["The iPhone test app can turn on push alerts. It needs an Apple push key added to the push worker first. Safari and Home Screen push are unchanged."] },
-      { "version": "v3.250.0", "date": "2026-12-22", "audience": "coach", "title": "iPhone test app: open Portal links", "items": ["On a phone with the iPhone test app, tapping a Portal link opens the app. Safari is unchanged."] },
-      { "version": "v3.250.0", "date": "2026-12-22", "audience": "coach", "title": "iPhone test app: no Home Screen card", "items": ["Inside the iPhone test app, the Add to Home Screen card and Settings row are hidden. Safari is unchanged."] },
-      { "version": "v3.250.0", "date": "2026-12-22", "audience": "coach", "title": "iPhone test app loading screen", "items": ["The iPhone test app now shows a branded loading screen with a spinner while the Portal opens. Safari and the Home Screen Portal are unchanged."] },
-      { "version": "v3.250.0", "date": "2026-12-22", "audience": "coach", "title": "iPhone test app: top space", "items": ["Inside the iPhone test app only, the top spacing is tighter. Safari and the Home Screen Portal are unchanged."] },
-      { "version": "v3.250.0", "date": "2026-12-22", "audience": "coach", "title": "iPhone test app: less top space", "items": ["Inside the iPhone test app only, the blank space under the status bar is smaller. Safari and the Home Screen Portal are unchanged."] },
-      { "version": "v3.250.0", "date": "2026-12-22", "audience": "both", "title": "Notes on homework videos", "items": ["Under each homework video an athlete sends, Gina can type a note. She taps Submit note, can tap Edit note later, and the athlete sees it under the video."], "athleteItems": ["Coach Gina can leave a note under the homework videos you send her. You will see it right under the video."] },
+      { "version": "v3.250.1", "date": "2026-12-22", "audience": "coach", "title": "Alerts locked down", "items": ["Only signed-in coaches and admins, or a family for its own athletes, can turn on or send push alerts."] },
+      { "version": "v3.250.1", "date": "2026-12-22", "audience": "coach", "title": "iPhone test app: alerts", "items": ["The iPhone test app can turn on push alerts. It needs an Apple push key added to the push worker first. Safari and Home Screen push are unchanged."] },
+      { "version": "v3.250.1", "date": "2026-12-22", "audience": "coach", "title": "iPhone test app: open Portal links", "items": ["On a phone with the iPhone test app, tapping a Portal link opens the app. Safari is unchanged."] },
+      { "version": "v3.250.1", "date": "2026-12-22", "audience": "coach", "title": "iPhone test app: no Home Screen card", "items": ["Inside the iPhone test app, the Add to Home Screen card and Settings row are hidden. Safari is unchanged."] },
+      { "version": "v3.250.1", "date": "2026-12-22", "audience": "coach", "title": "iPhone test app loading screen", "items": ["The iPhone test app now shows a branded loading screen with a spinner while the Portal opens. Safari and the Home Screen Portal are unchanged."] },
+      { "version": "v3.250.1", "date": "2026-12-22", "audience": "coach", "title": "iPhone test app: top space", "items": ["Inside the iPhone test app only, the top spacing is tighter. Safari and the Home Screen Portal are unchanged."] },
+      { "version": "v3.250.1", "date": "2026-12-22", "audience": "coach", "title": "iPhone test app: less top space", "items": ["Inside the iPhone test app only, the blank space under the status bar is smaller. Safari and the Home Screen Portal are unchanged."] },
+      { "version": "v3.250.1", "date": "2026-12-22", "audience": "both", "title": "Notes on homework videos", "items": ["Under each homework video an athlete sends, Gina can type a note. She taps Submit note, can tap Edit note later, and the athlete sees it under the video."], "athleteItems": ["Coach Gina can leave a note under the homework videos you send her. You will see it right under the video."] },
       { "version": "v3.248.2", "date": "2026-12-21", "audience": "coach", "title": "Show why a picture could not be read", "items": ["If Read numbers from picture fails, the reason now shows under the button."] },
       { "version": "v3.248.1", "date": "2026-12-21", "audience": "coach", "title": "Read numbers for sessions already on file", "items": ["A HitTrax session that has a report picture but no numbers now has a Read numbers from picture button. You see what was read next to the picture and save it only if it matches."] },
       { "version": "v3.248.0", "date": "2026-12-21", "audience": "coach", "title": "HitTrax numbers read from the picture", "items": ["When a HitTrax email comes without the CSV, the report picture is read for you: its results table becomes the swings and stats (exit velo, launch angle, distance, hit types). These sessions are tagged so you check the numbers against the picture before you approve. If the picture cannot be read, it saves as before with no stats."] },
@@ -27311,7 +27320,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'The iPhone test app can receive alerts.';
+    const APP_RELEASE_NOTES = 'Alerts can only be sent by signed-in coaches and families.';
 
     function reloadLatestAppVersion() {
       try {
