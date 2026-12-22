@@ -24,3 +24,10 @@ Push only works after the app is added to the Home Screen and opened from there 
 ## Notes
 - Subscriptions and pending messages are in KV (messages expire after 1 day, deleted when read).
 - Anyone who knows the Worker URL could ask it to send a notification to an athlete id they know, so keep ids private. The Worker caps message length and recipients per call.
+
+## iPhone app alerts (APNs)
+1. developer.apple.com > Certificates, Identifiers & Profiles > Keys > +. Name it, tick **Apple Push Notifications service (APNs)** (environment: Sandbox & Production), Register, download the `.p8` (one download only). Note the Key ID.
+2. In this folder:
+   `npx wrangler secret put APNS_KEY_ID` (paste the Key ID)
+   `npx wrangler secret put APNS_KEY_P8 < ~/Downloads/AuthKey_<KeyID>.p8`
+Never commit the key or paste it into a chat.

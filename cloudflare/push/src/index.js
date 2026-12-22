@@ -34,6 +34,41 @@ async function sendWake(env, sub) {
   return r.status;
 }
 
+// Native iPhone app (APNs). Needs secrets APNS_KEY_P8 and APNS_KEY_ID; unset = native push off.
+const APNS_HOSTS = ['https://api.push.apple.com', 'https://api.sandbox.push.apple.com']; // Xcode builds use sandbox tokens
+let _apnsJwt = null; // Apple rejects tokens refreshed too often, so reuse one for 40 minutes
+async function apnsToken(env) {
+  const now = Math.floor(Date.now() / 1000);
+  if (_apnsJwt && _apnsJwt.kid === env.APNS_KEY_ID && now - _apnsJwt.iat < 2400) return _apnsJwt.t;
+  const der = Uint8Array.from(atob(env.APNS_KEY_P8.replace(/-----[^-]+-----|\s/g, '')), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('pkcs8', der, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const head = b64u(enc.encode(JSON.stringify({ alg: 'ES256', kid: env.APNS_KEY_ID })));
+  const body = b64u(enc.encode(JSON.stringify({ iss: env.APNS_TEAM_ID, iat: now })));
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(head + '.' + body));
+  _apnsJwt = { kid: env.APNS_KEY_ID, iat: now, t: `${head}.${body}.${b64u(sig)}` };
+  return _apnsJwt.t;
+}
+// returns 'sent', 'gone' (token dead, forget it) or 'failed'
+async function sendApns(env, token, msg) {
+  if (!env.APNS_KEY_P8 || !env.APNS_KEY_ID) return 'failed';
+  let bad = 0;
+  for (const host of APNS_HOSTS) {
+    const r = await fetch(`${host}/3/device/${token}`, {
+      method: 'POST',
+      headers: { authorization: `bearer ${await apnsToken(env)}`, 'apns-topic': env.APNS_TOPIC, 'apns-push-type': 'alert', 'apns-priority': '10' },
+      body: JSON.stringify({ aps: { alert: { title: msg.title, body: msg.body }, sound: 'default' }, url: msg.url })
+    });
+    if (r.status === 200) return 'sent';
+    if (r.status === 410) return 'gone';
+    const why = await r.text();
+    if (r.status === 400 && /BadDeviceToken/.test(why)) { bad++; continue; }
+    console.log('apns', r.status, why);
+    return 'failed';
+  }
+  return bad === APNS_HOSTS.length ? 'gone' : 'failed';
+}
+const validApns = (t) => typeof t === 'string' && /^[A-Fa-f0-9]{64,200}$/.test(t);
+
 const validSub = (s) => s && typeof s.endpoint === 'string' && s.endpoint.startsWith('https://') && s.endpoint.length < 600;
 const cleanWho = (w) => String(w || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60);
 const clip = (v, n) => String(v == null ? '' : v).slice(0, n);
@@ -48,8 +83,13 @@ export default {
         return json(req, env, { key: publicKeyB64((await signingKey(env)).jwk) });
       }
       if (url.pathname === '/subscribe' && req.method === 'POST') {
-        const { who, sub } = await req.json();
+        const { who, sub, apns } = await req.json();
         const w = cleanWho(who);
+        if (w && validApns(apns)) {
+          const ah = await hashOf('apns:' + apns);
+          await env.SUBS.put(`who:${w}:${ah}`, JSON.stringify({ apns }), { expirationTtl: 60 * 60 * 24 * 180 });
+          return json(req, env, { ok: true, h: ah });
+        }
         if (!w || !validSub(sub)) return json(req, env, { error: 'bad request' }, 400);
         const h = await hashOf(sub.endpoint);
         await env.SUBS.put(`who:${w}:${h}`, JSON.stringify({ endpoint: sub.endpoint }), { expirationTtl: 60 * 60 * 24 * 180 });
@@ -74,6 +114,12 @@ export default {
             const sub = JSON.parse((await env.SUBS.get(k.name)) || 'null');
             if (!sub) continue;
             const h = k.name.split(':')[2];
+            if (sub.apns) {
+              const res = await sendApns(env, sub.apns, msg);
+              if (res === 'sent') sent++;
+              else if (res === 'gone') { await env.SUBS.delete(k.name); gone++; }
+              continue;
+            }
             await env.SUBS.put(`msg:${h}`, JSON.stringify(msg), { expirationTtl: 86400 });
             const st = await sendWake(env, sub);
             if (st === 404 || st === 410) { await env.SUBS.delete(k.name); await env.SUBS.delete(`msg:${h}`); gone++; }
