@@ -37,6 +37,7 @@ import { intakePublic, intakeAdmin } from './intake.js';
 import { schedSharePublic, schedShareAdmin } from './schedshare.js';
 import { previewWaitlistText, sendWaitlistText } from './waitlist.js';
 import { hxStaffRoute, hxFamilyLinks, hxPublicGet } from './hitrax.js';
+import { hxReadRoute } from './hxvision.js';
 import { handleHitraxEmail, hxInboxRoute } from './hxmail.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -638,6 +639,7 @@ export default {
       if (!fam) return json({ error: 'sign in required', signin: 1 }, 401, h);
     }
 
+    if (parts[0] === 'hitrax-read' && parts.length === 1) { const r = await hxReadRoute(env, req, h, json); if (r) return r; }
     if (parts[0] === 'hitrax-inbox') { const r = await hxInboxRoute(env, req, parts.slice(0), h, json); if (r) return r; }
     if (parts[0] === 'hitrax-file' || parts[0] === 'hitrax-links') {
       const r = await hxStaffRoute(env, req, parts, url, h, json, (e) => getJSON(e, ROW_MAIN));

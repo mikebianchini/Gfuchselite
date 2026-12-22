@@ -3,6 +3,7 @@
 // A HitTrax email (CSV, report picture, swing videos) is read here, its files go to private storage (hitrax.js) and the session waits in
 // hitrax/inbox/<id>.json. Gina's app imports it the next time she opens it (matches the athlete by name, hidden until she approves), then deletes the inbox copy.
 // Nothing is sent to anyone.
+import { readReportImage } from './hxvision.js';
 import PostalMime from 'postal-mime';
 
 const norm = (e) => String(e || '').trim().toLowerCase();
@@ -86,6 +87,9 @@ export async function handleHitraxEmail(message, env, parsedOverride) {
   if ([...vids, ...pages].some(a => (a.content.byteLength || a.content.length) > MAX_FILE)) return { ok: false, why: 'file too large' };
   let csv = null;
   if (csvAtt) { try { csv = parseCsv(new TextDecoder().decode(csvAtt.content)); } catch (_) { csv = null; } }
+  // No CSV but a report picture: read its results table (hxvision.js). Marked fromPicture so Gina checks the numbers before approving.
+  let picSwings = null;
+  if (!csv && pages.length) { try { const r = await readReportImage(env, pages[0].content, pages[0].mimeType); if (r.ok) picSwings = r.swings; } catch (_) { picSwings = null; } }
   const vi = vids.map(v => fromVideoName(v.filename)).filter(Boolean);
   const name = (csv && csv.name) || (vi[0] && vi[0].name) || nameFromSubject(parsed.subject) || '';
   const date = (csv && csv.date) || (vi[0] && vi[0].date) || '';
@@ -102,8 +106,8 @@ export async function handleHitraxEmail(message, env, parsedOverride) {
   for (let i = 0; i < vids.length; i++) { const v = fromVideoName(vids[i].filename); await put(vids[i], 'video', `Swing ${i + 1}` + (v ? ' · ' + timeNice(v.time) : '')); }
   for (let i = 0; i < pages.length; i++) await put(pages[i], 'report', pages.length > 1 ? `Report page ${i + 1}` : 'Report');
   const key = (vi[0] && vi[0].key) || '';
-  const s = { id: sid, athleteId: '', hxName: name, hxKey: key, date: date || new Date().toISOString().slice(0, 10), time, kind: csv ? 'report' : 'video',
-    summary: csv ? csv.summary : null, swings: csv ? csv.swings : [], files, approved: false, approvedAt: 0, createdAt: Date.now(), _modifiedAt: Date.now(), source: 'email' };
+  const s = { id: sid, athleteId: '', hxName: name, hxKey: key, date: date || new Date().toISOString().slice(0, 10), time, kind: (csv || picSwings) ? 'report' : 'video',
+    summary: csv ? csv.summary : picSwings ? summarize(picSwings) : null, swings: csv ? csv.swings : picSwings || [], fromPicture: !csv && !!picSwings, files, approved: false, approvedAt: 0, createdAt: Date.now(), _modifiedAt: Date.now(), source: 'email' };
   await env.STATE.put(`hitrax/inbox/${sid}.json`, JSON.stringify(s), { httpMetadata: { contentType: 'application/json' } });
   await env.STATE.put(dupKey, JSON.stringify({ sid, at: Date.now() }));
   return { ok: true, id: sid };

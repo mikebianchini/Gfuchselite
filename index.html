@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.247.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.248.0' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -15972,7 +15972,7 @@
     }
     function hxSessLine(s) {
       const m = s.summary || {}, nv = (s.files || []).filter(f => f.kind === 'video').length;
-      return [m.swings ? `${m.swings} swings` : '', m.avgVelo ? `avg ${m.avgVelo} mph` : '', nv ? `${nv} video${nv === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || 'Report';
+      return [m.swings ? `${m.swings} swing${m.swings === 1 ? '' : 's'}` : '', m.avgVelo ? `avg ${m.avgVelo} mph` : '', nv ? `${nv} video${nv === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || 'Report';
     }
     // The card on the athlete's Portal profile (coach = false) and on the coach's athlete page (coach = true).
     // Tie a report to the lesson that athlete took the same day (America/New_York date). Worked out on the fly, so a lesson added later still lines up. Several that day: the one closest to the report time.
@@ -16030,7 +16030,7 @@
         bodyHtml: `${hxChips(list)}<div class="hx-sheetgrid"><div>${hxRows(list) || hxTrend(list)}</div><div class="ik-list">${list.map(x => `<button type="button" class="ik-row" onclick="openHxSheet('${athId}','${x.id}',${coach})"><span class="ik-t"><b>${ahEsc(hxDateNice(x.date))}${x.time ? ' · ' + ahEsc(hxTimeNice(x.time)) : ''}</b><small>${ahEsc(hxSessLine(x))}</small></span>${coach ? `<span class="hx-chip ${x.approved ? 'on' : ''}">${x.approved ? 'Shown to family' : 'Hidden'}</span>` : ''}${uiIcon('chevronRight', 'w-4 h-4')}</button>`).join('')}</div></div>${coach ? `<button type="button" class="ntf-btn ghost" onclick="openHxImportSheet('${athId}')">${uiIcon('plus', 'w-3.5 h-3.5')} Import another</button>` : ''}` });
     }
     function hxCoachBar(s) {
-      return `<div class="hx-coach"><div><b>${s.approved ? 'Shown to the family' : 'Hidden from the family'}</b><small>${s.approved ? 'They see it on the Portal.' : 'Nothing is sent. Approve to show it on the Portal.'}</small></div>
+      return `${s.fromPicture ? `<div class="hx-hid">${uiIcon('eye', 'w-4 h-4')}<span>These numbers were read from the report picture. Check them against the picture below before you approve.</span></div>` : ''}<div class="hx-coach"><div><b>${s.approved ? 'Shown to the family' : 'Hidden from the family'}</b><small>${s.approved ? 'They see it on the Portal.' : 'Nothing is sent. Approve to show it on the Portal.'}</small></div>
         <div class="hx-acts"><button type="button" class="ntf-btn" onclick="hxApprove('${s.id}',${!s.approved})">${s.approved ? 'Hide it' : 'Approve for family'}</button>
         <button type="button" class="ntf-btn ghost" onclick="openHxMoveSheet('${s.id}')">Change athlete</button><button type="button" class="ntf-btn ghost" onclick="hxDelete('${s.id}')">${uiIcon('trash', 'w-3.5 h-3.5')} Delete</button></div></div>`;
     }
@@ -16168,8 +16168,14 @@
         I.busy = false; if (go) { go.disabled = false; go.textContent = 'Save session (hidden until you approve)'; }
         showToast(String(e.message || 'Upload failed. Try again.')); return;
       }
-      const s = { id: sid, athleteId: '', hxName: I.name || '', hxKey: I.key || '', date: I.date || getTodayIsoEst(), time: I.time || '', kind: I.csv ? 'report' : 'video',
-        summary: I.csv ? I.csv.summary : null, swings: I.csv ? I.csv.swings : [], files, approved: false, approvedAt: 0, createdAt: Date.now(), _modifiedAt: Date.now() };
+      // No CSV but a report picture: have the worker read its results table (Claude), and mark it so the numbers get checked before approving.
+      let picSw = null;
+      if (!I.csv && img) {
+        if (go) go.textContent = 'Reading the report picture…';
+        try { const r = await gfeFetch(`${STATE_WORKER_URL}/hitrax-read`, { method: 'POST', headers: { 'Content-Type': img.type || 'image/png' }, body: img }); const j = r.ok ? await r.json() : null; if (j && j.ok && Array.isArray(j.swings) && j.swings.length) picSw = j.swings; } catch (e) {}
+      }
+      const s = { id: sid, athleteId: '', hxName: I.name || '', hxKey: I.key || '', date: I.date || getTodayIsoEst(), time: I.time || '', kind: (I.csv || picSw) ? 'report' : 'video',
+        summary: I.csv ? I.csv.summary : picSw ? hxSummary(picSw) : null, swings: I.csv ? I.csv.swings : picSw || [], fromPicture: !I.csv && !!picSw, files, approved: false, approvedAt: 0, createdAt: Date.now(), _modifiedAt: Date.now() };
       if (!Array.isArray(state.hxSessions)) state.hxSessions = [];
       state.hxSessions.push(s);
       if (I.athleteId) hxAssign(sid, I.athleteId); else hxSave();
@@ -26352,10 +26358,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.247.3';
+    const APP_VERSION = 'v3.248.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-21T11:10:00-05:00';
+    const APP_UPDATED_AT = '2026-12-21T21:40:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.248.0", "date": "2026-12-21", "audience": "coach", "title": "HitTrax numbers read from the picture", "items": ["When a HitTrax email comes without the CSV, the report picture is read for you: its results table becomes the swings and stats (exit velo, launch angle, distance, hit types). These sessions are tagged so you check the numbers against the picture before you approve. If the picture cannot be read, it saves as before with no stats."] },
       { "version": "v3.247.3", "date": "2026-12-21", "audience": "coach", "title": "Month picker above the calendar", "items": ["On the Schedule page, the date arrows, Day/Week/Month/Year, Today and Weekly hours now sit directly above the calendar, below Share open times and Tell me your schedule."] },
       { "version": "v3.247.2", "date": "2026-12-21", "audience": "coach", "title": "Dismiss the HitTrax notice on Home", "items": ["The HitTrax notice on Home (sessions to approve or match) now has an X to hide it. It stays hidden on that device until a new HitTrax session needs action."] },
       { "version": "v3.247.1", "date": "2026-12-19", "audience": "both", "title": "HitTrax reports fill the desktop screen", "items": ["On a computer the HitTrax report opens in a wider window: four stat tiles across, hit types and hardest hits beside the spray chart, then videos and the report picture. The sessions list shows the trend rows beside the sessions."], "athleteItems": ["On a computer your HitTrax report opens wider, with the spray chart beside your stats."] },
@@ -27210,7 +27217,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Schedule month picker moved just above the calendar.';
+    const APP_RELEASE_NOTES = 'HitTrax numbers read from the report picture.';
 
     function reloadLatestAppVersion() {
       try {
