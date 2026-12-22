@@ -241,7 +241,7 @@ export function reminderVals({ firsts, lines, day, leadDays }) {
 }
 
 // At the chosen hour (default 6 PM Eastern): email each family about their upcoming sessions (one email per address, every session listed).
-export async function sendTomorrowReminders(env, { force = false } = {}) {
+export async function sendTomorrowReminders(env, { force = false, pushed = new Set() } = {}) {
   const now = etParts();
   if (!env.RESEND_API_KEY) return { ok: true, skipped: 'email not configured' };
   const data = await getJSON(env, ROW);
@@ -288,9 +288,57 @@ export async function sendTomorrowReminders(env, { force = false } = {}) {
   for (const e of log) {
     if (seen.has(e.athleteId)) continue; seen.add(e.athleteId);
     const at = Date.now();
-    await putJSON(env, `email/log/${String(at).padStart(13, '0')}_${e.athleteId}.json`, { id: `ntf-rem-${day}-${e.athleteId}`, at, type: 'reminder', audience: 'family', ...e, tab: 'home', channels: { inapp: false, email: true, push: false } });
+    await putJSON(env, `email/log/${String(at).padStart(13, '0')}_${e.athleteId}.json`, { id: `ntf-rem-${day}-${e.athleteId}`, at, type: 'reminder', audience: 'family', ...e, tab: 'home', channels: { inapp: false, email: true, push: pushed.has(e.athleteId) } });
   }
-  return { ok: true, day, emails: byAddr.size, athletes: seen.size };
+  return { ok: true, day, emails: byAddr.size, athletes: seen.size, logged: seen };
+}
+
+// The same reminder as a phone alert, same hour and on/off switch as the email, for families with Push on.
+// Returns the athletes alerted and a function that logs the ones the email run didn't.
+export async function sendPushReminders(env) {
+  const none = { pushed: new Set(), log: async () => {} };
+  if (!env.PUSH) return none;
+  const now = etParts();
+  const data = await getJSON(env, ROW);
+  if (!data) return none;
+  const cfg = reminderCfg(data);
+  if (!cfg.enabled || now.hour !== cfg.hour) return none;
+  const day = addDaysIso(now.iso, cfg.leadDays);
+  const athletes = new Map((data.athletes || []).filter(a => a && a.id && !a.archived).map(a => [a.id, a]));
+  const byAth = new Map();
+  for (const s of data.sessions || []) {
+    if (!s || s.dateIso !== day || SKIP_STATUS.has(s.status) || s._test) continue;
+    for (const aid of new Set([...(Array.isArray(s.athleteIds) ? s.athleteIds : []), s.athleteId].filter(Boolean))) {
+      const ath = athletes.get(aid);
+      if (!ath || !Object.assign({}, ntfDefaults(data), ath.notifPrefs || {}).push) continue;
+      if (await env.STATE.head(`push/rem/${day}/${s.id}_${aid}`)) continue;
+      if (!byAth.has(aid)) byAth.set(aid, []);
+      byAth.get(aid).push(s);
+    }
+  }
+  const done = [];
+  for (const [aid, list] of byAth) {
+    const ath = athletes.get(aid), first = String(ath.name || '').split(' ')[0] || 'Your athlete';
+    list.sort((a, b) => minutesOf(a.time) - minutesOf(b.time));
+    const lines = list.map(s => `${s.lessonTitle || s.focus || 'Session'} at ${s.time || 'the scheduled time'}${s.location ? ` (${s.location})` : ''}`);
+    const title = `Reminder: ${first} has ${list.length > 1 ? 'sessions' : 'a session'} ${whenWord(cfg.leadDays)}`;
+    try {
+      const r = await env.PUSH.notify([aid], { title, body: lines.join('\n'), tag: 'reminder', cat: 'gfe-change', go: 'home' });
+      if (!r || !r.sent) continue;
+      for (const s of list) await env.STATE.put(`push/rem/${day}/${s.id}_${aid}`, '1');
+      done.push({ athleteId: aid, athleteName: ath.name || '', title, body: lines.join('\n'), pushSent: r.sent });
+    } catch (e) { try { await putJSON(env, `email/errors/${Date.now()}.json`, { cron: 'push reminder ' + String(e && e.message || e) }); } catch (_) {} }
+  }
+  return {
+    pushed: new Set(done.map(d => d.athleteId)),
+    log: async (skip) => {
+      for (const e of done) {
+        if (skip && skip.has(e.athleteId)) continue;
+        const at = Date.now();
+        await putJSON(env, `email/log/${String(at).padStart(13, '0')}_${e.athleteId}.json`, { id: `ntf-rem-${day}-${e.athleteId}`, at, type: 'reminder', audience: 'family', ...e, tab: 'home', channels: { inapp: false, email: false, push: true } });
+      }
+    }
+  };
 }
 
 // Sends ONE sample reminder (made-up athlete and session) to the signed-in staff member who asked, never to a family.

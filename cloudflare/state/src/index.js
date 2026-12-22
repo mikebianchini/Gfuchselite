@@ -23,7 +23,7 @@ import { APPLE_DOMAIN_FILE } from './applepay.js';
 import { sendCardDueNotices } from './carddue.js';
 import { feePct, feeCentsFor, inAppReady, clv, idempotencyKey } from './inappcfg.js';
 import { publicKinds } from './emailtpl.js';
-import { sendTestTemplate, emailForNotification, sendTomorrowReminders, sendTestEmail, sendTestReminder, reminderLog, sendEmail, layout, para, COACH_FOOTER, coachEmail, athleteEmails, famLink } from './email.js';
+import { sendTestTemplate, emailForNotification, sendTomorrowReminders, sendPushReminders, sendTestEmail, sendTestReminder, reminderLog, sendEmail, layout, para, COACH_FOOTER, coachEmail, athleteEmails, famLink } from './email.js';
 import { FAM_TOKEN_RE, buildFamilySlice, applyFamilyPut } from './family.js';
 import { authRoute, staffFromReq, lockOn } from './auth.js';
 import { errlogReport, errlogAdmin } from './errlog.js';
@@ -533,7 +533,13 @@ export default {
       ctx.waitUntil(sendCardDueNotices(env).catch(e => env.STATE.put(`email/errors/${Date.now()}.json`, JSON.stringify({ cron: 'carddue ' + String(e && e.message || e) }))));
       return;
     }
-    ctx.waitUntil(sendTomorrowReminders(env).catch(e => env.STATE.put(`email/errors/${Date.now()}.json`, JSON.stringify({ cron: String(e && e.message || e) }))));
+    ctx.waitUntil((async () => {
+      const fail = (e) => env.STATE.put(`email/errors/${Date.now()}.json`, JSON.stringify({ cron: String(e && e.message || e) }));
+      // alerts first so the email log can say both went; a failure in one never stops the other
+      const alerts = await sendPushReminders(env).catch(async (e) => { await fail(e); return null; });
+      const mail = await sendTomorrowReminders(env, { pushed: alerts ? alerts.pushed : new Set() }).catch(fail);
+      if (alerts) await alerts.log(mail && mail.logged).catch(fail);
+    })());
   },
   async fetch(req, env, ctx) {
     const { h, originOk } = cors(env, req);

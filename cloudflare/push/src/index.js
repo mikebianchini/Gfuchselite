@@ -1,6 +1,8 @@
 // GF Elite push Worker: stores device subscriptions and sends web-push "wake-ups".
 // The push itself carries no text. The service worker then asks GET /msg for the message,
 // so no payload encryption is needed. Messages are kept for 1 day and deleted when read.
+import { WorkerEntrypoint } from 'cloudflare:workers';
+
 const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (ch) => ch.charCodeAt(0));
@@ -87,6 +89,38 @@ async function caller(req, env) {
 }
 const signIn = (req, env) => json(req, env, { error: 'sign in required' }, 401);
 
+// Send one message to every device saved for these people.
+async function deliver(env, who, msg) {
+  let sent = 0, gone = 0;
+  for (const w of who) {
+    const list = await env.SUBS.list({ prefix: `who:${w}:`, limit: 10 });
+    for (const k of list.keys) {
+      const sub = JSON.parse((await env.SUBS.get(k.name)) || 'null');
+      if (!sub) continue;
+      const h = k.name.split(':')[2];
+      if (sub.apns) {
+        const res = await sendApns(env, sub.apns, msg);
+        if (res === 'sent') sent++;
+        else if (res === 'gone') { await env.SUBS.delete(k.name); gone++; }
+        continue;
+      }
+      await env.SUBS.put(`msg:${h}`, JSON.stringify(msg), { expirationTtl: 86400 });
+      const st = await sendWake(env, sub);
+      if (st === 404 || st === 410) { await env.SUBS.delete(k.name); await env.SUBS.delete(`msg:${h}`); gone++; }
+      else if (st >= 200 && st < 300) sent++;
+    }
+  }
+  return { sent, gone };
+}
+
+// For our own Workers only (service binding with entrypoint "Internal"; not reachable from the internet): the state Worker's 6 PM reminders.
+export class Internal extends WorkerEntrypoint {
+  async notify(who, m) {
+    const list = [].concat(who).map(cleanWho).filter(Boolean).slice(0, 10);
+    return deliver(this.env, list, { title: clip(m.title, 80), body: clip(m.body, 240), url: './', tag: clip(m.tag, 60), cat: clip(m.cat, 30), go: clip(m.go, 20) });
+  }
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req, env) });
@@ -128,25 +162,7 @@ export default {
         if (/^gfe-[a-z]+$/.test(String(b.cat))) msg.cat = clip(b.cat, 30);
         if (/^[a-z]+$/.test(String(b.go))) msg.go = clip(b.go, 20);
         if (!msg.title) return json(req, env, { error: 'title required' }, 400);
-        let sent = 0, gone = 0;
-        for (const w of who) {
-          const list = await env.SUBS.list({ prefix: `who:${w}:`, limit: 10 });
-          for (const k of list.keys) {
-            const sub = JSON.parse((await env.SUBS.get(k.name)) || 'null');
-            if (!sub) continue;
-            const h = k.name.split(':')[2];
-            if (sub.apns) {
-              const res = await sendApns(env, sub.apns, msg);
-              if (res === 'sent') sent++;
-              else if (res === 'gone') { await env.SUBS.delete(k.name); gone++; }
-              continue;
-            }
-            await env.SUBS.put(`msg:${h}`, JSON.stringify(msg), { expirationTtl: 86400 });
-            const st = await sendWake(env, sub);
-            if (st === 404 || st === 410) { await env.SUBS.delete(k.name); await env.SUBS.delete(`msg:${h}`); gone++; }
-            else if (st >= 200 && st < 300) sent++;
-          }
-        }
+        const { sent, gone } = await deliver(env, who, msg);
         return json(req, env, { ok: true, sent, gone });
       }
       if (url.pathname === '/msg' && req.method === 'GET') {
