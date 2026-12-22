@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.250.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.251.0' -->
   <meta charset="UTF-8" />
-  <script>if(/GFEiOSApp/.test(navigator.userAgent)){document.documentElement.classList.add("gfe-ios-app");window.__gfeIosApp=true;window.addEventListener("load",function(){try{window.Capacitor.Plugins.PushNotifications.addListener("pushNotificationActionPerformed",function(e){try{var u=new URL(e.notification.data.url,location.origin+"/");if(u.origin===location.origin&&u.href!==location.href)location.href=u.href}catch(x){}})}catch(x){}try{window.Capacitor.Plugins.App.addListener("appUrlOpen",function(e){try{var u=new URL(e.url);if(u.hostname==="app.gfuchselite.com"&&u.href!==location.href)location.href=u.href}catch(x){}})}catch(x){}});window.addEventListener('load',function(){setTimeout(function(){try{window.Capacitor.Plugins.SplashScreen.hide()}catch(e){}},250)})}</script>
+  <script>if(/GFEiOSApp/.test(navigator.userAgent)){document.documentElement.classList.add("gfe-ios-app");window.__gfeIosApp=true;window.addEventListener("load",function(){try{window.Capacitor.Plugins.PushNotifications.addListener("pushNotificationActionPerformed",function(e){try{var g=e.notification.data.go;if(g){setTimeout(function(){try{setTab(g)}catch(x){}},600);return}var u=new URL(e.notification.data.url,location.origin+"/");if(u.origin===location.origin&&u.href!==location.href)location.href=u.href}catch(x){}})}catch(x){}try{window.Capacitor.Plugins.App.addListener("appUrlOpen",function(e){try{var u=new URL(e.url);if(u.hostname==="app.gfuchselite.com"&&u.href!==location.href)location.href=u.href}catch(x){}})}catch(x){}});window.addEventListener('load',function(){setTimeout(function(){try{window.Capacitor.Plugins.SplashScreen.hide()}catch(e){}},250)})}</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
   <meta name="description" content="Personal fastpitch training app for Gina Fuchs Elite Fastpitch: Peloton-inspired drill workouts, live booking, velocity tracking, video mechanics and packages." />
@@ -5575,6 +5575,7 @@
           <button type="button" role="radio" data-pref="light" onclick="setThemePref('light')" aria-label="Light" title="Light"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg></button>
           <button type="button" role="radio" data-pref="dark" onclick="setThemePref('dark')" aria-label="Dark" title="Dark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z"/></svg></button>
         </div>
+        <button type="button" id="drawer-applock" onclick="gfeLockToggle()" class="drawer-check drawer-signout" style="display:none"></button>
         <button type="button" id="drawer-signout" onclick="closeMobileDrawer(); signOutPrompt()" class="drawer-check drawer-signout" style="display:none">Sign out</button>
         <button type="button" id="drawer-version" onclick="closeMobileDrawer(); openChangelogSheet();" class="drawer-version" aria-label="App version and what's new">
           <span class="dv-badge" id="drawer-version-num">v—</span>
@@ -6910,6 +6911,22 @@
       if (evtId) _pSch.lessons = [evtId];
       setTab('book');
     }
+    // iPhone app: .ics downloads don't work there, so hand the lessons to the Calendar app instead. false = not in the app.
+    function gfeNativeCal(ics) {
+      let N = null; try { N = window.__gfeIosApp && window.Capacitor.Plugins.GFENative; } catch (e) {}
+      if (!N) return false;
+      const text = String(ics).replace(/\r?\n[ \t]/g, '');
+      const val = (block, k) => { const m = block.match(new RegExp('^' + k + '(?:;[^:\r\n]*)?:(.*)$', 'm')); return m ? m[1].trim().replace(/\\n/g, '\n').replace(/\\([,;\\])/g, '$1') : ''; };
+      const events = text.split('BEGIN:VEVENT').slice(1).filter(b => val(b, 'STATUS') !== 'CANCELLED')
+        .map(b => ({ title: val(b, 'SUMMARY'), start: val(b, 'DTSTART'), end: val(b, 'DTEND'), location: val(b, 'LOCATION'), notes: val(b, 'DESCRIPTION') }));
+      if (!events.length) { showToast('No lessons to add'); return true; }
+      if (events.length > 1 && !confirm(`Add ${events.length} lessons to your calendar?`)) return true;
+      N.addEvents({ events }).then(r => {
+        if (r.denied) showToast('Calendar access is off. Turn it on in your iPhone’s Settings.');
+        else if (r.added) showToast(r.added === 1 ? 'Added to your calendar' : `${r.added} lessons added to your calendar`);
+      }).catch(() => showToast('Couldn’t add to your calendar.'));
+      return true;
+    }
     function ahDownloadIcs(sessionId) {
       const x = (state.sessions || []).find(q => q.id === sessionId); if (!x) return;
       const t24 = parseTime12To24(x.time) || '16:00', [h, m] = t24.split(':').map(Number);
@@ -6919,6 +6936,7 @@
       const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Gina Fuchs Elite Fastpitch//Session//EN', 'BEGIN:VEVENT',
         `DTSTART:${day}T${t24.replace(':', '')}00`, `DTEND:${day}T${hh}${mm}00`,
         `SUMMARY:${(x.lessonTitle || 'Fastpitch lesson')} with Coach Gina`, `LOCATION:${x.location || ''}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+      if (gfeNativeCal(ics)) return;
       const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
       const a = document.createElement('a'); a.href = url; a.download = 'gina-fuchs-session.ics'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
       showToast('Calendar invite downloaded');
@@ -7788,6 +7806,11 @@
       else { const err = await pushEnable('coach'); showToast(err || 'Push is on for this phone'); }
       render(false);
     }
+    // iPhone app alerts: [button category, screen a tap opens] by alert type
+    const PUSH_ACTIONS = { canceled: ['gfe-book', 'book'], waitlist_open: ['gfe-book', 'book'], moved: ['gfe-change', 'home'], confirmation: ['gfe-change', 'home'],
+      payment_reminder: ['gfe-pay', 'packages'], invoice: ['gfe-pay', 'packages'], recap: ['gfe-recap', 'video'], booking: ['gfe-schedule', 'schedule'],
+      athlete_cancel: ['gfe-schedule', 'schedule'], athlete_reschedule: ['gfe-schedule', 'schedule'], waitlist_join: ['gfe-schedule', 'schedule'],
+      waitlist_spot: ['gfe-schedule', 'schedule'], payment: ['gfe-payments', 'payments'] };
     // wake devices for one log entry; remember how many got it
     async function pushSend(rec) {
       const key = await pushKey();
@@ -7796,7 +7819,7 @@
       if (!who) return;
       try {
         const r = await fetch(PUSH_WORKER_URL + '/notify', { method: 'POST', headers: pushHeaders(), keepalive: true,
-          body: JSON.stringify({ who, title: rec.title, body: String(rec.body || '').split('\n')[0], url: './', tag: rec.type }) });
+          body: JSON.stringify({ who, title: rec.title, body: String(rec.body || '').split('\n')[0], url: './', tag: rec.type, cat: (PUSH_ACTIONS[rec.type] || [])[0], go: (PUSH_ACTIONS[rec.type] || [])[1] || rec.tab }) });
         const j = r.ok ? await r.json() : null;
         if (j) { rec.pushSent = j.sent || 0; rec._modifiedAt = Date.now(); saveLocalState(); pushStateToSupabase(); }
       } catch (e) {}
@@ -9549,6 +9572,7 @@
         );
       });
       lines.push('END:VCALENDAR');
+      if (gfeNativeCal(lines.join('\r\n'))) return;
       const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -26451,18 +26475,19 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.250.1';
+    const APP_VERSION = 'v3.251.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-22T13:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-22T13:30:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.250.1", "date": "2026-12-22", "audience": "coach", "title": "Alerts locked down", "items": ["Only signed-in coaches and admins, or a family for its own athletes, can turn on or send push alerts."] },
-      { "version": "v3.250.1", "date": "2026-12-22", "audience": "coach", "title": "iPhone test app: alerts", "items": ["The iPhone test app can turn on push alerts. It needs an Apple push key added to the push worker first. Safari and Home Screen push are unchanged."] },
-      { "version": "v3.250.1", "date": "2026-12-22", "audience": "coach", "title": "iPhone test app: open Portal links", "items": ["On a phone with the iPhone test app, tapping a Portal link opens the app. Safari is unchanged."] },
-      { "version": "v3.250.1", "date": "2026-12-22", "audience": "coach", "title": "iPhone test app: no Home Screen card", "items": ["Inside the iPhone test app, the Add to Home Screen card and Settings row are hidden. Safari is unchanged."] },
-      { "version": "v3.250.1", "date": "2026-12-22", "audience": "coach", "title": "iPhone test app loading screen", "items": ["The iPhone test app now shows a branded loading screen with a spinner while the Portal opens. Safari and the Home Screen Portal are unchanged."] },
-      { "version": "v3.250.1", "date": "2026-12-22", "audience": "coach", "title": "iPhone test app: top space", "items": ["Inside the iPhone test app only, the top spacing is tighter. Safari and the Home Screen Portal are unchanged."] },
-      { "version": "v3.250.1", "date": "2026-12-22", "audience": "coach", "title": "iPhone test app: less top space", "items": ["Inside the iPhone test app only, the blank space under the status bar is smaller. Safari and the Home Screen Portal are unchanged."] },
-      { "version": "v3.250.1", "date": "2026-12-22", "audience": "both", "title": "Notes on homework videos", "items": ["Under each homework video an athlete sends, Gina can type a note. She taps Submit note, can tap Edit note later, and the athlete sees it under the video."], "athleteItems": ["Coach Gina can leave a note under the homework videos you send her. You will see it right under the video."] },
+      { "version": "v3.251.0", "date": "2026-12-22", "audience": "coach", "title": "iPhone test app: Face ID, calendar, alert buttons", "items": ["Menu has an optional Face ID lock.", "Add to calendar opens the iPhone Calendar.", "Long-press an alert for a button such as Pay now or Reschedule or view.", "The app can now record video with the camera."] },
+      { "version": "v3.251.0", "date": "2026-12-22", "audience": "coach", "title": "Alerts locked down", "items": ["Only signed-in coaches and admins, or a family for its own athletes, can turn on or send push alerts."] },
+      { "version": "v3.251.0", "date": "2026-12-22", "audience": "coach", "title": "iPhone test app: alerts", "items": ["The iPhone test app can turn on push alerts. It needs an Apple push key added to the push worker first. Safari and Home Screen push are unchanged."] },
+      { "version": "v3.251.0", "date": "2026-12-22", "audience": "coach", "title": "iPhone test app: open Portal links", "items": ["On a phone with the iPhone test app, tapping a Portal link opens the app. Safari is unchanged."] },
+      { "version": "v3.251.0", "date": "2026-12-22", "audience": "coach", "title": "iPhone test app: no Home Screen card", "items": ["Inside the iPhone test app, the Add to Home Screen card and Settings row are hidden. Safari is unchanged."] },
+      { "version": "v3.251.0", "date": "2026-12-22", "audience": "coach", "title": "iPhone test app loading screen", "items": ["The iPhone test app now shows a branded loading screen with a spinner while the Portal opens. Safari and the Home Screen Portal are unchanged."] },
+      { "version": "v3.251.0", "date": "2026-12-22", "audience": "coach", "title": "iPhone test app: top space", "items": ["Inside the iPhone test app only, the top spacing is tighter. Safari and the Home Screen Portal are unchanged."] },
+      { "version": "v3.251.0", "date": "2026-12-22", "audience": "coach", "title": "iPhone test app: less top space", "items": ["Inside the iPhone test app only, the blank space under the status bar is smaller. Safari and the Home Screen Portal are unchanged."] },
+      { "version": "v3.251.0", "date": "2026-12-22", "audience": "both", "title": "Notes on homework videos", "items": ["Under each homework video an athlete sends, Gina can type a note. She taps Submit note, can tap Edit note later, and the athlete sees it under the video."], "athleteItems": ["Coach Gina can leave a note under the homework videos you send her. You will see it right under the video."] },
       { "version": "v3.248.2", "date": "2026-12-21", "audience": "coach", "title": "Show why a picture could not be read", "items": ["If Read numbers from picture fails, the reason now shows under the button."] },
       { "version": "v3.248.1", "date": "2026-12-21", "audience": "coach", "title": "Read numbers for sessions already on file", "items": ["A HitTrax session that has a report picture but no numbers now has a Read numbers from picture button. You see what was read next to the picture and save it only if it matches."] },
       { "version": "v3.248.0", "date": "2026-12-21", "audience": "coach", "title": "HitTrax numbers read from the picture", "items": ["When a HitTrax email comes without the CSV, the report picture is read for you: its results table becomes the swings and stats (exit velo, launch angle, distance, hit types). These sessions are tagged so you check the numbers against the picture before you approve. If the picture cannot be read, it saves as before with no stats."] },
@@ -27320,7 +27345,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Alerts can only be sent by signed-in coaches and families.';
+    const APP_RELEASE_NOTES = 'iPhone test app: Face ID lock, add to calendar, alert buttons.';
 
     function reloadLatestAppVersion() {
       try {
@@ -30328,6 +30353,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     }
 
     function triggerIcsDownload(icsContent, filename = 'gina-fuchs-schedule.ics') {
+      if (gfeNativeCal(icsContent)) return;
       try {
         const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
         const url = URL.createObjectURL(blob);
@@ -30352,7 +30378,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       }
       const ics = buildIcsCalendar(active);
       triggerIcsDownload(ics, `gina-fuchs-schedule-${getTodayIsoEst()}.ics`);
-      showToast(`Exported ${active.length} lesson${active.length === 1 ? '' : 's'} (.ics) — open to sync with Apple / Google / Outlook Calendar!`);
+      if (!window.__gfeIosApp) showToast(`Exported ${active.length} lesson${active.length === 1 ? '' : 's'} (.ics) — open to sync with Apple / Google / Outlook Calendar!`);
     }
 
     function downloadSingleLessonIcs(sessionId) {
@@ -30361,7 +30387,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       const ics = buildIcsCalendar([s]);
       const slug = (s.athletes?.[0] || 'lesson').toLowerCase().replace(/[^a-z0-9]+/g, '-');
       triggerIcsDownload(ics, `lesson-${slug}-${s.dateIso || getTodayIsoEst()}.ics`);
-      showToast('Downloaded .ics — tap to add to Apple / Outlook Calendar!');
+      if (!window.__gfeIosApp) showToast('Downloaded .ics — tap to add to Apple / Outlook Calendar!');
     }
 
     function getGoogleCalendarUrl(s) {
@@ -32782,5 +32808,41 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       syncDockForViewport();
     })();
   </script>
+<script>
+  // iPhone app only: optional Face ID lock (Menu). Locks on open and after a minute away; the phone passcode also works.
+  (function () {
+    var N = null; try { N = window.__gfeIosApp && window.Capacitor.Plugins.GFENative; } catch (e) {}
+    if (!N) return;
+    var KEY = 'gfe.applock', name = 'Face ID', hiddenAt = 0, busy = false;
+    function on() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
+    function label() { var b = document.getElementById('drawer-applock'); if (b) { b.style.display = ''; b.textContent = name + ' lock: ' + (on() ? 'On' : 'Off'); } }
+    function cover() {
+      if (document.getElementById('gfe-lock')) return;
+      var d = document.createElement('div'); d.id = 'gfe-lock';
+      d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#0b0d10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;color:#fff;font-weight:800';
+      d.innerHTML = '<div style="font-size:20px">Gina Fuchs Elite is locked</div><button type="button" style="background:#D5FF5F;color:#010101;border:0;border-radius:999px;padding:14px 34px;font-size:16px;font-weight:800">Unlock</button>';
+      d.querySelector('button').onclick = unlock;
+      document.body.appendChild(d);
+    }
+    function uncover() { var d = document.getElementById('gfe-lock'); if (d) d.remove(); }
+    function unlock() {
+      if (busy) return; busy = true;
+      N.authenticate().then(function (r) { if (r && r.ok) uncover(); }).catch(function () {}).then(function () { busy = false; });
+    }
+    window.gfeLockToggle = function () {
+      if (busy) return; busy = true;
+      // turning it on or off both need the face first
+      N.authenticate().then(function (r) { if (r && r.ok) { localStorage.setItem(KEY, on() ? '0' : '1'); label(); } }).catch(function () {}).then(function () { busy = false; });
+    };
+    if (on()) { cover(); unlock(); }
+    N.biometryType().then(function (r) { if (r && r.available) { name = r.name; label(); } }).catch(function () {});
+    document.addEventListener('visibilitychange', function () {
+      if (!on()) return;
+      if (document.hidden) { if (!document.getElementById('gfe-lock')) hiddenAt = Date.now(); cover(); }
+      else if (Date.now() - hiddenAt < 60000) uncover();
+      else unlock();
+    });
+  })();
+</script>
 </body>
 </html>

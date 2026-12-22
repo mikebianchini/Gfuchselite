@@ -56,7 +56,7 @@ async function sendApns(env, token, msg) {
     const r = await fetch(`${host}/3/device/${token}`, {
       method: 'POST',
       headers: { authorization: `bearer ${await apnsToken(env)}`, 'apns-topic': env.APNS_TOPIC, 'apns-push-type': 'alert', 'apns-priority': '10' },
-      body: JSON.stringify({ aps: { alert: { title: msg.title, body: msg.body }, sound: 'default' }, url: msg.url })
+      body: JSON.stringify({ aps: { alert: { title: msg.title, body: msg.body }, sound: 'default', ...(msg.cat ? { category: msg.cat } : {}) }, url: msg.url, go: msg.go })
     });
     if (r.status === 200) return 'sent';
     if (r.status === 410) return 'gone';
@@ -124,6 +124,9 @@ export default {
         const me = await caller(req, env);
         if (!me || !(me.staff || who.every((w) => w === 'coach' || me.athletes.has(w)))) return signIn(req, env);
         const msg = { title: clip(b.title, 80), body: clip(b.body, 240), url: clip(b.url, 200), tag: clip(b.tag, 60) };
+        // iPhone app only: which button to show (cat) and which screen a tap opens (go)
+        if (/^gfe-[a-z]+$/.test(String(b.cat))) msg.cat = clip(b.cat, 30);
+        if (/^[a-z]+$/.test(String(b.go))) msg.go = clip(b.go, 20);
         if (!msg.title) return json(req, env, { error: 'title required' }, 400);
         let sent = 0, gone = 0;
         for (const w of who) {

@@ -1,5 +1,6 @@
 import UIKit
 import Capacitor
+import UserNotifications
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -7,6 +8,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        // buttons shown when an alert is long-pressed (the push server names the category)
+        let buttons = [("gfe-book", "Book a new time"), ("gfe-change", "Reschedule or view"), ("gfe-pay", "Pay now"),
+                       ("gfe-recap", "View recap"), ("gfe-schedule", "Open schedule"), ("gfe-payments", "Open payments")]
+        UNUserNotificationCenter.current().setNotificationCategories(Set(buttons.map { id, title in
+            UNNotificationCategory(identifier: id, actions: [UNNotificationAction(identifier: id + "-open", title: title, options: [.foreground])], intentIdentifiers: [], options: [])
+        }))
         // Override point for customization after application launch.
         return true
     }
