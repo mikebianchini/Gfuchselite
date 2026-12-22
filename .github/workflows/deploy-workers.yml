@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - 'cloudflare/**'
+      - '!cloudflare/**/*.md'
       - '.github/workflows/deploy-workers.yml'
   workflow_dispatch:
     inputs:
@@ -17,13 +18,15 @@ on:
         options: [all, state, media, recap, push]
         default: all
 
+# Newer pushes cancel a queued/running deploy of the same ref (the latest main always wins).
 concurrency:
-  group: deploy-workers
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   pick:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     outputs:
       list: ${{ steps.pick.outputs.list }}
     steps:
@@ -55,6 +58,7 @@ jobs:
     needs: pick
     if: needs.pick.outputs.list != '[]'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -65,6 +69,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Cache npm downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('cloudflare/**/package-lock.json', 'cloudflare/**/package.json') }}
+          restore-keys: npm-${{ runner.os }}-
       - name: wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
