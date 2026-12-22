@@ -14,7 +14,10 @@ const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : NaN; }
 // -> { ok:true, swings:[[velo, la, dist, res, type, 0, 0, 0]] } | { ok:false, error }
 export async function readReportImage(env, bytes, mime) {
   if (!env.ANTHROPIC_API_KEY) return { ok: false, error: 'ai_off' };
-  const type = /^image\/(png|jpe?g|webp|gif)$/i.test(mime || '') ? String(mime).toLowerCase().replace('jpg', 'jpeg') : 'image/png';
+  // Go by the file's first bytes: a wrong label on an attachment makes the API reject the request.
+  const u = new Uint8Array(bytes);
+  const sniff = u[0] === 0x89 && u[1] === 0x50 ? 'image/png' : u[0] === 0xff && u[1] === 0xd8 ? 'image/jpeg' : u[0] === 0x47 && u[1] === 0x49 ? 'image/gif' : u[8] === 0x57 && u[9] === 0x45 ? 'image/webp' : '';
+  const type = sniff || (/^image\/(png|jpe?g|webp|gif)$/i.test(mime || '') ? String(mime).toLowerCase().replace('jpg', 'jpeg') : 'image/png');
   const system = `You read one screenshot of a HitTrax report page. If it shows a results table with columns like Velo, LA, Type, Dist, Res, copy every row exactly as shown.
 Reply with JSON only: {"rows":[{"velo":67.2,"la":27,"type":"FB","dist":204,"res":"2B-8"}]}
 Rules: velo is exit velocity in mph, la is launch angle in degrees (negative allowed), type is GB, LD, FB or PU, dist is feet, res is the result text. Use numbers, not strings. Never guess or invent a row or a number; if a value is unreadable, leave that row out. If the picture has no results table, reply {"rows":[]}.`;
