@@ -33,7 +33,7 @@ Rules:
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({ model: env.AI_MODEL || MODEL, max_tokens: 1500, temperature: 0, system, messages: [{ role: 'user', content: text }] })
+    body: JSON.stringify({ model: env.AI_MODEL || MODEL, max_tokens: 6000, system, messages: [{ role: 'user', content: text }] })
   });
   if (!res.ok) return { status: 200, out: { ok: false, error: 'ai_failed', code: res.status } };
   const j = await res.json().catch(() => null);
@@ -73,13 +73,11 @@ Output: {"filters":{...},"unclear":["short reason"]}. Use only these optional ke
 - recruiting: "any" (has any college recruiting status)|"none"|"exploring"|"talking" (talking with coaches)|"committed" (verbally committed)|"signed"
 - noPhone: true; noEmail: true; hasDraft: true (has unfinished draft notes)
 Rules: months are 30 days, weeks 7. Do not invent fields. If part of the request cannot be expressed with these keys (for example message history or payment method), leave it out and add a short note to "unclear". Never output anything but the JSON object.`;
-  const call = (extra) => fetch('https://api.anthropic.com/v1/messages', {
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify(Object.assign({ model: env.AI_MODEL || MODEL, max_tokens: 800, system, messages: [{ role: 'user', content: text }] }, extra))
+    body: JSON.stringify({ model: env.AI_MODEL || MODEL, max_tokens: 4000, system, messages: [{ role: 'user', content: text }] })
   });
-  let res = await call({ temperature: 0 });
-  if (res.status === 400) res = await call({}); // some models reject the temperature setting
   if (!res.ok) {
     let detail = ''; try { const e = await res.json(); detail = String((e && e.error && e.error.message) || '').slice(0, 120); } catch (_) {}
     return { status: 200, out: { ok: false, error: 'ai_failed', code: res.status, detail } };

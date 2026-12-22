@@ -23,11 +23,15 @@ Rules: velo is exit velocity in mph, la is launch angle in degrees (negative all
     res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: env.AI_MODEL || MODEL, max_tokens: 3000, temperature: 0, system,
+      body: JSON.stringify({ model: env.AI_MODEL || MODEL, max_tokens: 8000, system,
         messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: type, data: b64(bytes) } }, { type: 'text', text: 'Read the results table.' }] }] })
     });
   } catch (_) { return { ok: false, error: 'ai_failed' }; }
-  if (!res.ok) return { ok: false, error: 'ai_failed', code: res.status };
+  if (!res.ok) {
+    let detail = ''; try { const e = await res.json(); detail = String((e && e.error && e.error.message) || '').slice(0, 120); } catch (_) {}
+    console.log('hitrax read failed', res.status, detail);
+    return { ok: false, error: 'ai_failed', code: res.status, detail };
+  }
   const j = await res.json().catch(() => null);
   const raw = j && Array.isArray(j.content) ? j.content.map(c => c.text || '').join('') : '';
   const a = raw.indexOf('{'), z = raw.lastIndexOf('}');
