@@ -44,9 +44,20 @@ Rules: velo is exit velocity in mph, la is launch angle in degrees (negative all
 }
 
 // Staff: POST /hitrax-read (image bytes in the body, Content-Type = the image type) -> { ok, swings }
-export async function hxReadRoute(env, req, h, json) {
+//        POST /hitrax-read/<sid>/<fid> (a report picture already stored) -> { ok, swings }
+export async function hxReadRoute(env, req, parts, h, json) {
   if (req.method !== 'POST') return null;
-  const buf = await req.arrayBuffer();
+  let buf, type;
+  if (parts.length === 3) {
+    const ID = /^[A-Za-z0-9_-]{4,60}$/;
+    if (!ID.test(parts[1]) || !ID.test(parts[2])) return null;
+    const o = await env.STATE.get(`hitrax/${parts[1]}/${parts[2]}`);
+    if (!o) return json({ ok: false, error: 'not_found' }, 404, h);
+    buf = await o.arrayBuffer(); type = (o.httpMetadata && o.httpMetadata.contentType) || '';
+    if (!/^image\//i.test(type)) return json({ ok: false, error: 'not_a_picture' }, 415, h);
+  } else if (parts.length === 1) {
+    buf = await req.arrayBuffer(); type = req.headers.get('content-type') || '';
+  } else return null;
   if (!buf.byteLength || buf.byteLength > 8 * 1024 * 1024) return json({ ok: false, error: 'bad_size' }, 413, h);
-  return json(await readReportImage(env, new Uint8Array(buf), req.headers.get('content-type') || ''), 200, h);
+  return json(await readReportImage(env, new Uint8Array(buf), type), 200, h);
 }

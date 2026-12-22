@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.248.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.248.1' -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Gina Fuchs Elite Fastpitch — Training App</title>
@@ -16030,9 +16030,35 @@
         bodyHtml: `${hxChips(list)}<div class="hx-sheetgrid"><div>${hxRows(list) || hxTrend(list)}</div><div class="ik-list">${list.map(x => `<button type="button" class="ik-row" onclick="openHxSheet('${athId}','${x.id}',${coach})"><span class="ik-t"><b>${ahEsc(hxDateNice(x.date))}${x.time ? ' · ' + ahEsc(hxTimeNice(x.time)) : ''}</b><small>${ahEsc(hxSessLine(x))}</small></span>${coach ? `<span class="hx-chip ${x.approved ? 'on' : ''}">${x.approved ? 'Shown to family' : 'Hidden'}</span>` : ''}${uiIcon('chevronRight', 'w-4 h-4')}</button>`).join('')}</div></div>${coach ? `<button type="button" class="ntf-btn ghost" onclick="openHxImportSheet('${athId}')">${uiIcon('plus', 'w-3.5 h-3.5')} Import another</button>` : ''}` });
     }
     function hxCoachBar(s) {
-      return `${s.fromPicture ? `<div class="hx-hid">${uiIcon('eye', 'w-4 h-4')}<span>These numbers were read from the report picture. Check them against the picture below before you approve.</span></div>` : ''}<div class="hx-coach"><div><b>${s.approved ? 'Shown to the family' : 'Hidden from the family'}</b><small>${s.approved ? 'They see it on the Portal.' : 'Nothing is sent. Approve to show it on the Portal.'}</small></div>
+      return `${s.fromPicture && !s.approved ? `<div class="hx-hid">${uiIcon('eye', 'w-4 h-4')}<span>These numbers were read from the report picture. Check them against the picture below before you approve.</span></div>` : ''}<div class="hx-coach"><div><b>${s.approved ? 'Shown to the family' : 'Hidden from the family'}</b><small>${s.approved ? 'They see it on the Portal.' : 'Nothing is sent. Approve to show it on the Portal.'}</small></div>
         <div class="hx-acts"><button type="button" class="ntf-btn" onclick="hxApprove('${s.id}',${!s.approved})">${s.approved ? 'Hide it' : 'Approve for family'}</button>
+        ${!(s.swings || []).length && (s.files || []).some(f => f.kind === 'report') ? `<button type="button" class="ntf-btn ghost" onclick="hxReadPicture('${s.id}',this)">${uiIcon('chart', 'w-3.5 h-3.5')} Read numbers from picture</button>` : ''}
         <button type="button" class="ntf-btn ghost" onclick="openHxMoveSheet('${s.id}')">Change athlete</button><button type="button" class="ntf-btn ghost" onclick="hxDelete('${s.id}')">${uiIcon('trash', 'w-3.5 h-3.5')} Delete</button></div></div>`;
+    }
+    // A session already on file with a report picture but no numbers: read the picture, show the rows, save only when the coach says they match.
+    async function hxReadPicture(sid, btn) {
+      const s = (state.hxSessions || []).find(x => x.id === sid); if (!s) return;
+      const f = (s.files || []).find(x => x.kind === 'report'); if (!f) return;
+      if (btn) { btn.disabled = true; btn.textContent = 'Reading the picture…'; }
+      let j = null;
+      try { const r = await gfeFetch(`${STATE_WORKER_URL}/hitrax-read/${s.id}/${f.id}`, { method: 'POST' }); j = await r.json().catch(() => null); if (r.status === 401) j = { error: 'sign_in' }; } catch (e) {}
+      if (!j || !j.ok || !Array.isArray(j.swings) || !j.swings.length) {
+        if (btn) { btn.disabled = false; btn.textContent = 'Read numbers from picture'; }
+        showToast(j && j.error === 'no_table' ? 'No results table found in that picture' : j && j.error === 'sign_in' ? 'Sign in as staff first' : 'Could not read the picture' + (j && j.code ? ` (${j.code})` : '') + '. Try again.');
+        return;
+      }
+      window._hxRead = { sid, swings: j.swings };
+      openSheetModal({ eyebrow: 'HitTrax', title: 'Do these match the picture?', subtitle: s.approved ? 'This session is already on the Portal. Saving adds these numbers to it.' : 'Saved numbers stay hidden until you approve the session.',
+        bodyHtml: `<div class="hx-detail">${hxTopSwings({ swings: j.swings }).replace('Hardest hits', j.swings.length > 5 ? `Hardest 5 of ${j.swings.length} swings` : 'Read from the picture')}<div class="hx-reps"><a target="_blank" rel="noopener" class="hx-rep"><img data-hxf="${s.id}/${f.id}" alt="HitTrax report picture"></a></div>
+          <div class="hx-acts"><button type="button" class="ntf-btn" onclick="hxReadSave()">Yes, save them</button><button type="button" class="ntf-btn ghost" onclick="openHxSheet('${s.athleteId}','${s.id}',true)">No, discard</button></div></div>` });
+      const root = document.querySelector('#modal-root .hx-detail'); if (root) hxFillMedia(root);
+    }
+    function hxReadSave() {
+      const R = window._hxRead; if (!R) return;
+      const s = (state.hxSessions || []).find(x => x.id === R.sid); if (!s) return;
+      s.swings = R.swings; s.summary = hxSummary(R.swings); s.kind = 'report'; s.fromPicture = true; hxTouch(s); window._hxRead = null;
+      hxSave(); showToast('Numbers saved'); render(false);
+      if (s.athleteId) openHxSheet(s.athleteId, s.id, true); else closeModal();
     }
     function hxApprove(sid, on) {
       const s = (state.hxSessions || []).find(x => x.id === sid); if (!s) return;
@@ -26358,10 +26384,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.248.0';
+    const APP_VERSION = 'v3.248.1';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-21T21:40:00-05:00';
+    const APP_UPDATED_AT = '2026-12-21T22:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.248.1", "date": "2026-12-21", "audience": "coach", "title": "Read numbers for sessions already on file", "items": ["A HitTrax session that has a report picture but no numbers now has a Read numbers from picture button. You see what was read next to the picture and save it only if it matches."] },
       { "version": "v3.248.0", "date": "2026-12-21", "audience": "coach", "title": "HitTrax numbers read from the picture", "items": ["When a HitTrax email comes without the CSV, the report picture is read for you: its results table becomes the swings and stats (exit velo, launch angle, distance, hit types). These sessions are tagged so you check the numbers against the picture before you approve. If the picture cannot be read, it saves as before with no stats."] },
       { "version": "v3.247.3", "date": "2026-12-21", "audience": "coach", "title": "Month picker above the calendar", "items": ["On the Schedule page, the date arrows, Day/Week/Month/Year, Today and Weekly hours now sit directly above the calendar, below Share open times and Tell me your schedule."] },
       { "version": "v3.247.2", "date": "2026-12-21", "audience": "coach", "title": "Dismiss the HitTrax notice on Home", "items": ["The HitTrax notice on Home (sessions to approve or match) now has an X to hide it. It stays hidden on that device until a new HitTrax session needs action."] },
@@ -27217,7 +27244,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'HitTrax numbers read from the report picture.';
+    const APP_RELEASE_NOTES = 'Read HitTrax numbers for sessions already on file.';
 
     function reloadLatestAppVersion() {
       try {

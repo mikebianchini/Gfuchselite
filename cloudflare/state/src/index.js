@@ -639,7 +639,7 @@ export default {
       if (!fam) return json({ error: 'sign in required', signin: 1 }, 401, h);
     }
 
-    if (parts[0] === 'hitrax-read' && parts.length === 1) { const r = await hxReadRoute(env, req, h, json); if (r) return r; }
+    if (parts[0] === 'hitrax-read') { const r = await hxReadRoute(env, req, parts, h, json); if (r) return r; }
     if (parts[0] === 'hitrax-inbox') { const r = await hxInboxRoute(env, req, parts.slice(0), h, json); if (r) return r; }
     if (parts[0] === 'hitrax-file' || parts[0] === 'hitrax-links') {
       const r = await hxStaffRoute(env, req, parts, url, h, json, (e) => getJSON(e, ROW_MAIN));
