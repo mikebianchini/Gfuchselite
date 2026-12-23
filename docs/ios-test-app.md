@@ -9,7 +9,7 @@ A thin iPhone shell that loads the live Portal (`https://app.gfuchselite.com`) i
 4. Plug in your iPhone (trust the computer; turn on Developer Mode in Settings > Privacy & Security if asked). Pick it at the top of Xcode, press the Play button.
 5. First launch: on the iPhone, Settings > General > VPN & Device Management > trust your developer account.
 
-Splash/loader: native launch screen (field-diagram art in `ios/App/App/Assets.xcassets/Splash.imageset`) with a spinner, hidden by `index.html` once the page loads (8 s safety timeout).
+Splash/loader: native launch screen (still first frame of the in-page loader, built by `node tools/build-splash.js` into `ios/App/App/Assets.xcassets/Splash.imageset`; no spinner), hidden by `index.html` once the page loads (8 s safety timeout).
 
 App-only extras: Face ID lock (Menu), Add to Calendar and alert buttons use the small `GFENative` plugin in `SceneDelegate.swift` and categories in `AppDelegate.swift`. Camera, microphone, Face ID and calendar permission texts are in `Info.plist`. Native changes need a rebuild in Xcode.
 
