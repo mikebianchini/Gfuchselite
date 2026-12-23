@@ -4,7 +4,7 @@ A thin iPhone shell that loads the live Portal (`https://app.gfuchselite.com`) i
 
 ## Build and install on your iPhone (Mac)
 1. Install Xcode from the Mac App Store (open it once, accept the license).
-2. In Terminal: `cd ~/Gfuchselite && git pull && npm install && npx cap sync ios && npx cap open ios`
+2. In Terminal: `cd ~/Gfuchselite && git pull && npm install && npx cap sync ios && open "ios/App/Gina Fuchs Elite Portal.xcworkspace"`
 3. In Xcode: click the **App** project (left sidebar) > **Signing & Capabilities** > tick *Automatically manage signing* > pick your Team (your developer account).
 4. Plug in your iPhone (trust the computer; turn on Developer Mode in Settings > Privacy & Security if asked). Pick it at the top of Xcode, press the Play button.
 5. First launch: on the iPhone, Settings > General > VPN & Device Management > trust your developer account.
@@ -28,7 +28,7 @@ One-time, in App Store Connect (appstoreconnect.apple.com):
 3. TestFlight tab > Internal Testing > + group > add Gina.
 
 Each build (Mac):
-1. `cd ~/Gfuchselite && git pull && npm install && npx cap sync ios && npx cap open ios`
+1. `cd ~/Gfuchselite && git pull && npm install && npx cap sync ios && open "ios/App/Gina Fuchs Elite Portal.xcworkspace"`
 2. In Xcode set the run target to **Any iOS Device (arm64)**. Bump **Build** (`CURRENT_PROJECT_VERSION`) every upload; it must be higher than the last one.
 3. Product > Archive > Distribute App > App Store Connect > Upload (keep automatic signing).
 4. After ~10 min processing, Gina gets it in the TestFlight app. Since the app loads the live site, web releases reach her without a new build; only native changes need a new upload.
