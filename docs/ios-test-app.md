@@ -20,3 +20,17 @@ App-only extras: Face ID lock (Menu), Add to Calendar and alert buttons use the 
 - **Add to Home Screen / Turn on alerts cards** will still show inside the app; hide them when the user agent contains `GFEiOSApp` (not done yet, would be an app release).
 - Haptics, pull-to-refresh, safe areas: verify on device.
 - Android later: `npm i @capacitor/android && npx cap add android`.
+
+## Send it to Gina (TestFlight)
+One-time, in App Store Connect (appstoreconnect.apple.com):
+1. Apps > + > New App: iOS, name "Gina Fuchs Elite", bundle ID `com.gfuchselite.portal`, any SKU.
+2. Users and Access > add Gina (her Apple ID email) with role **App Manager** or **Developer**, so she can be an *internal* tester. Internal testers need no Apple review. She accepts the email invite.
+3. TestFlight tab > Internal Testing > + group > add Gina.
+
+Each build (Mac):
+1. `cd ~/Gfuchselite && git pull && npm install && npx cap sync ios && npx cap open ios`
+2. In Xcode set the run target to **Any iOS Device (arm64)**. Bump **Build** (`CURRENT_PROJECT_VERSION`) every upload; it must be higher than the last one.
+3. Product > Archive > Distribute App > App Store Connect > Upload (keep automatic signing).
+4. After ~10 min processing, Gina gets it in the TestFlight app. Since the app loads the live site, web releases reach her without a new build; only native changes need a new upload.
+
+Push alerts on TestFlight: they use Apple's production push server. The worker (`cloudflare/push`) already tries production, then sandbox, and the Xcode archive switches the entitlement to production by itself, so the same APNs key works. Gina must open the app, sign in, and allow alerts.
