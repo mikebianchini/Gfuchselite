@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.253.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.254.0' -->
   <meta charset="UTF-8" />
   <script>if(/GFEiOSApp/.test(navigator.userAgent)){document.documentElement.classList.add("gfe-ios-app");window.__gfeIosApp=true;window.addEventListener("load",function(){try{window.Capacitor.Plugins.PushNotifications.addListener("pushNotificationActionPerformed",function(e){try{var g=e.notification.data.go;if(g){setTimeout(function(){try{setTab(g)}catch(x){}},600);return}var u=new URL(e.notification.data.url,location.origin+"/");if(u.origin===location.origin&&u.href!==location.href)location.href=u.href}catch(x){}})}catch(x){}try{window.Capacitor.Plugins.App.addListener("appUrlOpen",function(e){try{var u=new URL(e.url);if(u.hostname==="app.gfuchselite.com"&&u.href!==location.href)location.href=u.href}catch(x){}})}catch(x){}});window.addEventListener('load',function(){setTimeout(function(){try{window.Capacitor.Plugins.SplashScreen.hide()}catch(e){}},250)})}</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
@@ -1800,7 +1800,7 @@
     .dv-title { display: block; font-size: 13.5px; font-weight: 800; }
     .dv-sub { display: block; font-size: 13px; font-weight: 600; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    #update-banner { position: fixed; z-index: 90; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 12px); width: min(460px, calc(100% - 24px));
+    #update-banner, #native-update-banner { position: fixed; z-index: 90; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 12px); width: min(460px, calc(100% - 24px));
       display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 20px; color: #fff; animation: ubIn .35s cubic-bezier(.22,1,.36,1);
       background: linear-gradient(155deg, rgba(27,49,72,0.96) 0%, rgba(15,29,45,0.96) 100%); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%);
       border: 1px solid rgba(170,212,240,0.25); box-shadow: inset 0 1px 0 rgba(210,234,252,0.25), 0 16px 40px rgba(10,24,42,0.35); }
@@ -1809,7 +1809,7 @@
     #offline-pill.is-back { background: #D5FF5F; }
     html.dark #offline-pill { background: #3B3115; color: #FDE68A; border-color: rgba(253,230,138,0.3); }
     html.dark #offline-pill.is-back { background: #26340F; color: #D5FF5F; border-color: rgba(213,255,95,0.3); }
-    body:has(#update-banner) #offline-pill { top: calc(env(safe-area-inset-top, 0px) + 84px); }
+    body:has(#update-banner, #native-update-banner) #offline-pill { top: calc(env(safe-area-inset-top, 0px) + 84px); }
     @keyframes ofIn { from { opacity: 0; transform: translate(-50%, -10px); } to { opacity: 1; transform: translate(-50%, 0); } }
     @media (prefers-reduced-motion: reduce) { #offline-pill { animation: none; } }
     @keyframes ubIn { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translate(-50%, 0); } }
@@ -4964,7 +4964,7 @@
     @media (max-width: 1023px) {
       #toast { top: calc(env(safe-area-inset-top, 0px) + 10px); bottom: auto !important; left: 50% !important; right: auto !important; width: max-content; max-width: calc(100% - 24px) !important; z-index: 95; touch-action: none; transform: translateX(-50%); }
       #toast.toast-enter { animation: toastDrop 300ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-      body:has(#update-banner) #toast { top: calc(env(safe-area-inset-top, 0px) + 84px); }
+      body:has(#update-banner, #native-update-banner) #toast { top: calc(env(safe-area-inset-top, 0px) + 84px); }
     }
     @media (max-width: 1023px) and (prefers-reduced-motion: reduce) { #toast.toast-enter { animation: none; } }
     /* dark sheets: lighter top edge so the sheet separates from the blurred page behind */
@@ -20340,6 +20340,38 @@ $.NSString.alloc.initWithUTF8String(str).writeToFileAtomicallyEncodingError(path
       document.body.appendChild(el);
       const dv = document.getElementById('drawer-version-sub'); if (dv) dv.textContent = `Update to ${latest} available`;
     }
+    // iPhone app update prompt (v3.254.0): the Portal loads live, but native changes (icon, launch screen, Face ID, push) need a new app build.
+    // Raise IOS_REQUIRED_BUILD whenever a release needs one. Phones on an older build see a dismissible banner with an Update button.
+    const IOS_REQUIRED_BUILD = 3;
+    async function checkNativeAppUpdate() {
+      try {
+        if (!window.__gfeIosApp) return;
+        const info = await window.Capacitor.Plugins.App.getInfo();
+        const build = parseInt(info && info.build, 10);
+        if (!(build > 0) || build >= IOS_REQUIRED_BUILD) return;
+        try { if (sessionStorage.getItem('gfe.nativeUpdDismissed') === String(IOS_REQUIRED_BUILD)) return; } catch (_) {}
+        if (document.getElementById('native-update-banner')) return;
+        const el = document.createElement('div');
+        el.id = 'native-update-banner';
+        el.setAttribute('role', 'status');
+        el.innerHTML = `
+          <span class="ub-dot" aria-hidden="true"></span>
+          <span class="ub-text"><b>New app version</b><em>Get the latest version</em></span>
+          <button type="button" class="ub-btn" onclick="openNativeAppUpdate()">Update</button>
+          <button type="button" class="ub-x" aria-label="Later" onclick="dismissNativeUpdate()">✕</button>`;
+        document.body.appendChild(el);
+      } catch (_) {}
+    }
+    function dismissNativeUpdate() {
+      try { sessionStorage.setItem('gfe.nativeUpdDismissed', String(IOS_REQUIRED_BUILD)); } catch (_) {}
+      const el = document.getElementById('native-update-banner'); if (el) el.remove();
+    }
+    function openNativeAppUpdate() {
+      // Opens the TestFlight app now; point this at the App Store page once the app is published.
+      try { window.location.href = 'itms-beta://'; } catch (_) {}
+    }
+    window.addEventListener('load', () => { setTimeout(checkNativeAppUpdate, 2500); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(checkNativeAppUpdate, 800); });
     let _quietUpdatePending = false;
     function quietUpdateIsSafe() {
       if (state.role === 'coach') return false;
@@ -26511,10 +26543,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.253.1';
+    const APP_VERSION = 'v3.254.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-22T23:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-23T10:10:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.254.0", "date": "2026-12-23", "audience": "both", "title": "iPhone app update notice", "items": ["If the iPhone app is on an older build than the one Portal needs, a banner says a new app version is ready, with an Update button that opens TestFlight. It can be dismissed. Portal changes still arrive automatically; only changes inside the app itself need a new build."], "athleteItems": ["If a newer version of the iPhone app is ready, you will see a note at the top with an Update button."] },
       { "version": "v3.253.1", "date": "2026-12-22", "audience": "coach", "title": "iPhone app launch screen", "items": ["The first screen when you open the iPhone app now matches the new loading screen (no more old sign-in picture or spinner). Needs a fresh app build to show. The Home Screen Portal launch image matches too."] },
       { "version": "v3.253.0", "date": "2026-12-22", "audience": "both", "title": "New loading screen", "items": ["The loading screen is now a softball field blueprint drawing itself, and the GF logo, matching the app's light or dark background. It also shows in the iPhone test app while the Portal opens."], "athleteItems": ["The screen you see while the Portal opens is now a softball field drawing itself over the same background as the Portal, with the GF logo."] },
       { "version": "v3.252.0", "date": "2026-12-22", "audience": "both", "title": "Reminder alerts", "items": ["The session reminder now also goes as a phone alert, at the same time as the reminder email, to families with Push on. Turning the reminder off stops both."], "athleteItems": ["If Push is on, you now get your session reminder as an alert on your phone."] },
@@ -27384,7 +27417,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'The iPhone app launch screen now matches the new loading screen.';
+    const APP_RELEASE_NOTES = 'The iPhone app now tells you when a new app version is ready.';
 
     function reloadLatestAppVersion() {
       try {
