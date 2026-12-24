@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.256.1' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.257.0' -->
   <meta charset="UTF-8" />
   <script>if(/GFEiOSApp/.test(navigator.userAgent)){document.documentElement.classList.add("gfe-ios-app");window.__gfeIosApp=true;window.addEventListener("load",function(){try{window.Capacitor.Plugins.PushNotifications.addListener("pushNotificationActionPerformed",function(e){try{var g=e.notification.data.go;if(g){setTimeout(function(){try{setTab(g)}catch(x){}},600);return}var u=new URL(e.notification.data.url,location.origin+"/");if(u.origin===location.origin&&u.href!==location.href)location.href=u.href}catch(x){}})}catch(x){}try{window.Capacitor.Plugins.App.addListener("appUrlOpen",function(e){try{var u=new URL(e.url);if(u.hostname==="app.gfuchselite.com"&&u.href!==location.href)location.href=u.href}catch(x){}})}catch(x){}});window.addEventListener('load',function(){setTimeout(function(){try{window.Capacitor.Plugins.SplashScreen.hide()}catch(e){}},250)})}</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
@@ -4910,6 +4910,7 @@
     #mobile-bottom-nav .dock-ind.go-r { transition: right .34s cubic-bezier(.3,1.5,.5,1), left .62s cubic-bezier(.3,1.35,.45,1) .05s, transform .38s cubic-bezier(.3,1.5,.5,1); animation: dockLens .66s cubic-bezier(.3,1.2,.5,1); }
     #mobile-bottom-nav .dock-ind.go-l { transition: left .34s cubic-bezier(.3,1.5,.5,1), right .62s cubic-bezier(.3,1.35,.45,1) .05s, transform .38s cubic-bezier(.3,1.5,.5,1); animation: dockLens .66s cubic-bezier(.3,1.2,.5,1); }
     html.native-glass #mobile-bottom-nav .dock-ind { display: none; }
+    html.native-glass.lens-art #mobile-bottom-nav button[aria-current="page"] > * { opacity: 0; }
     @keyframes dockLens { 0% { transform: scale(1,1); } 28% { transform: scale(1.06,1.28); } 70% { transform: scale(1,1.05); } 100% { transform: scale(1,1); } }
     #mobile-bottom-nav:has(button:active) .dock-ind.is-on { transform: scale(1.1,1.24); }
     #mobile-bottom-nav.is-jelly { animation: dockJelly .6s cubic-bezier(.3,1.4,.5,1); }
@@ -6807,11 +6808,9 @@
     // Native Liquid Glass (iPhone app, iOS 26+): hand the lens position to the GFENative plugin (v3.255.0)
     (function nativeGlassBoot() {
       if (!window.__gfeIosApp) return;
-      // v3.256.1: the native lens hid the selected tab's icon, so it stays off until it can draw the icon on top. Test with localStorage gfe.nativeGlass = '1'.
-      try { if (localStorage.getItem('gfe.nativeGlass') !== '1') return; } catch (e) { return; }
       let N = null;
       const ready = async () => {
-        try { N = window.Capacitor.Plugins.GFENative; if (!N || !N.glassSupported) return; const r = await N.glassSupported(); if (!r || !r.supported) return; } catch (e) { return; }
+        try { N = window.Capacitor.Plugins.GFENative; if (!N || !N.glassSupported) return; const r = await N.glassSupported(); if (!r || !r.supported || !r.art) return; } catch (e) { return; } // older app builds cannot draw the icon over the glass, so they keep the web lens
         document.documentElement.classList.add('native-glass');
         window._nativeGlass = N;
         dockNativeLens(false);
@@ -6855,7 +6854,35 @@
       if (quiet && last && r && last.visible === visible && last.dark === dark && Math.abs(last.x - r.x) < 4 && Math.abs(last.y - r.y) < 4 && Math.abs(last.w - r.w) < 4 && Math.abs(last.h - r.h) < 4) return;
       if (!r) return;
       window._glassLast = { x: r.x, y: r.y, w: r.w, h: r.h, visible, dark };
-      try { N.glassLens({ x: r.x, y: r.y, w: r.w, h: r.h, visible, dark, animate: !!animate }); } catch (e) {}
+      const send = (art) => { try { N.glassLens(Object.assign({ x: r.x, y: r.y, w: r.w, h: r.h, visible, dark, animate: !!animate }, art ? { art: art, scale: DOCK_ART_SCALE } : {})); } catch (e) {} };
+      // the selected tab's icon and label are drawn natively on top of the glass (a transparent picture), so the glass never hides them
+      dockLensArt(btn, r).then(art => { document.documentElement.classList.toggle('lens-art', !!art); send(art); }).catch(() => send(null));
+    }
+    const DOCK_ART_SCALE = 3;
+    function dockLensArt(btn, r) {
+      const svgEl = btn && btn.querySelector('svg'), labEl = btn && btn.querySelector('span:last-child');
+      if (!svgEl || !labEl) return Promise.resolve(null);
+      const cs = getComputedStyle(btn), color = cs.color, lcs = getComputedStyle(labEl), text = labEl.textContent.trim();
+      const br = btn.getBoundingClientRect(), ir = svgEl.getBoundingClientRect(), lr = labEl.getBoundingClientRect();
+      const key = [color, text, lcs.fontWeight, lcs.fontSize, r.w | 0, r.h | 0, (ir.left - br.left) | 0, (ir.top - br.top) | 0, svgEl.outerHTML.length].join('|');
+      if (window._lensArt && window._lensArt.key === key) return Promise.resolve(window._lensArt.url);
+      const S = DOCK_ART_SCALE, c = document.createElement('canvas'); c.width = Math.round(r.w * S); c.height = Math.round(r.h * S);
+      const ctx = c.getContext('2d'); ctx.scale(S, S);
+      const clone = svgEl.cloneNode(true); clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); clone.setAttribute('width', ir.width); clone.setAttribute('height', ir.height);
+      const xml = clone.outerHTML.replace(/currentColor/g, color).replace(/<svg /, '<svg style="color:' + color + '" ');
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          // coordinates are relative to the lens: it spans the button horizontally and the bar's inner height vertically
+          const top = (document.getElementById('mobile-bottom-nav').getBoundingClientRect().top + 5);
+          ctx.drawImage(img, ir.left - br.left, ir.top - top, ir.width, ir.height);
+          ctx.fillStyle = lcs.color; ctx.font = lcs.fontWeight + ' ' + lcs.fontSize + ' ' + lcs.fontFamily; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(text, (lr.left - br.left) + lr.width / 2, (lr.top - top) + lr.height / 2);
+          const url = c.toDataURL('image/png'); window._lensArt = { key, url }; resolve(url);
+        };
+        img.onerror = () => resolve(null);
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+      });
     }
     function setTab(tab) {
       if (state.role !== 'coach' && tab !== (state.parentTab) && typeof maybeQuietUpdate === 'function' && maybeQuietUpdate(tab)) return;
@@ -6943,7 +6970,7 @@
 
       const navItems = isCoach
         ? [
-            { id: 'today', label: 'Home', fullLabel: 'Home', hl: 'home' },
+            { id: 'today', label: 'Home', fullLabel: 'Home', hl: 'home-plate' },
             { id: 'schedule', label: 'Schedule', fullLabel: 'Schedule', hl: 'calendar' },
             { id: 'sessions', label: 'Lessons', fullLabel: 'Lessons', hl: 'rows' },
             { id: 'athletes', label: 'Athletes', fullLabel: 'Athletes', hl: 'users' },
@@ -26696,10 +26723,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.256.1';
+    const APP_VERSION = 'v3.257.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-24T12:40:00-05:00';
+    const APP_UPDATED_AT = '2026-12-24T13:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.257.0", "date": "2026-12-24", "audience": "coach", "title": "Home plate icon and glass tab bar", "items": ["Home in the coach bottom bar and menu is now a home plate, like the Portal.", "iPhone app (new build): the Liquid Glass highlight returns with the selected tab's icon and label drawn on top, so they stay visible."] },
       { "version": "v3.256.1", "date": "2026-12-24", "audience": "both", "title": "iPhone app: bottom bar fix", "items": ["Fixed the selected tab's icon and label being hidden by the glass highlight in the iPhone app. The web glass highlight is back."], "athleteItems": ["iPhone app: fixed the selected tab in the bottom bar being hidden."] },
       { "version": "v3.256.0", "date": "2026-12-24", "audience": "both", "title": "iPhone app: Liquid Glass polish", "items": ["Content scrolling under the clock and battery now softly blurs and fades so the status bar stays readable.", "Sheets have rounder corners, and half sheets float slightly in from the screen edges.", "Section headers in lists use normal capitalization instead of all capitals.", "The iPhone app follows iOS Reduce Transparency and Increase Contrast.", "New app icon variants for Dark and Tinted Home Screens (needs the next iPhone app build)."], "athleteItems": ["iPhone app: softer top edge when you scroll, rounder pop-up sheets, and it now follows your iPhone's Reduce Transparency and Increase Contrast settings."] },
       { "version": "v3.255.0", "date": "2026-12-24", "audience": "both", "title": "Fluid navigation", "items": ["The bottom bar highlight now is now a Liquid Glass lens: it flows to the tapped tab, swelling and stretching as it travels, and settles with a spring while the bar jiggles slightly; pressing a tab swells it too. In the iPhone app on iOS 26 it is Apple's real Liquid Glass (needs an app rebuild). Tabs press in when tapped, switching tabs softly rises and fades the page in, and the Menu slides in with its items arriving one after another. Respects Reduce Motion."], "athleteItems": ["Smoother navigation: the bottom bar highlight is a glass lens that flows between tabs, pages fade in softly, and the Menu slides open with a spring."] },

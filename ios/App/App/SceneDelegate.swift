@@ -111,7 +111,8 @@ public class GFENativePlugin: CAPPlugin, CAPBridgedPlugin, EKEventEditViewDelega
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) { ok = true }
         #endif
-        call.resolve(["supported": ok])
+        // art: the lens can show the selected tab's icon and label (sent as a transparent picture) on top of the glass
+        call.resolve(["supported": ok, "art": true])
     }
 
     // x, y, w, h in points (same as CSS px, the web view fills the screen); visible; dark; animate
@@ -120,9 +121,15 @@ public class GFENativePlugin: CAPPlugin, CAPBridgedPlugin, EKEventEditViewDelega
         let visible = call.getBool("visible") ?? false
         let dark = call.getBool("dark") ?? false
         let animate = call.getBool("animate") ?? false
+        // base64 PNG (transparent) of the selected tab's icon and label, drawn above the glass so they stay sharp and visible
+        var art: UIImage? = nil
+        if let text = call.getString("art"), let comma = text.firstIndex(of: ","),
+           let data = Data(base64Encoded: String(text[text.index(after: comma)...])) {
+            art = UIImage(data: data, scale: CGFloat(call.getDouble("scale") ?? 3))
+        }
         DispatchQueue.main.async {
             #if compiler(>=6.2)
-            if #available(iOS 26.0, *) { self.moveLens(rect, visible: visible, dark: dark, animate: animate) }
+            if #available(iOS 26.0, *) { self.moveLens(rect, visible: visible, dark: dark, animate: animate, art: art) }
             #endif
             call.resolve()
         }
@@ -130,7 +137,7 @@ public class GFENativePlugin: CAPPlugin, CAPBridgedPlugin, EKEventEditViewDelega
 
     #if compiler(>=6.2)
     @available(iOS 26.0, *)
-    private func moveLens(_ rect: CGRect, visible: Bool, dark: Bool, animate: Bool) {
+    private func moveLens(_ rect: CGRect, visible: Bool, dark: Bool, animate: Bool, art: UIImage?) {
         guard let host = bridge?.viewController?.view, rect.width > 1, rect.height > 1 else { return }
         let lensView: UIVisualEffectView
         if let existing = lens as? UIVisualEffectView {
@@ -147,6 +154,16 @@ public class GFENativePlugin: CAPPlugin, CAPBridgedPlugin, EKEventEditViewDelega
             host.addSubview(lensView)
             lens = lensView
         }
+        let artView: UIImageView
+        if let existing = lensView.contentView.viewWithTag(77) as? UIImageView {
+            artView = existing
+        } else {
+            artView = UIImageView()
+            artView.tag = 77
+            artView.contentMode = .scaleToFill
+            lensView.contentView.addSubview(artView)
+        }
+        if let art = art { artView.image = art }
         lensView.overrideUserInterfaceStyle = dark ? .dark : .light
         lensView.layer.cornerRadius = rect.height / 2
         host.bringSubviewToFront(lensView)
@@ -154,6 +171,7 @@ public class GFENativePlugin: CAPPlugin, CAPBridgedPlugin, EKEventEditViewDelega
             lensView.bounds = CGRect(origin: .zero, size: rect.size)
             lensView.center = CGPoint(x: rect.midX, y: rect.midY)
             lensView.alpha = visible ? 1 : 0
+            artView.frame = CGRect(origin: .zero, size: rect.size)
         }
         if animate && lensView.alpha > 0 {
             // springy travel, with a swell (taller and a touch wider) on the way, like the web lens
