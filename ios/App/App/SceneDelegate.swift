@@ -14,10 +14,39 @@ public class GFENativePlugin: CAPPlugin, CAPBridgedPlugin, EKEventEditViewDelega
         CAPPluginMethod(name: "authenticate", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "addEvents", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "glassSupported", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "glassLens", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "glassLens", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "a11y", returnType: CAPPluginReturnPromise)
     ]
     private let store = EKEventStore()
     private var editCall: CAPPluginCall?
+
+    // Accessibility display settings that Liquid Glass must honor (Reduce Transparency, Increase Contrast, Bold Text).
+    // The web view does not report Reduce Transparency, so the page asks here and listens for changes.
+    public override func load() {
+        let names: [NSNotification.Name] = [
+            UIAccessibility.reduceTransparencyStatusDidChangeNotification,
+            UIAccessibility.darkerSystemColorsStatusDidChangeNotification,
+            UIAccessibility.boldTextStatusDidChangeNotification
+        ]
+        for name in names {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                guard let self = self else { return }
+                self.notifyListeners("a11yChanged", data: self.a11yFlags())
+            }
+        }
+    }
+
+    private func a11yFlags() -> [String: Any] {
+        return [
+            "reduceTransparency": UIAccessibility.isReduceTransparencyEnabled,
+            "increaseContrast": UIAccessibility.isDarkerSystemColorsEnabled,
+            "boldText": UIAccessibility.isBoldTextEnabled
+        ]
+    }
+
+    @objc func a11y(_ call: CAPPluginCall) {
+        call.resolve(a11yFlags())
+    }
 
     @objc func biometryType(_ call: CAPPluginCall) {
         let ctx = LAContext()

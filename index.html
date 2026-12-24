@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.255.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.256.0' -->
   <meta charset="UTF-8" />
   <script>if(/GFEiOSApp/.test(navigator.userAgent)){document.documentElement.classList.add("gfe-ios-app");window.__gfeIosApp=true;window.addEventListener("load",function(){try{window.Capacitor.Plugins.PushNotifications.addListener("pushNotificationActionPerformed",function(e){try{var g=e.notification.data.go;if(g){setTimeout(function(){try{setTab(g)}catch(x){}},600);return}var u=new URL(e.notification.data.url,location.origin+"/");if(u.origin===location.origin&&u.href!==location.href)location.href=u.href}catch(x){}})}catch(x){}try{window.Capacitor.Plugins.App.addListener("appUrlOpen",function(e){try{var u=new URL(e.url);if(u.hostname==="app.gfuchselite.com"&&u.href!==location.href)location.href=u.href}catch(x){}})}catch(x){}});window.addEventListener('load',function(){setTimeout(function(){try{window.Capacitor.Plugins.SplashScreen.hide()}catch(e){}},250)})}</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
@@ -5519,6 +5519,31 @@
     html.gfe-ios-app .mobile-header-wrap { padding-top: calc(env(safe-area-inset-top, 0px) + 2px); }
     html.gfe-ios-app #app-main-scroll { padding-top: calc(env(safe-area-inset-top, 0px) + 4px); }
     html.gfe-ios-app #app-root { padding-top: 0; }
+
+    /* ---- Liquid Glass adoption pass (v3.256.0), iPhone app only: top scroll edge effect, sheet shape, title-style section headers, display settings ---- */
+    @media (max-width: 1023px) {
+      /* Scroll edge effect: content scrolling past the status bar softly blurs and fades, so clock and battery stay legible (the bottom bar already has its own fade) */
+      html.gfe-ios-app::before { content: ''; position: fixed; left: 0; right: 0; top: 0; z-index: 35; pointer-events: none; height: calc(env(safe-area-inset-top, 0px) + 14px);
+        background: linear-gradient(180deg, rgba(226,236,245,.82) 0%, rgba(226,236,245,0) 100%);
+        -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+        -webkit-mask-image: linear-gradient(180deg, #000 45%, transparent 100%); mask-image: linear-gradient(180deg, #000 45%, transparent 100%); }
+      html.dark.gfe-ios-app::before { background: linear-gradient(180deg, rgba(9,14,21,.86) 0%, rgba(9,14,21,0) 100%); }
+      /* Sheets: rounder corners; half sheets float inset from the screen edges (full height stays flat and opaque) */
+      html.gfe-ios-app #modal-root > .modal-surface { border-radius: 34px 34px 0 0; }
+      html.gfe-ios-app #modal-root > .modal-surface.sheet-med { width: calc(100% - 16px); margin: 0 8px 8px; border-radius: 34px; }
+    }
+    /* Section headers read in title style, like Apple's own lists, not all capitals */
+    html.gfe-ios-app :is(.ap-caption, .ad-caption, .ps-caption, .ms-cap, .qf-cap, .as-cap, .md-head, .pf-sub, .bz-h, .av-q-h, .prev-older-cap, .hw-cap, .rfs-h) { text-transform: none; letter-spacing: .005em; }
+    /* Display settings from iOS (Reduce Transparency, Increase Contrast): the app asks the shell and sets these classes, because the web view does not always report them */
+    html.a11y-rt *, html.a11y-rt *::before, html.a11y-rt *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+    html.a11y-rt { --card-solid: #FFFFFF; --card-white-bg: #FFFFFF; --ad-card: #FFFFFF; --glass-bg: #FFFFFF; }
+    html.dark.a11y-rt { --card-solid: #19202A; --card-white-bg: #19202A; --ad-card: #19202A; --glass-bg: #19202A; }
+    html.a11y-rt #mobile-bottom-nav, html.a11y-rt #mobile-menu-pill, html.a11y-rt #mobile-search-pill, html.a11y-rt .glass-dock, html.a11y-rt #sm-bar, html.a11y-rt #mobile-drawer-panel, html.a11y-rt .modal-surface { background: #FFFFFF !important; }
+    html.dark.a11y-rt #mobile-bottom-nav, html.dark.a11y-rt #mobile-menu-pill, html.dark.a11y-rt #mobile-search-pill, html.dark.a11y-rt .glass-dock, html.dark.a11y-rt #mobile-drawer-panel, html.dark.a11y-rt .modal-surface { background: #19202A !important; }
+    html.a11y-rt.gfe-ios-app::before { display: none; }
+    html.a11y-hc { --ad-line: rgba(60,60,67,0.5); --ad-muted: #3A4350; --text-muted: #3A4350; }
+    html.dark.a11y-hc { --ad-line: rgba(255,255,255,0.45); --ad-muted: #D3DCE8; --text-muted: #D3DCE8; }
+    html.a11y-hc .card-white, html.a11y-hc .ntf-sw-row, html.a11y-hc .ntf-row { border-color: var(--ad-line) !important; }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -6792,6 +6817,23 @@
         window.addEventListener('resize', () => dockNativeLens(false));
       };
       window.addEventListener('load', () => setTimeout(ready, 400));
+    })();
+    // iOS display settings (v3.256.0): Reduce Transparency and Increase Contrast come from the shell, because the web view may not report them
+    (function a11yBoot() {
+      if (!window.__gfeIosApp) return;
+      const apply = (f) => {
+        if (!f) return;
+        document.documentElement.classList.toggle('a11y-rt', !!f.reduceTransparency);
+        document.documentElement.classList.toggle('a11y-hc', !!f.increaseContrast);
+      };
+      window.addEventListener('load', () => setTimeout(async () => {
+        try {
+          const N = window.Capacitor.Plugins.GFENative;
+          if (!N || !N.a11y) return;
+          apply(await N.a11y());
+          N.addListener('a11yChanged', apply);
+        } catch (e) {}
+      }, 450));
     })();
     function dockNativeLens(animate, quiet) {
       const N = window._nativeGlass;
@@ -26652,10 +26694,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.255.0';
+    const APP_VERSION = 'v3.256.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-24T12:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-24T13:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.256.0", "date": "2026-12-24", "audience": "both", "title": "iPhone app: Liquid Glass polish", "items": ["Content scrolling under the clock and battery now softly blurs and fades so the status bar stays readable.", "Sheets have rounder corners, and half sheets float slightly in from the screen edges.", "Section headers in lists use normal capitalization instead of all capitals.", "The iPhone app follows iOS Reduce Transparency and Increase Contrast.", "New app icon variants for Dark and Tinted Home Screens (needs the next iPhone app build)."], "athleteItems": ["iPhone app: softer top edge when you scroll, rounder pop-up sheets, and it now follows your iPhone's Reduce Transparency and Increase Contrast settings."] },
       { "version": "v3.255.0", "date": "2026-12-24", "audience": "both", "title": "Fluid navigation", "items": ["The bottom bar highlight now is now a Liquid Glass lens: it flows to the tapped tab, swelling and stretching as it travels, and settles with a spring while the bar jiggles slightly; pressing a tab swells it too. In the iPhone app on iOS 26 it is Apple's real Liquid Glass (needs an app rebuild). Tabs press in when tapped, switching tabs softly rises and fades the page in, and the Menu slides in with its items arriving one after another. Respects Reduce Motion."], "athleteItems": ["Smoother navigation: the bottom bar highlight is a glass lens that flows between tabs, pages fade in softly, and the Menu slides open with a spring."] },
       { "version": "v3.254.0", "date": "2026-12-23", "audience": "both", "title": "iPhone app update notice", "items": ["If the iPhone app is on an older build than the one Portal needs, a banner says a new app version is ready, with an Update button that opens TestFlight. It can be dismissed. Portal changes still arrive automatically; only changes inside the app itself need a new build."], "athleteItems": ["If a newer version of the iPhone app is ready, you will see a note at the top with an Update button."] },
       { "version": "v3.253.1", "date": "2026-12-22", "audience": "coach", "title": "iPhone app launch screen", "items": ["The first screen when you open the iPhone app now matches the new loading screen (no more old sign-in picture or spinner). Needs a fresh app build to show. The Home Screen Portal launch image matches too."] },
@@ -27527,7 +27570,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Smoother, springier navigation: the bottom bar highlight is a glass lens that flows between tabs.';
+    const APP_RELEASE_NOTES = 'iPhone app: softer top edge, rounder floating sheets, and it follows iOS Reduce Transparency and Increase Contrast.';
 
     function reloadLatestAppVersion() {
       try {
