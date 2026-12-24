@@ -136,7 +136,7 @@ public class GFENativePlugin: CAPPlugin, CAPBridgedPlugin, EKEventEditViewDelega
         if let existing = lens as? UIVisualEffectView {
             lensView = existing
         } else {
-            let effect = UIGlassEffect()
+            let effect = UIGlassEffect(style: .clear) // clear glass: regular glass frosts and hides the tab icon underneath
             effect.isInteractive = false
             lensView = UIVisualEffectView(effect: effect)
             lensView.isUserInteractionEnabled = false
