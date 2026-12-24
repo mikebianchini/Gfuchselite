@@ -4897,12 +4897,22 @@
     body.bk-sliding { overflow-x: hidden; }
     @media (prefers-reduced-motion: reduce) { #app-root.bk-slide-fwd, #app-root.bk-slide-back { animation: none; } }
 
-    /* Fluid navigation (v3.255.0): sliding dock highlight, soft tab crossfade, springy presses, staggered menu */
-    #mobile-bottom-nav .dock-ind { position: absolute; left: 0; top: 6px; bottom: 6px; width: 0; border-radius: 9999px; pointer-events: none; z-index: 0; opacity: 0;
-      background: rgba(1,1,1,0.08); box-shadow: inset 0 1px 0 rgba(255,255,255,0.78); will-change: transform, width; }
-    html.dark #mobile-bottom-nav .dock-ind { background: rgba(255,255,255,0.14); box-shadow: inset 0 1px 0 rgba(255,255,255,0.24); }
+    /* Fluid navigation (v3.255.0): Liquid Glass dock highlight, soft tab crossfade, springy presses, staggered menu */
+    #mobile-bottom-nav .dock-ind { position: absolute; left: 0; right: 0; top: 5px; bottom: 5px; border-radius: 9999px; pointer-events: none; z-index: 0; opacity: 0;
+      background: linear-gradient(180deg, rgba(255,255,255,0.62) 0%, rgba(255,255,255,0.22) 55%, rgba(255,255,255,0.38) 100%);
+      -webkit-backdrop-filter: blur(5px) saturate(190%) brightness(1.08); backdrop-filter: blur(5px) saturate(190%) brightness(1.08);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.55), inset 0 2px 3px rgba(255,255,255,0.95), inset 0 -2px 5px rgba(15,23,42,0.10), 0 4px 14px rgba(15,23,42,0.14);
+      transition: transform .38s cubic-bezier(.3,1.5,.5,1); will-change: left, right, transform; }
+    html.dark #mobile-bottom-nav .dock-ind { background: linear-gradient(180deg, rgba(255,255,255,0.26) 0%, rgba(255,255,255,0.08) 55%, rgba(255,255,255,0.14) 100%);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.22), inset 0 2px 3px rgba(255,255,255,0.35), inset 0 -2px 5px rgba(0,0,0,0.35), 0 4px 16px rgba(0,0,0,0.45); }
     #mobile-bottom-nav .dock-ind.is-on { opacity: 1; }
-    #mobile-bottom-nav .dock-ind.is-anim { transition: transform .52s cubic-bezier(.3,1.35,.45,1), width .52s cubic-bezier(.3,1.35,.45,1), opacity .2s ease; }
+    /* Liquid Glass lens: it swells past the bar while it travels (leading edge ahead of the trailing edge), then settles; pressing a tab swells it too */
+    #mobile-bottom-nav .dock-ind.go-r { transition: right .34s cubic-bezier(.3,1.5,.5,1), left .62s cubic-bezier(.3,1.35,.45,1) .05s, transform .38s cubic-bezier(.3,1.5,.5,1); animation: dockLens .66s cubic-bezier(.3,1.2,.5,1); }
+    #mobile-bottom-nav .dock-ind.go-l { transition: left .34s cubic-bezier(.3,1.5,.5,1), right .62s cubic-bezier(.3,1.35,.45,1) .05s, transform .38s cubic-bezier(.3,1.5,.5,1); animation: dockLens .66s cubic-bezier(.3,1.2,.5,1); }
+    @keyframes dockLens { 0% { transform: scale(1,1); } 28% { transform: scale(1.06,1.28); } 70% { transform: scale(1,1.05); } 100% { transform: scale(1,1); } }
+    #mobile-bottom-nav:has(button:active) .dock-ind.is-on { transform: scale(1.1,1.24); }
+    #mobile-bottom-nav.is-jelly { animation: dockJelly .6s cubic-bezier(.3,1.4,.5,1); }
+    @keyframes dockJelly { 0% { transform: scale(1); } 28% { transform: scale(1.025,.965); } 60% { transform: scale(.995,1.01); } 100% { transform: scale(1); } }
     #mobile-bottom-nav.has-ind button { position: relative; z-index: 1; }
     #mobile-bottom-nav.has-ind .dock-tab-active, html.dark #mobile-bottom-nav.has-ind .dock-tab-active { background: transparent !important; box-shadow: none !important; }
     #mobile-bottom-nav button { transition: transform .35s cubic-bezier(.3,1.5,.5,1), color .2s ease; -webkit-tap-highlight-color: transparent; }
@@ -4922,7 +4932,7 @@
     #mobile-drawer.drawer-open #mobile-drawer-nav > button:nth-child(5) { animation-delay: .22s; }
     #mobile-drawer.drawer-open #mobile-drawer-nav > button:nth-child(n+6) { animation-delay: .26s; }
     @media (prefers-reduced-motion: reduce) {
-      #mobile-bottom-nav .dock-ind.is-anim { transition: none; }
+      #mobile-bottom-nav .dock-ind.go-r, #mobile-bottom-nav .dock-ind.go-l, #mobile-bottom-nav.is-jelly { transition: none; animation: none; }
       #mobile-bottom-nav button, #mobile-bottom-nav button:active { transition: none; transform: none; }
       #mobile-bottom-nav button[aria-current="page"] > span:last-child, #mobile-drawer.drawer-open #mobile-drawer-nav > button { animation: none; }
       #app-root.bk-slide-tab { animation: none; }
@@ -6747,20 +6757,24 @@
       nav.classList.add('has-ind');
       const btn = nav.querySelector('button[aria-current="page"]');
       if (!btn) { ind.classList.remove('is-on'); return; }
-      const x = btn.offsetLeft, w = btn.offsetWidth;
+      const W = nav.clientWidth, x = btn.offsetLeft, w = btn.offsetWidth;
       if (!w) return;
+      const L = x, R = W - (x + w);
       const last = window._dockIndPos;
       const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const fromLast = last && last.role === state.role && ind.classList.contains('is-on');
-      ind.classList.remove('is-anim');
-      if (fromLast) { ind.style.width = last.w + 'px'; ind.style.transform = 'translateX(' + last.x + 'px)'; }
-      else { ind.style.width = w + 'px'; ind.style.transform = 'translateX(' + x + 'px)'; }
+      const fromLast = last && last.role === state.role && ind.classList.contains('is-on') && (last.L !== L || last.R !== R);
+      ind.classList.remove('go-r', 'go-l');
+      if (fromLast) { ind.style.left = last.L + 'px'; ind.style.right = last.R + 'px'; }
+      else { ind.style.left = L + 'px'; ind.style.right = R + 'px'; }
       ind.classList.add('is-on');
       void ind.offsetWidth;
-      if (fromLast && !calm) ind.classList.add('is-anim');
-      ind.style.width = w + 'px';
-      ind.style.transform = 'translateX(' + x + 'px)';
-      window._dockIndPos = { x, w, role: state.role };
+      if (fromLast && !calm) {
+        ind.classList.add(L > last.L ? 'go-r' : 'go-l');
+        nav.classList.remove('is-jelly'); void nav.offsetWidth; nav.classList.add('is-jelly');
+        clearTimeout(window._dockJellyT); window._dockJellyT = setTimeout(() => nav.classList.remove('is-jelly'), 700);
+      }
+      ind.style.left = L + 'px'; ind.style.right = R + 'px';
+      window._dockIndPos = { L, R, role: state.role };
     }
 
     function setTab(tab) {
@@ -26606,7 +26620,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-24T12:30:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.255.0", "date": "2026-12-24", "audience": "both", "title": "Fluid navigation", "items": ["The bottom bar highlight now glides from tab to tab with a springy settle, tabs press in when tapped, switching tabs softly rises and fades the page in, and the Menu slides in with its items arriving one after another. Respects Reduce Motion."], "athleteItems": ["Smoother navigation: the bottom bar highlight glides between tabs, pages fade in softly, and the Menu slides open with a spring."] },
+      { "version": "v3.255.0", "date": "2026-12-24", "audience": "both", "title": "Fluid navigation", "items": ["The bottom bar highlight now is now a Liquid Glass lens: it flows to the tapped tab, swelling and stretching as it travels, and settles with a spring while the bar jiggles slightly; pressing a tab swells it too. Tabs press in when tapped, switching tabs softly rises and fades the page in, and the Menu slides in with its items arriving one after another. Respects Reduce Motion."], "athleteItems": ["Smoother navigation: the bottom bar highlight is a glass lens that flows between tabs, pages fade in softly, and the Menu slides open with a spring."] },
       { "version": "v3.254.0", "date": "2026-12-23", "audience": "both", "title": "iPhone app update notice", "items": ["If the iPhone app is on an older build than the one Portal needs, a banner says a new app version is ready, with an Update button that opens TestFlight. It can be dismissed. Portal changes still arrive automatically; only changes inside the app itself need a new build."], "athleteItems": ["If a newer version of the iPhone app is ready, you will see a note at the top with an Update button."] },
       { "version": "v3.253.1", "date": "2026-12-22", "audience": "coach", "title": "iPhone app launch screen", "items": ["The first screen when you open the iPhone app now matches the new loading screen (no more old sign-in picture or spinner). Needs a fresh app build to show. The Home Screen Portal launch image matches too."] },
       { "version": "v3.253.0", "date": "2026-12-22", "audience": "both", "title": "New loading screen", "items": ["The loading screen is now a softball field blueprint drawing itself, and the GF logo, matching the app's light or dark background. It also shows in the iPhone test app while the Portal opens."], "athleteItems": ["The screen you see while the Portal opens is now a softball field drawing itself over the same background as the Portal, with the GF logo."] },
@@ -27477,7 +27491,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Smoother, springier navigation: the bottom bar highlight glides between tabs.';
+    const APP_RELEASE_NOTES = 'Smoother, springier navigation: the bottom bar highlight is a glass lens that flows between tabs.';
 
     function reloadLatestAppVersion() {
       try {
