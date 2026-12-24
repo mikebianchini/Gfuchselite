@@ -12,7 +12,9 @@ public class GFENativePlugin: CAPPlugin, CAPBridgedPlugin, EKEventEditViewDelega
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "biometryType", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "authenticate", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "addEvents", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "addEvents", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "glassSupported", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "glassLens", returnType: CAPPluginReturnPromise)
     ]
     private let store = EKEventStore()
     private var editCall: CAPPluginCall?
@@ -69,6 +71,73 @@ public class GFENativePlugin: CAPPlugin, CAPBridgedPlugin, EKEventEditViewDelega
             else { self.store.requestAccess(to: .event, completion: save) }
         }
     }
+
+    // Liquid Glass lens (iOS 26+): the web bottom bar tells us where the selected tab is, and a real UIGlassEffect view
+    // floats there, bending the bar's icons beneath it like Apple's own tab bar. Older iOS or an older Xcode: unsupported,
+    // and the web page keeps its own CSS glass.
+    private var lens: UIView?
+
+    @objc func glassSupported(_ call: CAPPluginCall) {
+        var ok = false
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) { ok = true }
+        #endif
+        call.resolve(["supported": ok])
+    }
+
+    // x, y, w, h in points (same as CSS px, the web view fills the screen); visible; dark; animate
+    @objc func glassLens(_ call: CAPPluginCall) {
+        let rect = CGRect(x: call.getDouble("x") ?? 0, y: call.getDouble("y") ?? 0, width: call.getDouble("w") ?? 0, height: call.getDouble("h") ?? 0)
+        let visible = call.getBool("visible") ?? false
+        let dark = call.getBool("dark") ?? false
+        let animate = call.getBool("animate") ?? false
+        DispatchQueue.main.async {
+            #if compiler(>=6.2)
+            if #available(iOS 26.0, *) { self.moveLens(rect, visible: visible, dark: dark, animate: animate) }
+            #endif
+            call.resolve()
+        }
+    }
+
+    #if compiler(>=6.2)
+    @available(iOS 26.0, *)
+    private func moveLens(_ rect: CGRect, visible: Bool, dark: Bool, animate: Bool) {
+        guard let host = bridge?.viewController?.view, rect.width > 1, rect.height > 1 else { return }
+        let lensView: UIVisualEffectView
+        if let existing = lens as? UIVisualEffectView {
+            lensView = existing
+        } else {
+            let effect = UIGlassEffect()
+            effect.isInteractive = false
+            lensView = UIVisualEffectView(effect: effect)
+            lensView.isUserInteractionEnabled = false
+            lensView.clipsToBounds = true
+            lensView.alpha = 0
+            lensView.bounds = CGRect(origin: .zero, size: rect.size)
+            lensView.center = CGPoint(x: rect.midX, y: rect.midY)
+            host.addSubview(lensView)
+            lens = lensView
+        }
+        lensView.overrideUserInterfaceStyle = dark ? .dark : .light
+        lensView.layer.cornerRadius = rect.height / 2
+        host.bringSubviewToFront(lensView)
+        let place = {
+            lensView.bounds = CGRect(origin: .zero, size: rect.size)
+            lensView.center = CGPoint(x: rect.midX, y: rect.midY)
+            lensView.alpha = visible ? 1 : 0
+        }
+        if animate && lensView.alpha > 0 {
+            // springy travel, with a swell (taller and a touch wider) on the way, like the web lens
+            UIView.animate(withDuration: 0.65, delay: 0, usingSpringWithDamping: 0.62, initialSpringVelocity: 0.5, options: [.beginFromCurrentState, .allowUserInteraction], animations: place)
+            UIView.animateKeyframes(withDuration: 0.65, delay: 0, options: [.allowUserInteraction], animations: {
+                UIView.addKeyframe(withRelativeStartTime: 0, relativeDuration: 0.28) { lensView.transform = CGAffineTransform(scaleX: 1.06, y: 1.28) }
+                UIView.addKeyframe(withRelativeStartTime: 0.28, relativeDuration: 0.72) { lensView.transform = .identity }
+            })
+        } else {
+            UIView.animate(withDuration: 0.2, animations: place)
+        }
+    }
+    #endif
 
     private func makeEvent(_ item: JSObject) -> EKEvent? {
         guard let start = date(item["start"] as? String), let end = date(item["end"] as? String) else { return nil }

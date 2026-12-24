@@ -4909,6 +4909,7 @@
     /* Liquid Glass lens: it swells past the bar while it travels (leading edge ahead of the trailing edge), then settles; pressing a tab swells it too */
     #mobile-bottom-nav .dock-ind.go-r { transition: right .34s cubic-bezier(.3,1.5,.5,1), left .62s cubic-bezier(.3,1.35,.45,1) .05s, transform .38s cubic-bezier(.3,1.5,.5,1); animation: dockLens .66s cubic-bezier(.3,1.2,.5,1); }
     #mobile-bottom-nav .dock-ind.go-l { transition: left .34s cubic-bezier(.3,1.5,.5,1), right .62s cubic-bezier(.3,1.35,.45,1) .05s, transform .38s cubic-bezier(.3,1.5,.5,1); animation: dockLens .66s cubic-bezier(.3,1.2,.5,1); }
+    html.native-glass #mobile-bottom-nav .dock-ind { display: none; }
     @keyframes dockLens { 0% { transform: scale(1,1); } 28% { transform: scale(1.06,1.28); } 70% { transform: scale(1,1.05); } 100% { transform: scale(1,1); } }
     #mobile-bottom-nav:has(button:active) .dock-ind.is-on { transform: scale(1.1,1.24); }
     #mobile-bottom-nav.is-jelly { animation: dockJelly .6s cubic-bezier(.3,1.4,.5,1); }
@@ -6756,7 +6757,7 @@
       nav.appendChild(ind);
       nav.classList.add('has-ind');
       const btn = nav.querySelector('button[aria-current="page"]');
-      if (!btn) { ind.classList.remove('is-on'); return; }
+      if (!btn) { ind.classList.remove('is-on'); if (window._nativeGlass) dockNativeLens(false); return; }
       const W = nav.clientWidth, x = btn.offsetLeft, w = btn.offsetWidth;
       if (!w) return;
       const L = x, R = W - (x + w);
@@ -6775,8 +6776,43 @@
       }
       ind.style.left = L + 'px'; ind.style.right = R + 'px';
       window._dockIndPos = { L, R, role: state.role };
+      if (window._nativeGlass) dockNativeLens(!!fromLast);
     }
 
+    // Native Liquid Glass (iPhone app, iOS 26+): hand the lens position to the GFENative plugin (v3.255.0)
+    (function nativeGlassBoot() {
+      if (!window.__gfeIosApp) return;
+      let N = null;
+      const ready = async () => {
+        try { N = window.Capacitor.Plugins.GFENative; if (!N || !N.glassSupported) return; const r = await N.glassSupported(); if (!r || !r.supported) return; } catch (e) { return; }
+        document.documentElement.classList.add('native-glass');
+        window._nativeGlass = N;
+        dockNativeLens(false);
+        setInterval(() => dockNativeLens(false, true), 300);
+        window.addEventListener('resize', () => dockNativeLens(false));
+      };
+      window.addEventListener('load', () => setTimeout(ready, 400));
+    })();
+    function dockNativeLens(animate, quiet) {
+      const N = window._nativeGlass;
+      if (!N) return;
+      const nav = document.getElementById('mobile-bottom-nav');
+      const btn = nav && nav.querySelector('button[aria-current="page"]');
+      let visible = !!btn && nav.offsetWidth > 0;
+      let r = null;
+      if (btn) {
+        const nr = nav.getBoundingClientRect(), br = btn.getBoundingClientRect();
+        r = { x: br.left, y: nr.top + 5, w: br.width, h: nr.height - 10 };
+        // hide while a sheet, the menu or the keyboard covers the bar
+        try { const hit = document.elementFromPoint(nr.left + nr.width / 2, nr.top + nr.height / 2); if (!hit || !nav.contains(hit)) visible = false; } catch (e) {}
+      }
+      const dark = document.documentElement.classList.contains('dark');
+      const last = window._glassLast;
+      if (quiet && last && r && last.visible === visible && last.dark === dark && Math.abs(last.x - r.x) < 4 && Math.abs(last.y - r.y) < 4 && Math.abs(last.w - r.w) < 4 && Math.abs(last.h - r.h) < 4) return;
+      if (!r) return;
+      window._glassLast = { x: r.x, y: r.y, w: r.w, h: r.h, visible, dark };
+      try { N.glassLens({ x: r.x, y: r.y, w: r.w, h: r.h, visible, dark, animate: !!animate }); } catch (e) {}
+    }
     function setTab(tab) {
       if (state.role !== 'coach' && tab !== (state.parentTab) && typeof maybeQuietUpdate === 'function' && maybeQuietUpdate(tab)) return;
       const currentTab = state.role === 'coach' ? state.coachTab : state.parentTab;
@@ -26620,7 +26656,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     const APP_BUILD_DATE = 'Nov 29, 2026';
     const APP_UPDATED_AT = '2026-12-24T12:30:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.255.0", "date": "2026-12-24", "audience": "both", "title": "Fluid navigation", "items": ["The bottom bar highlight now is now a Liquid Glass lens: it flows to the tapped tab, swelling and stretching as it travels, and settles with a spring while the bar jiggles slightly; pressing a tab swells it too. Tabs press in when tapped, switching tabs softly rises and fades the page in, and the Menu slides in with its items arriving one after another. Respects Reduce Motion."], "athleteItems": ["Smoother navigation: the bottom bar highlight is a glass lens that flows between tabs, pages fade in softly, and the Menu slides open with a spring."] },
+      { "version": "v3.255.0", "date": "2026-12-24", "audience": "both", "title": "Fluid navigation", "items": ["The bottom bar highlight now is now a Liquid Glass lens: it flows to the tapped tab, swelling and stretching as it travels, and settles with a spring while the bar jiggles slightly; pressing a tab swells it too. In the iPhone app on iOS 26 it is Apple's real Liquid Glass (needs an app rebuild). Tabs press in when tapped, switching tabs softly rises and fades the page in, and the Menu slides in with its items arriving one after another. Respects Reduce Motion."], "athleteItems": ["Smoother navigation: the bottom bar highlight is a glass lens that flows between tabs, pages fade in softly, and the Menu slides open with a spring."] },
       { "version": "v3.254.0", "date": "2026-12-23", "audience": "both", "title": "iPhone app update notice", "items": ["If the iPhone app is on an older build than the one Portal needs, a banner says a new app version is ready, with an Update button that opens TestFlight. It can be dismissed. Portal changes still arrive automatically; only changes inside the app itself need a new build."], "athleteItems": ["If a newer version of the iPhone app is ready, you will see a note at the top with an Update button."] },
       { "version": "v3.253.1", "date": "2026-12-22", "audience": "coach", "title": "iPhone app launch screen", "items": ["The first screen when you open the iPhone app now matches the new loading screen (no more old sign-in picture or spinner). Needs a fresh app build to show. The Home Screen Portal launch image matches too."] },
       { "version": "v3.253.0", "date": "2026-12-22", "audience": "both", "title": "New loading screen", "items": ["The loading screen is now a softball field blueprint drawing itself, and the GF logo, matching the app's light or dark background. It also shows in the iPhone test app while the Portal opens."], "athleteItems": ["The screen you see while the Portal opens is now a softball field drawing itself over the same background as the Portal, with the GF logo."] },
