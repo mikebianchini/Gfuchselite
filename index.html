@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.254.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.255.0' -->
   <meta charset="UTF-8" />
   <script>if(/GFEiOSApp/.test(navigator.userAgent)){document.documentElement.classList.add("gfe-ios-app");window.__gfeIosApp=true;window.addEventListener("load",function(){try{window.Capacitor.Plugins.PushNotifications.addListener("pushNotificationActionPerformed",function(e){try{var g=e.notification.data.go;if(g){setTimeout(function(){try{setTab(g)}catch(x){}},600);return}var u=new URL(e.notification.data.url,location.origin+"/");if(u.origin===location.origin&&u.href!==location.href)location.href=u.href}catch(x){}})}catch(x){}try{window.Capacitor.Plugins.App.addListener("appUrlOpen",function(e){try{var u=new URL(e.url);if(u.hostname==="app.gfuchselite.com"&&u.href!==location.href)location.href=u.href}catch(x){}})}catch(x){}});window.addEventListener('load',function(){setTimeout(function(){try{window.Capacitor.Plugins.SplashScreen.hide()}catch(e){}},250)})}</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
@@ -4897,6 +4897,38 @@
     body.bk-sliding { overflow-x: hidden; }
     @media (prefers-reduced-motion: reduce) { #app-root.bk-slide-fwd, #app-root.bk-slide-back { animation: none; } }
 
+    /* Fluid navigation (v3.255.0): sliding dock highlight, soft tab crossfade, springy presses, staggered menu */
+    #mobile-bottom-nav .dock-ind { position: absolute; left: 0; top: 6px; bottom: 6px; width: 0; border-radius: 9999px; pointer-events: none; z-index: 0; opacity: 0;
+      background: rgba(1,1,1,0.08); box-shadow: inset 0 1px 0 rgba(255,255,255,0.78); will-change: transform, width; }
+    html.dark #mobile-bottom-nav .dock-ind { background: rgba(255,255,255,0.14); box-shadow: inset 0 1px 0 rgba(255,255,255,0.24); }
+    #mobile-bottom-nav .dock-ind.is-on { opacity: 1; }
+    #mobile-bottom-nav .dock-ind.is-anim { transition: transform .52s cubic-bezier(.3,1.35,.45,1), width .52s cubic-bezier(.3,1.35,.45,1), opacity .2s ease; }
+    #mobile-bottom-nav.has-ind button { position: relative; z-index: 1; }
+    #mobile-bottom-nav.has-ind .dock-tab-active, html.dark #mobile-bottom-nav.has-ind .dock-tab-active { background: transparent !important; box-shadow: none !important; }
+    #mobile-bottom-nav button { transition: transform .35s cubic-bezier(.3,1.5,.5,1), color .2s ease; -webkit-tap-highlight-color: transparent; }
+    #mobile-bottom-nav button:active { transform: scale(.88); transition-duration: .12s; }
+    #mobile-bottom-nav button[aria-current="page"] > span:last-child { animation: dockLbl .4s cubic-bezier(.3,1.4,.5,1) both; }
+    @keyframes dockLbl { from { transform: translateY(3px); opacity: .4; } to { transform: none; opacity: 1; } }
+    @keyframes bkSlideTab { from { transform: translateY(14px) scale(.985); opacity: 0; } to { transform: none; opacity: 1; } }
+    #app-root.bk-slide-tab { animation: bkSlideTab .42s cubic-bezier(.22,1,.36,1) both; }
+    #mobile-drawer-panel { transition: transform 460ms cubic-bezier(.3,1.12,.4,1); }
+    #mobile-drawer:not(.drawer-open) #mobile-drawer-panel { transition-duration: 260ms; transition-timing-function: cubic-bezier(.4,0,.8,.4); }
+    @keyframes drwItem { from { transform: translateX(22px); opacity: 0; } to { transform: none; opacity: 1; } }
+    #mobile-drawer.drawer-open #mobile-drawer-nav > button { animation: drwItem .5s cubic-bezier(.22,1,.36,1) both; }
+    #mobile-drawer.drawer-open #mobile-drawer-nav > button:nth-child(1) { animation-delay: .06s; }
+    #mobile-drawer.drawer-open #mobile-drawer-nav > button:nth-child(2) { animation-delay: .10s; }
+    #mobile-drawer.drawer-open #mobile-drawer-nav > button:nth-child(3) { animation-delay: .14s; }
+    #mobile-drawer.drawer-open #mobile-drawer-nav > button:nth-child(4) { animation-delay: .18s; }
+    #mobile-drawer.drawer-open #mobile-drawer-nav > button:nth-child(5) { animation-delay: .22s; }
+    #mobile-drawer.drawer-open #mobile-drawer-nav > button:nth-child(n+6) { animation-delay: .26s; }
+    @media (prefers-reduced-motion: reduce) {
+      #mobile-bottom-nav .dock-ind.is-anim { transition: none; }
+      #mobile-bottom-nav button, #mobile-bottom-nav button:active { transition: none; transform: none; }
+      #mobile-bottom-nav button[aria-current="page"] > span:last-child, #mobile-drawer.drawer-open #mobile-drawer-nav > button { animation: none; }
+      #app-root.bk-slide-tab { animation: none; }
+      #mobile-drawer-panel { transition-duration: 200ms; transition-timing-function: ease; }
+    }
+
     /* Sheets slide down when closed, pages slide between screens (v3.194.0) */
     @keyframes sheetLeave { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(34px); } }
     @keyframes backdropLeave { from { opacity: 1; } to { opacity: 0; } }
@@ -6705,6 +6737,32 @@
       }
     });
 
+    // Sliding highlight behind the active dock tab (v3.255.0). The dock is rebuilt on every render, so the indicator lives in a
+    // detached element that gets re-attached and animated from its last position.
+    function dockSlideIndicator(nav) {
+      if (!nav) return;
+      let ind = window._dockInd;
+      if (!ind) { ind = window._dockInd = document.createElement('span'); ind.className = 'dock-ind'; ind.setAttribute('aria-hidden', 'true'); }
+      nav.appendChild(ind);
+      nav.classList.add('has-ind');
+      const btn = nav.querySelector('button[aria-current="page"]');
+      if (!btn) { ind.classList.remove('is-on'); return; }
+      const x = btn.offsetLeft, w = btn.offsetWidth;
+      if (!w) return;
+      const last = window._dockIndPos;
+      const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const fromLast = last && last.role === state.role && ind.classList.contains('is-on');
+      ind.classList.remove('is-anim');
+      if (fromLast) { ind.style.width = last.w + 'px'; ind.style.transform = 'translateX(' + last.x + 'px)'; }
+      else { ind.style.width = w + 'px'; ind.style.transform = 'translateX(' + x + 'px)'; }
+      ind.classList.add('is-on');
+      void ind.offsetWidth;
+      if (fromLast && !calm) ind.classList.add('is-anim');
+      ind.style.width = w + 'px';
+      ind.style.transform = 'translateX(' + x + 'px)';
+      window._dockIndPos = { x, w, role: state.role };
+    }
+
     function setTab(tab) {
       if (state.role !== 'coach' && tab !== (state.parentTab) && typeof maybeQuietUpdate === 'function' && maybeQuietUpdate(tab)) return;
       const currentTab = state.role === 'coach' ? state.coachTab : state.parentTab;
@@ -6854,6 +6912,7 @@
         `;
       }).join('');
       hlSelFlush(document.getElementById('mobile-bottom-nav'));
+      dockSlideIndicator(document.getElementById('mobile-bottom-nav'));
             const searchPill = document.getElementById('mobile-search-pill');
       if (searchPill) searchPill.style.display = isCoach ? '' : 'none';
       const menuPill = document.getElementById('mobile-menu-pill');
@@ -26543,10 +26602,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.254.0';
+    const APP_VERSION = 'v3.255.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-23T10:10:00-05:00';
+    const APP_UPDATED_AT = '2026-12-24T12:30:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.255.0", "date": "2026-12-24", "audience": "both", "title": "Fluid navigation", "items": ["The bottom bar highlight now glides from tab to tab with a springy settle, tabs press in when tapped, switching tabs softly rises and fades the page in, and the Menu slides in with its items arriving one after another. Respects Reduce Motion."], "athleteItems": ["Smoother navigation: the bottom bar highlight glides between tabs, pages fade in softly, and the Menu slides open with a spring."] },
       { "version": "v3.254.0", "date": "2026-12-23", "audience": "both", "title": "iPhone app update notice", "items": ["If the iPhone app is on an older build than the one Portal needs, a banner says a new app version is ready, with an Update button that opens TestFlight. It can be dismissed. Portal changes still arrive automatically; only changes inside the app itself need a new build."], "athleteItems": ["If a newer version of the iPhone app is ready, you will see a note at the top with an Update button."] },
       { "version": "v3.253.1", "date": "2026-12-22", "audience": "coach", "title": "iPhone app launch screen", "items": ["The first screen when you open the iPhone app now matches the new loading screen (no more old sign-in picture or spinner). Needs a fresh app build to show. The Home Screen Portal launch image matches too."] },
       { "version": "v3.253.0", "date": "2026-12-22", "audience": "both", "title": "New loading screen", "items": ["The loading screen is now a softball field blueprint drawing itself, and the GF logo, matching the app's light or dark background. It also shows in the iPhone test app while the Portal opens."], "athleteItems": ["The screen you see while the Portal opens is now a softball field drawing itself over the same background as the Portal, with the GF logo."] },
@@ -27417,7 +27477,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'The iPhone app now tells you when a new app version is ready.';
+    const APP_RELEASE_NOTES = 'Smoother, springier navigation: the bottom bar highlight glides between tabs.';
 
     function reloadLatestAppVersion() {
       try {
@@ -31880,12 +31940,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
     }
     function bookingSlide(root, dir) { /* legacy hook kept for non-booking screens */
       if (bkReduced()) return;
-      root.classList.remove('bk-slide-fwd', 'bk-slide-back', 'view-enter');
+      root.classList.remove('bk-slide-fwd', 'bk-slide-back', 'bk-slide-tab', 'view-enter');
       void root.offsetWidth;
       root.classList.add('bk-slide-' + dir);
       document.body.classList.add('bk-sliding');
       clearTimeout(window._bkSlideT);
-      window._bkSlideT = setTimeout(() => { root.classList.remove('bk-slide-fwd', 'bk-slide-back'); document.body.classList.remove('bk-sliding'); }, 340);
+      window._bkSlideT = setTimeout(() => { root.classList.remove('bk-slide-fwd', 'bk-slide-back', 'bk-slide-tab'); document.body.classList.remove('bk-sliding'); }, 460);
     }
     function bookingGoBack() {
       const d = bookingDepth();
@@ -32111,7 +32171,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
         let dir = null;
         if (navPrev.tab === navNow.tab) { if (navPrev.depth !== navNow.depth) dir = navNow.depth > navPrev.depth ? 'fwd' : 'back'; }
         else if (_isPoppingNav) dir = 'back';
-        else { const a = navTabIndex(navPrev), b = navTabIndex(navNow); if (a >= 0 && b >= 0 && a !== b) dir = b > a ? 'fwd' : 'back'; }
+        else dir = 'tab'; // tab to tab: soft rise + fade, like the Nike app (v3.255.0)
         if (_bkPush) { bkPush(root, navNow.depth > navPrev.depth ? 'fwd' : 'back', _bkSnap, !!window._bkSwiped); slid = true; }
         else if (dir && !window._skipSlideOnce && !(_inBook && navPrev.tab === 'book') && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { bookingSlide(root, dir); slid = true; }
       }
