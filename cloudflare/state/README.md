@@ -205,3 +205,11 @@ Setup (once, dashboard):
 4. Gina's Gmail: a filter on `from:info@hittrax.com` > Forward to the inbox address (Gmail asks to verify the forwarding address once; the verification mail is not a HitTrax mail, so read its code in the Cloudflare dashboard under the address's destination, or temporarily allow the sender).
 
 Duplicates (the same email forwarded twice) are ignored. Files over 60 MB, more than 12 files, or an email with no HitTrax files are rejected.
+
+## App Store review sign-in
+Reviewers can't read email, so the athlete sign-in has a "Have a review code?" field. Create a demo athlete in the app (fake name, email e.g. review@yourdomain, turn on Portal access, add a few sample lessons), then set:
+
+    npx wrangler secret put DEMO_EMAIL   # the demo athlete's email
+    npx wrangler secret put DEMO_CODE    # a long random code; give it to Apple in the review notes only
+
+Unset = off. Delete both secrets after approval, or rotate DEMO_CODE.
