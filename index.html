@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.257.0' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.258.0' -->
   <meta charset="UTF-8" />
   <script>if(/GFEiOSApp/.test(navigator.userAgent)){document.documentElement.classList.add("gfe-ios-app");window.__gfeIosApp=true;window.addEventListener("load",function(){try{window.Capacitor.Plugins.PushNotifications.addListener("pushNotificationActionPerformed",function(e){try{var g=e.notification.data.go;if(g){setTimeout(function(){try{setTab(g)}catch(x){}},600);return}var u=new URL(e.notification.data.url,location.origin+"/");if(u.origin===location.origin&&u.href!==location.href)location.href=u.href}catch(x){}})}catch(x){}try{window.Capacitor.Plugins.App.addListener("appUrlOpen",function(e){try{var u=new URL(e.url);if(u.hostname==="app.gfuchselite.com"&&u.href!==location.href)location.href=u.href}catch(x){}})}catch(x){}});window.addEventListener('load',function(){setTimeout(function(){try{window.Capacitor.Plugins.SplashScreen.hide()}catch(e){}},250)})}</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
@@ -7675,6 +7675,14 @@
         <div class="flex gap-2 pt-1"><button type="button" class="flex-1 py-3 rounded-2xl surface-soft font-extrabold" onclick="closeModal()">Cancel</button>
         <button type="button" class="flex-1 py-3 rounded-2xl bg-[#010101] text-[#D5FF5F] font-extrabold" onclick="closeModal(); acctSignOut()">Sign out</button></div></div>`);
     }
+    // App Store rule 5.1.1(v): families can ask for their account and data to be deleted from inside the Portal. Opens a prefilled email; nothing is sent until they tap Send.
+    function requestAccountDeletion(athId) {
+      const ath = (state.athletes || []).find(a => a.id === athId) || {};
+      const biz = getBusinessInfo();
+      const subj = encodeURIComponent('Account deletion request');
+      const body = encodeURIComponent(`Hi Coach Gina,\n\nPlease delete the Portal account and all data for ${ath.name || 'my athlete'}.\n\nThank you`);
+      location.href = `mailto:${biz.email}?subject=${subj}&body=${body}`;
+    }
     function signOutPrompt() { if (window._familyMode) famSignOutPrompt(); else staffSignOutPrompt(); }
     function famSignOutPrompt() {
       openModal(`<div class="p-5 space-y-3"><h2 class="text-lg font-extrabold">Sign out?</h2>
@@ -7779,7 +7787,9 @@
           ? `<p class="sg-p">Too many tries. Wait an hour, then try again.</p>${again}`
           : `<p class="sg-p">Athletes and parents: enter the email Coach Gina has on file and we'll send your Portal link. No password.</p>
              <input id="ath-email" class="sg-in" type="email" autocomplete="email" value="${esc(f.email)}" placeholder="you@email.com">
-             <button type="button" class="sg-btn" onclick="athSendLink()">${f.busy ? 'Sending…' : 'Email me my link'}</button>`;
+             ${f.showCode ? `<input id="ath-code" class="sg-in" type="text" autocomplete="off" autocapitalize="none" placeholder="Review code">` : ''}
+             <button type="button" class="sg-btn" onclick="athSendLink()">${f.busy ? (f.showCode ? 'Signing in…' : 'Sending…') : (f.showCode ? 'Sign in' : 'Email me my link')}</button>
+             ${f.showCode ? '' : `<button type="button" class="sg-link" onclick="window._athSign.email=(document.getElementById('ath-email')||{}).value||'';window._athSign.showCode=true;staffGateRender()">Have a review code?</button>`}`;
         sgSetCard(el, `<div class="sg-card">${AH_LOGO}<h1 class="sg-h">Athlete sign in</h1>${body}${f.msg ? `<p class="sg-msg">${esc(f.msg)}</p>` : ''}
           <p class="sg-fine">New to Coach Gina? Ask her to add you. Coach Gina approves every athlete before they can sign in.<br><button type="button" class="sg-link" onclick="window._gateMode='staff';staffGateRender()">Coach or admin? Sign in here</button></p></div>`);
         return;
@@ -7801,7 +7811,7 @@
       if (!/^\S+@\S+\.\S+$/.test(email)) { f.msg = 'Enter a valid email.'; staffGateRender(); return; }
       f.email = email; f.busy = true; f.msg = ''; staffGateRender();
       let ok = false, status = '';
-      try { const r = await fetch(STATE_WORKER_URL + '/family-link', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email }) }); ok = r.ok; status = ((await r.json().catch(() => ({}))) || {}).status || ''; } catch (e) {}
+      try { const r = await fetch(STATE_WORKER_URL + '/family-link', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, code: f.showCode ? String((document.getElementById('ath-code') || {}).value || '').trim() : '' }) }); ok = r.ok; const j = (await r.json().catch(() => ({}))) || {}; status = j.status || ''; if (status === 'demo' && /^https:\/\/app\.gfuchselite\.com\//.test(j.link || '')) { location.replace(j.link); return; } } catch (e) {}
       f.busy = false;
       if (ok) f.step = ['not_approved', 'limit'].includes(status) ? status : 'sent'; else f.msg = 'Could not send right now. Check your connection and try again.';
       staffGateRender();
@@ -10883,6 +10893,7 @@
             ${window.__gfeIosApp ? '' : stRow('download', 'Add to Home Screen', 'Show me how to open the Portal like an app', 'openAddToHomeSheet()')}
             ${stRow('mail', 'Contact Coach Gina', ahEsc(biz.email), `location.href='mailto:${ahEsc(biz.email)}'`)}
             ${changelogEntriesForViewer().length ? stRow('sparkle', 'What’s new', 'Updates that change your Portal', 'openChangelogSheet()') : ''}`)}
+          ${sec('Account data', `<button type="button" class="st-row" onclick="requestAccountDeletion('${ath.id}')">${uiIcon('mail', 'w-5 h-5')}<span class="min-w-0"><b>Request account deletion</b><small>Emails Coach Gina to delete ${ahEsc(ath.name || 'this athlete')}’s account and data</small></span></button>`)}
           ${window._familyMode ? sec('Account', `<button type="button" class="st-row st-out" onclick="famSignOutPrompt()"><span class="min-w-0"><b>Sign out</b><small>Clears this device. Nothing is deleted</small></span></button>`) : ''}
         </div>`;
     }
@@ -26723,11 +26734,12 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.257.0';
+    const APP_VERSION = 'v3.258.0';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-24T13:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-26T09:00:00-05:00';
     const APP_CHANGELOG = [
-      { "version": "v3.257.0", "date": "2026-12-24", "audience": "coach", "title": "Home plate icon and glass tab bar", "items": ["Home in the coach bottom bar and menu is now a home plate, like the Portal.", "iPhone app (new build): the Liquid Glass highlight returns with the selected tab's icon and label drawn on top, so they stay visible."] },
+      { "version": "v3.258.0", "date": "2026-12-26", "audience": "both", "title": "Request account deletion", "items": ["Portal Settings has a Request account deletion row that opens an email to Coach Gina. Nothing is sent until you tap Send.", "iPhone app: added Apple's privacy manifest for App Store review."], "athleteItems": ["Settings now has Request account deletion, which opens an email to Coach Gina to delete your account and data."] },
+      { "version": "v3.258.0", "date": "2026-12-24", "audience": "coach", "title": "Home plate icon and glass tab bar", "items": ["Home in the coach bottom bar and menu is now a home plate, like the Portal.", "iPhone app (new build): the Liquid Glass highlight returns with the selected tab's icon and label drawn on top, so they stay visible."] },
       { "version": "v3.256.1", "date": "2026-12-24", "audience": "both", "title": "iPhone app: bottom bar fix", "items": ["Fixed the selected tab's icon and label being hidden by the glass highlight in the iPhone app. The web glass highlight is back."], "athleteItems": ["iPhone app: fixed the selected tab in the bottom bar being hidden."] },
       { "version": "v3.256.0", "date": "2026-12-24", "audience": "both", "title": "iPhone app: Liquid Glass polish", "items": ["Content scrolling under the clock and battery now softly blurs and fades so the status bar stays readable.", "Sheets have rounder corners, and half sheets float slightly in from the screen edges.", "Section headers in lists use normal capitalization instead of all capitals.", "The iPhone app follows iOS Reduce Transparency and Increase Contrast.", "New app icon variants for Dark and Tinted Home Screens (needs the next iPhone app build)."], "athleteItems": ["iPhone app: softer top edge when you scroll, rounder pop-up sheets, and it now follows your iPhone's Reduce Transparency and Increase Contrast settings."] },
       { "version": "v3.255.0", "date": "2026-12-24", "audience": "both", "title": "Fluid navigation", "items": ["The bottom bar highlight now is now a Liquid Glass lens: it flows to the tapped tab, swelling and stretching as it travels, and settles with a spring while the bar jiggles slightly; pressing a tab swells it too. In the iPhone app on iOS 26 it is Apple's real Liquid Glass (needs an app rebuild). Tabs press in when tapped, switching tabs softly rises and fades the page in, and the Menu slides in with its items arriving one after another. Respects Reduce Motion."], "athleteItems": ["Smoother navigation: the bottom bar highlight is a glass lens that flows between tabs, pages fade in softly, and the Menu slides open with a spring."] },
@@ -27601,7 +27613,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'iPhone app: softer top edge, rounder floating sheets, and it follows iOS Reduce Transparency and Increase Contrast.';
+    const APP_RELEASE_NOTES = 'Portal Settings: Request account deletion. iPhone app: privacy manifest for the App Store.';
 
     function reloadLatestAppVersion() {
       try {

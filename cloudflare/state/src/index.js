@@ -149,7 +149,7 @@ async function familyRoute(env, ctx, req, token, h) {
 // "Email me my link": a family types the email on their athlete's profile and gets their Hub link (one email, every
 // athlete on that address). Only approved athletes get it; anyone else is told to ask Gina for approval (Mike, Dec 8 2026).
 // Answers: { ok, status: 'sent' | 'not_approved' | 'limit' }
-async function sendFamilyLinks(env, emailIn, ip) {
+async function sendFamilyLinks(env, emailIn, ip, codeIn) {
   const EMAIL_RE = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
   const email = String(emailIn || '').trim().toLowerCase();
   if (!EMAIL_RE.test(email)) return { ok: false, error: 'Enter a valid email.' };
@@ -166,6 +166,18 @@ async function sendFamilyLinks(env, emailIn, ip) {
     const data = await o.json();
     const aths = (data.athletes || []).filter(a => athleteApproved(a, data) && athleteEmails(a).includes(email));
     if (!aths.length) return { ok: true, status: 'not_approved' };
+    // App Store review sign-in: one demo email + a code from secrets (DEMO_EMAIL, DEMO_CODE). Reviewers can't read email, so the code returns the demo athlete's link directly. Unset secrets = off.
+    const demoCode = String(codeIn || '').trim();
+    if (demoCode && env.DEMO_EMAIL && env.DEMO_CODE && email === String(env.DEMO_EMAIL).trim().toLowerCase() && demoCode === String(env.DEMO_CODE).trim()) {
+      const a = aths[0];
+      if (!a.famToken) {
+        const r = new Uint8Array(9); crypto.getRandomValues(r); a.famToken = [...r].map(x => x.toString(36).padStart(2, '0')).join('').slice(0, 14); a._modifiedAt = Date.now();
+        data._updatedAt = new Date().toISOString();
+        const put = await env.STATE.put(ROW_MAIN, JSON.stringify(data), { onlyIf: { etagMatches: o.etag }, httpMetadata: { contentType: 'application/json' }, customMetadata: { updatedAt: data._updatedAt } });
+        if (!put) continue;
+      }
+      return { ok: true, status: 'demo', link: famLink(env, a) };
+    }
     if (!env.RESEND_API_KEY) return { ok: true, status: 'sent' };
     // at most 3 emails per address per hour
     const hourKey = `family-link/rl/${encodeURIComponent(email)}_${hour}`;
@@ -605,7 +617,7 @@ export default {
       const hh = lo.includes(o) ? { ...h, 'Access-Control-Allow-Origin': o } : h;
       if (!originOk && !lo.includes(o) && !isAdmin) return json({ error: 'forbidden' }, 403, hh);
       let b = {}; try { b = JSON.parse(await req.text()) || {}; } catch (_) {}
-      return json(await sendFamilyLinks(env, b.email, req.headers.get('CF-Connecting-IP') || ''), 200, hh);
+      return json(await sendFamilyLinks(env, b.email, req.headers.get('CF-Connecting-IP') || '', b.code), 200, hh);
     }
     // Staff sign-in (magic links). The browser must be the app (origin check); the email/session is the key.
     if (parts[0] === 'auth') {
