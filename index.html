@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.258.2' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.258.3' -->
   <meta charset="UTF-8" />
   <script>if(/GFEiOSApp/.test(navigator.userAgent)){document.documentElement.classList.add("gfe-ios-app");window.__gfeIosApp=true;window.addEventListener("load",function(){try{window.Capacitor.Plugins.PushNotifications.addListener("pushNotificationActionPerformed",function(e){try{var g=e.notification.data.go;if(g){setTimeout(function(){try{setTab(g)}catch(x){}},600);return}var u=new URL(e.notification.data.url,location.origin+"/");if(u.origin===location.origin&&u.href!==location.href)location.href=u.href}catch(x){}})}catch(x){}try{window.Capacitor.Plugins.App.addListener("appUrlOpen",function(e){try{var u=new URL(e.url);if(u.hostname==="app.gfuchselite.com"&&u.href!==location.href)location.href=u.href}catch(x){}})}catch(x){}});window.addEventListener('load',function(){setTimeout(function(){try{window.Capacitor.Plugins.SplashScreen.hide()}catch(e){}},250)})}</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
@@ -5545,6 +5545,27 @@
     html.a11y-hc { --ad-line: rgba(60,60,67,0.5); --ad-muted: #3A4350; --text-muted: #3A4350; }
     html.dark.a11y-hc { --ad-line: rgba(255,255,255,0.45); --ad-muted: #D3DCE8; --text-muted: #D3DCE8; }
     html.a11y-hc .card-white, html.a11y-hc .ntf-sw-row, html.a11y-hc .ntf-row { border-color: var(--ad-line) !important; }
+
+    /* ---- Side safe areas (v3.258.3): iPhone Duo outer screen puts the clock and battery in a pill on the right ---- */
+    :root { --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
+    @media (max-width: 1023px) {
+      #app-main-scroll { padding-left: var(--sal); padding-right: var(--sar); }
+      #modal-root { padding-left: var(--sal); padding-right: var(--sar); }
+      .bk-cartbar, #sm-bar { left: calc(12px + var(--sal)); right: calc(12px + var(--sar)); }
+      #sm-clipsheet { padding-left: var(--sal); padding-right: var(--sar); }
+      #toast, #update-banner, #native-update-banner, #offline-pill, #sm-pill, #pu-banner { margin-left: calc((var(--sal) - var(--sar)) / 2); }
+    }
+    .sg-wrap { padding-left: max(24px, var(--sal)); padding-right: max(24px, var(--sar)); }
+    #mobile-drawer-panel { width: calc(20rem + var(--sar)); max-width: calc(86vw + var(--sar) / 2); padding-right: calc(var(--sar) + 1.25rem); }
+    /* Duo outer screen only (html.gfe-siderail, set by JS): the tab bar and Menu stand in that right column, under the status pill */
+    @media (max-width: 599px) {
+      html.gfe-siderail #mobile-bottom-dock-wrap { left: auto; right: max(8px, calc(var(--sar) - 62px)); top: 168px; bottom: auto; width: 64px; padding: 0; flex-direction: column; gap: 10px; background: none; }
+      html.gfe-siderail #mobile-bottom-nav { flex: 0 0 auto; width: 64px; flex-direction: column; gap: 2px !important; padding: 6px 4px !important; }
+      html.gfe-siderail #mobile-bottom-nav button { flex: 0 0 auto; width: 100%; min-height: 54px !important; }
+      html.gfe-siderail #app-main-scroll { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); }
+      html.gfe-siderail .bk-cartbar { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); }
+      html.gfe-siderail .mp-compose { bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); }
+    }
 </style>
   <!-- Static Tailwind build (replaces the CDN script). Rebuild with tools/build-css.sh when new Tailwind classes are added, then bump ?v=. Must stay after the app <style> so utilities keep winning ties. -->
   <link rel="stylesheet" href="assets/tailwind.css?v=1">
@@ -5558,6 +5579,26 @@
     <img class="gb-logo gb-logo-w" src="assets/logos/elite-logo-vert-white.svg" alt="" />
   </div>
   <script>window.__gfeBootT0=Date.now();(function(){try{var p=localStorage.getItem('gfe_theme_pref');var d=p==='dark'||(p!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.classList.add('dark')}catch(e){}})()</script>
+  <script>
+    // Duo outer screen (narrow, with a wide right safe area for the status pill): stand the dock up in that column
+    (function () {
+      var probe;
+      function check() {
+        if (!probe) { probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-right:env(safe-area-inset-right,0px)'; document.body.appendChild(probe); }
+        var on = window.innerWidth < 600 && parseFloat(getComputedStyle(probe).paddingRight) >= 40;
+        if (on === document.documentElement.classList.contains('gfe-siderail')) return;
+        document.documentElement.classList.toggle('gfe-siderail', on);
+        var nav = document.getElementById('mobile-bottom-nav');
+        if (nav && window.dockSlideIndicator) window.dockSlideIndicator(nav);
+      }
+      var later = function () { check(); setTimeout(check, 350); };
+      window.addEventListener('resize', later);
+      window.addEventListener('orientationchange', later);
+      window.addEventListener('load', later);
+      window.addEventListener('pageshow', later);
+      check();
+    })();
+  </script>
   <!-- Liquid Glass Pull-to-Refresh Indicator -->
   <div id="ptr-indicator" class="fixed top-0 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0" style="transform: translate(-50%, -60px);">
     <div id="ptr-pill" class="glass-dock rounded-full px-4 py-2 flex items-center gap-2 text-[13px] font-extrabold shadow-xl">
@@ -6778,6 +6819,13 @@
     // detached element that gets re-attached and animated from its last position.
     function dockSlideIndicator(nav) {
       if (!nav) return;
+      // side rail (Duo outer screen): the sliding lens only works sideways, so the plain active highlight is used
+      if (document.documentElement.classList.contains('gfe-siderail')) {
+        if (window._dockInd) { window._dockInd.classList.remove('is-on'); window._dockInd.remove(); }
+        window._dockIndPos = null; nav.classList.remove('has-ind', 'is-jelly');
+        if (window._nativeGlass) dockNativeLens(false);
+        return;
+      }
       let ind = window._dockInd;
       if (!ind) { ind = window._dockInd = document.createElement('span'); ind.className = 'dock-ind'; ind.setAttribute('aria-hidden', 'true'); }
       nav.appendChild(ind);
@@ -6839,6 +6887,11 @@
     function dockNativeLens(animate, quiet) {
       const N = window._nativeGlass;
       if (!N) return;
+      if (document.documentElement.classList.contains('gfe-siderail')) {
+        document.documentElement.classList.remove('lens-art');
+        if (window._glassLast && window._glassLast.visible) { window._glassLast.visible = false; try { N.glassLens(Object.assign({}, window._glassLast)); } catch (e) {} }
+        return;
+      }
       const nav = document.getElementById('mobile-bottom-nav');
       const btn = nav && nav.querySelector('button[aria-current="page"]');
       let visible = !!btn && nav.offsetWidth > 0;
@@ -26756,10 +26809,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.258.2';
+    const APP_VERSION = 'v3.258.3';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-26T23:30:00-05:00';
+    const APP_UPDATED_AT = '2026-12-27T15:00:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.258.3", "date": "2026-12-27", "title": "iPhone Duo outer screen", "audience": "both", "items": ["On the iPhone Duo outer screen, the clock and battery no longer cover the top of the page.", "The bottom bar and Menu move to the right side, under the clock."], "athleteItems": ["On the iPhone Duo outer screen, the clock and battery no longer cover the top of the page.", "The bottom bar and Menu move to the right side, under the clock."] },
       { "version": "v3.258.2", "date": "2026-12-26", "audience": "both", "title": "Sign-in stays above the keyboard", "items": ["On iPhone, the keyboard no longer covers the box you are typing in on the sign-in screen, so you can see it and paste into it."] },
       { "version": "v3.258.1", "date": "2026-12-26", "audience": "coach", "title": "Review code sign-in fixed", "items": ["The review code was cleared before it was sent, so the sign-in emailed a link instead. It now sends the code, and a wrong code shows a message."] },
       { "version": "v3.258.0", "date": "2026-12-26", "audience": "both", "title": "Request account deletion", "items": ["Portal Settings has a Request account deletion row that opens an email to Coach Gina. Nothing is sent until you tap Send.", "iPhone app: added Apple's privacy manifest for App Store review."], "athleteItems": ["Settings now has Request account deletion, which opens an email to Coach Gina to delete your account and data."] },
@@ -27637,7 +27691,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Sign-in fields stay above the iPhone keyboard.';
+    const APP_RELEASE_NOTES = 'Fits the iPhone Duo outer screen: nothing hides behind the clock and battery.';
 
     function reloadLatestAppVersion() {
       try {
