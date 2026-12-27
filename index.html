@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- build marker (keep first): const APP_VERSION = 'v3.258.3' -->
+  <!-- build marker (keep first): const APP_VERSION = 'v3.258.4' -->
   <meta charset="UTF-8" />
   <script>if(/GFEiOSApp/.test(navigator.userAgent)){document.documentElement.classList.add("gfe-ios-app");window.__gfeIosApp=true;window.addEventListener("load",function(){try{window.Capacitor.Plugins.PushNotifications.addListener("pushNotificationActionPerformed",function(e){try{var g=e.notification.data.go;if(g){setTimeout(function(){try{setTab(g)}catch(x){}},600);return}var u=new URL(e.notification.data.url,location.origin+"/");if(u.origin===location.origin&&u.href!==location.href)location.href=u.href}catch(x){}})}catch(x){}try{window.Capacitor.Plugins.App.addListener("appUrlOpen",function(e){try{var u=new URL(e.url);if(u.hostname==="app.gfuchselite.com"&&u.href!==location.href)location.href=u.href}catch(x){}})}catch(x){}});window.addEventListener('load',function(){setTimeout(function(){try{window.Capacitor.Plugins.SplashScreen.hide()}catch(e){}},250)})}</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
@@ -6887,11 +6887,7 @@
     function dockNativeLens(animate, quiet) {
       const N = window._nativeGlass;
       if (!N) return;
-      if (document.documentElement.classList.contains('gfe-siderail')) {
-        document.documentElement.classList.remove('lens-art');
-        if (window._glassLast && window._glassLast.visible) { window._glassLast.visible = false; try { N.glassLens(Object.assign({}, window._glassLast)); } catch (e) {} }
-        return;
-      }
+      if (document.documentElement.classList.contains('gfe-siderail')) return dockHideNativeLens(N);
       const nav = document.getElementById('mobile-bottom-nav');
       const btn = nav && nav.querySelector('button[aria-current="page"]');
       let visible = !!btn && nav.offsetWidth > 0;
@@ -6905,11 +6901,20 @@
       const dark = document.documentElement.classList.contains('dark');
       const last = window._glassLast;
       if (quiet && last && r && last.visible === visible && last.dark === dark && Math.abs(last.x - r.x) < 4 && Math.abs(last.y - r.y) < 4 && Math.abs(last.w - r.w) < 4 && Math.abs(last.h - r.h) < 4) return;
-      if (!r) return;
+      if (!r) return dockHideNativeLens(N);
+      const seq = window._glassSeq = (window._glassSeq || 0) + 1;
       window._glassLast = { x: r.x, y: r.y, w: r.w, h: r.h, visible, dark };
-      const send = (art) => { try { N.glassLens(Object.assign({ x: r.x, y: r.y, w: r.w, h: r.h, visible, dark, animate: !!animate }, art ? { art: art, scale: DOCK_ART_SCALE } : {})); } catch (e) {} };
+      const send = (art) => { if (seq !== window._glassSeq) return; try { N.glassLens(Object.assign({ x: r.x, y: r.y, w: r.w, h: r.h, visible, dark, animate: !!animate }, art ? { art: art, scale: DOCK_ART_SCALE } : {})); } catch (e) {} };
       // the selected tab's icon and label are drawn natively on top of the glass (a transparent picture), so the glass never hides them
       dockLensArt(btn, r).then(art => { document.documentElement.classList.toggle('lens-art', !!art); send(art); }).catch(() => send(null));
+    }
+    // The native lens sits above the web view and outlives a page reload, so hiding has to be sent even if this page never showed it
+    function dockHideNativeLens(N) {
+      document.documentElement.classList.remove('lens-art');
+      if (window._glassLast && !window._glassLast.visible) return;
+      window._glassSeq = (window._glassSeq || 0) + 1;
+      window._glassLast = { x: 0, y: 0, w: 2, h: 2, visible: false, dark: document.documentElement.classList.contains('dark') };
+      try { N.glassLens(Object.assign({}, window._glassLast)); } catch (e) {}
     }
     const DOCK_ART_SCALE = 3;
     function dockLensArt(btn, r) {
@@ -26809,10 +26814,11 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
       });
     }
 
-    const APP_VERSION = 'v3.258.3';
+    const APP_VERSION = 'v3.258.4';
     const APP_BUILD_DATE = 'Nov 29, 2026';
-    const APP_UPDATED_AT = '2026-12-27T15:00:00-05:00';
+    const APP_UPDATED_AT = '2026-12-27T15:10:00-05:00';
     const APP_CHANGELOG = [
+      { "version": "v3.258.4", "date": "2026-12-27", "title": "Stray Home button", "audience": "both", "items": ["Fixed a Home button that could stay on screen in the iPhone app, for example over sign-in."], "athleteItems": ["Fixed a Home button that could stay on screen in the iPhone app, for example over sign-in."] },
       { "version": "v3.258.3", "date": "2026-12-27", "title": "iPhone Duo outer screen", "audience": "both", "items": ["On the iPhone Duo outer screen, the clock and battery no longer cover the top of the page.", "The bottom bar and Menu move to the right side, under the clock."], "athleteItems": ["On the iPhone Duo outer screen, the clock and battery no longer cover the top of the page.", "The bottom bar and Menu move to the right side, under the clock."] },
       { "version": "v3.258.2", "date": "2026-12-26", "audience": "both", "title": "Sign-in stays above the keyboard", "items": ["On iPhone, the keyboard no longer covers the box you are typing in on the sign-in screen, so you can see it and paste into it."] },
       { "version": "v3.258.1", "date": "2026-12-26", "audience": "coach", "title": "Review code sign-in fixed", "items": ["The review code was cleared before it was sent, so the sign-in emailed a link instead. It now sends the code, and a wrong code shows a message."] },
@@ -27691,7 +27697,7 @@ Cash at the next lesson or card both work. Thanks! – Coach Gina`;
           <ul>${e.items.map(it => `<li>${esc(it)}</li>`).join('')}</ul>
         </details>`).join('');
     }
-    const APP_RELEASE_NOTES = 'Fits the iPhone Duo outer screen: nothing hides behind the clock and battery.';
+    const APP_RELEASE_NOTES = 'Removes a stray Home button that could stay on screen in the iPhone app.';
 
     function reloadLatestAppVersion() {
       try {
