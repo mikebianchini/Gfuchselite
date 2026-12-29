@@ -24,6 +24,7 @@ const EMAIL_RE = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
 const days = (env) => Math.max(1, Math.min(60, Number(env.INTAKE_DAYS || 14)));
 const randTok = () => { const a = new Uint8Array(32); crypto.getRandomValues(a); return Array.from(a, b => (b % 36).toString(36)).join(''); };
 const sha = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
+const SITE = 'https://www.gfuchselite.com/';
 const APP = (env) => String(env.APP_URL || 'https://app.gfuchselite.com/').replace(/\/?$/, '/');
 
 // At most `max` requests per IP per hour (the IP is hashed, never stored raw).
@@ -52,6 +53,7 @@ input,select,textarea{display:block;width:100%;margin-top:5px;font:inherit;font-
 textarea{min-height:88px;resize:vertical}input:focus,select:focus,textarea:focus{outline:2px solid #D5FF5F;border-color:#010101}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 details.more{margin-top:18px}details.more>summary{display:flex;align-items:center;justify-content:center;gap:8px;list-style:none;cursor:pointer;padding:14px 16px;border:1.5px dashed currentColor;border-radius:16px;font-weight:800;font-size:16px;opacity:.85}details.more>summary::-webkit-details-marker{display:none}details.more>summary .pl{font-size:22px;line-height:1}details.more[open]>summary{margin-bottom:6px}.chips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.chips label:last-child:nth-child(odd){grid-column:1/-1}.chips label{margin:0;cursor:pointer;position:relative}.chips input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;margin:0}.chips span{display:flex;align-items:center;justify-content:center;text-align:center;height:100%;padding:11px 10px;border:1.5px solid var(--line);border-radius:999px;background:var(--soft);color:var(--ink);font-size:15px}.chips input:checked+span{background:#010101;border-color:#010101;color:#D5FF5F}.chips input:focus-visible+span{outline:2px solid #D5FF5F}@media (prefers-color-scheme:dark){.chips input:checked+span{background:#D5FF5F;border-color:#D5FF5F;color:#010101}}
+.back{display:inline-block;margin:0 0 12px;font-size:14px;font-weight:700;color:var(--mut);text-decoration:none}a.btn{display:flex;align-items:center;justify-content:center;margin-top:22px;height:54px;border-radius:16px;background:#010101;color:#D5FF5F;font-weight:800;text-decoration:none}@media (prefers-color-scheme:dark){a.btn{background:#D5FF5F;color:#010101}}
 button{margin-top:22px;width:100%;height:54px;border:0;border-radius:16px;background:#010101;color:#D5FF5F;font-size:16px;font-weight:800;cursor:pointer}button:disabled{opacity:.6}
 @media (prefers-color-scheme:dark){button{background:#D5FF5F;color:#010101}}
 #err{display:none;margin-top:14px;background:#fee2e2;color:#b91c1c;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:700}
@@ -70,7 +72,7 @@ function formPage(link, pub = false) {
   const years = Array.from({ length: 14 }, (_, i) => yr + i);
   const hi = link.label ? `<p class="lead">For ${esc(link.label)}</p>` : '';
   const interest = `<h2>I'm interested in</h2><p style="font-size:12.5px">Choose all that apply.</p><div class="chips">${INTERESTS.map(([k, v]) => `<label><input type="checkbox" name="${k}" value="1"><span>${v}</span></label>`).join('')}</div>`;
-  return SHELL(pub ? 'Train with Coach Gina' : 'Athlete information', `<h1>${pub ? 'Train with Coach Gina' : 'Tell Coach Gina about your athlete'}</h1>${hi}<p class="lead">${pub ? "Tell us about your athlete and what you're looking for. Coach Gina reads every request and will be in touch." : "Fill this in once. Coach Gina reviews it and, when approved, sets up the athlete's access to the Portal."}</p>
+  return SHELL(pub ? 'Train with Coach Gina' : 'Athlete information', `${pub ? `<a class="back" href="${SITE}">← Back to website</a>` : ''}<h1>${pub ? 'Train with Coach Gina' : 'Tell Coach Gina about your athlete'}</h1>${hi}<p class="lead">${pub ? "Tell us about your athlete and what you're looking for. Coach Gina reads every request and will be in touch." : "Fill this in once. Coach Gina reviews it and, when approved, sets up the athlete's access to the Portal."}</p>
 <form id="f" autocomplete="on" novalidate>
 ${pub ? interest : ''}
 <h2>Athlete</h2>
@@ -114,7 +116,7 @@ if(!d.firstName||!d.lastName||!d.gradYear){show('Please fill in the athlete\\'s 
 var em=/^[^\\s@<>,;]+@[^\\s@<>,;]+\\.[^\\s@<>,;]+$/;if(d.parent2Email&&!em.test(d.parent2Email)){show('That second parent email does not look right.');return;}if(!em.test(d.parentEmail||'')&&!em.test(d.playerEmail||'')){show('Add a parent or athlete email.');return;}
 b.disabled=true;b.textContent='Sending…';
 try{var r=await fetch(location.pathname,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(d)});var o=await r.json().catch(function(){return{};});
-if(o.ok){document.querySelector('.c').innerHTML=${JSON.stringify(LOGO_IMG+'<div class="ok">✓</div><h1>Thank you!</h1><p class="lead">Coach Gina has your information. She will be in touch once she has reviewed it. You can close this page.</p>')};return;}
+if(o.ok){var c=document.querySelector('.c');c.innerHTML=${JSON.stringify(LOGO_IMG+'<div class="ok">✓</div><h1>Thank you!</h1><p class="lead">Coach Gina has your information. She will be in touch once she has reviewed it.'+(pub?'':' You can close this page.')+'</p>'+(pub?'<p class="lead" id="sent" hidden>We emailed you what happens next. Check your spam folder if you do not see it.</p><a class="btn" href="'+SITE+'">Back to the website</a>':''))};var s=document.getElementById('sent');if(s&&o.sent)s.hidden=false;window.scrollTo(0,0);return;}
 b.disabled=false;b.textContent='Send to Coach Gina';
 show(o.error==='used'?'This link was already used.':o.error==='expired'?'This link has expired. Ask Coach Gina for a new one.':o.error==='slow'?'Too many tries. Please wait a while and try again.':o.error==='invalid'?(o.message||'Please check the form.'):'Something went wrong. Please try again.');
 }catch(x){b.disabled=false;b.textContent='Send to Coach Gina';show('Could not reach the server. Check your connection and try again.');}});})();</script>`);
@@ -165,6 +167,25 @@ async function store(env, d, label) {
       await sendEmail(env, data, { to: [to], subject: title, html: layout(title, para(body), cta, opts), text: plainText(title, body, cta, opts), key: `intake-${id}`, type: 'booking' });
     }
   } catch (_) {}
+  return id;
+}
+
+// Website form only: tells the family it arrived and what happens next. Nothing they typed goes into the email, and one
+// address gets at most one a day, so the form can't be used to send someone else messages.
+async function confirmFamily(env, d, id) {
+  try {
+    const to = d.parentEmail || d.playerEmail;
+    const key = `intake/rl/confirm-${(await sha(to)).slice(0, 24)}-${new Date().toISOString().slice(0, 10)}`;
+    if (await env.STATE.head(key)) return false;
+    const data = await getJSON(env, ROW);
+    if (!data) return false;
+    const rk = renderKind(data, 'intake_confirm', {});
+    const cta = { label: rk.button, url: SITE }, pre = rk.body.split('\n')[0];
+    const opts = { footer: 'You got this because this address was entered in the training request form on gfuchselite.com.', preheader: pre };
+    const r = await sendEmail(env, data, { to: [to], subject: rk.title, html: layout(rk.title, para(rk.body), cta, opts), text: plainText(rk.title, rk.body, cta, opts), key: `intake-confirm-${id}`, type: 'booking' });
+    if (r.ok) await putJSON(env, key, { at: Date.now() });
+    return r.ok;
+  } catch (_) { return false; }
 }
 
 // Reads and checks a submitted form. Returns { done: Response } when there is nothing to store.
@@ -205,8 +226,9 @@ export async function intakeJoin(env, req) {
     const n = Number((await getJSON(env, key) || {}).n || 0);
     if (n >= JOIN_PER_DAY) return Response.json({ ok: false, error: 'slow' }, { status: 429 });
     await putJSON(env, key, { n: n + 1 });
-    await store(env, c.d, 'Website');
-    return Response.json({ ok: true });
+    const id = await store(env, c.d, 'Website');
+    const sent = await confirmFamily(env, c.d, id);
+    return Response.json({ ok: true, sent });
   }
   if (req.method !== 'GET') return note('Not allowed', '', 405);
   if (await limited(env, req, 'view', 60)) return note('Slow down', 'Please wait a while and try again.', 429);
