@@ -51,7 +51,7 @@ label{display:block;margin-top:12px;font-size:13px;font-weight:700;color:var(--m
 input,select,textarea{display:block;width:100%;margin-top:5px;font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1.5px solid var(--line);border-radius:14px;padding:13px 14px;min-height:50px;-webkit-appearance:none;appearance:none}
 textarea{min-height:88px;resize:vertical}input:focus,select:focus,textarea:focus{outline:2px solid #D5FF5F;border-color:#010101}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-details.more{margin-top:18px}details.more>summary{display:flex;align-items:center;justify-content:center;gap:8px;list-style:none;cursor:pointer;padding:14px 16px;border:1.5px dashed currentColor;border-radius:16px;font-weight:800;font-size:16px;opacity:.85}details.more>summary::-webkit-details-marker{display:none}details.more>summary .pl{font-size:22px;line-height:1}details.more[open]>summary{margin-bottom:6px}.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.chips label{margin:0;cursor:pointer;position:relative}.chips input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;margin:0}.chips span{display:block;padding:11px 16px;border:1.5px solid var(--line);border-radius:999px;background:var(--soft);color:var(--ink);font-size:15px}.chips input:checked+span{background:#010101;border-color:#010101;color:#D5FF5F}.chips input:focus-visible+span{outline:2px solid #D5FF5F}@media (prefers-color-scheme:dark){.chips input:checked+span{background:#D5FF5F;border-color:#D5FF5F;color:#010101}}
+details.more{margin-top:18px}details.more>summary{display:flex;align-items:center;justify-content:center;gap:8px;list-style:none;cursor:pointer;padding:14px 16px;border:1.5px dashed currentColor;border-radius:16px;font-weight:800;font-size:16px;opacity:.85}details.more>summary::-webkit-details-marker{display:none}details.more>summary .pl{font-size:22px;line-height:1}details.more[open]>summary{margin-bottom:6px}.chips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.chips label{margin:0;cursor:pointer;position:relative}.chips input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;margin:0}.chips span{display:flex;align-items:center;justify-content:center;text-align:center;height:100%;padding:11px 10px;border:1.5px solid var(--line);border-radius:999px;background:var(--soft);color:var(--ink);font-size:15px}.chips input:checked+span{background:#010101;border-color:#010101;color:#D5FF5F}.chips input:focus-visible+span{outline:2px solid #D5FF5F}@media (prefers-color-scheme:dark){.chips input:checked+span{background:#D5FF5F;border-color:#D5FF5F;color:#010101}}
 button{margin-top:22px;width:100%;height:54px;border:0;border-radius:16px;background:#010101;color:#D5FF5F;font-size:16px;font-weight:800;cursor:pointer}button:disabled{opacity:.6}
 @media (prefers-color-scheme:dark){button{background:#D5FF5F;color:#010101}}
 #err{display:none;margin-top:14px;background:#fee2e2;color:#b91c1c;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:700}
@@ -63,13 +63,13 @@ ${extraCss}</style></head><body><div class="c">${LOGO_IMG}${inner}</div></body><
 export const note = (title, msg, status = 200, ok = false) => SHELL(title, `${ok ? '<div class="ok">✓</div>' : ''}<h1>${esc(title)}</h1><p class="lead">${esc(msg)}</p>`, status);
 
 // Website form only. Saved at the top of the notes so Gina sees it in the app.
-const INTERESTS = [['intLessons', 'Individual training'], ['intCamps', 'Camps and clinics'], ['intRecruit', 'College recruiting']];
+const INTERESTS = [['intLessons', 'Individual training'], ['intGroup', 'Group training'], ['intCamps', 'Camps and clinics'], ['intRecruit', 'College recruiting']];
 
 function formPage(link, pub = false) {
   const yr = new Date().getFullYear();
   const years = Array.from({ length: 14 }, (_, i) => yr + i);
   const hi = link.label ? `<p class="lead">For ${esc(link.label)}</p>` : '';
-  const interest = `<h2>I'm interested in</h2><div class="chips">${INTERESTS.map(([k, v]) => `<label><input type="checkbox" name="${k}" value="1"><span>${v}</span></label>`).join('')}</div>`;
+  const interest = `<h2>I'm interested in</h2><p style="font-size:12.5px">Choose all that apply.</p><div class="chips">${INTERESTS.map(([k, v]) => `<label><input type="checkbox" name="${k}" value="1"><span>${v}</span></label>`).join('')}</div>`;
   return SHELL(pub ? 'Train with Coach Gina' : 'Athlete information', `<h1>${pub ? 'Train with Coach Gina' : 'Tell Coach Gina about your athlete'}</h1>${hi}<p class="lead">${pub ? "Tell us about your athlete and what you're looking for. Coach Gina reads every request and will be in touch." : "Fill this in once. Coach Gina reviews it and, when approved, sets up the athlete's access to the Portal."}</p>
 <form id="f" autocomplete="on" novalidate>
 ${pub ? interest : ''}
