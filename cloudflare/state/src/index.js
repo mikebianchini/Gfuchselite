@@ -13,6 +13,7 @@
 //   POST   /errlog         -> the app reports an error (app origin only); GET/DELETE = admin only (errlog.js)
 //   GET    /health         -> { ok: true }
 //   /intake/:token         -> private athlete intake form, single use (intake.js); /intake-admin/* = staff tools
+//   /join                  -> the same form, public, linked from the website (intake.js)
 //   /notify/*              -> email notifications + 6 PM reminders (email.js), text reminders (sms.js)
 //   POST   /sms/inbound    -> SMS provider webhook: replies + STOP/START (signature-checked; sms.js)
 //   GET    /snaps/:id      -> list of rolling snapshots (admin key)
@@ -33,7 +34,7 @@ import { mcpRoute } from './mcp.js';
 import { oauthRoute } from './mcpauth.js';
 import { familyAthletes, athleteApproved } from './family.js';
 import { smsProvider, smsSettings, sendDueTextReminders, sendTestText, smsLog, smsOptouts, smsInbound, previewTextNotice, sendTextNotice } from './sms.js';
-import { intakePublic, intakeAdmin } from './intake.js';
+import { intakePublic, intakeAdmin, intakeJoin } from './intake.js';
 import { schedSharePublic, schedShareAdmin } from './schedshare.js';
 import { previewWaitlistText, sendWaitlistText } from './waitlist.js';
 import { hxStaffRoute, hxFamilyLinks, hxPublicGet } from './hitrax.js';
@@ -586,6 +587,7 @@ export default {
 
     // Private athlete intake links: the token in /intake/<token> is the key, single use (intake.js). Staff tools below the staff lock.
     if (parts[0] === 'intake' && parts.length === 2) return intakePublic(env, req, parts[1]);
+    if (parts[0] === 'join' && parts.length === 1) return intakeJoin(env, req);
 
     // Open-times page Gina shares (read-only, no sign-in): the token in /schedule/<token> is the key (schedshare.js).
     if (parts[0] === 'schedule' && parts.length === 2) return schedSharePublic(env, req, parts[1]);

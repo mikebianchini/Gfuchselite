@@ -4,6 +4,9 @@
 // "already used" (it also stops working after INTAKE_DAYS, default 14). The submission waits in R2 until Gina approves or
 // declines it in the app, which creates the athlete. Nothing about the family is logged; resolved requests are deleted.
 //
+// Website request form (Dec 29 2026): https://data.gfuchselite.com/join is the same form with no token, linked from the
+// landing page. Anyone can send it, so it is rate limited per IP and capped per day; requests wait for approval as above.
+//
 // R2 keys: intake/links/<token>.json, intake/used/<token> (created only if absent = single use), intake/subs/<id>.json,
 // intake/rl/<hash>-<hour> (rate-limit counters).
 import { sendEmail, layout, para, plainText, coachEmail, COACH_FOOTER } from './email.js';
@@ -48,7 +51,8 @@ label{display:block;margin-top:12px;font-size:13px;font-weight:700;color:var(--m
 input,select,textarea{display:block;width:100%;margin-top:5px;font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1.5px solid var(--line);border-radius:14px;padding:13px 14px;min-height:50px;-webkit-appearance:none;appearance:none}
 textarea{min-height:88px;resize:vertical}input:focus,select:focus,textarea:focus{outline:2px solid #D5FF5F;border-color:#010101}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-details.more{margin-top:18px}details.more>summary{display:flex;align-items:center;justify-content:center;gap:8px;list-style:none;cursor:pointer;padding:14px 16px;border:1.5px dashed currentColor;border-radius:16px;font-weight:800;font-size:16px;opacity:.85}details.more>summary::-webkit-details-marker{display:none}details.more>summary .pl{font-size:22px;line-height:1}details.more[open]>summary{margin-bottom:6px}button{margin-top:22px;width:100%;height:54px;border:0;border-radius:16px;background:#010101;color:#D5FF5F;font-size:16px;font-weight:800;cursor:pointer}button:disabled{opacity:.6}
+details.more{margin-top:18px}details.more>summary{display:flex;align-items:center;justify-content:center;gap:8px;list-style:none;cursor:pointer;padding:14px 16px;border:1.5px dashed currentColor;border-radius:16px;font-weight:800;font-size:16px;opacity:.85}details.more>summary::-webkit-details-marker{display:none}details.more>summary .pl{font-size:22px;line-height:1}details.more[open]>summary{margin-bottom:6px}.chips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.chips label:last-child:nth-child(odd){grid-column:1/-1}.chips label{margin:0;cursor:pointer;position:relative}.chips input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;margin:0}.chips span{display:flex;align-items:center;justify-content:center;text-align:center;height:100%;padding:11px 10px;border:1.5px solid var(--line);border-radius:999px;background:var(--soft);color:var(--ink);font-size:15px}.chips input:checked+span{background:#010101;border-color:#010101;color:#D5FF5F}.chips input:focus-visible+span{outline:2px solid #D5FF5F}@media (prefers-color-scheme:dark){.chips input:checked+span{background:#D5FF5F;border-color:#D5FF5F;color:#010101}}
+button{margin-top:22px;width:100%;height:54px;border:0;border-radius:16px;background:#010101;color:#D5FF5F;font-size:16px;font-weight:800;cursor:pointer}button:disabled{opacity:.6}
 @media (prefers-color-scheme:dark){button{background:#D5FF5F;color:#010101}}
 #err{display:none;margin-top:14px;background:#fee2e2;color:#b91c1c;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:700}
 .n{margin-top:12px;font-size:12.5px;color:var(--mut);text-align:center}.hp{position:absolute;left:-9999px;height:0;width:0;overflow:hidden}
@@ -58,12 +62,17 @@ ${extraCss}</style></head><body><div class="c">${LOGO_IMG}${inner}</div></body><
 
 export const note = (title, msg, status = 200, ok = false) => SHELL(title, `${ok ? '<div class="ok">✓</div>' : ''}<h1>${esc(title)}</h1><p class="lead">${esc(msg)}</p>`, status);
 
-function formPage(link) {
+// Website form only. Saved at the top of the notes so Gina sees it in the app.
+const INTERESTS = [['intLessons', 'Individual training'], ['intGroup', 'Group training'], ['intCamps', 'Camps and clinics'], ['intRecruit', 'College recruiting'], ['intUnsure', "I'm not sure"]];
+
+function formPage(link, pub = false) {
   const yr = new Date().getFullYear();
   const years = Array.from({ length: 14 }, (_, i) => yr + i);
   const hi = link.label ? `<p class="lead">For ${esc(link.label)}</p>` : '';
-  return SHELL('Athlete information', `<h1>Tell Coach Gina about your athlete</h1>${hi}<p class="lead">Fill this in once. Coach Gina reviews it and, when approved, sets up the athlete's access to the Portal.</p>
+  const interest = `<h2>I'm interested in</h2><p style="font-size:12.5px">Choose all that apply.</p><div class="chips">${INTERESTS.map(([k, v]) => `<label><input type="checkbox" name="${k}" value="1"><span>${v}</span></label>`).join('')}</div>`;
+  return SHELL(pub ? 'Train with Coach Gina' : 'Athlete information', `<h1>${pub ? 'Train with Coach Gina' : 'Tell Coach Gina about your athlete'}</h1>${hi}<p class="lead">${pub ? "Tell us about your athlete and what you're looking for. Coach Gina reads every request and will be in touch." : "Fill this in once. Coach Gina reviews it and, when approved, sets up the athlete's access to the Portal."}</p>
 <form id="f" autocomplete="on" novalidate>
+${pub ? interest : ''}
 <h2>Athlete</h2>
 <div class="two"><label>First name *<input name="firstName" maxlength="40" autocomplete="given-name" required></label><label>Last name *<input name="lastName" maxlength="40" autocomplete="family-name" required></label></div>
 <label>Grad year *<select name="gradYear" required><option value="">Choose…</option>${years.map(y => `<option>${y}</option>`).join('')}</select></label>
@@ -86,18 +95,19 @@ function formPage(link) {
 <label>Name <i>(optional)</i><input name="parent2Name" maxlength="80"></label>
 <label>Email <i>(optional)</i><input name="parent2Email" type="email" inputmode="email" maxlength="120"></label>
 <label>Phone <i>(optional)</i><input name="parent2Phone" type="tel" inputmode="tel" maxlength="20"></label>
-<p style="font-size:12.5px">Parents have full access to their athlete's Portal. Each parent signs in with their own email.</p></details>
-<p style="font-size:12.5px">The Portal signs people in by email, so we need an email for the athlete or a parent.</p>
-<h2>Emergency info</h2>
+${pub ? '' : `<p style="font-size:12.5px">Parents have full access to their athlete's Portal. Each parent signs in with their own email.</p>`}</details>
+<p style="font-size:12.5px">${pub ? 'A parent or athlete email is needed so Coach Gina can reply.' : 'The Portal signs people in by email, so we need an email for the athlete or a parent.'}</p>
+${pub ? '' : `<h2>Emergency info</h2>
 <label>Emergency contact <i>(optional)</i><input name="emergencyContact" maxlength="80" placeholder="Name and phone"></label>
 <label>Medical conditions / allergies <i>(optional)</i><input name="medicalNotes" maxlength="200"></label>
-<h2>Anything else?</h2>
-<label>Goals, injuries or questions <i>(optional)</i><textarea name="notes" maxlength="600"></textarea></label>
+`}<h2>Anything else?</h2>
+<label>${pub ? 'Goals or questions' : 'Goals, injuries or questions'} <i>(optional)</i><textarea name="notes" maxlength="600"></textarea></label>
 <div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
 <div id="err" role="alert"></div>
 <button type="submit" id="go">Send to Coach Gina</button>
-<div class="n">This link works once. After you send, it stops working.</div></form>
-<script>(function(){var f=document.getElementById('f'),rc=document.getElementById('recruit'),sl=f.elements.schoolLevel;function rcSync(){rc.hidden=sl.value==='college';}sl.addEventListener('change',rcSync);rcSync();var e=document.getElementById('err'),b=document.getElementById('go');
+<div class="n">${pub ? 'We use what you send only to answer your request and set up training. <a href="https://www.gfuchselite.com/privacy.html" target="_blank" rel="noopener" style="color:inherit">Privacy Policy</a>' : 'This link works once. After you send, it stops working.'}</div></form>
+<script>(function(){var f=document.getElementById('f'),rc=document.getElementById('recruit'),sl=f.elements.schoolLevel;function rcSync(){rc.hidden=sl.value==='college';}sl.addEventListener('change',rcSync);rcSync();
+var un=f.elements.intUnsure;if(un)f.addEventListener('change',function(ev){var t=ev.target;if(!t.checked||t.name.slice(0,3)!=='int')return;f.querySelectorAll('.chips input').forEach(function(i){if(t===un?i!==un:i===un)i.checked=false;});});var e=document.getElementById('err'),b=document.getElementById('go');
 function show(m){e.textContent=m;e.style.display=m?'block':'none';}
 f.addEventListener('submit',async function(ev){ev.preventDefault();show('');var d={};new FormData(f).forEach(function(v,k){d[k]=String(v).trim();});
 if(!d.firstName||!d.lastName||!d.gradYear){show('Please fill in the athlete\\'s name and grad year.');return;}
@@ -142,30 +152,65 @@ function clean(b) {
   return { d };
 }
 
-async function submit(env, req, token) {
-  if (await limited(env, req, 'sub', 8)) return Response.json({ ok: false, error: 'slow' }, { status: 429 });
-  const st = await linkState(env, token);
-  if (st.err) return Response.json({ ok: false, error: st.err === 'gone' ? 'expired' : st.err }, { status: 410 });
-  let b; try { const t = await req.text(); if (t.length > 8000) throw 0; b = JSON.parse(t); } catch (_) { return Response.json({ ok: false, error: 'invalid', message: 'Please check the form.' }, { status: 400 }); }
-  if (!b || typeof b !== 'object') return Response.json({ ok: false, error: 'invalid' }, { status: 400 });
-  if (b.website) return Response.json({ ok: true });   // honeypot: pretend success, store nothing
-  const c = clean(b);
-  if (c.error) return Response.json({ ok: false, error: 'invalid', message: c.error }, { status: 400 });
-  // single use: only the first writer of intake/used/<token> wins
-  const claimed = await env.STATE.put(`intake/used/${token}`, JSON.stringify({ at: Date.now() }), { onlyIf: { etagDoesNotMatch: '*' } });
-  if (!claimed) return Response.json({ ok: false, error: 'used' }, { status: 409 });
+// Saves a request for Gina to review and emails her the alert.
+async function store(env, d, label) {
   const id = randTok().slice(0, 20);
-  await putJSON(env, `intake/subs/${id}.json`, { id, at: Date.now(), status: 'pending', label: st.link.label || '', data: c.d });
+  await putJSON(env, `intake/subs/${id}.json`, { id, at: Date.now(), status: 'pending', label, data: d });
   try {
     const data = await getJSON(env, ROW);
     const to = data && coachEmail(env, data);
     if (to && !(data.cal && data.cal.coachEmailAlerts === false)) {
-      const rk = renderKind(data, 'intake_alert', { athlete: `${c.d.firstName} ${c.d.lastName[0]}.`, gradYear: c.d.gradYear });
+      const rk = renderKind(data, 'intake_alert', { athlete: `${d.firstName} ${d.lastName[0]}.`, gradYear: d.gradYear });
       const title = rk.title, body = rk.body, cta = { label: rk.button, url: APP(env) }, opts = { footer: COACH_FOOTER, preheader: body };
       await sendEmail(env, data, { to: [to], subject: title, html: layout(title, para(body), cta, opts), text: plainText(title, body, cta, opts), key: `intake-${id}`, type: 'booking' });
     }
   } catch (_) {}
+}
+
+// Reads and checks a submitted form. Returns { done: Response } when there is nothing to store.
+async function readForm(req) {
+  let b; try { const t = await req.text(); if (t.length > 8000) throw 0; b = JSON.parse(t); } catch (_) { return { done: Response.json({ ok: false, error: 'invalid', message: 'Please check the form.' }, { status: 400 }) }; }
+  if (!b || typeof b !== 'object') return { done: Response.json({ ok: false, error: 'invalid' }, { status: 400 }) };
+  if (b.website) return { done: Response.json({ ok: true }) };   // honeypot: pretend success, store nothing
+  const c = clean(b);
+  if (c.error) return { done: Response.json({ ok: false, error: 'invalid', message: c.error }, { status: 400 }) };
+  return { d: c.d, b };
+}
+
+async function submit(env, req, token) {
+  if (await limited(env, req, 'sub', 8)) return Response.json({ ok: false, error: 'slow' }, { status: 429 });
+  const st = await linkState(env, token);
+  if (st.err) return Response.json({ ok: false, error: st.err === 'gone' ? 'expired' : st.err }, { status: 410 });
+  const c = await readForm(req);
+  if (c.done) return c.done;
+  // single use: only the first writer of intake/used/<token> wins
+  const claimed = await env.STATE.put(`intake/used/${token}`, JSON.stringify({ at: Date.now() }), { onlyIf: { etagDoesNotMatch: '*' } });
+  if (!claimed) return Response.json({ ok: false, error: 'used' }, { status: 409 });
+  await store(env, c.d, st.link.label || '');
   return Response.json({ ok: true });
+}
+
+const JOIN_PER_DAY = 40;   // stops a flood from filling Gina's roster and inbox
+
+// Public: /join
+export async function intakeJoin(env, req) {
+  if (req.method === 'POST') {
+    if (await limited(env, req, 'join', 5)) return Response.json({ ok: false, error: 'slow' }, { status: 429 });
+    const c = await readForm(req);
+    if (c.done) return c.done;
+    c.d.emergencyContact = c.d.medicalNotes = '';   // not collected on the public form
+    const wants = INTERESTS.filter(([k]) => c.b[k]).map(([, v]) => v);
+    if (wants.length) c.d.notes = clip(`Interested in: ${wants.join(', ')}. ${c.d.notes}`, 600);
+    const key = `intake/rl/join-day-${new Date().toISOString().slice(0, 10)}`;
+    const n = Number((await getJSON(env, key) || {}).n || 0);
+    if (n >= JOIN_PER_DAY) return Response.json({ ok: false, error: 'slow' }, { status: 429 });
+    await putJSON(env, key, { n: n + 1 });
+    await store(env, c.d, 'Website');
+    return Response.json({ ok: true });
+  }
+  if (req.method !== 'GET') return note('Not allowed', '', 405);
+  if (await limited(env, req, 'view', 60)) return note('Slow down', 'Please wait a while and try again.', 429);
+  return formPage({}, true);
 }
 
 // Public: /intake/<token>
