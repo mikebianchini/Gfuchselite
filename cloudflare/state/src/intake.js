@@ -87,7 +87,27 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--volt);border-col
 .chips span{background:var(--card);font-weight:700}.chips input:checked+span{background:var(--volt);border-color:var(--volt);color:#010101}
 details.more>summary{border-radius:999px}
 button,a.btn{background:var(--volt);color:#010101;border-radius:999px;font-family:inherit}
-.ok{color:#010101}`;
+.ok{color:#010101}
+@media (min-width:700px){.c{max-width:680px}}
+/* wide screens: photo and headline on the left, the form beside them */
+@media (min-width:960px){
+body{padding:0}
+.c:has(form){max-width:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+.side{position:sticky;top:0;align-self:start;height:100vh;height:100dvh;display:flex;flex-direction:column;justify-content:flex-end;padding:40px clamp(28px,3.5vw,64px) 56px;isolation:isolate;overflow:hidden}
+.side::before{content:"";position:absolute;inset:0;z-index:-2;background:url(${SITE}assets/images/gina-hero.jpg) 22% 30%/cover}
+.side::after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(60% 50% at 80% 25%,rgba(213,255,95,.16),transparent 70%),linear-gradient(180deg,rgba(1,1,1,.3),rgba(1,1,1,.35) 40%,rgba(1,1,1,.95))}
+.top{position:static;margin:0;padding:0;min-height:0;isolation:auto}.top::before,.top::after{display:none}
+.back{top:32px;left:clamp(28px,3.5vw,64px)}
+.top .logo img{height:60px}.top h1{font-size:clamp(52px,5.4vw,104px)}.top+.lead{font-size:19px;max-width:40ch;margin-top:20px}
+#f{width:100%;max-width:860px;margin:0 auto;padding:40px clamp(32px,4.5vw,80px) 64px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;align-content:start}
+#f>*{grid-column:1/-1}
+#f>label,#f .two>label,#recruit>label{grid-column:auto}
+#f .two,#recruit:not([hidden]){display:contents}
+#f>label:has(textarea){grid-column:1/-1}
+h2{font-size:18px;margin-top:40px}#f>h2:first-child{margin-top:0}
+.chips{display:flex;flex-wrap:wrap;gap:10px}.chips label{flex:1 1 30%}
+button{max-width:360px;justify-self:center}
+}`;
 
 // Website form only. Saved at the top of the notes so Gina sees it in the app.
 const INTERESTS = [['intLessons', 'Individual training'], ['intGroup', 'Group training'], ['intCamps', 'Camps and clinics'], ['intRecruit', 'College recruiting'], ['intUnsure', "I'm not sure"]];
@@ -98,7 +118,7 @@ function formPage(link, pub = false) {
   const hi = link.label ? `<p class="lead">For ${esc(link.label)}</p>` : '';
   const interest = `<h2>I'm interested in</h2><p style="font-size:12.5px">Choose all that apply.</p><div class="chips">${INTERESTS.map(([k, v]) => `<label><input type="checkbox" name="${k}" value="1"><span>${v}</span></label>`).join('')}</div>`;
   const top = pub ? `<div class="top"><a class="back" href="${SITE}">← Back to website</a>${LOGO_IMG}<div class="eyebrow">Gina Fuchs Elite Fastpitch</div><h1>Train with <em>Coach Gina.</em></h1></div>` : '<h1>Tell Coach Gina about your athlete</h1>';
-  const res = SHELL(pub ? 'Train with Coach Gina' : 'Athlete information', `${top}${hi}<p class="lead">${pub ? "Tell us about your athlete and what you're looking for. Coach Gina reads every request and will be in touch." : "Fill this in once. Coach Gina reviews it and, when approved, sets up the athlete's access to the Portal."}</p>
+  const res = SHELL(pub ? 'Train with Coach Gina' : 'Athlete information', `${pub ? '<aside class="side">' : ''}${top}${hi}<p class="lead">${pub ? "Tell us about your athlete and what you're looking for. Coach Gina reads every request and will be in touch." : "Fill this in once. Coach Gina reviews it and, when approved, sets up the athlete's access to the Portal."}</p>${pub ? '</aside>' : ''}
 <form id="f" autocomplete="on" novalidate>
 ${pub ? interest : ''}
 <h2>Athlete</h2>
