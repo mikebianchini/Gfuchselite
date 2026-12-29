@@ -51,7 +51,8 @@ label{display:block;margin-top:12px;font-size:13px;font-weight:700;color:var(--m
 input,select,textarea{display:block;width:100%;margin-top:5px;font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1.5px solid var(--line);border-radius:14px;padding:13px 14px;min-height:50px;-webkit-appearance:none;appearance:none}
 textarea{min-height:88px;resize:vertical}input:focus,select:focus,textarea:focus{outline:2px solid #D5FF5F;border-color:#010101}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-details.more{margin-top:18px}details.more>summary{display:flex;align-items:center;justify-content:center;gap:8px;list-style:none;cursor:pointer;padding:14px 16px;border:1.5px dashed currentColor;border-radius:16px;font-weight:800;font-size:16px;opacity:.85}details.more>summary::-webkit-details-marker{display:none}details.more>summary .pl{font-size:22px;line-height:1}details.more[open]>summary{margin-bottom:6px}button{margin-top:22px;width:100%;height:54px;border:0;border-radius:16px;background:#010101;color:#D5FF5F;font-size:16px;font-weight:800;cursor:pointer}button:disabled{opacity:.6}
+details.more{margin-top:18px}details.more>summary{display:flex;align-items:center;justify-content:center;gap:8px;list-style:none;cursor:pointer;padding:14px 16px;border:1.5px dashed currentColor;border-radius:16px;font-weight:800;font-size:16px;opacity:.85}details.more>summary::-webkit-details-marker{display:none}details.more>summary .pl{font-size:22px;line-height:1}details.more[open]>summary{margin-bottom:6px}.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.chips label{margin:0;cursor:pointer;position:relative}.chips input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;margin:0}.chips span{display:block;padding:11px 16px;border:1.5px solid var(--line);border-radius:999px;background:var(--soft);color:var(--ink);font-size:15px}.chips input:checked+span{background:#010101;border-color:#010101;color:#D5FF5F}.chips input:focus-visible+span{outline:2px solid #D5FF5F}@media (prefers-color-scheme:dark){.chips input:checked+span{background:#D5FF5F;border-color:#D5FF5F;color:#010101}}
+button{margin-top:22px;width:100%;height:54px;border:0;border-radius:16px;background:#010101;color:#D5FF5F;font-size:16px;font-weight:800;cursor:pointer}button:disabled{opacity:.6}
 @media (prefers-color-scheme:dark){button{background:#D5FF5F;color:#010101}}
 #err{display:none;margin-top:14px;background:#fee2e2;color:#b91c1c;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:700}
 .n{margin-top:12px;font-size:12.5px;color:var(--mut);text-align:center}.hp{position:absolute;left:-9999px;height:0;width:0;overflow:hidden}
@@ -61,12 +62,17 @@ ${extraCss}</style></head><body><div class="c">${LOGO_IMG}${inner}</div></body><
 
 export const note = (title, msg, status = 200, ok = false) => SHELL(title, `${ok ? '<div class="ok">✓</div>' : ''}<h1>${esc(title)}</h1><p class="lead">${esc(msg)}</p>`, status);
 
+// Website form only. Saved at the top of the notes so Gina sees it in the app.
+const INTERESTS = [['intLessons', 'Individual training'], ['intCamps', 'Camps and clinics'], ['intRecruit', 'College recruiting']];
+
 function formPage(link, pub = false) {
   const yr = new Date().getFullYear();
   const years = Array.from({ length: 14 }, (_, i) => yr + i);
   const hi = link.label ? `<p class="lead">For ${esc(link.label)}</p>` : '';
-  return SHELL('Athlete information', `<h1>Tell Coach Gina about your athlete</h1>${hi}<p class="lead">${pub ? 'Send this to ask about individual training. Coach Gina reviews every request and will be in touch.' : "Fill this in once. Coach Gina reviews it and, when approved, sets up the athlete's access to the Portal."}</p>
+  const interest = `<h2>I'm interested in</h2><div class="chips">${INTERESTS.map(([k, v]) => `<label><input type="checkbox" name="${k}" value="1"><span>${v}</span></label>`).join('')}</div>`;
+  return SHELL(pub ? 'Train with Coach Gina' : 'Athlete information', `<h1>${pub ? 'Train with Coach Gina' : 'Tell Coach Gina about your athlete'}</h1>${hi}<p class="lead">${pub ? "Tell us about your athlete and what you're looking for. Coach Gina reads every request and will be in touch." : "Fill this in once. Coach Gina reviews it and, when approved, sets up the athlete's access to the Portal."}</p>
 <form id="f" autocomplete="on" novalidate>
+${pub ? interest : ''}
 <h2>Athlete</h2>
 <div class="two"><label>First name *<input name="firstName" maxlength="40" autocomplete="given-name" required></label><label>Last name *<input name="lastName" maxlength="40" autocomplete="family-name" required></label></div>
 <label>Grad year *<select name="gradYear" required><option value="">Choose…</option>${years.map(y => `<option>${y}</option>`).join('')}</select></label>
@@ -89,13 +95,13 @@ function formPage(link, pub = false) {
 <label>Name <i>(optional)</i><input name="parent2Name" maxlength="80"></label>
 <label>Email <i>(optional)</i><input name="parent2Email" type="email" inputmode="email" maxlength="120"></label>
 <label>Phone <i>(optional)</i><input name="parent2Phone" type="tel" inputmode="tel" maxlength="20"></label>
-<p style="font-size:12.5px">Parents have full access to their athlete's Portal. Each parent signs in with their own email.</p></details>
-<p style="font-size:12.5px">The Portal signs people in by email, so we need an email for the athlete or a parent.</p>
+${pub ? '' : `<p style="font-size:12.5px">Parents have full access to their athlete's Portal. Each parent signs in with their own email.</p>`}</details>
+<p style="font-size:12.5px">${pub ? 'A parent or athlete email is needed so Coach Gina can reply.' : 'The Portal signs people in by email, so we need an email for the athlete or a parent.'}</p>
 ${pub ? '' : `<h2>Emergency info</h2>
 <label>Emergency contact <i>(optional)</i><input name="emergencyContact" maxlength="80" placeholder="Name and phone"></label>
 <label>Medical conditions / allergies <i>(optional)</i><input name="medicalNotes" maxlength="200"></label>
 `}<h2>Anything else?</h2>
-<label>Goals, injuries or questions <i>(optional)</i><textarea name="notes" maxlength="600"></textarea></label>
+<label>${pub ? 'Goals or questions' : 'Goals, injuries or questions'} <i>(optional)</i><textarea name="notes" maxlength="600"></textarea></label>
 <div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
 <div id="err" role="alert"></div>
 <button type="submit" id="go">Send to Coach Gina</button>
@@ -167,7 +173,7 @@ async function readForm(req) {
   if (b.website) return { done: Response.json({ ok: true }) };   // honeypot: pretend success, store nothing
   const c = clean(b);
   if (c.error) return { done: Response.json({ ok: false, error: 'invalid', message: c.error }, { status: 400 }) };
-  return { d: c.d };
+  return { d: c.d, b };
 }
 
 async function submit(env, req, token) {
@@ -192,6 +198,8 @@ export async function intakeJoin(env, req) {
     const c = await readForm(req);
     if (c.done) return c.done;
     c.d.emergencyContact = c.d.medicalNotes = '';   // not collected on the public form
+    const wants = INTERESTS.filter(([k]) => c.b[k]).map(([, v]) => v);
+    if (wants.length) c.d.notes = clip(`Interested in: ${wants.join(', ')}. ${c.d.notes}`, 600);
     const key = `intake/rl/join-day-${new Date().toISOString().slice(0, 10)}`;
     const n = Number((await getJSON(env, key) || {}).n || 0);
     if (n >= JOIN_PER_DAY) return Response.json({ ok: false, error: 'slow' }, { status: 429 });
