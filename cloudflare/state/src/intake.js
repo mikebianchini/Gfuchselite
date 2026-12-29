@@ -91,10 +91,10 @@ function formPage(link, pub = false) {
 <label>Phone <i>(optional)</i><input name="parent2Phone" type="tel" inputmode="tel" maxlength="20"></label>
 <p style="font-size:12.5px">Parents have full access to their athlete's Portal. Each parent signs in with their own email.</p></details>
 <p style="font-size:12.5px">The Portal signs people in by email, so we need an email for the athlete or a parent.</p>
-<h2>Emergency info</h2>
+${pub ? '' : `<h2>Emergency info</h2>
 <label>Emergency contact <i>(optional)</i><input name="emergencyContact" maxlength="80" placeholder="Name and phone"></label>
 <label>Medical conditions / allergies <i>(optional)</i><input name="medicalNotes" maxlength="200"></label>
-<h2>Anything else?</h2>
+`}<h2>Anything else?</h2>
 <label>Goals, injuries or questions <i>(optional)</i><textarea name="notes" maxlength="600"></textarea></label>
 <div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
 <div id="err" role="alert"></div>
@@ -191,6 +191,7 @@ export async function intakeJoin(env, req) {
     if (await limited(env, req, 'join', 5)) return Response.json({ ok: false, error: 'slow' }, { status: 429 });
     const c = await readForm(req);
     if (c.done) return c.done;
+    c.d.emergencyContact = c.d.medicalNotes = '';   // not collected on the public form
     const key = `intake/rl/join-day-${new Date().toISOString().slice(0, 10)}`;
     const n = Number((await getJSON(env, key) || {}).n || 0);
     if (n >= JOIN_PER_DAY) return Response.json({ ok: false, error: 'slow' }, { status: 429 });
