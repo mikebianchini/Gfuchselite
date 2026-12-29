@@ -51,7 +51,7 @@ label{display:block;margin-top:12px;font-size:13px;font-weight:700;color:var(--m
 input,select,textarea{display:block;width:100%;margin-top:5px;font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1.5px solid var(--line);border-radius:14px;padding:13px 14px;min-height:50px;-webkit-appearance:none;appearance:none}
 textarea{min-height:88px;resize:vertical}input:focus,select:focus,textarea:focus{outline:2px solid #D5FF5F;border-color:#010101}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-details.more{margin-top:18px}details.more>summary{display:flex;align-items:center;justify-content:center;gap:8px;list-style:none;cursor:pointer;padding:14px 16px;border:1.5px dashed currentColor;border-radius:16px;font-weight:800;font-size:16px;opacity:.85}details.more>summary::-webkit-details-marker{display:none}details.more>summary .pl{font-size:22px;line-height:1}details.more[open]>summary{margin-bottom:6px}.chips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.chips label{margin:0;cursor:pointer;position:relative}.chips input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;margin:0}.chips span{display:flex;align-items:center;justify-content:center;text-align:center;height:100%;padding:11px 10px;border:1.5px solid var(--line);border-radius:999px;background:var(--soft);color:var(--ink);font-size:15px}.chips input:checked+span{background:#010101;border-color:#010101;color:#D5FF5F}.chips input:focus-visible+span{outline:2px solid #D5FF5F}@media (prefers-color-scheme:dark){.chips input:checked+span{background:#D5FF5F;border-color:#D5FF5F;color:#010101}}
+details.more{margin-top:18px}details.more>summary{display:flex;align-items:center;justify-content:center;gap:8px;list-style:none;cursor:pointer;padding:14px 16px;border:1.5px dashed currentColor;border-radius:16px;font-weight:800;font-size:16px;opacity:.85}details.more>summary::-webkit-details-marker{display:none}details.more>summary .pl{font-size:22px;line-height:1}details.more[open]>summary{margin-bottom:6px}.chips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.chips label:last-child:nth-child(odd){grid-column:1/-1}.chips label{margin:0;cursor:pointer;position:relative}.chips input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;margin:0}.chips span{display:flex;align-items:center;justify-content:center;text-align:center;height:100%;padding:11px 10px;border:1.5px solid var(--line);border-radius:999px;background:var(--soft);color:var(--ink);font-size:15px}.chips input:checked+span{background:#010101;border-color:#010101;color:#D5FF5F}.chips input:focus-visible+span{outline:2px solid #D5FF5F}@media (prefers-color-scheme:dark){.chips input:checked+span{background:#D5FF5F;border-color:#D5FF5F;color:#010101}}
 button{margin-top:22px;width:100%;height:54px;border:0;border-radius:16px;background:#010101;color:#D5FF5F;font-size:16px;font-weight:800;cursor:pointer}button:disabled{opacity:.6}
 @media (prefers-color-scheme:dark){button{background:#D5FF5F;color:#010101}}
 #err{display:none;margin-top:14px;background:#fee2e2;color:#b91c1c;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:700}
@@ -63,7 +63,7 @@ ${extraCss}</style></head><body><div class="c">${LOGO_IMG}${inner}</div></body><
 export const note = (title, msg, status = 200, ok = false) => SHELL(title, `${ok ? '<div class="ok">✓</div>' : ''}<h1>${esc(title)}</h1><p class="lead">${esc(msg)}</p>`, status);
 
 // Website form only. Saved at the top of the notes so Gina sees it in the app.
-const INTERESTS = [['intLessons', 'Individual training'], ['intGroup', 'Group training'], ['intCamps', 'Camps and clinics'], ['intRecruit', 'College recruiting']];
+const INTERESTS = [['intLessons', 'Individual training'], ['intGroup', 'Group training'], ['intCamps', 'Camps and clinics'], ['intRecruit', 'College recruiting'], ['intUnsure', "I'm not sure"]];
 
 function formPage(link, pub = false) {
   const yr = new Date().getFullYear();
@@ -106,7 +106,8 @@ ${pub ? '' : `<h2>Emergency info</h2>
 <div id="err" role="alert"></div>
 <button type="submit" id="go">Send to Coach Gina</button>
 <div class="n">${pub ? 'We use what you send only to answer your request and set up training. <a href="https://www.gfuchselite.com/privacy.html" target="_blank" rel="noopener" style="color:inherit">Privacy Policy</a>' : 'This link works once. After you send, it stops working.'}</div></form>
-<script>(function(){var f=document.getElementById('f'),rc=document.getElementById('recruit'),sl=f.elements.schoolLevel;function rcSync(){rc.hidden=sl.value==='college';}sl.addEventListener('change',rcSync);rcSync();var e=document.getElementById('err'),b=document.getElementById('go');
+<script>(function(){var f=document.getElementById('f'),rc=document.getElementById('recruit'),sl=f.elements.schoolLevel;function rcSync(){rc.hidden=sl.value==='college';}sl.addEventListener('change',rcSync);rcSync();
+var un=f.elements.intUnsure;if(un)f.addEventListener('change',function(ev){var t=ev.target;if(!t.checked||t.name.slice(0,3)!=='int')return;f.querySelectorAll('.chips input').forEach(function(i){if(t===un?i!==un:i===un)i.checked=false;});});var e=document.getElementById('err'),b=document.getElementById('go');
 function show(m){e.textContent=m;e.style.display=m?'block':'none';}
 f.addEventListener('submit',async function(ev){ev.preventDefault();show('');var d={};new FormData(f).forEach(function(v,k){d[k]=String(v).trim();});
 if(!d.firstName||!d.lastName||!d.gradYear){show('Please fill in the athlete\\'s name and grad year.');return;}
