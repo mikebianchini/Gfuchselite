@@ -4,6 +4,9 @@
 // "already used" (it also stops working after INTAKE_DAYS, default 14). The submission waits in R2 until Gina approves or
 // declines it in the app, which creates the athlete. Nothing about the family is logged; resolved requests are deleted.
 //
+// Website request form (Dec 29 2026): https://data.gfuchselite.com/join is the same form with no token, linked from the
+// landing page. Anyone can send it, so it is rate limited per IP and capped per day; requests wait for approval as above.
+//
 // R2 keys: intake/links/<token>.json, intake/used/<token> (created only if absent = single use), intake/subs/<id>.json,
 // intake/rl/<hash>-<hour> (rate-limit counters).
 import { sendEmail, layout, para, plainText, coachEmail, COACH_FOOTER } from './email.js';
@@ -58,11 +61,11 @@ ${extraCss}</style></head><body><div class="c">${LOGO_IMG}${inner}</div></body><
 
 export const note = (title, msg, status = 200, ok = false) => SHELL(title, `${ok ? '<div class="ok">✓</div>' : ''}<h1>${esc(title)}</h1><p class="lead">${esc(msg)}</p>`, status);
 
-function formPage(link) {
+function formPage(link, pub = false) {
   const yr = new Date().getFullYear();
   const years = Array.from({ length: 14 }, (_, i) => yr + i);
   const hi = link.label ? `<p class="lead">For ${esc(link.label)}</p>` : '';
-  return SHELL('Athlete information', `<h1>Tell Coach Gina about your athlete</h1>${hi}<p class="lead">Fill this in once. Coach Gina reviews it and, when approved, sets up the athlete's access to the Portal.</p>
+  return SHELL('Athlete information', `<h1>Tell Coach Gina about your athlete</h1>${hi}<p class="lead">${pub ? 'Send this to ask about individual training. Coach Gina reviews every request and will be in touch.' : "Fill this in once. Coach Gina reviews it and, when approved, sets up the athlete's access to the Portal."}</p>
 <form id="f" autocomplete="on" novalidate>
 <h2>Athlete</h2>
 <div class="two"><label>First name *<input name="firstName" maxlength="40" autocomplete="given-name" required></label><label>Last name *<input name="lastName" maxlength="40" autocomplete="family-name" required></label></div>
@@ -96,7 +99,7 @@ function formPage(link) {
 <div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
 <div id="err" role="alert"></div>
 <button type="submit" id="go">Send to Coach Gina</button>
-<div class="n">This link works once. After you send, it stops working.</div></form>
+<div class="n">${pub ? 'We use what you send only to answer your request and set up training. <a href="https://www.gfuchselite.com/privacy.html" target="_blank" rel="noopener" style="color:inherit">Privacy Policy</a>' : 'This link works once. After you send, it stops working.'}</div></form>
 <script>(function(){var f=document.getElementById('f'),rc=document.getElementById('recruit'),sl=f.elements.schoolLevel;function rcSync(){rc.hidden=sl.value==='college';}sl.addEventListener('change',rcSync);rcSync();var e=document.getElementById('err'),b=document.getElementById('go');
 function show(m){e.textContent=m;e.style.display=m?'block':'none';}
 f.addEventListener('submit',async function(ev){ev.preventDefault();show('');var d={};new FormData(f).forEach(function(v,k){d[k]=String(v).trim();});
@@ -142,30 +145,62 @@ function clean(b) {
   return { d };
 }
 
-async function submit(env, req, token) {
-  if (await limited(env, req, 'sub', 8)) return Response.json({ ok: false, error: 'slow' }, { status: 429 });
-  const st = await linkState(env, token);
-  if (st.err) return Response.json({ ok: false, error: st.err === 'gone' ? 'expired' : st.err }, { status: 410 });
-  let b; try { const t = await req.text(); if (t.length > 8000) throw 0; b = JSON.parse(t); } catch (_) { return Response.json({ ok: false, error: 'invalid', message: 'Please check the form.' }, { status: 400 }); }
-  if (!b || typeof b !== 'object') return Response.json({ ok: false, error: 'invalid' }, { status: 400 });
-  if (b.website) return Response.json({ ok: true });   // honeypot: pretend success, store nothing
-  const c = clean(b);
-  if (c.error) return Response.json({ ok: false, error: 'invalid', message: c.error }, { status: 400 });
-  // single use: only the first writer of intake/used/<token> wins
-  const claimed = await env.STATE.put(`intake/used/${token}`, JSON.stringify({ at: Date.now() }), { onlyIf: { etagDoesNotMatch: '*' } });
-  if (!claimed) return Response.json({ ok: false, error: 'used' }, { status: 409 });
+// Saves a request for Gina to review and emails her the alert.
+async function store(env, d, label) {
   const id = randTok().slice(0, 20);
-  await putJSON(env, `intake/subs/${id}.json`, { id, at: Date.now(), status: 'pending', label: st.link.label || '', data: c.d });
+  await putJSON(env, `intake/subs/${id}.json`, { id, at: Date.now(), status: 'pending', label, data: d });
   try {
     const data = await getJSON(env, ROW);
     const to = data && coachEmail(env, data);
     if (to && !(data.cal && data.cal.coachEmailAlerts === false)) {
-      const rk = renderKind(data, 'intake_alert', { athlete: `${c.d.firstName} ${c.d.lastName[0]}.`, gradYear: c.d.gradYear });
+      const rk = renderKind(data, 'intake_alert', { athlete: `${d.firstName} ${d.lastName[0]}.`, gradYear: d.gradYear });
       const title = rk.title, body = rk.body, cta = { label: rk.button, url: APP(env) }, opts = { footer: COACH_FOOTER, preheader: body };
       await sendEmail(env, data, { to: [to], subject: title, html: layout(title, para(body), cta, opts), text: plainText(title, body, cta, opts), key: `intake-${id}`, type: 'booking' });
     }
   } catch (_) {}
+}
+
+// Reads and checks a submitted form. Returns { done: Response } when there is nothing to store.
+async function readForm(req) {
+  let b; try { const t = await req.text(); if (t.length > 8000) throw 0; b = JSON.parse(t); } catch (_) { return { done: Response.json({ ok: false, error: 'invalid', message: 'Please check the form.' }, { status: 400 }) }; }
+  if (!b || typeof b !== 'object') return { done: Response.json({ ok: false, error: 'invalid' }, { status: 400 }) };
+  if (b.website) return { done: Response.json({ ok: true }) };   // honeypot: pretend success, store nothing
+  const c = clean(b);
+  if (c.error) return { done: Response.json({ ok: false, error: 'invalid', message: c.error }, { status: 400 }) };
+  return { d: c.d };
+}
+
+async function submit(env, req, token) {
+  if (await limited(env, req, 'sub', 8)) return Response.json({ ok: false, error: 'slow' }, { status: 429 });
+  const st = await linkState(env, token);
+  if (st.err) return Response.json({ ok: false, error: st.err === 'gone' ? 'expired' : st.err }, { status: 410 });
+  const c = await readForm(req);
+  if (c.done) return c.done;
+  // single use: only the first writer of intake/used/<token> wins
+  const claimed = await env.STATE.put(`intake/used/${token}`, JSON.stringify({ at: Date.now() }), { onlyIf: { etagDoesNotMatch: '*' } });
+  if (!claimed) return Response.json({ ok: false, error: 'used' }, { status: 409 });
+  await store(env, c.d, st.link.label || '');
   return Response.json({ ok: true });
+}
+
+const JOIN_PER_DAY = 40;   // stops a flood from filling Gina's roster and inbox
+
+// Public: /join
+export async function intakeJoin(env, req) {
+  if (req.method === 'POST') {
+    if (await limited(env, req, 'join', 5)) return Response.json({ ok: false, error: 'slow' }, { status: 429 });
+    const c = await readForm(req);
+    if (c.done) return c.done;
+    const key = `intake/rl/join-day-${new Date().toISOString().slice(0, 10)}`;
+    const n = Number((await getJSON(env, key) || {}).n || 0);
+    if (n >= JOIN_PER_DAY) return Response.json({ ok: false, error: 'slow' }, { status: 429 });
+    await putJSON(env, key, { n: n + 1 });
+    await store(env, c.d, 'Website');
+    return Response.json({ ok: true });
+  }
+  if (req.method !== 'GET') return note('Not allowed', '', 405);
+  if (await limited(env, req, 'view', 60)) return note('Slow down', 'Please wait a while and try again.', 429);
+  return formPage({}, true);
 }
 
 // Public: /intake/<token>
